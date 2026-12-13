@@ -1,0 +1,10 @@
+/* kk.css 위에 얹는 추가 스타일. Next 링크(<a>)가 기존 버튼 스타일을 그대로 쓰게 한다. */
+a.nav,
+.bnav2 a {
+  text-decoration: none;
+}
+.empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--mut);
+}

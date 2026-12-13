@@ -1,0 +1,14 @@
+packages:
+  - server
+  - admin
+  - portal
+  - agent
+  - packages/*
+
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - prisma
+  - sharp
+  - esbuild
+  - '@nestjs/core'

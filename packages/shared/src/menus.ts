@@ -1,0 +1,44 @@
+/**
+ * 본사 콘솔(admin) 메뉴. 이름과 설명은 기존 본사앱(app.anseongkkakdugi.com v12.25)을 따른다.
+ * AI 비서(ai)는 2차라 목록에서 뺐다.
+ */
+export const HQ_MENUS = {
+  dash: { label: '대시보드', title: '브랜드 대시보드', sub: '직영 · 가맹 현황, 매출, 물류 발주를 한눈에' },
+  brief: { label: '오늘의 브리핑', title: '오늘의 브리핑', sub: '매출 · 리뷰 · 발주를 한 번에' },
+  cal: { label: '캘린더', title: '캘린더', sub: '구글 캘린더 + 계약 만료 · 로열티 납부일' },
+  sales: { label: '매출', title: '매출', sub: '일매출 · 월매출 · 연매출 · 매출 순위 · 메뉴 판매 · POS 연동' },
+  logi: { label: '발주', title: '물류 · 발주', sub: '오후 3시 마감 · 취소도 3시 전 점주가 직접' },
+  mkt: { label: '마케팅', title: '마케팅', sub: '네이버 플레이스 리뷰 · 인스타 · 스레드 · 댓글 관리 · 카카오톡' },
+  sv: { label: '매장 점검', title: '매장 점검', sub: 'QSC 점검표 · 사진 · 개선 요청' },
+  notice: { label: '점주 소통', title: '점주 소통', sub: '공지 · 필수품목 협의 · 점주 요청' },
+  open: { label: '가맹 개설', title: '가맹 개설', sub: '창업 문의부터 오픈까지 · 정보공개서 숙려 기간 · 오픈 준비' },
+  contract: { label: '계약서', title: '계약서', sub: '본사 · 가맹점 계약서 작성, 전자서명 발송, 보관' },
+  area: { label: '상권 분석', title: '상권 분석', sub: '주소 검색 · 주변 매출 · 상권(영업지역) 그리기' },
+  comp: { label: '경쟁 · 배달', title: '경쟁 · 배달', sub: '쭈꾸미 경쟁 브랜드 · 매장 주변 경쟁점 · 배달 현황' },
+  acct: { label: '회계', title: '회계', sub: '본사 손익 · 로열티 · 물류 수익 · 청구와 입금 관리' },
+  conn: { label: '연동', title: '연동', sub: 'POS · 물류 · 네이버 · 인스타 · 카카오 · 구글 계정 연결' },
+  approvals: { label: '승인함', title: '승인함', sub: '게시 · 답글 · 발주 입력 · 문자 발송 전 확인' },
+  routines: { label: '루틴', title: '루틴', sub: '자동 수집 · 발행 · 리포트 실행 현황' },
+  settings: { label: '설정', title: '설정', sub: '계정 · 권한 · 발주 마감 · 납부일 · 발신 정보' },
+} as const;
+
+export type HqMenuKey = keyof typeof HQ_MENUS;
+
+/** 사이드바 묶음. 기존 GROUPS 에 승인함·루틴·설정을 더했다. */
+export const HQ_MENU_GROUPS: { label: string; keys: HqMenuKey[] }[] = [
+  { label: '', keys: ['dash', 'brief', 'cal'] },
+  { label: '운영', keys: ['sales', 'logi', 'mkt', 'sv', 'notice'] },
+  { label: '성장', keys: ['open', 'contract', 'area', 'comp'] },
+  { label: '관리', keys: ['acct', 'approvals', 'routines', 'conn', 'settings'] },
+];
+
+/** 점주 포털 하단 탭. */
+export const OWNER_TABS = {
+  home: '홈',
+  order: '발주',
+  sales: '매출',
+  news: '소식',
+  more: '더보기',
+} as const;
+
+export type OwnerTabKey = keyof typeof OWNER_TABS;

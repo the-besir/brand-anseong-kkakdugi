@@ -1,0 +1,124 @@
+// 채널 계정·지표·게시물·리뷰·댓글·경쟁점
+
+model SocialAccount {
+  id                String   @id @default(uuid(7))
+  platform          String // instagram, threads, naver_place, kakao_channel, blog
+  handle            String
+  name              String // "본사 공식 (본점 · 박달점)"
+  storeIds          String[]
+  externalAccountId String?
+  active            Boolean  @default(true)
+
+  @@unique([platform, handle])
+}
+
+model SocialMetricDaily {
+  id        String   @id @default(uuid(7))
+  accountId String?
+  storeId   String?
+  date      DateTime @db.Date
+  metrics   Json // {followers, posts, likes, comments, visitorReviews, blogReviews, rating, kakaoFriends …}
+
+  @@unique([accountId, storeId, date])
+}
+
+enum PostStatus {
+  DRAFT
+  PENDING_APPROVAL
+  SCHEDULED
+  PUBLISHING
+  DONE
+  PARTIAL
+  FAILED
+  CANCELED
+}
+
+model Post {
+  id          String     @id @default(uuid(7))
+  title       String
+  body        String // 기본 문구
+  tags        String?
+  channels    String[] // ig, reel, story, th
+  scheduledAt DateTime?
+  status      PostStatus @default(DRAFT)
+  approvalId  String?
+  createdBy   String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  media   PostMedia[]
+  targets PostTarget[]
+}
+
+model PostMedia {
+  id     String @id @default(uuid(7))
+  postId String
+  fileId String
+  slot   String // feed, reel, story, th
+  sort   Int
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+/// 계정별 문구와 발행 결과
+model PostTarget {
+  id          String    @id @default(uuid(7))
+  postId      String
+  accountId   String
+  channel     String
+  caption     String
+  status      String    @default("pending")
+  externalId  String?
+  url         String?
+  error       String?
+  publishedAt DateTime?
+  post        Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id          String    @id @default(uuid(7))
+  storeId     String
+  source      String // naver_place
+  externalId  String // 네이버 nid
+  author      String?
+  rating      Int?
+  body        String
+  visitedAt   DateTime? @db.Date
+  writtenAt   DateTime?
+  replyBody   String?
+  repliedAt   DateTime?
+  replyStatus String    @default("none") // none, drafting, pending, posted, failed
+  firstSeenAt DateTime  @default(now())
+
+  @@unique([source, externalId])
+  @@index([storeId, replyStatus])
+}
+
+/// 우리 IG·Threads 게시물에 달린 댓글
+model Comment {
+  id             String    @id @default(uuid(7))
+  accountId      String
+  channel        String // ig, th
+  postExternalId String
+  externalId     String
+  author         String?
+  body           String
+  writtenAt      DateTime
+  url            String?
+  replyBody      String?
+  repliedAt      DateTime?
+  replyStatus    String    @default("none")
+  needsHq        Boolean   @default(false) // 모르는 사실을 묻는 댓글 → 본사 확인
+
+  @@unique([channel, externalId])
+}
+
+model CompetitorScan {
+  id      String   @id @default(uuid(7))
+  storeId String
+  radius  Int
+  scanned Int
+  at      DateTime
+  places  Json // [{name, category, distance, address, menuCount, direct}]
+
+  @@index([storeId, at])
+}

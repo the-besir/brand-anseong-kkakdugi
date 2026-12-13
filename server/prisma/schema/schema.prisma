@@ -1,0 +1,10 @@
+// 스키마는 영역별 파일로 나눈다: platform, franchise, sales, marketing, automation.
+// 설계 근거는 docs/DESIGN.md 3장.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

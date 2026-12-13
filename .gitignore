@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Build
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Server
+server/generated/
+
+# Agent (맥미니 로컬 상태: 브라우저 프로필, 스크린샷)
+agent/.data/
+
+# iOS / Android
+ios/build/
+ios/**/xcuserdata/
+aos/.gradle/
+aos/build/
+aos/app/build/
+aos/local.properties
+*.keystore
+*.aab
+*.apk

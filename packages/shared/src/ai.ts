@@ -1,0 +1,42 @@
+/**
+ * AI 실행 계약 (2차 기능. 1차에서는 정의만 쓴다).
+ *
+ * 루틴·화면은 AiRequest 를 만들어 server 의 AiService 에 넘긴다.
+ * AiService 는 설정(AI_EXECUTOR)에 따라
+ * - server : server 가 브랜드 Claude Console 인증으로 Claude API 를 직접 부른다(기본).
+ * - agent  : 'ai.run' 작업을 만들어 맥미니가 처리하게 한다(예비).
+ * 어느 쪽이든 같은 AiResult 를 돌려주므로, 부르는 쪽은 실행 위치를 모른다.
+ */
+export type AiTask =
+  | 'review.reply-draft'
+  | 'comment.reply-draft'
+  | 'briefing.summary'
+  | 'report.summary'
+  | 'post.caption'
+  | 'chat';
+
+export interface AiRequest {
+  task: AiTask;
+  /** 시스템 지시. 브랜드 말투(reply.tone) 등 */
+  instructions?: string;
+  /** 입력 본문(리뷰 원문, 집계 숫자 등). 구조화 데이터는 JSON 문자열로 넣는다 */
+  input: string;
+  /** 출력 상한(토큰) */
+  maxOutputTokens?: number;
+  /** 사용량 기록용 */
+  refType?: string;
+  refId?: string;
+}
+
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens?: number;
+}
+
+export interface AiResult {
+  text: string;
+  executor: 'agent' | 'server';
+  model?: string;
+  usage?: AiUsage;
+}

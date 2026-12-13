@@ -1,0 +1,371 @@
+// 매장·상품·발주·정산·계약·공지·상권·가맹 개설·점검
+
+enum StoreType {
+  DIRECT // 직영
+  FRANCHISE // 가맹
+}
+
+enum StoreStatus {
+  PREPARING // 오픈 준비
+  OPEN // 운영
+  CLOSED // 폐업
+}
+
+enum RoyaltyType {
+  RATE // 정률(%)
+  FIXED // 정액(원)
+  NONE
+}
+
+model Store {
+  id            String      @id @default(uuid(7))
+  code          String      @unique // 기존 s1~s11
+  name          String
+  type          StoreType
+  status        StoreStatus
+  closeNote     String?
+  address       String?
+  lat           Float?
+  lng           Float?
+  phone         String?
+  hours         String? // "매일 11:30-22:00 (브레이크 15:00-17:00)"
+  closedDays    Int[] // 정기 휴무 요일, 0=일
+  links         Json? // place, insta, threads, blog, kakao
+  ownerName     String?
+  ownerPhone    String? // 암호화
+  ownerEmail    String?
+  contractStart DateTime?   @db.Date
+  contractEnd   DateTime?   @db.Date
+  royaltyType   RoyaltyType @default(NONE)
+  royaltyValue  Decimal?    @db.Decimal(10, 2)
+  royaltySource String? // "계약서"
+  posVendor     String? // kiwoom, okpos
+  posStoreId    String?
+  areaId        String?
+  note          String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  members  StoreMember[]
+  orders   Order[]
+  billings Billing[]
+}
+
+enum ProductCategory {
+  REQUIRED // 구입강제
+  SUPPLY // 부재료
+}
+
+model Product {
+  id            String          @id @default(uuid(7))
+  name          String // "쭈꾸미 (L, 2L)"
+  unit          String // "5.4kg 1박스"
+  category      ProductCategory
+  price         Int // 공급가
+  vatIncluded   Boolean         @default(true)
+  cost          Int?
+  costEstimated Boolean         @default(false)
+  supplier      String?
+  jetteCode     String?
+  active        Boolean         @default(true)
+  sort          Int             @default(0)
+  note          String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+enum OrderSource {
+  JETTE // 제때에서 수집
+  DIRECT // 점주 포털 입력
+}
+
+enum OrderStatus {
+  DRAFT // 기존 "저장"
+  SUBMITTED
+  CONFIRMED // 기존 "확정"
+  CANCELED
+}
+
+enum OrderType {
+  NORMAL // 일반주문
+  RETURN // 거래처주문반품
+}
+
+model Order {
+  id            String      @id @default(uuid(7))
+  no            String? // 제때 주문번호
+  source        OrderSource
+  type          OrderType   @default(NORMAL)
+  storeId       String
+  orderDate     DateTime    @db.Date
+  deliveryDate  DateTime?   @db.Date
+  status        OrderStatus
+  supply        Int // 공급가 (기존 total)
+  vat           Int
+  total         Int // 합계 (기존 gross)
+  qty           Int
+  outQty        Int?
+  createdBy     String? // userId 또는 "jette"
+  jetteSyncedAt DateTime? // DIRECT 주문이 제때에 입력된 시각
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  store Store       @relation(fields: [storeId], references: [id])
+  items OrderItem[]
+
+  @@unique([source, no])
+  @@index([storeId, orderDate])
+}
+
+model OrderItem {
+  id        String  @id @default(uuid(7))
+  orderId   String
+  productId String?
+  name      String
+  category  String?
+  unit      String?
+  qty       Int
+  price     Int
+  amount    Int
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+enum BillingKind {
+  ROYALTY
+  SUPPLY
+  ETC
+}
+
+enum BillingStatus {
+  DRAFT
+  ISSUED
+  PAID
+  PARTIAL
+  CANCELED
+  OVERDUE
+}
+
+/// 청구서. 번호 예: R2611-001
+model Billing {
+  id        String        @id @default(uuid(7))
+  no        String        @unique
+  kind      BillingKind
+  storeId   String
+  period    String // "2026-10"
+  amount    Int
+  issuedAt  DateTime?     @db.Date
+  dueAt     DateTime?     @db.Date
+  status    BillingStatus @default(DRAFT)
+  memo      String?
+  basis     Json? // 계산 근거 {sales, rate}. 발행 후 매출이 바뀌어도 그대로
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  store    Store         @relation(fields: [storeId], references: [id])
+  items    BillingItem[]
+  payments Payment[]
+
+  @@unique([kind, storeId, period])
+}
+
+model BillingItem {
+  id        String  @id @default(uuid(7))
+  billingId String
+  name      String
+  amount    Int
+  billing   Billing @relation(fields: [billingId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id          String   @id @default(uuid(7))
+  billingId   String
+  amount      Int
+  paidAt      DateTime @db.Date
+  method      String?
+  memo        String?
+  confirmedBy String?
+  billing     Billing  @relation(fields: [billingId], references: [id], onDelete: Cascade)
+}
+
+enum ContractStatus {
+  DRAFT
+  SENT
+  SIGNED
+  EXPIRED
+  CANCELED
+}
+
+model Contract {
+  id           String         @id @default(uuid(7))
+  storeId      String?
+  leadId       String?
+  kind         String // 가맹, 갱신, 부속합의 …
+  title        String
+  fileId       String? // 원본 PDF
+  startsAt     DateTime?      @db.Date
+  endsAt       DateTime?      @db.Date
+  status       ContractStatus @default(DRAFT)
+  signedFileId String?
+  signedAt     DateTime?
+  hash         String? // 서명본 SHA-256
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  signers ContractSigner[]
+}
+
+model ContractSigner {
+  id              String    @id @default(uuid(7))
+  contractId      String
+  name            String
+  phone           String // 암호화
+  tokenHash       String    @unique
+  sentAt          DateTime?
+  viewedAt        DateTime?
+  signedAt        DateTime?
+  signatureFileId String?
+  ip              String?
+  userAgent       String?
+  contract        Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+}
+
+enum NoticeType {
+  GENERAL
+  CONSENT // 동의서
+}
+
+model Notice {
+  id        String     @id @default(uuid(7))
+  type      NoticeType
+  title     String
+  body      String
+  allStores Boolean    @default(false)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  status    String     @default("active")
+  createdBy String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  targets NoticeTarget[]
+  acks    NoticeAck[]
+}
+
+model NoticeTarget {
+  noticeId String
+  storeId  String
+  notice   Notice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+
+  @@id([noticeId, storeId])
+}
+
+model NoticeAck {
+  noticeId        String
+  storeId         String
+  userId          String
+  readAt          DateTime?
+  agreedAt        DateTime?
+  revokedAt       DateTime?
+  signatureFileId String?
+  notice          Notice    @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+
+  @@id([noticeId, storeId])
+}
+
+/// 점주 → 본사 요청 (동의 철회, 문의)
+model OwnerRequest {
+  id         String   @id @default(uuid(7))
+  storeId    String
+  userId     String
+  kind       String
+  body       String
+  status     String   @default("open")
+  answer     String?
+  answeredBy String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+enum AreaStatus {
+  TERRITORY // 영업지역
+  CANDIDATE // 후보
+  WATCH // 관심
+}
+
+model Area {
+  id        String     @id @default(uuid(7))
+  name      String
+  status    AreaStatus
+  shape     Json // {type: "rect"|"polygon", pts: [[lat,lng]…]}
+  centerLat Float?
+  centerLng Float?
+  address   String?
+  color     String?
+  tags      String[]
+  memo      String?
+  research  Json? // 오픈업 상권 매출 결과
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+enum LeadStage {
+  INQUIRY
+  CONSULTING
+  SITE_REVIEW
+  CONTRACTING
+  PREPARING
+  OPENED
+  DROPPED
+}
+
+/// 창업 문의 → 가맹 개설
+model Lead {
+  id        String    @id @default(uuid(7))
+  name      String
+  phone     String? // 암호화
+  region    String?
+  budget    String?
+  source    String?
+  stage     LeadStage @default(INQUIRY)
+  areaId    String?
+  storeId   String?
+  assignee  String?
+  memo      String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  activities LeadActivity[]
+}
+
+model LeadActivity {
+  id     String   @id @default(uuid(7))
+  leadId String
+  kind   String
+  body   String
+  at     DateTime
+  by     String?
+  lead   Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model InspectionTemplate {
+  id     String  @id @default(uuid(7))
+  name   String
+  items  Json
+  active Boolean @default(true)
+}
+
+/// 매장 점검(SV · QSC)
+model Inspection {
+  id         String    @id @default(uuid(7))
+  storeId    String
+  templateId String?
+  visitedAt  DateTime
+  inspector  String
+  score      Int?
+  results    Json // [{item, ok, note, photoIds[]}]
+  summary    String?
+  sharedAt   DateTime? // 점주에게 공개한 시각
+  createdAt  DateTime  @default(now())
+
+  @@index([storeId, visitedAt])
+}

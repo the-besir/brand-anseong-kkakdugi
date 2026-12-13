@@ -1,0 +1,178 @@
+// 계정·권한·감사로그·승인함·알림·파일·설정·외부 계정 연결
+
+enum UserKind {
+  OPERATOR // 더비서 운영자
+  HQ // 대표, 본사 직원
+  OWNER // 가맹점주, 직영 점장
+}
+
+enum HqRole {
+  ADMIN
+  STAFF
+}
+
+enum Access {
+  NONE
+  READ
+  WRITE
+}
+
+model User {
+  id          String    @id @default(uuid(7))
+  kind        UserKind
+  name        String
+  email       String?   @unique // HQ·OPERATOR 로그인
+  password    String? // argon2 해시
+  phone       String? // 암호화(enc:v1:...). baby-rang 과 같은 방식
+  phoneHash   String?   @unique // 번호로 찾을 때 쓰는 HMAC
+  hqRole      HqRole?
+  canApprove  Boolean   @default(false)
+  active      Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  permissions   MenuPermission[]
+  stores        StoreMember[]
+  refreshTokens RefreshToken[]
+}
+
+model MenuPermission {
+  userId String
+  menu   String // packages/shared HQ_MENUS 키
+  access Access
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, menu])
+}
+
+model StoreMember {
+  userId  String
+  storeId String
+  role    String @default("owner") // owner, manager
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, storeId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid(7))
+  userId    String
+  tokenHash String    @unique
+  device    String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String    @id @default(uuid(7))
+  userId    String?
+  actorKind UserKind?
+  action    String // "store.update", "approval.approve" …
+  target    String?
+  targetId  String?
+  diff      Json?
+  ip        String?
+  createdAt DateTime  @default(now())
+
+  @@index([target, targetId])
+  @@index([createdAt])
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  EXECUTED
+  FAILED
+}
+
+/// 외부로 나가는 행동 대기열: 게시, 답글, 제때 발주 입력, 문자 발송
+model Approval {
+  id          String         @id @default(uuid(7))
+  kind        String // post.publish, review.reply, comment.reply, jette.order, message.send
+  title       String
+  payload     Json // 실행에 필요한 데이터. 승인 전 수정 가능
+  refType     String?
+  refId       String?
+  storeId     String?
+  status      ApprovalStatus @default(PENDING)
+  requestedBy String? // userId 또는 "routine:<key>"
+  decidedBy   String?
+  decidedAt   DateTime?
+  reason      String?
+  executeAt   DateTime? // 예약 실행
+  result      Json?
+  error       String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status, executeAt])
+}
+
+model Notification {
+  id        String    @id @default(uuid(7))
+  userId    String
+  kind      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+model PushDevice {
+  id        String   @id @default(uuid(7))
+  userId    String
+  platform  String // ios, android
+  token     String   @unique
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model FileObject {
+  id         String   @id @default(uuid(7))
+  key        String   @unique // S3 키
+  name       String
+  mime       String
+  size       Int
+  width      Int?
+  height     Int?
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+}
+
+/// 키-값 설정. 키 목록은 docs/DESIGN.md 3.1
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+/// 외부 계정 연결 정보. 비밀번호는 여기 없다(맥미니 키체인에만, DESIGN.md 7.4)
+model ExternalAccount {
+  id              String    @id @default(uuid(7))
+  kind            String // naver_place, jette, kiwoom_pos, okpos, kakao_channel, instagram, threads, openub
+  scope           String // "hq" 또는 storeId
+  username        String? // 표시용(일부 가림)
+  vaultRef        String? // 맥미니 키체인 항목 ID
+  status          String    @default("not_set") // connected, login_failed, expired, revoked, not_set
+  message         String?
+  checkedAt       DateTime?
+  consentNoticeId String? // 점주 계정이면 동의서 공지 필수
+  oauth           Json? // 공식 API 토큰. 서버 키로 봉투 암호화
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([kind, scope])
+}

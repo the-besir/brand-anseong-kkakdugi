@@ -1,0 +1,64 @@
+// POS 매출 집계. 원본은 POS 에 있고 여기에는 집계만 둔다.
+
+model DailySales {
+  storeId     String
+  date        DateTime @db.Date
+  total       Int
+  hall        Int?
+  delivery    Int?
+  takeout     Int?
+  lunch       Int?
+  orders      Int?
+  guests      Int?
+  source      String // kiwoom, okpos, manual
+  collectedAt DateTime
+
+  @@id([storeId, date])
+}
+
+model HourlySales {
+  storeId String
+  date    DateTime @db.Date
+  hour    Int
+  amount  Int
+  orders  Int
+
+  @@id([storeId, date, hour])
+}
+
+model MenuItem {
+  id     String  @id @default(uuid(7))
+  name   String  @unique
+  group  String // 메인(쭈꾸미), 주류, 볶음밥, 사이드, 추가·사리, 음료, 배달료, 옵션(0원), 리뷰이벤트, 기타
+  active Boolean @default(true)
+}
+
+model MenuSales {
+  storeId String
+  date    DateTime @db.Date
+  menuId  String
+  channel String // hall, lunch, takeout, delivery
+  taste   String   @default("") // 보통맛, 매운맛, 순한맛
+  qty     Int
+  amount  Int
+
+  @@id([storeId, date, menuId, channel, taste])
+}
+
+/// 오늘 실시간 매출. 매장당 한 줄, 수집할 때마다 덮어쓴다
+model LiveSales {
+  storeId    String   @id
+  date       DateTime @db.Date
+  at         DateTime
+  total      Int
+  orders     Int
+  guests     Int?
+  hall       Int?
+  delivery   Int?
+  takeout    Int?
+  lunch      Int?
+  openAmount Int?
+  openOrders Int?
+  tables     Int?
+  topMenus   Json // [[메뉴, 수량, 금액]…]
+}

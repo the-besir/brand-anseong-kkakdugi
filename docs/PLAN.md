@@ -1,0 +1,188 @@
+# 안성깍두기 (brand-anseong-kkakdugi) 개발 기획
+
+> 작성 2026-12-12. 1차 범위는 AI 대화를 뺀 전부.
+> 기준 자료: 기존 깍두기 코드(`~/personal/프로젝트/더비서/kkakdugi_code_2026-12-11`), demo.anseongkkakdugi.com 분석, 어사이드 루틴 ①~⑫.
+> 더비서 전체 설계(브랜드별 레포·서버·DB 분리, AI 비용 구조)는 `the-besir/docs/PLAN.md`.
+> 데이터·API·수집기·루틴 상세 설계는 `DESIGN.md`.
+
+## 1. 이 레포의 위치
+
+```
+GitHub the-besir (Organization)
+├─ brand-anseong-kkakdugi   ← 이 레포. 안성깍두기 전용 server·admin·portal·agent·앱
+├─ brand-<다음 브랜드>
+├─ core                     (나중에) 두 번째 브랜드가 생기면 공통 코드를 여기로 분리
+└─ the-besir-landing        더비서 랜딩
+```
+
+- 지금은 브랜드가 하나뿐이라 **공통 코드도 이 레포 `packages/` 안에 둔다.** 두 번째 브랜드를 시작할 때 `packages/`를 `core` 레포로 옮겨 GitHub Packages로 배포하고, 이 레포는 버전을 지정해 받아 쓴다.
+- 그래서 처음부터 `packages/`는 안성깍두기 전용 내용을 넣지 않는다. 브랜드 전용 규칙은 `server`·`admin`·`portal` 안이나 `brand.config.ts`에 둔다.
+
+## 2. 범위
+
+### 1차에 만드는 것
+- 기존 본사앱(app.anseongkkakdugi.com) 메뉴 중 `ai`를 뺀 14개
+- 점주앱(owner.anseongkkakdugi.com) 기능 (분석 필요, 5장 참고)
+- 승인함, 루틴 관리, 맥미니 수집기, iOS·Android 앱
+
+### 2차로 미루는 것
+AI 대화, 음성(TTS/STT), 화면 지시(어사이드 ②), AI 답글 초안, AI 모드 브라우저, MCP, 크레딧.
+AI가 들어갈 자리(`server`의 ai 모듈, agent의 `ai.run` 처리기)만 만들어 둔다. AI는 Claude만 쓰고, 브랜드 대표 명의 구독으로 server가 직접 부른다. 맥미니 실행은 예비로 둔다(DESIGN.md 7.5).
+
+## 3. 레포 구조
+
+baby-rang처럼 앱을 루트에 둔다. 다만 Turborepo를 쓴다.
+
+```
+brand-anseong-kkakdugi/
+├─ server/          NestJS 11 + Prisma 7   API, 스케줄러(루틴), 수집기 작업 API
+├─ admin/           Next.js 16             본사 콘솔 (대표·본사 직원, 더비서 운영자)
+├─ portal/          Next.js 16             점주 포털 (모바일 우선, 앱에서 띄움)
+├─ agent/           Node + Playwright      맥미니 수집기
+├─ packages/
+│  ├─ shared/       타입, zod 스키마, 상수, 유틸 (server·admin·portal·agent 공용)
+│  ├─ ui/           기존 본사앱 UI (CSS·아이콘·테마)를 React로 옮긴 것
+│  └─ config/       eslint, tsconfig, tailwind 프리셋
+├─ ios/             WebView 셸 (baby-rang 구조)
+├─ aos/             WebView 셸 (baby-rang 구조)
+├─ docs/
+├─ turbo.json
+├─ pnpm-workspace.yaml
+└─ package.json
+```
+
+| 앱 | 로컬 포트 | 배포 | 도메인 (예시) |
+|---|---|---|---|
+| server | 14080 | Cloudtype | api.anseongkkakdugi.com |
+| admin | 14001 | Vercel | app.anseongkkakdugi.com (기존 본사앱 주소) |
+| portal | 14000 | Vercel | owner.anseongkkakdugi.com (기존 점주앱 주소) |
+| agent | - | 맥미니 (launchd) | - |
+
+- 포트는 baby-rang(18080·13000·13001)과 겹치지 않게 14000번대를 쓴다.
+- Node 22, pnpm 10. 서버와 admin·portal은 Dockerfile도 같이 둔다(나중에 이동 대비).
+
+### admin과 portal을 나눈 이유
+기존 서비스도 본사앱과 점주앱이 따로다. 쓰는 사람, 화면 밀도, 권한 범위가 다르다.
+
+| | admin (본사) | portal (점주) |
+|---|---|---|
+| 사용자 | 대표, 본사 직원, 더비서 운영자 | 가맹점주 |
+| 데이터 범위 | 전 매장 | 자기 매장만 |
+| 화면 | PC 우선, 모바일 대응 | 모바일 우선 |
+| 로그인 | 이메일 + 비밀번호 | 휴대폰 인증 (기존 PIN 대체) |
+
+앱(iOS·Android)은 하나로 만들고, 로그인한 역할에 따라 admin 또는 portal을 띄운다.
+
+## 4. 본사 콘솔 (admin) 메뉴
+
+| 메뉴 | 기존 키 | 1차 기능 | 데이터 |
+|---|---|---|---|
+| 대시보드 | dash | 오늘 매출·발주·미승인·알림 요약 | 집계 |
+| 매출 | sales | 매장별 일매출, 기간 비교, 휴무일 반영 | POS 수집, 일 집계만 저장 |
+| 회계 | acct | 로열티(정률 2.2% 등) 계산·청구·입금 확인, 원장, 직영 마진(37%) | 우리 DB |
+| 물류·발주 | logi | 발주 목록, 15시 마감, 본사 확정, 제때 연동 | 제때 수집 + 우리 DB |
+| 계약 | contract | 계약 관리, 만료 알림, 전자서명 발송 | 우리 DB |
+| 상권 | area | 지도(Leaflet)에 매장·영업지역·후보·관심 지역 | 우리 DB |
+| 마케팅 | mkt | 게시물 기획·승인·예약 발행(IG·릴스·스토리·Threads), 리뷰·댓글 수신함, 답글 직접 작성 → 승인 | Meta API, 네이버·카카오 수집 |
+| 캘린더 | cal | 본사 일정, Google 캘린더 연동 | Google API |
+| 브리핑 | brief | 매일 아침 요약 (템플릿 문장) | 집계 |
+| 가맹 개설 | open | 상담·리드 파이프라인, 개설 단계 | 우리 DB |
+| 매장 점검 | sv | 점검표, 사진, 이력 | 우리 DB |
+| 공지 | notice | 공지 작성, 점주 확인·동의 현황 | 우리 DB |
+| 경쟁·배달 | comp | 주변 경쟁점, 배달앱 지표 | 수집, 캐시만 |
+| 연결 | conn | 외부 계정 연결 상태, 자격증명(암호화) | 우리 DB |
+| 승인함 | 신규 | 외부로 나가는 행동(발행·답글·문자) 승인 | 우리 DB |
+| 루틴 | 신규 | 루틴 on/off, 실행 이력, 실패 알림 | 우리 DB |
+| 설정 | settings | 계정·권한, 발주 마감, 로열티 기준일(5일), 답글 톤, 자동 발행 | 우리 DB |
+
+## 5. 점주 포털 (portal)
+
+기존 점주앱은 아직 분석 전이다. 본사앱 데이터 기준으로 추정한 1차 기능:
+- 발주: 상품 선택, 15시 마감 안내, 확정·저장 상태, 내역
+- 공지: 목록, 확인·동의
+- 계약: 내 계약 보기, 전자서명 (기존 `sign.html` 흐름)
+- 매출: 내 매장 일매출
+- 정산: 로열티 청구·입금 내역
+- 점검: 내 매장 점검 결과
+
+→ owner.anseongkkakdugi.com 분석 후 확정한다.
+
+## 6. 서버 (server) 모듈
+
+| 구분 | 모듈 |
+|---|---|
+| 플랫폼 | auth, users(역할·메뉴 권한), audit(감사로그), approvals(승인함), notifications(푸시·문자·알림), files(S3), credentials(봉투 암호화), jobs(BullMQ) |
+| 프랜차이즈 | stores, products, orders, billing(로열티·청구·입금·원장), contracts(서명), notices, areas, openings(리드·상담·개설 단계), inspections, calendar, sales(일매출), competitors |
+| 마케팅 | posts, inbox(리뷰·댓글), publishing |
+| 자동화 | routines(엔진·실행 기록), agent(수집기 작업 배정·결과 수신·하트비트), dashboard, briefing |
+| 연동 | connectors: 키움POS, 오케이포스, 제때, 네이버 플레이스, 카카오, Instagram Graph, Threads, Google Calendar, Solapi |
+| 더비서 연동 | ops(운영 API), control 상태 보고, 운영자 SSO. control이 생기기 전까지는 꺼 둔다. 더비서 어드민은 브랜드 DB에 직접 붙지 않고 이 경로만 쓴다 |
+| 2차 | ai (인터페이스만) |
+
+- Prisma 멀티 파일 스키마: `prisma/schema/{platform,franchise,marketing,automation}.prisma`.
+- DB는 Supabase(Postgres) 하나. 이 브랜드 전용.
+- 외부 원본 데이터는 일 집계 숫자만 저장하고, 나머지는 캐시로만 둔다.
+
+### 주요 모델 (기존 필드 기준)
+- **Store**: 이름, 유형, 상태(운영/폐점, 폐점 메모), 주소, 전화, 플레이스·인스타·블로그 주소, 영업시간, 점주(이름·전화·이메일), 계약 시작·종료, 로열티(정률/정액, 값, 기준), POS ID, 좌표, 지역, 메모
+- **Product**: 이름, 분류(구입강제/부재료), 단위, 단가
+- **Order / OrderItem**: 번호, 출처(제때), 주문일·배송일, 매장, 상태(확정/저장), 유형(일반주문/거래처주문반품), 공급가·부가세·합계, 수량·출고수량, 품목(이름·수량·금액·단가·단위·분류)
+- **Billing / Payment / LedgerEntry**: 매장, 기간, 종류(royalty 등), 금액, 청구일·납부일, 상태
+- **Contract / Signature**, **Notice / NoticeAck**(유형: 동의)
+- **Area**: 상태(영업지역/후보/관심), 영역, 메모
+- **Lead / Consult / OpeningStage**, **Inspection / InspectionItem**
+- **Post**(채널 ig/reel/story/th, 상태, 예약 시각), **Review**, **InboxItem**
+- **DailySales**(매장, 날짜, 금액, 건수, 출처), **CompetitorSnapshot**, **CalendarEvent**
+- **Setting**: 발주 마감 15시, 로열티 기준일 5일, 직영 마진 37%, 답글 톤, 자동 발행, 자격증명 동의
+- 플랫폼: User, Role, Permission, Session, AuditLog, Approval, Notification, File, Credential, Job, Routine, RoutineRun, AgentNode, AgentJob
+
+기존 구글 시트 39개 탭 → 위 모델 매핑표는 이전 단계에서 작성한다.
+
+## 7. 수집기 (agent)와 루틴
+
+**agent**
+- 맥미니에서 launchd로 상시 실행. 서버에 outbound로 붙어 작업을 가져가고 결과를 올린다(맥미니 포트 개방 없음).
+- 사이트별 브라우저 프로필 분리. 자격증명은 작업마다 서버에서 받아 메모리에만 둔다.
+- 실패 시 스크린샷·로그 업로드, 본사·운영자 알림.
+
+**루틴 (어사이드 대체, AI 없이)**
+| 기존 루틴 | 1차 구현 |
+|---|---|
+| ① 실시간 수집: 키움 4개점·오케이포스 3개점, 제때(8~18시 읽기), 네이버 리뷰·카카오, 팔로워 | agent 스크립트. 간격은 설정값 |
+| ③ 마케팅 동기화 | 새 댓글·리뷰만 수신함에 적재, 중복 제거 |
+| ④ POS 일매출 06:00, 09:00 백업. 휴무일 건너뜀(일: 오창 / 월: 구리갈매·진사리) | 그대로 |
+| ⑧ 승인된 게시물 발행 10:25·10:55·17:55 | Meta 공식 API |
+| ⑨ 내 게시물 댓글 응대 | 수신함 → 직접 답글 → 승인 → 발행. 모르는 내용 질문은 보고만 |
+| ⑤⑥⑩⑪⑫ 브리핑·리포트 | 코드 집계 + 템플릿 문장 |
+| ② 화면 지시 | 2차 |
+| ⑦ 타깃 탐색·팔로우·좋아요 | 제외. 자동 팔로우·좋아요는 Meta 정책 위험 |
+
+## 8. 앱 (ios, aos)
+
+- baby-rang과 같은 네이티브 WebView 셸. 로그인 역할에 따라 admin 또는 portal URL을 띄운다.
+- 푸시(APNs·FCM): 승인 요청, 발주 마감 임박, 공지, 수집 실패.
+- 번들 ID 임시 `kr.spectrify.thebesir`. 더비서 앱 하나로 갈지, 안성깍두기 앱으로 낼지는 출시 전에 정한다. 셸은 어느 쪽이든 바꿀 수 있게 이름·아이콘·URL을 설정으로 뺀다.
+
+## 9. 단계
+
+| 단계 | 내용 | 완료 기준 |
+|---|---|---|
+| 0. 골격 | Turborepo, server·admin·portal·agent·packages 뼈대, lint·tsconfig, Dockerfile, ios·aos 셸 | `pnpm dev`로 server·admin·portal이 뜬다 |
+| 1. 플랫폼 | 인증(본사·점주), 권한, 감사로그, 승인함, 알림, 파일, 자격증명 암호화 | 역할별 로그인 → 메뉴 권한 → 승인 흐름 |
+| 2. 기본 메뉴 | 매장·상품·공지·계약(서명)·상권·가맹 개설·점검·캘린더·설정 | 우리 DB 메뉴 전부 동작 |
+| 3. 발주·정산 | 발주(15시 마감), 로열티·청구·원장, 점주 포털 발주·정산 | 한 달치 정산이 기존 시트와 일치 |
+| 4. 수집기·연동 | agent, POS·제때·네이버·카카오·Meta·Google 커넥터 | 매출·발주·리뷰가 자동으로 들어온다 |
+| 5. 루틴·마케팅 | 루틴 엔진, 위 루틴 이식, 수신함, 예약 발행, 대시보드·브리핑 | 어사이드 없이 ①③④⑧⑨ 대체 |
+| 6. 앱 | iOS·Android, 푸시 | 내부 테스트 배포 |
+| 7. 이전 | 시트 데이터 이전, 병행 운영, 전환 | 실사용 전환 |
+
+3단계와 4단계는 동시에 진행할 수 있다.
+
+## 10. 필요한 자료
+
+- Apps Script 코드, 구글 시트 접근(또는 데이터 내보내기)
+- 점주앱 owner.anseongkkakdugi.com 분석 허락
+- 제때 발주: 조회만 하는지, 입력도 하는지
+- POS(키움·오케이포스) 접속 방식
+- 도메인을 기존 anseongkkakdugi.com 하위로 쓸지, 더비서 도메인 하위로 쓸지
+- 앱 이름·번들 ID
