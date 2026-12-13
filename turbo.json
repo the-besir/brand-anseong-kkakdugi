@@ -12,6 +12,6 @@
       "persistent": true
     },
     "lint": { "dependsOn": ["^build"] },
-    "typecheck": { "dependsOn": ["^build"] }
+    "typecheck": { "dependsOn": ["^build", "build"] }
   }
 }

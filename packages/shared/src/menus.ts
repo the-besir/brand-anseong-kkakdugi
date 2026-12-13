@@ -32,13 +32,13 @@ export const HQ_MENU_GROUPS: { label: string; keys: HqMenuKey[] }[] = [
   { label: '관리', keys: ['acct', 'approvals', 'routines', 'conn', 'settings'] },
 ];
 
-/** 점주 포털 하단 탭. */
+/** 점주 포털 탭. 기존 점주앱(owner.anseongkkakdugi.com)의 상단 탭 순서를 따른다. */
 export const OWNER_TABS = {
-  home: '홈',
   order: '발주',
-  sales: '매출',
-  news: '소식',
-  more: '더보기',
+  status: '현황',
+  settle: '정산',
+  notice: '공지',
+  request: '요청',
 } as const;
 
 export type OwnerTabKey = keyof typeof OWNER_TABS;

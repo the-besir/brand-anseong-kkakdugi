@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>/* (오타 안내용 한 줄 — 건드리지 마세요) */ window.addEventListener('error', function (e) { if (window.__cfgLine == null && e.lineno) window.__cfgLine = e.lineno; });</script>
+<script>
+/* ==========================================================================
+   ✏️  여기만 고치세요 — 「내 회사」 설정 (CONFIG)
+   --------------------------------------------------------------------------
+   · 따옴표 '…' 안의 글자만 바꾸세요. 따옴표 ' , 쉼표 , , 괄호 [ ] { } 는 지우지 마세요.
+   · 다 고쳤으면 저장(Ctrl+S) → 이 파일을 더블클릭(또는 브라우저에서 F5 새로고침).
+   · 화면 대신 「설정에 오타가 있어요」가 뜨면 → 그 줄 근처의 따옴표·쉼표를 확인하세요.
+   · 팀은 5개, 팀마다 직원 3명 자리로 고정이에요(사무실 배치가 그래요).
+   · 이 화면은 보여 주기용 데모예요. 카드·숫자·피드는 아래 적은 샘플이 시간에 맞춰
+     재생될 뿐, Claude와 연결되지는 않아요. 진짜 일은 Claude Code의 직원 파일로 해요.
+   ========================================================================== */
+const CONFIG = {
+
+  // ── 1. 회사 ──────────────────────────────────────────────────────────────
+  companyName: '안성깍두기',            // 헤더 앞부분(흰 글자)
+  companyHighlight: 'AI 본사',          // 헤더 뒷부분(주황 글자)
+  logo: '깍',                          // (로고 이미지가 있으면 안 쓰여요)
+  tagline: '쭈꾸미 프랜차이즈 본사의 AI 팀',  // 시작 화면 작은 글씨
+  chiefTitle: '비서실장',               // 가운데 방에서 일을 나눠 주는 AI 이름
+
+  // ── 2. 팀 5개 × 직원 3명 ─────────────────────────────────────────────────
+  teams: [
+    { name: '리서치팀', color: '#49B6FF', roles: ['키워드', 'SEO', '경쟁사 분석', '시장 조사'] },     // 팀 0 · 왼쪽 위 (4명)
+    { name: '디자인팀', color: '#FF7A1A', roles: ['브랜딩', '메뉴판·포스터', 'SNS 이미지'] },         // 팀 1 · 왼쪽 가운데
+    { name: 'SNS팀',    color: '#FFC24B', roles: ['네이버플레이스', '인스타그램', '스레드'] },         // 팀 2 · 왼쪽 아래
+    { name: '리뷰팀',   color: '#A68BFF', roles: ['플레이스 리뷰', '인스타 댓글', '스레드 댓글'] },    // 팀 3 · 오른쪽 위
+    { name: '회계팀',   color: '#12E3B8', roles: ['지출·비용', '가맹 정산', '월말 정산'] },            // 팀 4 · 오른쪽 가운데
+    { name: 'AI·홈페이지팀', color: '#FF5C7A', roles: ['깍두기 AI', '홈페이지', 'UI·UX', '웹 디자인'] }, // 팀 5 · 오른쪽 셋째 (4명)
+    { name: '매출팀',   color: '#B5E655', roles: ['일 매출', '성과분석', '메뉴 판매', '발주 현황'] },     // 팀 6 · 왼쪽 아래 (4명)
+  ],
+
+  // ── 3. 방 이름 ───────────────────────────────────────────────────────────
+  rooms: { chief: '비서실장실', meeting: '회의실', lounge: '탕비실', lobby: '로비 · 출입구' },
+
+  // ── 4. 결과물 카드 (전부 샘플) ──────────────────────────────────────────
+  //  ['시각', 팀 번호, 직원 번호, '카드 이름', '작은 설명', 'd 완성 | w 확인 필요 | a 승인 요청']
+  cards: [
+    ['08:34', 3, 0, '밤사이 플레이스 리뷰', '새 리뷰 정리', 'd'],
+    ['08:40', 4, 0, '어제 매출 정리', '매장별 · 샘플', 'd'],
+    ['08:44', 3, 1, '인스타 댓글 확인', '새 댓글 정리', 'd'],
+    ['08:52', 2, 1, '이번 주 인스타 계획', '게시물 5개', 'd'],
+    ['09:12', 0, 0, '쭈꾸미 키워드 TOP 20', '검색어 예시', 'd'],
+    ['09:20', 5, 0, '앱 개선 요청 정리', '점주 의견 6건', 'd'],
+    ['09:26', 0, 3, '상권 조사 메모', '신규 지역 · 샘플', 'd'],
+    ['09:40', 0, 2, '경쟁 쭈꾸미집 비교', '5곳 · 샘플', 'w'],
+    ['10:02', 5, 2, '앱 홈 화면 점검', '아이폰 · 문제 5개', 'w'],
+    ['09:48', 1, 1, '점심 메뉴 POP 시안', 'A·B안', 'd'],
+    ['10:12', 1, 2, '인스타 카드뉴스 시안', '6장 구성', 'a'],
+    ['10:24', 3, 0, '리뷰 답글 초안', '12개', 'a'],
+    ['10:38', 4, 1, '식자재 지출 분류', '샘플', 'w'],
+    ['10:52', 2, 0, '플레이스 소식 글', '단체 예약 안내', 'a'],
+    ['11:00', 2, 2, '스레드 글 초안', '3개', 'a'],
+    ['11:08', 1, 0, '브랜드 컬러 가이드', '로고·글꼴', 'd'],
+    ['11:20', 0, 1, '블로그 SEO 제목', '10개 · 예시', 'd'],
+    ['11:26', 5, 1, '홈페이지 매장 정보 점검', '8개 매장', 'd'],
+    ['11:30', 4, 1, '카드값 정리', '항목별 합계', 'a'],
+    ['11:40', 3, 2, '스레드 댓글 답글', '초안 5개', 'd'],
+    ['11:50', 2, 1, '릴스 대본', '15초 · 철판', 'd'],
+    ['13:08', 3, 0, '리뷰 키워드 분석', '맛·친절 · 예시', 'd'],
+    ['13:16', 1, 2, '신메뉴 홍보 이미지', '피드 4:5', 'd'],
+    ['13:22', 2, 0, '플레이스 메뉴 사진 교체', '순서 정리', 'a'],
+    ['13:40', 0, 3, '회식 수요 조사', '연말 · 샘플', 'd'],
+    ['13:46', 5, 3, '홈페이지 배너 시안', '겨울 이벤트', 'a'],
+    ['13:52', 4, 2, '부가세 예상표', '분기 · 샘플', 'w'],
+    ['14:40', 0, 2, '경쟁사 인스타 체크', '게시물 30개', 'd'],
+    ['14:34', 0, 1, '플레이스 노출 점검', '매장별 · 샘플', 'd'],
+    ['15:20', 5, 0, '깍두기 AI 업데이트 노트', 'v다음 · 초안', 'a'],
+    ['16:20', 5, 2, '가맹 문의 화면 흐름', '단계 줄이기', 'd'],
+    ['16:50', 5, 3, '앱 아이콘 시안', '3안', 'd'],
+    ['17:15', 5, 1, '메뉴 페이지 수정안', '사진 순서', 'w'],
+    ['14:46', 2, 1, '인스타 캡션·해시태그', '5개', 'd'],
+    ['14:52', 3, 1, '불만 리뷰 대응안', '사과 먼저', 'w'],
+    ['14:58', 1, 1, '가맹점 메뉴판 수정', '가격 표기', 'd'],
+    ['15:03', 4, 0, '매장별 매출 비교', '주간 · 샘플', 'd'],
+    ['15:12', 1, 0, '간판 시안', '노포 느낌', 'a'],
+    ['15:26', 2, 2, '스레드 소통 계획', '동네 계정', 'a'],
+    ['15:44', 3, 2, '댓글 답글 모음', '초안 8개', 'd'],
+    ['15:50', 1, 2, '스토리 이미지', '3장', 'd'],
+    ['16:06', 4, 1, '정기결제 점검', '구독 목록', 'a'],
+    ['16:16', 4, 2, '월 매출 집계', '전 매장 · 샘플', 'd'],
+    ['16:30', 3, 0, '리뷰 주간 리포트', '별점 추이', 'd'],
+    ['16:44', 4, 2, '월간 손익표', '샘플 수치', 'a'],
+    ['17:00', 0, 0, '내일 블로그 키워드', '3개', 'd'],
+    ['17:06', 2, 0, '플레이스 이벤트 문구', '쿠폰 안내', 'd'],
+    ['17:12', 3, 1, '내일 답글 할 일', '9개', 'd'],
+    ['17:18', 1, 1, '전단지 시안', 'A5', 'd'],
+    ['17:24', 0, 0, '트렌드 키워드 주간', 'TOP 10', 'd'],
+  ],
+
+  // ── 5. 승인대기함 ['항목 이름', 팀 번호, '올라온 시각', '승인된 시각'] ──
+  approvals: [
+    ['인스타 카드뉴스 시안 선택', 1, '10:14', '11:16'],
+    ['리뷰 답글 12개 등록', 3, '10:26', '11:39'],
+    ['플레이스 소식 글 게시', 2, '10:55', '12:10'],
+    ['스레드 글 3개 게시', 2, '11:03', '12:28'],
+    ['카드값 정리 확인', 4, '11:33', '12:48'],
+    ['플레이스 메뉴 사진 교체', 2, '13:25', '14:10'],
+    ['간판 시안 확인', 1, '15:15', '16:00'],
+    ['스레드 소통 계획 실행', 2, '15:29', '16:26'],
+    ['정기결제 해지 후보 확인', 4, '16:09', '16:40'],
+    ['홈페이지 배너 교체', 5, '13:49', '14:50'],
+    ['깍두기 AI 업데이트 배포', 5, '15:23', '16:12'],
+    ['월간 손익표 확인', 4, '16:47', '17:04'],
+  ],
+
+  // ── 6. 실시간 업무 피드 문구 ─────────────────────────────────────────────
+  feed: {
+    lightsOn: '오늘 업무 시작 · 불 켜는 중',
+    checkIn: '출근 체크 시작',
+    allIn: '출근 완료 · AI 직원 20명',
+    assign: '오늘 할 일 20건 배정',
+    toDesks: '전원 팀별 자리로 이동',
+    lunch: '회의실에서 다 같이 점심 (12:00~13:00)',
+    afternoon: '오후 업무 시작',
+    wrapUp: '마감 정리',
+    leave: '18:00 퇴근 · 내일 07:00 출근',
+    cardDone: ' 완료',
+  },
+
+  // ── 7. 장면·말풍선 ───────────────────────────────────────────────────────
+  scenes: {
+    delivery: { item: '쭈꾸미 키워드 TOP 20', go: '키워드 들고 갑니다', hand: '이번 주 키워드요!', reply: '포스터에 쓸게요!' },
+    meeting: { title: '신메뉴 홍보 회의', who: 'SNS · 디자인 · 리뷰', talk: ['신메뉴 어떻게 알릴까?', '포스터 2안 준비!', '리뷰 반응 볼게요', '좋아요, 진행!'] },
+    chiefMorning: ['좋은 아침!', '다들 어서 와요~', '오늘 할 일 배정합니다', '자, 각자 자리로!'],
+    chiefCheck: ['메뉴판 시안 좋네요!', '키워드 굿!', '플레이스 글 좋아요!'],
+    hello: ['출근!', '좋은 아침!', '출근 완료!', '오늘도 GO!', '출근!'],
+    done: ['초안 완성!', '정리 끝!', '완료!', '작성 완료'],
+    needCheck: '[확인 필요] 표시',
+    askApproval: '승인 요청!',
+    working: ['작성 중…', '자료 찾는 중…', '검토 중…', '다듬는 중…', '숫자 맞추는 중…', '정리 중…'],
+    lunchCall: '점심 시간~',
+    lunchTalk: ['쭈꾸미 한 판!', '커피 수혈 중', '점심 뭐 먹지?', '오전 잘했어요!', '라떼 주세요~', '오후도 달려요', '볶음밥 콜?', '잠깐 충전 중'],
+    endOfDay: ['저장 완료!', '정산 마감!', '퇴근 준비~', '내일 봬요!'],
+    bye: '퇴근!',
+  },
+};
+/* ======================== ✏️ 설정 끝 — 아래는 고치지 않아도 돼요 ======================== */
+</script>
+<title>안성깍두기 AI 본사 · LIVE</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="깍두기 AI 본사">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#06080B">
+<style>
+:root{--orange:#FF7A1A;--mint:#12E3B8;--text:#EEF2F8;--sub:#9AA6B8;
+ --font:'Pretendard','Pretendard Variable','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#06080B;overflow:hidden;font-family:var(--font);color:var(--text);user-select:none}
+body.nocursor,body.nocursor *{cursor:none!important}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;
+ background:radial-gradient(1300px 800px at 38% 45%,#18213A 0%,#121829 50%,#0D1018 100%)}
+/* ---------- header ---------- */
+#hdr{position:absolute;left:0;top:0;width:1920px;height:80px;display:flex;align-items:center;padding:0 28px;gap:20px;
+ background:linear-gradient(180deg,#0A0E17,#0F1420);border-bottom:2px solid #222B3C}
+.logo{width:48px;height:48px;border-radius:8px;background:var(--orange);display:grid;place-items:center;
+ font-weight:900;font-size:21px;color:#1A0F05;letter-spacing:-1px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.22),0 0 20px rgba(255,122,26,.45)}
+.logoimg{height:60px;width:auto;display:block;filter:drop-shadow(0 0 10px rgba(255,255,255,.08))}
+.brand{font-size:33px;font-weight:900;letter-spacing:-.5px;white-space:nowrap}
+.brand b{color:var(--orange)}
+.live{display:flex;align-items:center;gap:9px;padding:6px 15px;border-radius:999px;background:rgba(255,64,64,.13);
+ border:2px solid rgba(255,90,90,.65);font-weight:900;font-size:20px;color:#FF5F5F;letter-spacing:1.5px}
+.live i{width:12px;height:12px;border-radius:50%;background:#FF4545;box-shadow:0 0 12px #FF4545}
+.hinfo{font-size:24px;font-weight:800;color:#CDD6E5;white-space:nowrap}
+.hinfo em{font-style:normal;color:var(--mint)}
+.hinfo .sep{color:#4A5670;font-weight:400;margin:0 8px}
+#hright{margin-left:auto;display:flex;align-items:center;gap:16px}
+#hstate{font-size:20px;font-weight:800;padding:8px 16px;border-radius:10px;background:#131B2A;border:2px solid #26324A;color:#CDD6E5;white-space:nowrap}
+#hstate b{color:var(--mint)}
+#clockWrap{display:flex;align-items:center;gap:10px;padding:6px 16px;border-radius:10px;background:#0A0F18;border:2px solid #2A3550}
+#clockWrap span{font-size:17px;font-weight:800;color:#8E9BB2}
+/* ---------- office ---------- */
+#office{position:absolute;left:24px;top:96px;width:1050px;height:900px;border-radius:14px;overflow:hidden;
+ background:#0B0E14;box-shadow:0 0 0 2px #232C3E,0 20px 60px rgba(0,0,0,.45)}
+#cv{position:absolute;left:0;top:0;width:1050px;height:900px}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#ovStart{background:radial-gradient(700px 420px at 50% 50%,rgba(6,9,16,.55),rgba(6,9,16,.15))}
+.ovbox{display:flex;flex-direction:column;align-items:center;gap:14px;padding:34px 64px 40px;border-radius:22px;
+ background:rgba(10,14,24,.86);border:2px solid #2B3650;box-shadow:0 0 0 6px rgba(18,227,184,.05),0 30px 80px rgba(0,0,0,.6)}
+.ovsmall{font-size:24px;font-weight:800;color:#9FB0C8;letter-spacing:1px}
+.ovsub{font-size:40px;font-weight:900;color:#E9EEF6}
+.ovsub b{color:var(--orange)}
+#startBtn{pointer-events:auto;margin-top:12px;font-family:var(--font);font-size:38px;font-weight:900;color:#1A0F05;cursor:pointer;
+ padding:20px 46px;border:none;border-radius:14px;background:linear-gradient(180deg,#FF9440,#FF7A1A);
+ box-shadow:inset 0 -6px 0 rgba(0,0,0,.22),0 0 0 4px rgba(255,122,26,.25),0 0 40px rgba(255,122,26,.55)}
+#burst{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:6px solid var(--orange);opacity:0}
+#fakeCursor{position:absolute;left:0;top:0;width:44px;height:52px;opacity:0;image-rendering:pixelated}
+#ovEnd{background:rgba(4,6,12,.35)}
+#ovEnd .ovsub{font-size:44px}
+#toast{position:absolute;left:700px;top:430px;transform:translateX(-50%);padding:14px 24px;border-radius:16px;text-align:center;line-height:1.35;
+ background:rgba(10,14,24,.92);border:2px solid var(--mint);font-size:25px;font-weight:900;white-space:nowrap;opacity:0;
+ box-shadow:0 0 26px rgba(18,227,184,.35)}
+#toast b{color:var(--mint)} #toast em{font-style:normal;color:var(--orange)}
+/* ---------- bottom bar ---------- */
+#bar{position:absolute;left:24px;top:1006px;width:1050px;height:60px;border-radius:12px;display:flex;align-items:center;gap:30px;padding:0 26px;
+ background:#0F1522;border:2px solid #26304A;font-size:24px;font-weight:800;color:#C9D3E3;white-space:nowrap}
+#bar .k b{font-size:32px;font-weight:900;color:#fff;margin:0 3px}
+#bar .k.mint b{color:var(--mint)} #bar .k.org b{color:var(--orange)}
+#bar .dot{color:#3C4862;font-weight:400}
+#bar .right{margin-left:auto;font-size:20px;color:#8E9BB2}
+#bar .right b{color:var(--mint)}
+/* ---------- right column ---------- */
+.card{position:absolute;left:1098px;width:798px;border-radius:14px;background:#111724;border:2px solid #252F45;overflow:hidden}
+.ch{height:58px;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:2px solid #1F283B;background:#141B2A;
+ font-size:25px;font-weight:900;white-space:nowrap}
+.ch .pill{margin-left:auto;font-size:18px;font-weight:900;padding:5px 12px;border-radius:999px}
+#feedBox{top:96px;height:548px}
+#feedBox .pill{color:#FF5F5F;background:rgba(255,64,64,.12);border:2px solid rgba(255,90,90,.5)}
+#feed,#appr{position:absolute;left:0;right:0;top:60px;bottom:0;overflow:hidden}
+.fl{position:absolute;left:12px;right:12px;top:0;height:62px;border-radius:10px;padding:6px 12px 0 14px;background:#161E2E;border-left:5px solid #333;opacity:0}
+.fl .fm{font-size:17px;font-weight:800;color:#8E9BB2;white-space:nowrap}
+.fl .fm .ft{color:var(--mint);font-family:Consolas,'Malgun Gothic',monospace;font-weight:700;margin-right:8px;font-size:18px}
+.fl .fx{font-size:22px;font-weight:900;color:#F2F5FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.fl.fresh{background:#1B2A33;box-shadow:0 0 0 2px rgba(18,227,184,.35)}
+.empty{position:absolute;left:0;right:0;top:46%;text-align:center;font-size:21px;font-weight:800;color:#56627A}
+#apprBox{top:660px;height:406px}
+#apprBox .pill{color:#1A0F05;background:var(--orange)}
+#apprBox .pill.zero{background:var(--mint)}
+.ai{position:absolute;left:12px;right:12px;top:0;height:46px;border-radius:9px;display:flex;align-items:center;gap:10px;padding:0 10px 0 12px;
+ background:#161E2E;opacity:0;font-size:21px;font-weight:800;white-space:nowrap}
+.ai .no{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:#273149;font-size:17px;font-weight:900;color:#DCE3EF;flex:none}
+.ai .tx{flex:1;overflow:hidden;text-overflow:ellipsis}
+.ai .st{flex:none;font-size:17px;font-weight:900;padding:4px 10px;border-radius:7px;background:rgba(255,122,26,.16);color:var(--orange);border:2px solid rgba(255,122,26,.55)}
+.ai.ok{background:#12201F}
+.ai.ok .tx{color:#9FB3AE}
+.ai.ok .st{background:var(--mint);color:#062019;border-color:var(--mint)}
+/* 18:00 summary overlay (on the office, no zoom) */
+#sumBox{position:absolute;left:700px;top:438px;transform:translateX(-50%);opacity:0;display:flex;flex-direction:column;align-items:center;gap:6px;
+ padding:22px 44px 26px;border-radius:20px;background:rgba(10,14,24,.93);border:3px solid var(--orange);
+ box-shadow:0 0 0 6px rgba(255,122,26,.12),0 0 60px rgba(255,122,26,.35),0 30px 80px rgba(0,0,0,.6);white-space:nowrap}
+#sumBox .s1{font-size:26px;font-weight:900;color:#B9C5D8}
+#sumBox .big{font-size:110px;font-weight:900;line-height:1.02;color:#fff;letter-spacing:-3px}
+#sumBox .big small{font-size:50px;letter-spacing:0;margin-left:6px}
+#sumBox .row{display:flex;gap:14px;margin-top:10px}
+#sumBox .chip{font-size:32px;font-weight:900;padding:10px 24px;border-radius:14px;background:#182235;border:2px solid #2C3854}
+#sumBox .chip b{color:var(--mint)} #sumBox .chip.o b{color:var(--orange)}
+#hint{position:absolute;right:28px;bottom:20px;font-size:16px;color:#5B6880;opacity:0}
+
+/* ---------- 업무 지시 ---------- */
+#orderBtn{margin-left:18px;flex:none;font-family:var(--font);font-size:22px;font-weight:900;color:#1A0F05;background:var(--orange);border:0;border-radius:10px;
+ padding:9px 18px;cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 0 18px rgba(255,122,26,.45)}
+#orderBtn:active{transform:translateY(2px)}
+.om{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(3,5,10,.72);padding:14px;
+ font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;-webkit-text-size-adjust:100%}
+.om.on{display:flex}
+.ombox{width:min(560px,100%);max-height:100%;overflow:auto;background:#121826;border:2px solid #2A3550;border-radius:18px;padding:18px 18px 16px;color:#EEF2F8;
+ box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.omh{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:900;margin-bottom:12px}
+.omh .x{margin-left:auto;background:#1E2638;border:0;color:#C9D3E3;font-size:20px;width:36px;height:36px;border-radius:10px;cursor:pointer}
+.oml{font-size:14px;font-weight:800;color:#8E9BB2;margin:12px 0 7px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip2{font:inherit;font-size:15px;font-weight:800;padding:8px 12px;border-radius:999px;border:2px solid #2A3550;background:#182033;color:#DCE3EF;cursor:pointer}
+.chip2.on{color:#0C0F15;border-color:transparent}
+#omText{width:100%;min-height:96px;resize:vertical;font:inherit;font-size:16px;line-height:1.45;color:#F2F5FA;background:#0C111C;border:2px solid #2A3550;border-radius:12px;padding:11px 12px;outline:none}
+#omText:focus{border-color:var(--orange)}
+.omhint{font-size:13px;color:#7F8BA3;line-height:1.5;margin-top:10px}
+.omrow{display:flex;align-items:center;gap:10px;margin-top:14px}
+#omSend{margin-left:auto;font:inherit;font-size:17px;font-weight:900;color:#1A0F05;background:var(--orange);border:0;border-radius:12px;padding:12px 22px;cursor:pointer}
+#omSend:disabled{opacity:.5}
+#omMsg{font-size:14px;font-weight:800;color:var(--mint)}
+#omMsg.err{color:#FF7A7A}
+.rs-meta{font-size:13px;color:#8E9BB2;margin-bottom:10px}
+.ghost{font:inherit;font-size:15px;font-weight:900;color:#DCE3EF;background:#1E2638;border:2px solid #2A3550;border-radius:12px;padding:11px 15px;cursor:pointer}
+.pri{white-space:nowrap;font:inherit;font-size:16px;font-weight:900;color:#062019;background:var(--mint);border:0;border-radius:12px;padding:12px 20px;cursor:pointer}
+.ghost:disabled,.pri:disabled{opacity:.45}
+#apEdit{width:100%;min-height:170px;resize:vertical;font:inherit;font-size:15px;line-height:1.55;color:#F2F5FA;background:#0C111C;border:2px solid var(--orange);border-radius:12px;padding:11px 12px;outline:none}
+#appr .ai{cursor:pointer}
+.viewonly{font-size:14px;color:#FFB066;font-weight:800;line-height:1.5;background:rgba(255,122,26,.1);border:1px solid rgba(255,122,26,.35);border-radius:10px;padding:10px 12px;margin-top:10px}
+/* ---------- 모바일 (세로 · 가로) ---------- */
+#mob{display:none}
+body.mobile{overflow:hidden}
+body.mobile #stage{display:none}
+body.mobile #mob{display:flex;flex-direction:column;position:fixed;inset:0;background:#0B0F18;color:#EEF2F8;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+.mh{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));background:#0A0E17;border-bottom:1px solid #222B3C}
+.mh img{height:30px;width:auto}
+.mh .t{font-weight:900;color:var(--orange);font-size:17px;white-space:nowrap}
+.mh .lv{font-size:11px;font-weight:900;color:#FF5F5F;border:1.5px solid rgba(255,90,90,.6);border-radius:99px;padding:2px 7px;white-space:nowrap}
+.mh .st{margin-left:auto;font-size:12px;font-weight:800;color:#CDD6E5;background:#131B2A;border:1px solid #26324A;border-radius:8px;padding:4px 8px;white-space:nowrap}
+.mh .st b{color:var(--mint)}
+.mh .ck{font-family:Consolas,Menlo,monospace;font-weight:800;color:var(--mint);font-size:18px}
+.mbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.mcvbox{flex:none;position:relative;background:#080A0F;overflow:hidden}
+body.mobile #cv{position:relative;display:block}
+.mside{padding:10px 12px 92px}
+.mstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.mstats div{background:#121826;border:1px solid #232C3E;border-radius:12px;padding:8px 10px;font-size:12px;color:#9AA6B8;font-weight:800}
+.mstats b{display:block;font-size:22px;color:#fff;font-weight:900;line-height:1.2}
+.mstats .w b{color:var(--orange)} .mstats .d b{color:var(--mint)}
+.msec{background:#111724;border:1px solid #252F45;border-radius:14px;margin-bottom:10px;overflow:hidden}
+.mst{font-size:15px;font-weight:900;padding:10px 12px;border-bottom:1px solid #1F283B;display:flex;align-items:center;gap:8px}
+.mst .cnt{margin-left:auto;font-size:12px;font-weight:900;padding:3px 9px;border-radius:99px;background:var(--orange);color:#1A0F05}
+.mst .cnt.zero{background:var(--mint);color:#062019}
+.mrow{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #1A2232;font-size:14px;font-weight:800;cursor:pointer}
+.mrow:last-child{border-bottom:0}
+.mrow .tm{flex:none;font-size:12px;color:var(--mint);font-family:Consolas,Menlo,monospace}
+.mrow .lb{flex:none;font-size:11px;font-weight:900}
+.mrow .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .no{flex:none;width:24px;height:24px;border-radius:6px;display:grid;place-items:center;background:#273149;font-size:13px;font-weight:900}
+.mrow .bt{flex:none;font-size:12px;font-weight:900;padding:4px 9px;border-radius:7px;background:rgba(255,122,26,.16);color:var(--orange);border:1.5px solid rgba(255,122,26,.55)}
+.mrow.ok .bt{background:var(--mint);color:#062019;border-color:var(--mint)}
+.mrow.ok .tx{color:#9FB3AE}
+.mempty{padding:16px;text-align:center;color:#56627A;font-size:13px;font-weight:800}
+.mtip{font-size:12px;color:#6F7C94;text-align:center;margin:4px 0 2px}
+#mOrder{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:20;font-family:inherit;font-size:16px;font-weight:900;color:#1A0F05;background:var(--orange);border:0;border-radius:999px;padding:13px 20px;box-shadow:0 6px 24px rgba(255,122,26,.5)}
+body:not(.mobile) #mOrder{display:none}
+body.mobile.land .mbody{flex-direction:row;overflow:hidden}
+body.mobile.land .mside{flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 10px 80px}
+body.mobile.land .mstats b{font-size:18px}
+.who{display:inline-block;font-size:.78em;font-weight:900;padding:1px 7px;border-radius:99px;margin-left:6px;vertical-align:1px;border:1.5px solid currentColor}
+.who.me{color:#FF9A4A}.who.auto{color:#8E9BB2}
+.legend{font-size:14px;font-weight:800;color:#7F8BA3;margin-left:12px}
+.gal{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:12px}
+.gal figure{margin:0;background:#0C111C;border-radius:12px;overflow:hidden;border:1px solid #232C3E}
+.gal img{width:100%;display:block;cursor:zoom-in;background:#fff}
+.gal figcaption{font-size:13px;font-weight:800;padding:7px 10px;color:#C9D3E3}
+.aprow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 4px;padding:10px;border-radius:12px;background:rgba(255,122,26,.08);border:1px solid rgba(255,122,26,.35)}
+.aprow .lbl{flex-basis:100%;font-size:14px;font-weight:900;color:#FFB066}
+.aprow #rsReject{margin-left:auto}
+#rsEdit{width:100%;min-height:150px;resize:vertical;font:inherit;font-size:15px;line-height:1.55;color:#F2F5FA;background:#0C111C;border:2px solid var(--orange);border-radius:12px;padding:11px 12px;outline:none;margin-top:8px}
+.ltabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.ltab{font:inherit;font-size:15px;font-weight:900;padding:8px 14px;border-radius:99px;border:2px solid #2A3550;background:#182033;color:#C9D3E3;cursor:pointer}
+.ltab.on{background:#FF7A1A;border-color:#FF7A1A;color:#1A0F05}
+.lrow{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:#0C111C;border:1px solid #232C3E;margin-bottom:8px;cursor:pointer}
+.lrow:hover{border-color:#3A4866}
+.lrow .bar{width:5px;align-self:stretch;border-radius:3px;flex:none}
+.lrow .mid{flex:1;min-width:0}
+.lrow .t1{font-size:15.5px;font-weight:900;color:#F2F5FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .t2{font-size:12.5px;font-weight:700;color:#8E9BB2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .stt{flex:none;font-size:12px;font-weight:900;padding:4px 9px;border-radius:7px;border:1.5px solid currentColor}
+.lempty{padding:22px;text-align:center;color:#56627A;font-weight:800}
+.vtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+#rsApBox{position:sticky;bottom:-17px;margin:14px -18px -16px;padding:12px 18px 16px;background:linear-gradient(rgba(18,24,38,0),#121826 12px);z-index:2}
+#rsApBox #rsEdit{margin-bottom:8px}
+.vtab{font:inherit;font-size:14px;font-weight:900;padding:6px 12px;border-radius:99px;border:2px solid #2A3550;background:#182033;color:#C9D3E3;cursor:pointer}
+.vtab.on{background:#12E3B8;border-color:#12E3B8;color:#06201A}
+.vtab .ok{color:#12E3B8;margin-left:4px}.vtab.on .ok{color:#06201A}
+.vold{font-size:13px;font-weight:800;color:#FFD84A;margin:-4px 0 10px}
+.vlog{font-size:13px;color:#8E9BB2;font-weight:700;line-height:1.65;margin:4px 0 12px;padding:9px 12px;background:#0C111C;border:1px dashed #2A3550;border-radius:12px}
+.vlog .h{color:#C9D3E3;font-weight:900;margin-bottom:2px}
+.vlog .tm{color:#56627A;margin-right:6px}.vlog .ok{color:#12E3B8}.vlog .rj{color:#FF6B6B}.vlog .cm{color:#FFB070}
+.bulk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#10231E;border:1px solid #1E5A4A;margin-bottom:10px;font-size:13px;font-weight:800;color:#9FE8D3}
+.bulk button{margin-left:auto;font:inherit;font-size:14px;font-weight:900;padding:8px 14px;border-radius:10px;border:0;background:#12E3B8;color:#06201A;cursor:pointer;white-space:nowrap}
+.clickable{cursor:pointer}
+.cmts{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.cmt{background:#0C111C;border:1px solid #232C3E;border-radius:12px;padding:9px 11px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.cmt.me{border-color:rgba(255,122,26,.45);background:rgba(255,122,26,.07)}
+.cmt .cm{display:block;font-size:12px;font-weight:900;color:#8E9BB2;margin-bottom:3px}
+.cmt.me .cm{color:#FF9A4A}
+.cmt.nocmt{color:#56627A;text-align:center;font-weight:800}
+#rsCmt{width:100%;min-height:64px;resize:vertical;font:inherit;font-size:15px;line-height:1.45;color:#F2F5FA;background:#0C111C;border:2px solid #2A3550;border-radius:12px;padding:10px 12px;outline:none}
+#rsCmt:focus{border-color:var(--orange)}
+.attbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.attbar:empty{display:none}
+.attc{display:flex;align-items:center;gap:7px;background:#182033;border:1px solid #2A3550;border-radius:10px;padding:4px 9px 4px 4px;font-size:13px;font-weight:800;color:#C9D3E3;max-width:230px}
+.attc img{width:42px;height:42px;object-fit:cover;border-radius:7px;flex:none}
+.attc .ic{width:42px;height:42px;border-radius:7px;background:#0C111C;display:grid;place-items:center;font-size:19px;flex:none}
+.attc .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attc .rm{cursor:pointer;color:#8E9BB2;font-size:15px;padding:0 2px}
+.attbtn{display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:900;color:#C9D3E3;background:#182033;border:2px solid #2A3550;border-radius:10px;padding:7px 11px;cursor:pointer;white-space:nowrap;flex:none}
+.attbtn:hover{border-color:#3A4866}
+.omrow{flex-wrap:wrap}
+.ombox.drop{outline:3px dashed #12E3B8;outline-offset:-8px}
+.attbtn.clip{color:#9FE8D3}
+.cfiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;white-space:normal}
+.cfiles img{width:104px;height:104px;object-fit:cover;border-radius:8px;border:1px solid #2A3550;display:block;background:#fff}
+.cfiles .fl{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:8px;background:#182033;border:1px solid #2A3550;color:#9FE8D3;font-size:13px;font-weight:800;text-decoration:none}
+.chk{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px;font-weight:800;color:#C9D3E3;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:#FF7A1A}
+.rs-body{white-space:pre-wrap;font-size:15px;line-height:1.6;color:#E6EBF3;background:#0C111C;border-radius:12px;padding:12px 13px;max-height:55vh;overflow:auto}
+</style>
+</head>
+<body>
+<div id="stage">
+ <div id="hdr">
+  <img class="logoimg" id="logoImg" alt="안성깍두기" src="data:image/png;base64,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">
+  <div class="brand" id="brand">내 <b>AI 컴퍼니</b></div>
+  <div class="live"><i id="liveDot"></i>LIVE</div>
+  <div class="hinfo" id="hinfo">AI 직원 <em>24명</em><span class="sep">·</span><em>7개</em> 팀<span class="sep">·</span><span id="hchief">비서실장</span> 1명</div>
+  <div id="hright">
+   <div id="hstate" class="clickable" data-list="work">출근 대기</div>
+   <div id="clockWrap"><span>오늘</span><canvas id="hClock" width="200" height="56"></canvas></div>
+  </div>
+ </div>
+
+ <div id="office">
+  <canvas id="cv"></canvas>
+  <div id="toast"></div>
+  <div class="ov" id="ovEnd"><div class="ovbox">
+   <div class="ovsmall">오늘 업무 종료</div>
+   <canvas id="endClock" width="300" height="90"></canvas>
+   <div class="ovsub"><b>퇴근</b> · 오늘도 수고했어요</div>
+   <div class="ovsmall" style="font-size:22px">내일 07:00 다시 출근</div>
+  </div></div>
+  <div id="sumBox">
+   <div class="s1">오늘의 업무 결과 · 07:00 → 18:00</div>
+   <div class="big"><span id="sumN">0</span><small>건 완료</small></div>
+   <div class="row">
+    <div class="chip">승인 대기 <b>0</b>건</div>
+    <div class="chip o">인건비 <b>0</b>원</div>
+   </div>
+  </div>
+  <div class="ov" id="ovStart"><div class="ovbox" id="startBox">
+   <div class="ovsmall" id="ovBrand">내 AI 컴퍼니 · 1인 사업자의 AI 회사</div>
+   <canvas id="bigClock" width="300" height="90"></canvas>
+   <div class="ovsub">출근 대기 중</div>
+   <div style="position:relative"><button id="startBtn">▶ 오늘 업무 시작</button><div id="burst"></div></div>
+  </div></div>
+  <svg id="fakeCursor" viewBox="0 0 11 13" shape-rendering="crispEdges">
+   <path fill="#0B0E14" d="M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h-4v1h1v1h1v1h-2v-1h-1v-1h-1v1h-1v1h-1v1h-1z"/>
+   <path fill="#FFFFFF" d="M1 2h1v1h1v1h1v1h1v1h1v1h1v1h1v1h-3v1h1v1h1v1h-1v-1h-1v-1h-1v1h-1v1h-1v-1z"/>
+  </svg>
+ </div>
+
+ <div id="bar">
+  <div class="k mint clickable" data-list="auto">자동 업무<b id="bAuto">0</b>건</div><span class="dot">|</span>
+  <div class="k org clickable" data-list="appr">결재 대기<b id="bWait">0</b>건</div><span class="dot">|</span>
+  <div class="k mint clickable" data-list="done">결재 완료<b id="bDone">0</b>건</div>
+  <div class="right" id="bRight">AI 직원 <b>24명</b> 출근 전</div>
+  <button id="orderBtn" type="button">＋ 업무 지시</button>
+ </div>
+
+ <div class="card" id="feedBox">
+  <div class="ch">실시간 업무 피드<span class="legend"><span class="who me">대표님 지시</span><span class="who auto">자동 업무</span></span><span class="pill">● LIVE</span></div>
+  <div id="feed"><div class="empty" id="feedEmpty">업무 시작 대기 중…</div></div>
+ </div>
+ <div class="card" id="apprBox">
+  <div class="ch">✋ 결재함<span class="pill" id="apprCnt">대기 0건</span></div>
+  <div id="appr"><div class="empty" id="apprEmpty">승인 요청 없음</div></div>
+ </div>
+ <div id="hint"></div>
+</div>
+<div id="mob">
+ <div class="mh"><img id="mLogo" alt="안성깍두기"><span class="t">AI 본사</span><span class="lv">● LIVE</span><span class="st" id="mState"><b>●</b> 지시 대기</span><span class="ck" id="mClk">--:--</span></div>
+ <div class="mbody">
+  <div class="mcvbox" id="mCvBox"></div>
+  <div class="mside">
+   <div class="mtip">직원을 누르면 그 직원에게 지시 · 카드를 누르면 결과 보기</div>
+   <div class="mstats"><div class="w clickable" data-list="work">진행 중<b id="mWork">0</b></div><div class="clickable" data-list="appr">결재 대기<b id="mWait">0</b></div><div class="d clickable" data-list="auto">자동 업무<b id="mDone">0</b></div></div>
+   <div class="msec"><div class="mst">✋ 결재함<span class="cnt zero" id="mApprCnt">0건</span></div><div id="mAppr"><div class="mempty">결재 요청 없음</div></div></div>
+   <div class="msec"><div class="mst">실시간 업무 피드<span style="margin-left:auto;font-size:12px"><span class="who me">대표님 지시</span><span class="who auto">자동</span></span></div><div id="mFeed"><div class="mempty">업무 지시 대기 중…</div></div></div>
+  </div>
+ </div>
+ <button id="mOrder" type="button">＋ 업무 지시</button>
+</div>
+<div class="om" id="ap"><div class="ombox">
+ <div class="omh"><span id="apTitle">승인</span><button class="x" type="button" data-close>✕</button></div>
+ <div class="rs-meta" id="apMeta"></div>
+ <div class="oml" id="apLabel">승인할 내용</div>
+ <div class="rs-body" id="apBody"></div>
+ <textarea id="apEdit" style="display:none"></textarea>
+ <div class="omrow"><span id="apMsg"></span><span style="margin-left:auto"></span><button class="ghost" id="apReject" type="button">반려</button><button class="ghost" id="apEditBtn" type="button">수정하기</button><button class="pri" id="apOk" type="button">승인</button></div>
+ <div class="omhint">승인하면 Aside가 1~2분 안에 실제로 처리해요(게시·답글 등록 등). 「수정하기」로 고친 뒤 승인하면 고친 내용으로 처리해요.</div>
+</div></div>
+<div class="om" id="om"><div class="ombox">
+ <div class="omh">업무 지시 <span id="omWho" style="font-size:15px;color:#8E9BB2;font-weight:800"></span><button class="x" type="button" data-close>✕</button></div>
+ <div class="oml">지시자</div><div class="chips" id="omWhoSel"></div>
+ <div class="oml">팀</div><div class="chips" id="omTeams"></div>
+ <div class="oml">담당 직원</div><div class="chips" id="omRoles"></div>
+ <div class="oml">무엇을 시킬까요?</div>
+ <textarea id="omText" placeholder="예: 본점 새 플레이스 리뷰 답글 초안 써줘 · 가격표 사진 같은 자료는 📎 첨부"></textarea>
+ <div class="attbar" id="omAtt"></div>
+ <div class="viewonly" id="omView" style="display:none">이 주소는 보기 전용이에요. 지시 · 승인은 대표님 전용 링크로 열어야 할 수 있어요.</div>
+ <div class="omrow"><button type="button" class="attbtn clip" data-clip="om" title="캡처한 화면을 바로 붙여요 (Ctrl+V · ⌘V 도 돼요)">📋 캡처</button><label class="attbtn">📎 첨부<input type="file" id="omFile" multiple accept="image/*,.pdf,.xlsx,.xls,.csv,.doc,.docx,.ppt,.pptx,.hwp,.txt,.zip" style="display:none"></label><span id="omMsg"></span><button id="omSend" type="button">지시 보내기</button></div>
+ <div class="omhint">Aside가 1~2분 안에 바로 시작해요. 결과는 팀 보드 카드를 누르면 볼 수 있어요. 게시·등록·결제 같은 바깥 일은 대표님 승인 후에만 해요.</div>
+</div></div>
+<div class="om" id="lp"><div class="ombox">
+ <div class="omh"><span id="lpTitle">업무 목록</span><button class="x" type="button" data-close>✕</button></div>
+ <div class="ltabs" id="lpTabs"></div>
+ <div id="lpList"></div>
+</div></div>
+<div class="om" id="rs"><div class="ombox">
+ <div class="omh"><span id="rsTitle">결과</span><button class="x" type="button" data-close>✕</button></div>
+ <div class="rs-meta" id="rsMeta"></div>
+ <div class="vtabs" id="rsVer"></div>
+ <div class="vold" id="rsOld" style="display:none"></div>
+ <div class="gal" id="rsImgs"></div>
+ <div class="rs-body" id="rsBody"></div>
+ <div class="oml" style="margin-top:14px">코멘트</div>
+ <div class="cmts" id="rsCmts"></div>
+ <div class="oml">코멘트 · 승인하는 사람</div><div class="chips" id="rsWhoSel" style="margin-bottom:10px"></div>
+ <textarea id="rsCmt" placeholder="코멘트를 남기면 담당 직원이 보고 고쳐서 다시 올려요 (예: B안으로, 글자 더 크게, 본점 사진 넣어서) · 사진은 붙여넣기도 돼요"></textarea>
+ <div class="attbar" id="rsAtt"></div>
+ <div class="omrow"><button type="button" class="attbtn clip" data-clip="rs" title="캡처한 화면을 바로 붙여요 (Ctrl+V · ⌘V 도 돼요)">📋 캡처 붙여넣기</button><label class="attbtn">📎 첨부<input type="file" id="rsFile" multiple accept="image/*,.pdf,.xlsx,.xls,.csv,.doc,.docx,.ppt,.pptx,.hwp,.txt,.zip" style="display:none"></label><label class="chk"><input type="checkbox" id="rsWork" checked>직원이 다시 작업</label><span id="rsMsg" style="font-size:14px;font-weight:800"></span><span style="margin-left:auto"></span><button class="pri" id="rsSend" type="button">코멘트 남기기</button></div>
+ <div class="vlog" id="rsLog" style="display:none;margin-top:14px"></div>
+ <div id="rsApBox">
+  <textarea id="rsEdit" style="display:none"></textarea>
+  <div class="aprow" id="rsAp" style="display:none"><span class="lbl" id="rsApLbl">승인 대기 중</span><button class="ghost" id="rsReject" type="button">반려</button><button class="ghost" id="rsEditBtn" type="button">직접 고치기</button><button class="pri" id="rsOk" type="button">승인</button></div>
+  <div id="rsApMsg" style="font-size:14px;font-weight:800;margin-top:6px"></div>
+ </div>
+</div></div>
+
+<script>
+'use strict';
+/* =========================================================
+   AI 컴퍼니 — 하루(07:00→18:00) 오피스 애니메이션 (이름·문구는 맨 위 CONFIG에서)
+   모든 화면 상태는 시간 T(초)의 순수 함수 → #t=초 로 정확히 탐색
+   ========================================================= */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const pad = n => String(n).padStart(2, '0');
+/* ---------------- CONFIG 읽기 (값이 비거나 틀려도 화면이 죽지 않게 기본값으로 채움) ---------------- */
+if (typeof CONFIG === 'undefined' || !CONFIG) {
+  window.__cfgBad = true;
+  const ln = window.__cfgLine ? ' (' + window.__cfgLine + '번째 줄 근처)' : '';
+  document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;background:#0B0E14;color:#EEF2F8;font:800 24px \'Malgun Gothic\',\'Apple SD Gothic Neo\',sans-serif;text-align:center;line-height:1.7;padding:24px">' +
+    '<div>⚠️ 설정(CONFIG)에 오타가 있어요' + ln + '<br><span style="font-weight:500;font-size:18px;color:#9AA6B8">메모장으로 office.html을 열고, 방금 고친 줄의 따옴표 \' 와 쉼표 , 가 빠지지 않았는지 확인해 주세요.</span></div></div>';
+  throw new Error('CONFIG 오류' + ln);
+}
+const CFG = CONFIG;
+const str = (v, d) => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number' ? String(v) : d;
+const pick = (v, def) => def.map((d, i) => str(Array.isArray(v) ? v[i] : undefined, d));             // 개수 고정
+const list = (v, def) => { const a = Array.isArray(v) ? v.map(x => str(x, '')).filter(Boolean) : []; return a.length ? a : def; };  // 개수 자유
+const sub = (o, k) => (o && typeof o === 'object' && o[k] && typeof o[k] === 'object') ? o[k] : {};
+const hexOk = c => { if (typeof c !== 'string') return null; c = c.trim(); if (/^#[0-9a-fA-F]{6}$/.test(c)) return c; if (/^#[0-9a-fA-F]{3}$/.test(c)) return '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; return null; };
+const DEF_TEAMS = [
+  ['리서치팀', '#49B6FF', ['시장 조사', '경쟁사 분석', '키워드 발굴']], ['기획팀', '#FF7A1A', ['콘텐츠 기획', '카피라이터', '썸네일 디자인']],
+  ['영업팀', '#FFC24B', ['제안서', '견적서', '고객 연락']], ['일정·관리팀', '#A68BFF', ['예약 관리', '회의록', '주간 일정']], ['재무팀', '#12E3B8', ['지출 정리', '세금계산서', '월말 정산']],
+  ['AI·홈페이지팀', '#FF5C7A', ['AI 앱', '홈페이지', 'UI·UX', '웹 디자인']],
+  ['매출팀', '#B5E655', ['일 매출', '성과분석', '메뉴 판매', '발주 현황']],
+];
+const TEAM_CFG = DEF_TEAMS.map(([n, c, r], i) => {
+  const t = (Array.isArray(CFG.teams) && CFG.teams[i] && typeof CFG.teams[i] === 'object') ? CFG.teams[i] : {};
+  const col = hexOk(t.color); if (t.color && !col) console.warn('CONFIG teams[' + i + '].color 는 #RRGGBB 형식이어야 해요 → 기본색 사용');
+  const rl = Array.isArray(t.roles) ? t.roles.map(x => str(x, '')).filter(Boolean).slice(0, 4) : [];
+  return { name: str(t.name, n), color: col || c, roles: rl.length >= 3 ? rl : pick(t.roles, r.slice(0, 3)) };
+});
+const BRAND_NAME = str(CFG.companyName, ''), BRAND_HI = str(CFG.companyHighlight, 'AI 컴퍼니');
+const BRAND = (BRAND_NAME ? BRAND_NAME + ' ' : '') + BRAND_HI;
+const CHIEF_T = str(CFG.chiefTitle, '비서실장');
+const ROOMS = sub(CFG, 'rooms'), FEEDT = sub(CFG, 'feed'), SC_ = sub(CFG, 'scenes');
+const RM = { chief: str(ROOMS.chief, '비서실장실'), meeting: str(ROOMS.meeting, '회의실'), lounge: str(ROOMS.lounge, '탕비실'), lobby: str(ROOMS.lobby, '로비 · 출입구') };
+const FT = k => str(FEEDT[k], { lightsOn: '오늘 업무 시작 · 불 켜는 중', checkIn: '출근 체크 시작', allIn: '출근 완료 · AI 직원 15명', assign: '오늘 할 일 15건 배정', toDesks: '전원 팀별 자리로 이동',
+  lunch: '점심·커피 타임 (12:00~13:00)', afternoon: '오후 업무 시작', wrapUp: '마감 정리', leave: '18:00 퇴근 · 내일 07:00 출근' }[k]);
+const CARD_DONE = typeof FEEDT.cardDone === 'string' ? FEEDT.cardDone : ' 완료';
+const DLV = sub(SC_, 'delivery'), MTG = sub(SC_, 'meeting');
+const SAY = {
+  dItem: str(DLV.item, '시장조사 보고서'), dGo: str(DLV.go, '보고서 들고 갑니다'), dHand: str(DLV.hand, '시장조사 보고서요!'), dReply: str(DLV.reply, '블로그에 쓸게요!'),
+  mTitle: str(MTG.title, '제안서 회의'), mWho: str(MTG.who, '영업 · 기획 · 관리'), mTalk: pick(MTG.talk, ['제안서 방향은?', '카피 3안 준비!', '회의록 남길게요', '좋아요, 진행!']),
+  morning: pick(SC_.chiefMorning, ['좋은 아침!', '다들 어서 와요~', '오늘 할 일 배정합니다', '자, 각자 자리로!']),
+  check: pick(SC_.chiefCheck, ['진행 좋네요!', '보고서 굿!', '견적서 v2 좋아요!']),
+  hello: pick(SC_.hello, ['출근!', '좋은 아침!', '출근 완료!', '오늘도 GO!', '출근!']),
+  done: list(SC_.done, ['초안 완성!', '정리 끝!', '완료!', '작성 완료']), needCheck: str(SC_.needCheck, '[확인 필요] 표시'), ask: str(SC_.askApproval, '승인 요청!'),
+  working: list(SC_.working, ['작성 중…', '자료 찾는 중…', '검토 중…', '다듬는 중…', '숫자 맞추는 중…', '정리 중…']),
+  lunchCall: str(SC_.lunchCall, '점심 시간~'), lunchTalk: list(SC_.lunchTalk, ['아아 한 잔!', '커피 수혈 중', '점심 뭐 먹지?', '오전 잘했어요!', '라떼 주세요~', '오후도 달려요', '디저트 콜?', '잠깐 충전 중']),
+  endOfDay: pick(SC_.endOfDay, ['저장 완료!', '정산 마감!', '퇴근 준비~', '내일 봬요!']), bye: str(SC_.bye, '퇴근!'),
+};
+// 'HH:MM' → 07:05~17:55 사이로 맞춤 (형식이 틀리면 null)
+function normTime(v, lo = 425, hi = 1075) {
+  const m = /^\s*(\d{1,2})\s*:\s*(\d{2})\s*$/.exec(String(v == null ? '' : v)); if (!m) return null;
+  const x = clamp(+m[1] * 60 + +m[2], lo, hi); return pad(Math.floor(x / 60)) + ':' + pad(x % 60);
+}
+const isIdx = (v, n) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isInteger(+v) && +v >= 0 && +v < n;
+
+const LOOP = 104;
+const DAYOVER = 101.4;      // 이 시각 이후엔 하루 기록을 비워 07:00 화면과 이어 붙임
+const isDone = (t, T) => T >= t && T < DAYOVER;            // 한 바퀴 길이(초)
+const D0 = 3, D1 = 97;       // 07:00 ~ 18:00 이 흐르는 구간
+const W = 1400, H = 1200;    // 오피스 월드 크기 (팀 7개 + 탕비실 = 4줄)
+const P = 3;                 // 도트 1칸 = 3 월드px
+
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const sstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+const at = s => { const [h, m] = s.split(':').map(Number); return D0 + ((h * 60 + m) - 420) * (D1 - D0) / 660; };
+function dayMin(T) {
+  if (T < D0) return 420;
+  if (T <= D1) return 420 + (T - D0) * 660 / (D1 - D0);
+  if (T < 101.4) return 1080;
+  return 1080 + ease(clamp((T - 101.4) / 2.2, 0, 1)) * 780;   // 18:00 → (밤) → 07:00
+}
+function hhmm(T) { const m = Math.floor(dayMin(T) + 1e-6) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+/* ---------------- 공간 ---------------- */
+const HALL_L = 524, HALL_R = 876, CROSS_Y = 790;
+const TEAM_BOX = [
+  { r: { x: 0, y: 0, w: 500, h: 300 }, side: 'L' }, { r: { x: 0, y: 300, w: 500, h: 300 }, side: 'L' }, { r: { x: 0, y: 600, w: 500, h: 300 }, side: 'L' },
+  { r: { x: 900, y: 0, w: 500, h: 300 }, side: 'R' }, { r: { x: 900, y: 300, w: 500, h: 300 }, side: 'R' },
+  { r: { x: 900, y: 600, w: 500, h: 300 }, side: 'R' },
+  { r: { x: 0, y: 900, w: 500, h: 300 }, side: 'L' },
+];
+const TEAMS = TEAM_BOX.map((b, i) => ({ name: TEAM_CFG[i].name, color: TEAM_CFG[i].color, roles: TEAM_CFG[i].roles, r: b.r, side: b.side }));
+const LOUNGE = { name: RM.lounge, color: '#E3A86E', r: { x: 900, y: 900, w: 500, h: 300 }, side: 'R' };
+const OFFICE = { name: RM.chief, color: '#FF7A1A', r: { x: 548, y: 0, w: 304, h: 220 }, side: 'C', doorY: 172 };
+const MEET = { name: RM.meeting, color: '#12E3B8', r: { x: 548, y: 220, w: 304, h: 430 }, side: 'C', doorY: 604 };
+const LOBBY = { name: RM.lobby, color: '#8EA0BA', r: { x: 548, y: 650, w: 304, h: 550 }, side: 'C', doorY: CROSS_Y };
+TEAMS.forEach((t, i) => { t.id = i; t.doorY = t.r.y + 172; });
+LOUNGE.doorY = 900 + 160;
+
+const deskX = (ti, j) => { const n = TEAMS[ti].roles.length, sp = n >= 4 ? 116 : 158; return TEAMS[ti].r.x + 250 + (j - (n - 1) / 2) * sp; };
+const seatY = ti => TEAMS[ti].r.y + 140;
+const seat = (ti, j) => ({ x: deskX(ti, j), y: seatY(ti), room: TEAMS[ti] });
+const spot = (x, y, room) => ({ x, y, room });
+const CHIEF_DESK = spot(700, 132, OFFICE);
+const MEET_FRONT = spot(700, 392, MEET);
+const DOOR_OUT = spot(700, 1235, LOBBY);
+const LOBBY_GREET = spot(628, 828, LOBBY);
+
+function node(room, other) {
+  const side = room.side === 'C' ? ((other && other.side === 'R') ? 'R' : 'L') : room.side;
+  const y = room.doorY, r = room.r;
+  if (room.side === 'C') return { y, inner: { x: side === 'L' ? r.x + 26 : r.x + r.w - 26, y }, door: { x: side === 'L' ? HALL_L : HALL_R, y } };
+  return { y, inner: { x: side === 'L' ? r.x + r.w - 26 : r.x + 26, y }, door: { x: side === 'L' ? HALL_L : HALL_R, y } };
+}
+function route(a, b) {
+  if (a.room === b.room) return [{ x: b.x, y: b.y }];
+  const A = node(a.room, b.room), B = node(b.room, a.room);
+  const pts = [{ x: a.x, y: A.y }, A.inner, A.door];
+  if (A.door.x !== B.door.x) pts.push({ x: A.door.x, y: CROSS_Y }, { x: B.door.x, y: CROSS_Y });
+  pts.push(B.door, B.inner, { x: b.x, y: B.y }, { x: b.x, y: b.y });
+  return pts;
+}
+
+/* ---------------- 배우(아바타) 트랙 ---------------- */
+class Track {
+  constructor() { this.segs = []; this.t = 0; this.p = null; this.pose = 'stand'; }
+  start(t, p, pose = 'stand') { this.t = t; this.p = p; this.pose = pose; return this; }
+  hold(t1, pose) { if (t1 > this.t) { this.segs.push({ k: 'stay', t0: this.t, t1, p: this.p, pose: this.pose }); this.t = t1; } if (pose) this.pose = pose; return this; }
+  pose_(pose) { this.pose = pose; return this; }
+  path(t0, pts, spd = 300, poseEnd = 'stand') {
+    this.hold(t0);
+    const Pp = [{ x: this.p.x, y: this.p.y }, ...pts]; const cum = [0];
+    for (let i = 1; i < Pp.length; i++) cum.push(cum[i - 1] + Math.hypot(Pp[i].x - Pp[i - 1].x, Pp[i].y - Pp[i - 1].y));
+    const len = cum[cum.length - 1], dur = Math.max(.05, len / spd);
+    this.segs.push({ k: 'walk', t0: this.t, t1: this.t + dur, P: Pp, cum, len });
+    this.t += dur; const e = pts[pts.length - 1]; this.p = { x: e.x, y: e.y, room: e.room || this.p.room }; this.pose = poseEnd; return this;
+  }
+  go(t0, dest, spd = 300, poseEnd = 'stand') { const pts = route(this.p, dest); pts[pts.length - 1] = dest; return this.path(t0, pts, spd, poseEnd); }
+  whoosh(t0, dest, dur = .55, poseEnd = 'stand') {
+    this.hold(t0);
+    const a = { x: this.p.x, y: this.p.y }, b = { x: dest.x, y: dest.y };
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+    const c = { x: mx - dy / L * L * .18, y: my + dx / L * L * .18 - 40 };
+    this.segs.push({ k: 'whoosh', t0: this.t, t1: this.t + dur, a, b, c, end: poseEnd });
+    this.t += dur; this.p = dest; this.pose = poseEnd; return this;
+  }
+  end(t1) { this.hold(t1); return this; }
+}
+function bez(s, k) { const u = 1 - k; return { x: u * u * s.a.x + 2 * u * k * s.c.x + k * k * s.b.x, y: u * u * s.a.y + 2 * u * k * s.c.y + k * k * s.b.y }; }
+function evalActor(a, T) {
+  const S = a.track.segs;
+  for (let i = 0; i < S.length; i++) {
+    const s = S[i]; if (T < s.t0 || T >= s.t1) continue;
+    if (s.k === 'stay') return { x: s.p.x, y: s.p.y, pose: s.pose, face: 'front' };
+    if (s.k === 'walk') {
+      const d = (T - s.t0) / (s.t1 - s.t0) * s.len; let j = 1; while (j < s.cum.length - 1 && s.cum[j] < d) j++;
+      const p0 = s.P[j - 1], p1 = s.P[j], seg = (s.cum[j] - s.cum[j - 1]) || 1, k = clamp((d - s.cum[j - 1]) / seg, 0, 1);
+      const dx = p1.x - p0.x, dy = p1.y - p0.y;
+      return { x: lerp(p0.x, p1.x, k), y: lerp(p0.y, p1.y, k), pose: 'walk', face: (dy < -Math.abs(dx) * .5) ? 'back' : 'front', step: Math.floor(T * 9) % 2 };
+    }
+    const k = ease((T - s.t0) / (s.t1 - s.t0)), p = bez(s, k);
+    return { x: p.x, y: p.y, pose: 'whoosh', face: 'front', seg: s, k };
+  }
+  return null;
+}
+
+/* ---------------- 직원(팀별 인원) + 비서실장 ---------------- */
+const SKINS = ['#F6D3B3', '#EEC39E', '#DDA57E'];
+const HAIRS = ['#2A2A33', '#5B3A28', '#1F2C47', '#7B4A2A', '#3B3540', '#9A5B2E', '#2E2638'];
+const ACTORS = [];
+TEAMS.forEach((t, ti) => t.roles.forEach((_, j) => {
+  const i = ACTORS.length;
+  ACTORS.push({ id: i, team: ti, role: j, color: TEAMS[ti].color, track: new Track(),
+    look: { skin: SKINS[(i * 7) % 3], hair: HAIRS[(i * 5 + 2) % HAIRS.length], style: [0, 1, 2, 0, 1][(i + ti) % 5], shirt: TEAMS[ti].color } });
+}));
+const NA = ACTORS.length;
+const ENTRY = ACTORS.slice().sort((a, b) => a.role - b.role || a.team - b.team).map(a => a.id);
+const CHIEF = { id: NA, chief: true, color: '#FF7A1A', track: new Track(), look: { skin: '#F1CBA8', hair: '#1B1B22', style: 0, chief: true, shirt: '#23262E' } };
+const ALL = [...ACTORS, CHIEF];
+const A = (ti, j) => ACTORS.find(a => a.team === ti && a.role === j) || ACTORS[0];
+
+// 회의실 줄 서기 자리 (앞줄부터, 바깥→가운데)
+const COLS = [0, 6, 1, 5, 2, 4, 3];
+function meetSpot(o) { const row = Math.floor(o / 7), c = COLS[o % 7]; return spot(700 + (c - 3) * 40, 470 + row * 56, MEET); }
+// 탕비실 자리 (테이블 2개 둘레)
+const TABLES = [{ x: 1040, y: 1090 }, { x: 1262, y: 1090 }];
+// 점심: 회의실 큰 테이블 둘레 (탕비실 자리는 6번째 팀이 씀)
+const LOUNGE_SPOTS = [];
+for (let k = 0; k < 7; k++) LOUNGE_SPOTS.push(spot(592 + k * 36, 398, MEET));
+for (let k = 0; k < 7; k++) LOUNGE_SPOTS.push(spot(592 + k * 36, 634, MEET));
+for (let k = 0; k < 4; k++) LOUNGE_SPOTS.push(spot(562, 448 + k * 48, MEET));
+for (let k = 0; k < 4; k++) LOUNGE_SPOTS.push(spot(838, 448 + k * 48, MEET));
+for (let k = 0; k < 7; k++) LOUNGE_SPOTS.push(spot(592 + k * 36, 516, MEET));   // 직원이 늘어도 자리 부족 없게
+const LOUNGE_ORDER = (() => { const o = [...Array(LOUNGE_SPOTS.length).keys()], R = rng(11); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o.filter(v => v <= NA); })();
+
+/* ---- 하루 이벤트 시각 ---- */
+const T_LUNCH0 = at('12:00'), T_LUNCH1 = at('13:00');
+const T_ENTER = o => 3.3 + o * 0.23;
+const T_WHOOSH = i => 12.4 + i * 0.13;
+const T_OUT = i => 97.6 + i * 0.07;
+
+// 특수 장면 담당
+const DELIV = A(0, 0);                      // 리서치 → 기획 보고서 전달
+const DELIV_TO = spot(162, TEAMS[1].r.y + 172, TEAMS[1]);
+const MM = [A(2, 0), A(1, 1), A(3, 1)];     // 회의실 미니 회의
+const MM_SPOTS = [spot(636, 520, MEET), spot(764, 520, MEET), spot(700, 574, MEET)];
+const T_MM0 = at('13:30'), T_MM1 = at('14:25');
+
+ACTORS.forEach((a, i) => {
+  const o = ENTRY.indexOf(i), tr = a.track, ms = meetSpot(o), desk = seat(a.team, a.role);
+  tr.start(T_ENTER(o), { x: DOOR_OUT.x, y: DOOR_OUT.y, room: LOBBY }, 'walk');
+  tr.path(T_ENTER(o), [{ x: 700, y: 650 }, { x: 700, y: ms.y }, ms], 300, 'stand');
+  tr.whoosh(T_WHOOSH(i), desk, .55, 'sit');
+  if (a === DELIV) {
+    tr.go(at('10:00'), DELIV_TO, 330, 'stand');
+    tr.hold(tr.t + 2.6);
+    tr.go(tr.t, desk, 330, 'sit');
+  }
+  tr.whoosh(T_LUNCH0 + .15 + LOUNGE_ORDER.indexOf(i) * .1, LOUNGE_SPOTS[LOUNGE_ORDER.indexOf(i)], .5, 'stand');
+  tr.whoosh(T_LUNCH1 - 1.9 + i * .09, desk, .5, 'sit');
+  const mi = MM.indexOf(a);
+  if (mi >= 0) {
+    tr.go(T_MM0 + mi * .25, MM_SPOTS[mi], 320, 'stand');
+    tr.hold(T_MM1);
+    tr.go(T_MM1 + mi * .2, desk, 320, 'sit');
+  }
+  tr.whoosh(T_OUT(i), DOOR_OUT, .5, 'stand');
+  tr.end(T_OUT(i) + .5);
+});
+// 비서실장
+(() => {
+  const tr = CHIEF.track;
+  tr.start(2.95, LOBBY_GREET, 'stand');
+  tr.whoosh(7.0, MEET_FRONT, .5, 'stand');
+  tr.whoosh(14.3, CHIEF_DESK, .5, 'sit');
+  tr.go(at('10:50'), spot(171, TEAMS[1].r.y + 172, TEAMS[1]), 300, 'stand');      // 기획팀 점검
+  tr.hold(tr.t + 1.7);
+  CHIEF.r1 = tr.t - 1.7;
+  tr.path(tr.t, [{ x: 474, y: 472 }, { x: HALL_L, y: 472 }, { x: HALL_L, y: 172 }, { x: 474, y: 172 }, spot(171, 172, TEAMS[0])], 300, 'stand');   // 리서치팀
+  tr.hold(tr.t + 1.6);
+  CHIEF.r2 = tr.t - 1.6;
+  tr.go(tr.t, CHIEF_DESK, 300, 'sit');
+  tr.whoosh(T_LUNCH0 + .1, LOUNGE_SPOTS[LOUNGE_ORDER.indexOf(NA)], .5, 'stand');
+  tr.whoosh(T_LUNCH1 - 1.95, CHIEF_DESK, .5, 'sit');
+  tr.go(at('15:10'), spot(171, TEAMS[2].r.y + 172, TEAMS[2]), 300, 'stand');       // 영업팀 점검
+  tr.hold(tr.t + 2.0);
+  CHIEF.r3 = tr.t - 2.0;
+  tr.go(tr.t, CHIEF_DESK, 300, 'sit');
+  tr.whoosh(at('17:22'), MEET_FRONT, .5, 'stand');
+  tr.whoosh(T_OUT(NA) + .25, DOOR_OUT, .5, 'stand');
+  tr.end(T_OUT(NA) + .75);
+})();
+
+/* ---------------- 결과물 카드 (모두 목업 · 샘플 수치) ---------------- */
+// [시각, 팀, 역할, 이름, 부가설명, 말풍선종류]  kind: d=완성 w=[확인 필요] a=승인 요청
+const CARD_SRC = (Array.isArray(CFG.cards) ? CFG.cards : [])
+  .filter(c => Array.isArray(c) && normTime(c[0]) && isIdx(c[1], TEAMS.length) && isIdx(c[2], TEAMS[+c[1]].roles.length) && str(c[3], ''))
+  .map(c => [normTime(c[0]), +c[1], +c[2], str(c[3], ''), str(c[4], ''), ['d', 'w', 'a'].includes(c[5]) ? c[5] : 'd'])
+  .sort((p, q) => p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0);
+if (Array.isArray(CFG.cards) && CARD_SRC.length < CFG.cards.length) console.warn('CONFIG cards 중 ' + (CFG.cards.length - CARD_SRC.length) + '개는 형식이 틀려서 뺐어요 [\'시각\', 팀 0~4, 직원 0~2, \'이름\', \'설명\', \'d|w|a\']');
+const CARDS = CARD_SRC.map((c, n) => ({ n, t: at(c[0]), clock: c[0], team: c[1], role: c[2], name: c[3], sub: c[4], kind: c[5] }));
+const TOTAL = CARDS.length;
+const teamCount = TEAMS.map(() => 0);
+CARDS.forEach(c => { c.k = teamCount[c.team]++; });
+const teamTotal = teamCount.slice();
+
+/* ---------------- 승인대기함 ---------------- */
+const APPR = (Array.isArray(CFG.approvals) ? CFG.approvals : [])
+  .filter(a => Array.isArray(a) && str(a[0], '') && isIdx(a[1], TEAMS.length) && normTime(a[2]))
+  .map(a => { const add = normTime(a[2]), ok = normTime(a[3]); return [str(a[0], ''), +a[1], add, ok && ok > add ? ok : null]; })
+  .sort((p, q) => p[2] < q[2] ? -1 : p[2] > q[2] ? 1 : 0)
+  .map((a, i) => ({ no: i + 1, text: a[0], team: a[1], tAdd: at(a[2]), tOk: a[3] ? at(a[3]) : Infinity, cAdd: a[2], cOk: a[3] }));
+
+/* ---------------- 말풍선 ---------------- */
+const BUBBLES = [];   // {who, t0, t1, text, kind}
+const bub = (who, t0, dur, text, kind = 's') => BUBBLES.push({ who, t0, t1: t0 + dur, text, kind });
+// 출근
+ACTORS.forEach((a, i) => { const o = ENTRY.indexOf(i); if (o % 3 === 0) bub(a, T_ENTER(o) + .25, 1.0, SAY.hello[(o / 3) % SAY.hello.length]); });
+bub(CHIEF, 3.5, 1.7, SAY.morning[0]);
+bub(CHIEF, 5.4, 1.5, SAY.morning[1]);
+bub(CHIEF, 8.3, 2.5, SAY.morning[2], 'o');
+bub(CHIEF, 11.0, 1.3, SAY.morning[3], 'o');
+// 결과물 말풍선
+const KIND_TXT = { d: SAY.done, w: [SAY.needCheck], a: [SAY.ask] };
+CARDS.forEach((c, n) => { const arr = KIND_TXT[c.kind]; bub(A(c.team, c.role), c.t - .25, 1.45, arr[n % arr.length], c.kind === 'd' ? 'm' : c.kind === 'w' ? 'y' : 'o'); });
+// 장면 말풍선
+bub(DELIV, at('10:00') - .1, 1.2, SAY.dGo, 's');
+bub(DELIV, DELIV.track.segs.find(s => s.k === 'stay' && s.t0 > at('10:00')).t0 + .1, 1.3, SAY.dHand, 's');
+bub(A(1, 0), DELIV.track.segs.find(s => s.k === 'stay' && s.t0 > at('10:00')).t0 + 1.3, 1.3, SAY.dReply, 'm');
+bub(CHIEF, CHIEF.r1 + .1, 1.5, SAY.check[0], 'o');
+bub(CHIEF, CHIEF.r2 + .1, 1.4, SAY.check[1], 'o');
+bub(CHIEF, CHIEF.r3 + .15, 1.7, SAY.check[2], 'o');
+bub(CHIEF, T_LUNCH0 - .9, 1.1, SAY.lunchCall, 'o');
+const LUNCH_WHO = [1, 8, 4, NA, 11, 17, 2, 14];
+const LUNCH_TALK = SAY.lunchTalk.slice(0, LUNCH_WHO.length).map((tx, k) => [LUNCH_WHO[k], tx]);
+LUNCH_TALK.forEach(([w, tx], k) => bub(w === NA ? CHIEF : ACTORS[w], T_LUNCH0 + 1.6 + k * .62, 1.35, tx, w === NA ? 'o' : 's'));
+bub(MM[0], T_MM0 + 3.2, 1.4, SAY.mTalk[0], 's');
+bub(MM[1], T_MM0 + 4.4, 1.4, SAY.mTalk[1], 'm');
+bub(MM[2], T_MM0 + 5.6, 1.4, SAY.mTalk[2], 's');
+bub(MM[0], T_MM1 - 1.0, 1.0, SAY.mTalk[3], 'o');
+bub(CHIEF, at('17:30') + .2, 2.4, '오늘 ' + CARDS.length + '건 끝! 수고했어요', 'o');
+bub(CHIEF, T_OUT(NA) - .9, 1.0, SAY.bye, 'o');
+bub(A(0, 2), 94.4, 1.3, SAY.endOfDay[0], 'm');
+bub(A(4, 1), 94.9, 1.3, SAY.endOfDay[1], 'm');
+bub(A(2, 2), 95.5, 1.3, SAY.endOfDay[2], 's');
+bub(A(3, 0), 96.0, 1.2, SAY.endOfDay[3], 's');
+// 작업 중 잔잔한 말풍선 (빈 시간 채우기)
+(() => {
+  const R = rng(7), FILL = SAY.working;
+  const sitting = (a, t) => { const e = evalActor(a, t); return !!e && e.pose === 'sit'; };
+  ACTORS.forEach(a => {
+    let t = 16 + R() * 5;
+    while (t < 95) {
+      const free = BUBBLES.every(b => !((b.who === a || b.who.team === a.team) && b.t0 < t + 2.0 && b.t1 > t - .4));
+      const ok = free && sitting(a, t) && sitting(a, t + 1.4) && !(t > T_LUNCH0 - 1.5 && t < T_LUNCH1 + .5);
+      if (ok) { bub(a, t, 1.3, FILL[Math.floor(R() * FILL.length)], 'g'); t += 6 + R() * 5; } else t += .7;
+    }
+  });
+})();
+// 배정 마크 (회의실)
+const ASSIGN_T = o => 9.7 + o * .085;
+
+/* ---------------- 피드 ---------------- */
+const FEED = [];
+const feed = (t, team, text) => FEED.push({ t, clock: hhmm(t), team, text });
+const shortT = n => n.replace(/팀$/, '');
+feed(3.05, -1, FT('lightsOn'));
+feed(3.9, -2, FT('checkIn'));
+feed(at('07:36'), -1, FT('allIn'));
+feed(9.75, -2, FT('assign'));
+feed(12.45, -1, FT('toDesks'));
+CARDS.forEach(c => feed(c.t, c.team, c.name + (c.kind === 'w' ? ' · [확인 필요]' : CARD_DONE)));
+APPR.forEach(a => { feed(a.tAdd, -3, a.text); if (isFinite(a.tOk)) feed(a.tOk, -4, a.text); });
+feed(at('10:00'), 0, TEAMS[1].name + '에 ' + SAY.dItem + ' 전달');
+feed(CHIEF.r1 - .3, -2, '팀별 진행 점검 (' + shortT(TEAMS[1].name) + '·' + shortT(TEAMS[0].name) + ')');
+feed(T_LUNCH0 + .05, -1, FT('lunch'));
+feed(T_LUNCH1 + .05, -1, FT('afternoon'));
+feed(T_MM0 + .05, -1, RM.meeting + ' · ' + SAY.mTitle + ' (' + SAY.mWho.replace(/\s*·\s*/g, '·') + ')');
+feed(CHIEF.r3 - .3, -2, TEAMS[2].name + ' 점검');
+feed(at('17:30'), -1, '오늘 완료 ' + TOTAL + '건 · ' + FT('wrapUp'));
+feed(97.05, -1, FT('leave'));
+FEED.sort((a, b) => a.t - b.t);
+const TEAM_LABEL = t => t >= 0 ? TEAMS[t].name : t === -2 ? CHIEF_T : t === -3 ? '승인 요청' : t === -4 ? '승인 완료' : BRAND_HI;
+const TEAM_COLOR = t => t >= 0 ? TEAMS[t].color : t === -2 ? '#FF7A1A' : t === -3 ? '#FF7A1A' : t === -4 ? '#12E3B8' : '#9AA6B8';
+
+/* ---------------- 카메라 (고정 · 전체 오피스) ---------------- */
+const FULL = { cx: 700, cy: 450, z: 1 };
+function camAt() { return FULL; }
+
+/* ---------------- 조명 ---------------- */
+const AREAS = [
+  { r: LOBBY.r, on: 3.02, off: 100.3 }, { r: { x: 500, y: 0, w: 48, h: 900 }, on: 3.1, off: 100.1 }, { r: { x: 852, y: 0, w: 48, h: 900 }, on: 3.1, off: 100.1 },
+  { r: MEET.r, on: 3.2, off: 99.9 }, { r: OFFICE.r, on: 3.35, off: 99.8 },
+  { r: TEAMS[0].r, on: 3.5, off: 99.6 }, { r: TEAMS[3].r, on: 3.62, off: 99.5 }, { r: TEAMS[1].r, on: 3.74, off: 99.4 },
+  { r: TEAMS[4].r, on: 3.86, off: 99.3 }, { r: TEAMS[2].r, on: 3.98, off: 99.2 }, { r: TEAMS[5].r, on: 4.1, off: 99.1 },
+];
+function lightOf(area, T) {
+  const flick = (t0) => { const d = T - t0; if (d < 0) return 0; if (d > .22) return 1; return [1, 0, 1, .3, 1][Math.floor(d / .045)] ?? 1; };
+  if (T < area.on) return 0;
+  if (T < area.off) return flick(area.on);
+  return clamp(1 - (T - area.off) / .5, 0, 1);
+}
+</script>
+
+<script>
+/* ---------------- 색 · 폰트 ---------------- */
+const FONT = "'Pretendard','Pretendard Variable','Malgun Gothic','Apple SD Gothic Neo',sans-serif";
+const f = (w, px) => `${w} ${px}px ${FONT}`;
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const t = amt < 0 ? 0 : 255, p = Math.abs(amt);
+  r = Math.round(r + (t - r) * p); g = Math.round(g + (t - g) * p); b = Math.round(b + (t - b) * p);
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function fitText(g, text, maxW, w, px, minPx) {
+  let s = px; g.font = f(w, s);
+  while (s > minPx && g.measureText(text).width > maxW) { s -= .5; g.font = f(w, s); }
+  return s;
+}
+
+/* ---------------- 도트 캐릭터 ---------------- */
+function makeSprite(look, view, frame) {
+  const c = document.createElement('canvas'); c.width = 12; c.height = 16;
+  const g = c.getContext('2d');
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const Hc = look.hair, S = look.skin, C = look.shirt, Cd = shade(C, -.3), Cl = shade(C, .3);
+  const PANTS = look.chief ? '#1B1E26' : '#2B3242', SHOE = '#101216', EYE = '#17161E', MOUTH = '#B4544C', BLUSH = '#F2A08F';
+  if (view !== 'sit') {
+    R(3, 13, 6, 1, PANTS);
+    if (frame === 1) { R(2, 14, 2, 1, PANTS); R(8, 14, 2, 1, PANTS); R(2, 15, 2, 1, SHOE); R(8, 15, 2, 1, SHOE); }
+    else if (frame === 2) { R(4, 14, 2, 1, PANTS); R(6, 14, 2, 1, PANTS); R(4, 15, 2, 1, SHOE); R(6, 15, 2, 1, SHOE); }
+    else { R(3, 14, 2, 1, PANTS); R(7, 14, 2, 1, PANTS); R(3, 15, 2, 1, SHOE); R(7, 15, 2, 1, SHOE); }
+  }
+  R(2, 9, 8, 4, C); R(2, 9, 1, 4, Cd); R(9, 9, 1, 4, Cd);
+  if (look.chief) { R(3, 9, 6, 1, '#3A3F4C'); R(4, 9, 4, 1, '#454B5A'); R(4, 11, 4, 1, '#2C3039'); }
+  else if (view !== 'back') { R(4, 9, 1, 1, '#F4F6FA'); R(7, 9, 1, 1, '#F4F6FA'); R(5, 9, 2, 1, Cl); }
+  if (view === 'sit') { R(1, 10, 1, 2, Cd); R(10, 10, 1, 2, Cd); }
+  else {
+    const up = frame === 1 ? 1 : 0, up2 = frame === 2 ? 1 : 0;
+    R(1, 10 - up, 1, 2, Cd); R(1, 12 - up, 1, 1, S);
+    R(10, 10 - up2, 1, 2, Cd); R(10, 12 - up2, 1, 1, S);
+  }
+  // 머리
+  R(3, 1, 6, 1, Hc); R(2, 2, 8, 1, Hc); R(1, 3, 10, 1, Hc);
+  if (look.style === 2) { R(5, 0, 2, 1, Hc); }
+  if (view === 'back') { R(1, 4, 10, 4, Hc); R(2, 8, 8, 1, Hc); R(4, 8, 4, 1, shade(S, -.1)); }
+  else {
+    R(2, 4, 8, 5, S); R(1, 4, 1, 3, Hc); R(10, 4, 1, 3, Hc);
+    R(2, 4, 3, 1, Hc); R(6, 4, 4, 1, Hc);
+    if (look.chief) {
+      const G = '#EEF2F8';
+      R(2, 5, 3, 1, G); R(2, 7, 3, 1, G); R(2, 6, 1, 1, G); R(4, 6, 1, 1, G); R(3, 6, 1, 1, EYE);
+      R(7, 5, 3, 1, G); R(7, 7, 3, 1, G); R(7, 6, 1, 1, G); R(9, 6, 1, 1, G); R(8, 6, 1, 1, EYE);
+      R(5, 6, 2, 1, G); R(5, 8, 2, 1, MOUTH);
+    } else {
+      R(3, 5, 1, 2, EYE); R(8, 5, 1, 2, EYE); R(2, 7, 1, 1, BLUSH); R(9, 7, 1, 1, BLUSH); R(5, 7, 2, 1, MOUTH);
+    }
+  }
+  if (look.style === 1) { if (view === 'back') R(1, 8, 10, 3, Hc); else { R(1, 7, 1, 4, Hc); R(10, 7, 1, 4, Hc); } }
+  return c;
+}
+// 어두운 바닥에서도 보이게 1칸 테두리(림)를 두른 14x18 스프라이트
+function outlined(spr, col) {
+  const c = document.createElement('canvas'); c.width = 14; c.height = 18;
+  const g = c.getContext('2d'), m = document.createElement('canvas'); m.width = 12; m.height = 16;
+  const mg = m.getContext('2d'); mg.drawImage(spr, 0, 0); mg.globalCompositeOperation = 'source-in'; mg.fillStyle = col; mg.fillRect(0, 0, 12, 16);
+  for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(m, dx, dy);
+  g.drawImage(spr, 1, 1);
+  return c;
+}
+ALL.forEach(a => {
+  a.spr = {};
+  const rim = a.chief ? '#FF8A33' : 'rgba(225,233,245,.55)';
+  for (const v of ['front', 'back', 'sit']) for (let fr = 0; fr < 3; fr++) a.spr[v + fr] = outlined(makeSprite(a.look, v, fr), rim);
+});
+
+/* ---------------- 정적 바닥 레이어 ---------------- */
+function floorTiles(g, r, c1, c2, ts = 20, inset = 5) {
+  const x0 = r.x + inset, y0 = r.y + inset, w = r.w - inset * 2, h = r.h - inset * 2;
+  g.fillStyle = c1; g.fillRect(x0, y0, w, h);
+  g.fillStyle = c2;
+  for (let y = 0; y < h; y += ts) for (let x = 0; x < w; x += ts) if (((x + y) / ts) % 2 === 0) g.fillRect(x0 + x, y0 + y, Math.min(ts, w - x), Math.min(ts, h - y));
+}
+function namePill(g, x, y, text, bg, fg, px = 25, outline, maxW = 9999) {
+  const h = px + 14; px = fitText(g, text, maxW, 900, px, 12); const tw = g.measureText(text).width;
+  rr(g, x, y, tw + 26, h, 9);
+  if (outline) { g.fillStyle = '#0C1019'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = bg; g.stroke(); g.fillStyle = bg; }
+  else { g.fillStyle = bg; g.fill(); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x + 4, y + h - 4, tw + 18, 3); g.fillStyle = fg; }
+  g.textBaseline = 'middle'; g.fillText(text, x + 13, y + h / 2 + 1);
+  return tw + 26;
+}
+function plant(g, x, y, s = 1) {
+  g.fillStyle = '#7A4E33'; g.fillRect(x - 8 * s, y - 10 * s, 16 * s, 10 * s);
+  g.fillStyle = '#5E3B27'; g.fillRect(x - 8 * s, y - 10 * s, 16 * s, 3 * s);
+  g.fillStyle = '#1F8F57'; g.fillRect(x - 12 * s, y - 24 * s, 24 * s, 12 * s);
+  g.fillStyle = '#2FBF71'; g.fillRect(x - 8 * s, y - 32 * s, 16 * s, 12 * s); g.fillRect(x - 14 * s, y - 20 * s, 6 * s, 6 * s); g.fillRect(x + 8 * s, y - 22 * s, 6 * s, 6 * s);
+  g.fillStyle = '#5FE39A'; g.fillRect(x - 4 * s, y - 30 * s, 5 * s, 4 * s);
+}
+function door(g, x, y, w, h, col) { g.fillStyle = '#26314A'; g.fillRect(x, y, w, h); g.fillStyle = rgba(col, .55); if (w > h) { g.fillRect(x, y, 3, h); g.fillRect(x + w - 3, y, 3, h); } else { g.fillRect(x, y, w, 3); g.fillRect(x, y + h - 3, w, 3); } }
+
+function drawStatic(g) {
+  g.fillStyle = '#080A0F'; g.fillRect(0, 0, W, H);
+  // 복도
+  for (const hx of [500, 852]) {
+    floorTiles(g, { x: hx, y: 0, w: 48, h: H }, '#121722', '#141A26', 16);
+    g.fillStyle = 'rgba(18,227,184,.16)'; for (let y = 10; y < H - 10; y += 26) g.fillRect(hx + 22, y, 4, 12);
+  }
+  // 팀 방
+  TEAMS.forEach(t => {
+    const r = t.r;
+    floorTiles(g, r, '#1A2132', '#1D2538');
+    g.fillStyle = '#2B3750'; g.fillRect(r.x + 5, r.y + 5, r.w - 10, 6);
+    g.fillStyle = t.color; g.fillRect(r.x + 5, r.y + 5, r.w - 10, 3);
+    const L = t.side === 'L';
+    door(g, L ? r.x + r.w - 6 : r.x - 4, t.doorY - 24, 10, 48, t.color);
+    // 결과물 보드
+    rr(g, r.x + 14, r.y + 186, r.w - 28, 106, 10); g.fillStyle = '#0F141E'; g.fill();
+    g.lineWidth = 2; g.strokeStyle = rgba(t.color, .35); g.stroke();
+    g.setLineDash([6, 6]); g.strokeStyle = 'rgba(255,255,255,.08)';
+    for (let s = 0; s < 6; s++) { rr(g, r.x + 20 + (s % 3) * 156, r.y + 192 + Math.floor(s / 3) * 50, 148, 44, 6); g.stroke(); }
+    g.setLineDash([]);
+    g.font = f(800, 13); g.fillStyle = rgba(t.color, .6); g.textBaseline = 'alphabetic';
+    // 의자 + 역할 이름표
+    for (let j = 0; j < t.roles.length; j++) {
+      const x = deskX(t.id, j), y = seatY(t.id);
+      g.fillStyle = '#2A3346'; rr(g, x - 17, y - 40, 34, 30, 6); g.fill();
+      g.fillStyle = '#323D54'; rr(g, x - 17, y - 40, 34, 8, 4); g.fill();
+      const label = t.roles[j]; fitText(g, label, t.roles.length >= 4 ? 104 : 128, 800, 17, 10); const lw = g.measureText(label).width + 22;
+      rr(g, x - lw / 2, y + 20, lw, 26, 7); g.fillStyle = '#0C1019'; g.fill(); g.lineWidth = 2; g.strokeStyle = rgba(t.color, .7); g.stroke();
+      g.fillStyle = '#E9EEF6'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(label, x, y + 34); g.textAlign = 'left';
+    }
+    namePill(g, r.x + 18, r.y + 18, t.name, t.color, '#0C0F15', 26, false, 250);
+  });
+  // 탕비실 (6팀 배치로 쓰지 않음)
+  (() => {
+    const r = LOUNGE.r;
+    g.fillStyle = '#2A211C'; g.fillRect(r.x + 5, r.y + 5, r.w - 10, r.h - 10);
+    g.fillStyle = '#30261F'; for (let y = r.y + 5, k = 0; y < r.y + r.h - 5; y += 14, k++) g.fillRect(r.x + 5 + (k % 2) * 30, y, r.w - 40, 7);
+    g.fillStyle = '#4A3A2E'; g.fillRect(r.x + 5, r.y + 5, r.w - 10, 6); g.fillStyle = LOUNGE.color; g.fillRect(r.x + 5, r.y + 5, r.w - 10, 3);
+    door(g, r.x - 4, LOUNGE.doorY - 24, 10, 48, LOUNGE.color);
+    // 카운터 + 커피머신 + 냉장고
+    g.fillStyle = '#6B513E'; g.fillRect(r.x + 210, r.y + 58, 210, 24); g.fillStyle = '#86674F'; g.fillRect(r.x + 210, r.y + 58, 210, 6);
+    g.fillStyle = '#1C1F27'; g.fillRect(r.x + 228, r.y + 24, 40, 36); g.fillStyle = '#FF7A1A'; g.fillRect(r.x + 236, r.y + 32, 8, 5); g.fillStyle = '#9AA6B8'; g.fillRect(r.x + 244, r.y + 46, 8, 10);
+    g.fillStyle = '#F2F5FA'; g.fillRect(r.x + 282, r.y + 46, 10, 12); g.fillRect(r.x + 298, r.y + 46, 10, 12);
+    g.fillStyle = '#C9D3E0'; g.fillRect(r.x + 432, r.y + 18, 46, 64); g.fillStyle = '#AEB9C8'; g.fillRect(r.x + 432, r.y + 44, 46, 3); g.fillRect(r.x + 470, r.y + 26, 3, 12);
+    g.font = f(900, 15); g.fillStyle = '#FFB066'; g.textBaseline = 'middle'; g.fillText('COFFEE', r.x + 330, r.y + 34);
+    TABLES.forEach(tb => {
+      g.fillStyle = '#4C3A2E'; g.beginPath(); g.ellipse(tb.x, tb.y + 6, 40, 26, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#7D6150'; g.beginPath(); g.ellipse(tb.x, tb.y, 40, 24, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#F2F5FA'; g.fillRect(tb.x - 14, tb.y - 8, 8, 9); g.fillRect(tb.x + 6, tb.y - 2, 8, 9);
+      g.fillStyle = '#6B3E22'; g.fillRect(tb.x - 13, tb.y - 7, 6, 3); g.fillRect(tb.x + 7, tb.y - 1, 6, 3);
+    });
+    plant(g, r.x + 30, r.y + r.h - 12, 1); plant(g, r.x + r.w - 26, r.y + r.h - 12, 1);
+    namePill(g, r.x + 18, r.y + 18, LOUNGE.name, LOUNGE.color, '#1A120B', 26, false, 170);
+  })();
+  // 비서실장실
+  (() => {
+    const r = OFFICE.r;
+    floorTiles(g, r, '#1E1C24', '#221F29');
+    g.fillStyle = '#3A2B22'; g.fillRect(r.x + 5, r.y + 5, r.w - 10, 6); g.fillStyle = '#FF7A1A'; g.fillRect(r.x + 5, r.y + 5, r.w - 10, 3);
+    door(g, r.x - 4, OFFICE.doorY - 22, 10, 44, '#FF7A1A'); door(g, r.x + r.w - 6, OFFICE.doorY - 22, 10, 44, '#FF7A1A');
+    // 서버랙
+    g.fillStyle = '#10141C'; g.fillRect(r.x + r.w - 52, r.y + 60, 34, 92); g.strokeStyle = '#2E3A52'; g.lineWidth = 2; g.strokeRect(r.x + r.w - 52, r.y + 60, 34, 92);
+    for (let k = 0; k < 6; k++) { g.fillStyle = '#1C2433'; g.fillRect(r.x + r.w - 48, r.y + 66 + k * 14, 26, 9); }
+    // 의자 + 책상
+    g.fillStyle = '#3A2B26'; rr(g, 700 - 19, 132 - 42, 38, 32, 6); g.fill();
+    plant(g, r.x + 26, r.y + r.h - 12, .9);
+    namePill(g, r.x + 14, r.y + 18, OFFICE.name, '#FF7A1A', '#fff', 21, true, 210);
+  })();
+  // 회의실
+  (() => {
+    const r = MEET.r;
+    floorTiles(g, r, '#172230', '#192637');
+    g.fillStyle = '#22344A'; g.fillRect(r.x + 5, r.y + 5, r.w - 10, 6); g.fillStyle = '#12E3B8'; g.fillRect(r.x + 5, r.y + 5, r.w - 10, 3);
+    rr(g, 574, 404, 252, 214, 18); g.fillStyle = '#1B2C3B'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(18,227,184,.18)'; g.stroke();
+    door(g, r.x - 4, MEET.doorY - 24, 10, 48, '#12E3B8'); door(g, r.x + r.w - 6, MEET.doorY - 24, 10, 48, '#12E3B8');
+    door(g, 672, r.y + r.h - 6, 56, 12, '#12E3B8');
+    plant(g, r.x + 24, r.y + 120, .85); plant(g, r.x + r.w - 24, r.y + 120, .85);
+    namePill(g, r.x + 12, r.y + r.h - 46, MEET.name, '#12E3B8', '#fff', 21, true, 250);
+  })();
+  // 로비
+  (() => {
+    const r = LOBBY.r;
+    floorTiles(g, r, '#171C28', '#1A2030', 25);
+    g.fillStyle = 'rgba(18,227,184,.14)'; for (let x = r.x + 10; x < r.x + r.w - 10; x += 26) g.fillRect(x, CROSS_Y - 2, 12, 4);
+    door(g, r.x - 4, CROSS_Y - 24, 10, 48, '#8EA0BA'); door(g, r.x + r.w - 6, CROSS_Y - 24, 10, 48, '#8EA0BA');
+    // 안내 데스크
+    g.fillStyle = '#3B475C'; g.fillRect(566, 700, 84, 12); g.fillStyle = '#2A3344'; g.fillRect(566, 712, 84, 18);
+    g.font = f(900, 13); g.fillStyle = '#9FB0C8'; g.textBaseline = 'middle'; g.fillText('안내', 594, 721);
+    // 매트 + 출입문
+    g.fillStyle = '#20364A'; g.fillRect(662, 1146, 76, 40); g.fillStyle = 'rgba(18,227,184,.6)'; g.font = f(900, 11); g.textAlign = 'center'; g.fillText('WELCOME', 700, 1166); g.textAlign = 'left';
+    g.fillStyle = '#12E3B8'; g.fillRect(664, 1194, 72, 6); g.fillStyle = 'rgba(18,227,184,.25)'; g.fillRect(656, 1188, 88, 12);
+    plant(g, r.x + r.w - 24, r.y + 70, .9); plant(g, r.x + r.w - 24, r.y + r.h - 14, .9);
+    namePill(g, r.x + 12, r.y + 14, LOBBY.name, '#8EA0BA', '#fff', 19, true, 230);
+  })();
+  g.textBaseline = 'alphabetic';
+}
+
+/* ---------------- 도트 숫자 시계 ---------------- */
+const DIG = {
+  '0': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'], '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'], '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'], '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+  ':': ['00', '11', '11', '00', '11', '11', '00'],
+};
+function drawPixClock(cv, text, color, cell, blinkColon) {
+  const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+  let tw = 0; for (const ch of text) tw += (DIG[ch][0].length + 1) * cell; tw -= cell;
+  let x = Math.round((cv.width - tw) / 2); const y = Math.round((cv.height - 7 * cell) / 2);
+  g.shadowColor = color; g.shadowBlur = cell * 1.6;
+  for (const ch of text) {
+    const m = DIG[ch];
+    g.fillStyle = (ch === ':' && blinkColon) ? rgba(color, .25) : color;
+    m.forEach((row, ry) => { for (let rx = 0; rx < row.length; rx++) if (row[rx] === '1') g.fillRect(x + rx * cell, y + ry * cell, cell - 1, cell - 1); });
+    x += (m[0].length + 1) * cell;
+  }
+  g.shadowBlur = 0;
+}
+</script>
+
+<script>
+/* ---------------- 캔버스 · 레이아웃 ---------------- */
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+let SC = 1, DPR = 1, SF = 0, STATIC = null, BTN = { x: 700, y: 520 };
+function layout() {
+  DPR = window.devicePixelRatio || 1;
+  const mob = innerWidth < 900 || innerHeight < 520, land = mob && innerWidth > innerHeight;
+  document.body.classList.toggle('mobile', mob); document.body.classList.toggle('land', land);
+  let s;
+  if (mob) {
+    // 휴대폰: 세로 = 사무실 위 + 목록 아래 / 가로 = 사무실 왼쪽 + 목록 오른쪽
+    const box = $('mCvBox'); if (cv.parentNode !== box) box.appendChild(cv);
+    const mh = $('mob').querySelector('.mh').offsetHeight || 48;
+    let w, h;
+    if (land) { h = innerHeight - mh; w = Math.min(h * W / H, innerWidth * 0.6); h = w * H / W; }
+    else { w = innerWidth; h = w * H / W; }
+    box.style.width = w + 'px'; box.style.height = h + 'px';
+    if (land) { box.style.alignSelf = 'center'; } else box.style.alignSelf = '';
+    s = w / W; SC = s;
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR);
+  } else {
+    if (cv.parentNode !== $('office')) $('office').insertBefore(cv, $('office').firstChild);
+    cv.style.width = ''; cv.style.height = '';
+    s = Math.min(innerWidth / 1920, innerHeight / 1080); SC = s * 1050 / W;
+    stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px,${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+    cv.width = Math.round(1050 * s * DPR); cv.height = Math.round(900 * s * DPR);
+  }
+  const nf = clamp(s * DPR * 1.8, 1, 3.2);
+  if (!STATIC || Math.abs(nf - SF) > .05) {
+    SF = nf; STATIC = document.createElement('canvas');
+    STATIC.width = Math.round(W * SF); STATIC.height = Math.round(H * SF);
+    const g = STATIC.getContext('2d'); g.scale(SF, SF); drawStatic(g);
+  }
+  if (!mob) { const b = $('startBtn').getBoundingClientRect(), o = $('office').getBoundingClientRect(); BTN = { x: (b.left + b.width / 2 - o.left) / s, y: (b.top + b.height / 2 - o.top) / s }; }
+}
+const backOut = k => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+
+/* ---------------- 그리기 조각 ---------------- */
+function drawDesk(x, y, color, typing, a, T) {
+  ctx.fillStyle = '#46536B'; ctx.fillRect(x - 48, y - 8, 96, 9);
+  ctx.fillStyle = '#5A6884'; ctx.fillRect(x - 48, y - 8, 96, 2);
+  ctx.fillStyle = '#2C3547'; ctx.fillRect(x - 48, y + 1, 96, 15);
+  ctx.fillStyle = '#20283A'; ctx.fillRect(x - 46, y + 16, 6, 4); ctx.fillRect(x + 40, y + 16, 6, 4);
+  // 모니터(뒷면)
+  ctx.fillStyle = '#1C2330'; ctx.fillRect(x + 18, y - 34, 28, 22); ctx.fillStyle = '#2C3546'; ctx.fillRect(x + 20, y - 32, 24, 18);
+  ctx.fillStyle = '#1C2330'; ctx.fillRect(x + 29, y - 12, 6, 4);
+  const blink = typing ? (Math.floor(T * 3 + a.id) % 2 ? 1 : .35) : .15;
+  ctx.fillStyle = rgba(color, blink); ctx.fillRect(x + 29, y - 26, 6, 4);
+  if (typing) { ctx.fillStyle = rgba(color, .10); ctx.fillRect(x + 6, y - 40, 14, 30); }
+  // 서류 더미 (이 직원이 만든 결과물 수)
+  let n = 0; if (typeof LV !== 'undefined' && LV.on) { for (const t of LV.tasks) if (t.team === a.team && t.role === a.role && t.status !== 'working') n++; } else for (const c of CARDS) if (c.team === a.team && c.role === a.role && isDone(c.t, T)) n++;
+  n = Math.min(n, 6);
+  for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? '#D5DCE7' : '#F4F7FB'; ctx.fillRect(x - 44 + (i % 2), y - 11 - i * 3, 20, 3); }
+  if (n) { ctx.fillStyle = color; ctx.fillRect(x - 44, y - 11 - (n - 1) * 3, 4, 3); }
+  // 타이핑 손
+  if (typing) {
+    const ph = Math.floor(T * 11 + a.id * 3) % 2;
+    ctx.fillStyle = a.look.skin;
+    ctx.fillRect(x - 11, y - 11 - (ph ? 3 : 0), 7, 4); ctx.fillRect(x + 4, y - 11 - (ph ? 0 : 3), 7, 4);
+  }
+}
+function drawChiefDesk(T, typing) {
+  ctx.fillStyle = '#6A503F'; ctx.fillRect(632, 124, 136, 10); ctx.fillStyle = '#7E604D'; ctx.fillRect(632, 124, 136, 2);
+  ctx.fillStyle = '#45352B'; ctx.fillRect(632, 134, 136, 16);
+  ctx.fillStyle = '#1C2330'; ctx.fillRect(720, 98, 34, 26); ctx.fillStyle = '#2C3546'; ctx.fillRect(722, 100, 30, 22);
+  ctx.fillStyle = rgba('#FF7A1A', typing ? (Math.floor(T * 2) % 2 ? 1 : .4) : .2); ctx.fillRect(734, 108, 6, 4);
+  ctx.fillStyle = '#F4F7FB'; ctx.fillRect(642, 116, 22, 8); ctx.fillStyle = '#FF7A1A'; ctx.fillRect(642, 116, 4, 8);
+  if (typing) { const ph = Math.floor(T * 9) % 2; ctx.fillStyle = CHIEF.look.skin; ctx.fillRect(689, 113 - (ph ? 3 : 0), 7, 4); ctx.fillRect(704, 113 - (ph ? 0 : 3), 7, 4); }
+}
+function drawActor(a, s, T, noTag) {
+  let spr, y = s.y, bob = 0, alpha = 1;
+  if (s.pose === 'sit') { spr = a.spr.sit0; y += 4; }
+  else if (s.pose === 'walk') { spr = a.spr[(s.face === 'back' ? 'back' : 'front') + (1 + s.step)]; bob = s.step ? -2 : 0; }
+  else spr = a.spr.front0;
+  if (s.y > H - 20) alpha = clamp(1 - (s.y - (H - 20)) / 45, 0, 1);
+  if (alpha <= 0) return;
+  ctx.globalAlpha = alpha;
+  if (s.pose !== 'sit') { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 15, 5, 0, 0, 6.283); ctx.fill(); }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(spr, Math.round(s.x - 21), Math.round(y - 51 + bob), 42, 54);
+  ctx.imageSmoothingEnabled = true;
+  // 들고 가는 보고서
+  if (a === DELIV && s.pose === 'walk' && T < at('10:40')) { ctx.fillStyle = '#F4F7FB'; ctx.fillRect(s.x + 8, s.y - 30, 14, 17); ctx.fillStyle = TEAMS[0].color; ctx.fillRect(s.x + 8, s.y - 30, 14, 4); }
+  if (a.chief && !noTag) chiefTag(s);
+  ctx.globalAlpha = 1;
+}
+function chiefTag(s) {
+  const ty = s.pose === 'sit' ? s.y + 22 : s.y + 8;
+  ctx.font = f(900, 14); const tw = ctx.measureText(CHIEF_T).width + 14;
+  rr(ctx, s.x - tw / 2, ty, tw, 21, 6); ctx.fillStyle = '#FF7A1A'; ctx.fill();
+  ctx.fillStyle = '#1A0F05'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(CHIEF_T, s.x, ty + 11); ctx.textAlign = 'left';
+}
+function drawWhoosh(a, s) {
+  const seg = s.seg, col = a.chief ? '#FF7A1A' : a.color, k = s.k;
+  if (k > .02 && k < .985) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= 10; i++) { const p = bez(seg, clamp(k - i * .04, 0, 1)); i ? ctx.lineTo(p.x, p.y - 24) : ctx.moveTo(p.x, p.y - 24); }
+    ctx.strokeStyle = rgba(col, .42); ctx.lineWidth = 20; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.imageSmoothingEnabled = false;
+    for (let i = 3; i >= 1; i--) { const p = bez(seg, clamp(k - i * .065, 0, 1)); ctx.globalAlpha = .14 + (3 - i) * .1; ctx.drawImage(a.spr.front0, p.x - 21, p.y - 51, 42, 54); }
+    ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
+  }
+  drawActor(a, { x: s.x, y: s.y, pose: 'stand' });
+}
+function drawPoofs(T) {
+  for (const a of ALL) for (const s of a.track.segs) {
+    if (s.k !== 'whoosh' || T < s.t1 || T > s.t1 + .4 || s.b.y > H) continue;
+    const q = (T - s.t1) / .4, col = a.chief ? '#FF7A1A' : a.color;
+    ctx.strokeStyle = rgba(col, 1 - q); ctx.lineWidth = 4 * (1 - q) + 1;
+    ctx.beginPath(); ctx.ellipse(s.b.x, s.b.y - 6, 14 + q * 34, 6 + q * 12, 0, 0, 6.283); ctx.stroke();
+    ctx.fillStyle = rgba('#FFFFFF', .8 * (1 - q));
+    for (let i = 0; i < 6; i++) { const th = i * 1.047 + .5; ctx.fillRect(s.b.x + Math.cos(th) * (18 + q * 40) - 2, s.b.y - 24 + Math.sin(th) * (14 + q * 30) - 2, 5, 5); }
+  }
+}
+function slotPos(c) {
+  const r = TEAMS[c.team].r, slot = c.k % 6, layer = Math.floor(c.k / 6);
+  return { x: r.x + 20 + (slot % 3) * 156 + layer * 6, y: r.y + 192 + Math.floor(slot / 3) * 50 - layer * 6 };
+}
+function drawCards(T) {
+  const fade = 1 - clamp((T - 99.3) / 1.0, 0, 1);
+  if (fade <= 0) return;
+  for (const c of CARDS) {
+    if (T < c.t) continue;
+    const { x, y } = slotPos(c), age = T - c.t, sc = age < .38 ? backOut(age / .38) : 1, col = TEAMS[c.team].color;
+    ctx.save(); ctx.globalAlpha = fade; ctx.translate(x + 74, y + 22); ctx.scale(sc, sc); ctx.translate(-74, -22);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(ctx, 2, 4, 148, 44, 6); ctx.fill();
+    rr(ctx, 0, 0, 148, 44, 6); ctx.fillStyle = '#F1F4F9'; ctx.fill();
+    rr(ctx, 0, 0, 7, 44, [6, 0, 0, 6]); ctx.fillStyle = col; ctx.fill();
+    ctx.textBaseline = 'alphabetic';
+    if (!c.fs) c.fs = fitText(ctx, c.name, 130, 900, 16, 10.5); else ctx.font = f(900, c.fs);
+    ctx.fillStyle = '#121722'; ctx.fillText(c.name, 14, 20);
+    if (!c.ss) c.ss = fitText(ctx, c.sub, 130, 700, 12, 8.5); else ctx.font = f(700, c.ss);
+    ctx.fillStyle = '#5A667C'; ctx.fillText(c.sub, 14, 37);
+    if (age < .9) { ctx.strokeStyle = rgba(col, 1 - age / .9); ctx.lineWidth = 4; rr(ctx, -4, -4, 156, 52, 9); ctx.stroke(); }
+    if (age < 2.6) {
+      ctx.globalAlpha = fade * clamp((2.6 - age) / .3, 0, 1);
+      rr(ctx, 106, -15, 44, 19, 5); ctx.fillStyle = '#FF7A1A'; ctx.fill();
+      ctx.font = f(900, 12); ctx.fillStyle = '#1A0F05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW', 128, -5); ctx.textAlign = 'left';
+    }
+    ctx.restore();
+  }
+}
+function drawFlights(T) {
+  for (const c of CARDS) {
+    if (T < c.t - .5 || T >= c.t) continue;
+    const q = (T - (c.t - .5)) / .5, sp = slotPos(c), x0 = deskX(c.team, c.role) - 30, y0 = seatY(c.team) - 30;
+    const x = lerp(x0, sp.x + 74, q), y = lerp(y0, sp.y + 22, q) - Math.sin(q * Math.PI) * 60;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(q * 6.283);
+    ctx.fillStyle = '#F4F7FB'; ctx.fillRect(-9, -11, 18, 22); ctx.fillStyle = TEAMS[c.team].color; ctx.fillRect(-9, -11, 18, 5);
+    ctx.fillStyle = '#9AA6B8'; ctx.fillRect(-6, -2, 12, 2); ctx.fillRect(-6, 3, 9, 2);
+    ctx.restore();
+  }
+}
+function drawProgress(T) {
+  TEAMS.forEach(t => {
+    let v = 0, done = 0;
+    for (const c of CARDS) if (c.team === t.id && T < DAYOVER) { v += clamp((T - c.t) / .5, 0, 1); if (T >= c.t) done++; }
+    const r = t.r, bx = r.x + r.w - 196, by = r.y + 28, bw = 110;
+    rr(ctx, bx, by, bw, 16, 5); ctx.fillStyle = '#0B1018'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = rgba(t.color, .45); ctx.stroke();
+    if (v > 0) { rr(ctx, bx + 2, by + 2, (bw - 4) * v / teamTotal[t.id], 12, 4); ctx.fillStyle = t.color; ctx.fill(); }
+    ctx.font = f(900, 22); ctx.fillStyle = t.color; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    ctx.fillText(done + '건', r.x + r.w - 20, by + 9); ctx.textAlign = 'left';
+  });
+}
+function drawScreens(T) {
+  // 회의실 화면
+  const x = 590, y = 232, w = 220, h = 72;
+  rr(ctx, x, y, w, h, 8); ctx.fillStyle = '#080C13'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(18,227,184,.55)'; ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const done = CARDS.filter(c => T >= c.t).length;
+  if (T >= 3.25 && T < 99.6) {
+    if (T < 7.6) {
+      const n = ACTORS.filter(a => { const s = evalActor(a, T); return s && s.pose === 'stand'; }).length;
+      ctx.font = f(900, 22); ctx.fillStyle = '#EEF2F8'; ctx.fillText('좋은 아침입니다', 700, y + 25);
+      ctx.font = f(800, 17); ctx.fillStyle = '#12E3B8'; ctx.fillText('출근 ' + n + ' / ' + NA + '명', 700, y + 52);
+    } else if (T < 12.4) {
+      ctx.font = f(800, 16); ctx.fillStyle = '#12E3B8'; ctx.fillText('오늘의 할 일', 700, y + 19);
+      ctx.font = f(900, 30); ctx.fillStyle = '#FFFFFF'; ctx.fillText(NA + '건 배정', 700, y + 48);
+    } else if (T >= T_MM0 && T < T_MM1 + 1) {
+      fitText(ctx, SAY.mTitle, 200, 900, 26, 12); ctx.fillStyle = '#FFC24B'; ctx.fillText(SAY.mTitle, 700, y + 27);
+      fitText(ctx, SAY.mWho, 200, 800, 16, 10); ctx.fillStyle = '#C9D3E3'; ctx.fillText(SAY.mWho, 700, y + 54);
+    } else if (T >= at('17:30')) {
+      ctx.font = f(800, 15); ctx.fillStyle = '#12E3B8'; ctx.fillText('오늘 완료 · 인건비 0원', 700, y + 18);
+      ctx.font = f(900, 32); ctx.fillStyle = '#FF7A1A'; ctx.fillText(done + '건', 700, y + 48);
+    } else {
+      ctx.font = f(800, 15); ctx.fillStyle = '#12E3B8'; ctx.fillText('오늘 진행 · ' + hhmm(T), 700, y + 17);
+      ctx.font = f(900, 27); ctx.fillStyle = '#FFFFFF'; ctx.fillText('완료 ' + done + '건', 700, y + 42);
+      rr(ctx, x + 24, y + 60, w - 48, 5, 2); ctx.fillStyle = '#1A2433'; ctx.fill();
+      rr(ctx, x + 24, y + 60, (w - 48) * done / TOTAL, 5, 2); ctx.fillStyle = '#12E3B8'; ctx.fill();
+    }
+  }
+  ctx.textAlign = 'left';
+  // 서버랙 LED
+  const r = OFFICE.r;
+  for (let k = 0; k < 6; k++) {
+    const on = T > 3.3 && T < 99.8 && ((Math.floor(T * 5) + k * 3) % 4 !== 0);
+    ctx.fillStyle = on ? (k % 2 ? '#12E3B8' : '#FF7A1A') : '#22293A'; ctx.fillRect(r.x + r.w - 26, r.y + 68 + k * 14, 4, 4);
+    ctx.fillStyle = on ? '#12E3B8' : '#22293A'; ctx.fillRect(r.x + r.w - 44, r.y + 68 + k * 14, 10, 3);
+  }
+}
+function drawMeetTable(T) {
+  const a = sstep(T_MM0 - .2, T_MM0 + .4, T) * (1 - sstep(T_MM1 + 2.5, T_MM1 + 3.2, T)); if (a <= 0) return;
+  ctx.globalAlpha = a;
+  ctx.fillStyle = '#26384C'; ctx.beginPath(); ctx.ellipse(700, 518, 44, 22, 0, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#34506A'; ctx.beginPath(); ctx.ellipse(700, 512, 44, 20, 0, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#F4F7FB'; ctx.fillRect(676, 502, 18, 14); ctx.fillRect(704, 506, 18, 14); ctx.fillStyle = '#FFC24B'; ctx.fillRect(676, 502, 18, 3); ctx.fillStyle = '#FF7A1A'; ctx.fillRect(704, 506, 18, 3);
+  ctx.globalAlpha = 1;
+}
+function headTop(s) { return s.pose === 'sit' ? s.y - 44 : s.y - 50; }
+function drawBubble(x, yb, text, kind, age, life) {
+  const sc = age < .16 ? backOut(age / .16) : 1, alpha = clamp((life - age) / .16, 0, 1);
+  const C = { s: ['#F4F7FB', '#121620'], m: ['#12E3B8', '#03211A'], o: ['#FF7A1A', '#1A0F05'], y: ['#FFD84A', '#1E1A05'], g: ['#2B3549', '#E1E7F0'] }[kind];
+  ctx.font = f(900, 17); const tw = ctx.measureText(text).width, w = Math.round(tw + 22), h = 32;
+  x = clamp(x, w / 2 + 8, W - w / 2 - 8);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, yb); ctx.scale(sc, sc);
+  ctx.fillStyle = '#05070B';
+  ctx.fillRect(-w / 2, -h - 9, w, h + 6); ctx.fillRect(-w / 2 - 3, -h - 6, w + 6, h); ctx.fillRect(-6, -7, 12, 4); ctx.fillRect(-3, -4, 6, 4);
+  ctx.fillStyle = C[0]; ctx.fillRect(-w / 2, -h - 6, w, h); ctx.fillRect(-3, -7, 6, 3); ctx.fillRect(-1, -4, 2, 2);
+  ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(-w / 2 + 3, -h - 6 + 3, w - 6, 3);
+  ctx.fillStyle = C[1]; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, -h / 2 - 5);
+  ctx.textAlign = 'left'; ctx.restore();
+}
+function drawLights(T) {
+  for (const ar of AREAS) {
+    const L = lightOf(ar, T), a = (1 - L) * .86;
+    if (a > .005) { ctx.fillStyle = `rgba(3,5,10,${a})`; ctx.fillRect(ar.r.x, ar.r.y, ar.r.w, ar.r.h); }
+    const d = T - ar.on;
+    if (d > .2 && d < .7) { ctx.fillStyle = `rgba(255,236,200,${.10 * (1 - (d - .2) / .5)})`; ctx.fillRect(ar.r.x, ar.r.y, ar.r.w, ar.r.h); }
+  }
+  // 어둠 속 대기 LED
+  TEAMS.forEach((t, ti) => {
+    const L = lightOf(AREAS[[5, 7, 9, 6, 8, 10][ti]], T); if (L > .95) return;
+    for (let j = 0; j < TEAMS[ti].roles.length; j++) { ctx.fillStyle = rgba('#12E3B8', (1 - L) * (.35 + .35 * ((Math.floor(T * 1.5) + j) % 2))); ctx.fillRect(deskX(ti, j) + 29, seatY(ti) - 26, 6, 4); }
+  });
+}
+
+/* ---------------- 월드 렌더 ---------------- */
+function renderWorld(T) {
+  const cam = camAt(T), K = SC * DPR, k = K * cam.z;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#080A0F'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(k, 0, 0, k, 700 * K - cam.cx * k, 450 * K - cam.cy * k);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(STATIC, 0, 0, W, H);
+  const working = T > 14.6 && T < 97.6 && !(T > T_LUNCH0 && T < T_LUNCH1);
+  drawScreens(T); drawProgress(T); drawCards(T); drawMeetTable(T);
+  const st = new Map(); for (const a of ALL) { const s = evalActor(a, T); if (s) st.set(a, s); }
+  TEAMS.forEach(t => {
+    for (let j = 0; j < t.roles.length; j++) {
+      const a = A(t.id, j), s = st.get(a), sit = s && s.pose === 'sit';
+      if (sit) drawActor(a, s, T);
+      drawDesk(deskX(t.id, j), seatY(t.id), t.color, sit && working, a, T);
+    }
+  });
+  const cs = st.get(CHIEF); if (cs && cs.pose === 'sit') drawActor(CHIEF, cs, T);
+  drawChiefDesk(T, cs && cs.pose === 'sit' && working);
+  [...st].filter(([, s]) => s.pose === 'stand' || s.pose === 'walk').sort((p, q) => p[1].y - q[1].y).forEach(([a, s]) => drawActor(a, s, T, a.chief));
+  if (cs && (cs.pose === 'stand' || cs.pose === 'walk')) chiefTag(cs);
+  [...st].filter(([, s]) => s.pose === 'whoosh').forEach(([a, s]) => drawWhoosh(a, s));
+  drawPoofs(T); drawFlights(T);
+  // 배정 체크 마크
+  ACTORS.forEach((a, i) => {
+    const o = ENTRY.indexOf(i), t0 = ASSIGN_T(o), s = st.get(a);
+    if (!s || T < t0 || T >= T_WHOOSH(i) || s.pose !== 'stand') return;
+    const sc = T - t0 < .25 ? backOut((T - t0) / .25) : 1, yy = headTop(s) + 6;
+    ctx.save(); ctx.translate(s.x + 22, yy); ctx.scale(sc, sc);
+    ctx.fillStyle = '#05070B'; ctx.fillRect(-10, -10, 20, 20); ctx.fillStyle = a.color; ctx.fillRect(-8, -8, 16, 16);
+    ctx.font = f(900, 14); ctx.fillStyle = '#0A0D12'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✓', 0, 1); ctx.textAlign = 'left';
+    ctx.restore();
+  });
+  for (const b of BUBBLES) {
+    if (T < b.t0 || T >= b.t1) continue;
+    const s = st.get(b.who); if (!s) continue;
+    drawBubble(s.x, headTop(s) - 4, b.text, b.kind, T - b.t0, b.t1 - b.t0);
+  }
+  drawLights(T);
+}
+
+/* ---------------- 헤더 · 이름 (CONFIG) ---------------- */
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+document.title = BRAND + ' · LIVE';
+if ($('logo')) $('logo').textContent = str(CFG.logo, 'AI').slice(0, 4);
+$('brand').innerHTML = (BRAND_NAME && !$('logoImg') ? esc(BRAND_NAME) + ' ' : '') + '<b>' + esc(BRAND_HI) + '</b>';
+$('hchief').textContent = CHIEF_T;
+$('ovBrand').textContent = BRAND + (str(CFG.tagline, '') ? ' · ' + str(CFG.tagline, '') : '');
+// 이름이 길면 헤더 글자를 줄여서 한 줄에 맞춤
+(function fitHeader() {
+  const hdr = $('hdr'), br = $('brand'), hi = $('hinfo');
+  let px = 33; br.style.fontSize = px + 'px';
+  while (hdr.scrollWidth > hdr.clientWidth + 1 && px > 18) { px -= 1; br.style.fontSize = px + 'px'; }
+  if (hdr.scrollWidth > hdr.clientWidth + 1) hi.style.display = 'none';
+})();
+
+/* ---------------- DOM 패널 ---------------- */
+FEED.forEach(it => {
+  const d = document.createElement('div'); d.className = 'fl'; d.style.borderLeftColor = TEAM_COLOR(it.team);
+  d.innerHTML = `<div class="fm"><span class="ft">${it.clock}</span><span style="color:${TEAM_COLOR(it.team)}">${TEAM_LABEL(it.team)}</span></div><div class="fx">${esc(it.text)}</div>`;
+  $('feed').appendChild(d); it.el = d; d.style.display = 'none';
+});
+APPR.forEach(it => {
+  const d = document.createElement('div'); d.className = 'ai'; d.style.borderLeft = '5px solid ' + TEAMS[it.team].color;
+  d.innerHTML = `<span class="no">${it.no}</span><span class="tx">${esc(it.text)}</span><span class="st">대기</span>`;
+  $('appr').appendChild(d); it.el = d; it.st = d.querySelector('.st'); d.style.display = 'none';
+});
+const show = (el, on) => { const v = on ? '' : 'none'; if (el.style.display !== v) el.style.display = v; };
+const setTxt = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+let lastClock = '', lastEnd = '';
+function renderDOM(T) {
+  // 피드 (최신이 위)
+  let acc = 0, any = false;
+  const night = 1 - sstep(100.4, DAYOVER, T);
+  for (let i = FEED.length - 1; i >= 0; i--) {
+    const it = FEED[i];
+    if (it.t > T || T >= DAYOVER) { show(it.el, false); continue; }
+    any = true;
+    const k = clamp((T - it.t) / .32, 0, 1), pp = 1 - Math.pow(1 - k, 3), pr = clamp((T - it.t - .1) / .25, 0, 1), y = 10 + acc - (1 - pp) * 20;
+    acc += pp * 70;
+    if (y > 432) { show(it.el, false); continue; }
+    show(it.el, true);
+    it.el.style.transform = `translateY(${y.toFixed(1)}px)`; it.el.style.opacity = (pr * night * clamp((432 - y) / 50, 0, 1)).toFixed(3);
+    it.el.classList.toggle('fresh', T - it.t < 1.6);
+  }
+  show($('feedEmpty'), !any || T >= DAYOVER);
+  // 승인대기함
+  let vc = 0, adds = 0, oks = 0;
+  for (const a of APPR) { vc += ease(clamp((T - a.tAdd) / .35, 0, 1)); if (isDone(a.tAdd, T)) adds++; if (isDone(a.tOk, T)) oks++; }
+  const scroll = Math.max(0, vc - 6.3) * 52;
+  APPR.forEach((a, i) => {
+    const pr = ease(clamp((T - a.tAdd) / .35, 0, 1)), y = 8 + i * 52 - scroll;
+    if (pr <= 0 || y < -50 || y > 360 || T >= DAYOVER) { show(a.el, false); return; }
+    show(a.el, true);
+    a.el.style.transform = `translate(${((1 - pr) * 40).toFixed(1)}px,${y.toFixed(1)}px)`; a.el.style.opacity = (pr * night * clamp((y + 26) / 32, 0, 1)).toFixed(3);
+    const ok = T >= a.tOk; a.el.classList.toggle('ok', ok); setTxt(a.st, ok ? '승인 ✓' : '대기');
+    const sa = T - a.tOk; a.st.style.transform = ok && sa < .3 ? `scale(${(1.6 - sa * 2).toFixed(2)})` : '';
+  });
+  const pending = adds - oks;
+  show($('apprEmpty'), adds === 0);
+  setTxt($('apprCnt'), '대기 ' + pending + '건'); $('apprCnt').classList.toggle('zero', pending === 0);
+  // 헤더 · 하단바
+  const ck = hhmm(T);
+  if (ck !== lastClock) { lastClock = ck; drawPixClock($('hClock'), ck, '#12E3B8', 6, false); }
+  $('liveDot').style.opacity = (.35 + .65 * (Math.sin(T * 5) * .5 + .5)).toFixed(2);
+  const done = CARDS.filter(c => isDone(c.t, T)).length;
+  setTxt($('bDone'), String(done)); setTxt($('bWait'), String(pending));
+  let state, right;
+  if (T < 3) { state = '출근 대기'; right = 'AI 직원 ' + NA + '명 · 출근 전'; }
+  else if (T < 8.4) { state = '출근 중'; right = 'AI 직원 출근 중'; }
+  else if (T < 12.4) { state = '아침 회의'; right = CHIEF_T + ' · 업무 배정 중'; }
+  else if (T >= T_LUNCH0 && T < T_LUNCH1) { state = '점심 시간'; right = RM.meeting + ' · 다 같이 점심'; }
+  else if (T >= T_MM0 && T < T_MM1 + 1) { state = '회의 + 업무 중'; right = 'AI 직원 ' + NA + '명 근무 중'; }
+  else if (T < 97) { state = '업무 중'; right = 'AI 직원 ' + NA + '명 근무 중'; }
+  else if (T < DAYOVER) { state = '퇴근'; right = '오늘 업무 종료 · 내일 07:00'; }
+  else { state = '출근 대기'; right = 'AI 직원 ' + NA + '명 · 출근 전'; }
+  if ($('hstate').dataset.v !== state) { $('hstate').dataset.v = state; $('hstate').innerHTML = '<b>●</b> ' + state; }
+  if ($('bRight').dataset.v !== right) { $('bRight').dataset.v = right; $('bRight').innerHTML = right.replace(NA + '명', '<b>' + NA + '명</b>'); }
+  // 중간 점검 토스트
+  const ta = sstep(T_LUNCH1 + .3, T_LUNCH1 + .7, T) * (1 - sstep(T_MM0 - .4, T_MM0, T));
+  $('toast').style.opacity = ta.toFixed(3);
+  if (ta > 0 && !$('toast').dataset.v) {
+    const d1 = CARDS.filter(c => c.t <= T_LUNCH1).length, w1 = APPR.filter(a => a.tAdd <= T_LUNCH1 && a.tOk > T_LUNCH1).length;
+    $('toast').innerHTML = `13:00 중간 점검<br>오전 완료 <b>${d1}건</b> · 승인 대기 <em>${w1}건</em>`; $('toast').dataset.v = 1;
+  }
+  // 하루 결과 요약
+  const so = sstep(at('17:30'), at('17:30') + .6, T) * (1 - sstep(96.9, 97.3, T));
+  $('sumBox').style.opacity = so.toFixed(3); $('sumBox').style.transform = `translateX(-50%) scale(${(.9 + .1 * backOut(clamp((T - at('17:30')) / .5, 0, 1))).toFixed(3)})`; show($('sumBox'), so > 0);
+  setTxt($('sumN'), String(Math.round(TOTAL * ease(clamp((T - at('17:30') - .2) / 1.6, 0, 1)))));
+  // 시작 오버레이
+  const os = T < 3 ? 1 : T < 3.6 ? 1 - sstep(3.0, 3.6, T) : sstep(102.6, 103.7, T);
+  $('ovStart').style.opacity = os.toFixed(3); show($('ovStart'), os > 0);
+  const btn = $('startBtn');
+  if (os > 0) {
+    let bs = 1; if (T >= 2.55 && T < 2.7) bs = .92; else if (T >= 2.7 && T < 2.85) bs = lerp(.92, 1.04, (T - 2.7) / .15); else if (T >= 2.85 && T < 3.1) bs = 1.04;
+    btn.style.transform = `scale(${bs})`;
+    const pulse = .5 + .5 * Math.sin(T * 4.2);
+    btn.style.boxShadow = `inset 0 -6px 0 rgba(0,0,0,.22),0 0 0 ${4 + pulse * 6}px rgba(255,122,26,${.18 + pulse * .2}),0 0 ${30 + pulse * 30}px rgba(255,122,26,.6)`;
+    const bq = clamp((T - 2.85) / .6, 0, 1);
+    $('burst').style.opacity = T >= 2.85 && T < 3.45 ? (1 - bq).toFixed(3) : 0;
+    $('burst').style.transform = `scale(${1 + bq * 22})`;
+  }
+  if (lastEnd !== 'x') { drawPixClock($('bigClock'), '07:00', '#FF7A1A', 11, false); drawPixClock($('endClock'), '18:00', '#12E3B8', 11, false); lastEnd = 'x'; }
+  // 가짜 커서 (자동 클릭)
+  const fc = $('fakeCursor');
+  const co = waitMode ? 0 : sstep(1.15, 1.45, T) * (1 - sstep(3.05, 3.4, T));
+  fc.style.opacity = co.toFixed(3);
+  if (co > 0) {
+    const q = ease(clamp((T - 1.25) / 1.15, 0, 1)), cx = lerp(BTN.x + 330, BTN.x + 30, q), cy = lerp(BTN.y + 230, BTN.y + 6, q);
+    const cs2 = T >= 2.5 && T < 2.72 ? .82 : 1;
+    fc.style.transform = `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) scale(${cs2})`;
+  }
+  // 퇴근 오버레이
+  const oe = sstep(97.2, 97.7, T) * (1 - sstep(101.6, 102.4, T));
+  $('ovEnd').style.opacity = oe.toFixed(3); show($('ovEnd'), oe > 0);
+  // 일시정지 안내
+  $('hint').style.opacity = (!playing && !freeze) ? 1 : 0; setTxt($('hint'), '⏸ 일시정지 · Space 재생 · R 처음부터 · 더블클릭 전체화면');
+}
+
+/* ================= 실시간 모드 (live.js 연결) =================
+   같은 폴더의 live.js 에 적힌 「실제로 지시한 업무」만 화면에 보여요.
+   - 지시 안 받은 직원은 자리에 가만히 앉아 있어요.
+   - 업무가 새로 들어오면 비서실장이 그 팀으로 걸어가 배정하고, 담당 직원이 타이핑을 시작해요.
+   - 끝나면 결과물 카드가 팀 보드로 날아가고, 승인이 필요하면 승인대기함에 올라가요.
+   - 데모(샘플 하루)는 쓰지 않아요. live.js 가 없으면 「연결 대기」로 비어 있어요. */
+const LV = { on: false, data: null, tasks: [], appr: [], seen: new Map(), loaded: false, bubbles: [], flights: [], pile: new Map(), fresh: new Map(), quiet: new Map(), domKey: '', builtKey: '', lastOk: 0 };
+const pad2 = n => String(n).padStart(2, '0');
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+const hmOf = s => { const m = /(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? pad2(m[1]) + ':' + m[2] : ''; };
+const normName = s => String(s || '').replace(/[\s·・.\-_/()]/g, '').toLowerCase();
+function liveTeam(name) {
+  const n = normName(name); if (!n) return -1;
+  let i = TEAMS.findIndex(t => normName(t.name) === n);
+  if (i < 0) i = TEAMS.findIndex(t => { const tn = normName(t.name).replace(/팀$/, ''); return tn && (n.includes(tn) || tn.includes(n.replace(/팀$/, ''))); });
+  return i;
+}
+function liveRole(ti, name) {
+  if (ti < 0) return -1;
+  const n = normName(name), R = TEAMS[ti].roles.map(normName);
+  let j = R.findIndex(r => r === n); if (j < 0 && n) j = R.findIndex(r => r && (r.includes(n) || n.includes(r)));
+  return j < 0 ? 0 : j;
+}
+function teamSpot(ti) { const t = TEAMS[ti], r = t.r, L = t.side === 'L'; return spot(L ? r.x + 171 : r.x + r.w - 171, r.y + 172, t); }
+function liveBub(who, t0, dur, text, kind) { LV.bubbles.push({ who, t0, t1: t0 + dur, text, kind }); if (LV.bubbles.length > 60) LV.bubbles.splice(0, 20); }
+const PEOPLE = ['김영진', '박진수'];
+function whoOf(t) {
+  const b = String((t && t.by) || '');
+  if (!b || /자동|루틴|^Aside$/.test(b)) return { k: '자동 업무', me: false };
+  const name = PEOPLE.find(n => b.includes(n)) || (/대표/.test(b) ? '대표님' : '');
+  if (!name) return { k: '자동 업무', me: false };
+  const how = /승인/.test(b) ? '승인' : /코멘트/.test(b) ? '코멘트' : /화면/.test(b) ? '화면' : /채팅/.test(b) ? '채팅' : /Code|코드/.test(b) ? 'Code' : '지시';
+  return { k: name + ' · ' + how, me: true };
+}
+const whoHtml = t => { const w = whoOf(t); return '<span class="who ' + (w.me ? 'me' : 'auto') + '">' + w.k + '</span>'; };
+const PEND = s => s === 'queued' || s === 'working' || s === 'approval' || s === 'check';   // 승인 전까지는 끝난 게 아님
+const isWork = s => s === 'queued' || s === 'working';
+const isAuto = t => t && t.kind === 'routine';   // 루틴 · 자동 업무: 결재 없이 자동 완료 (시작 · 마감 보고로 확인)
+const shortTx = (s, n = 14) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+function liveIngest(now) {
+  const d = LV.data || {}, today = todayStr();
+  const raw0 = Array.isArray(d.tasks) ? d.tasks : [], ids0 = new Set(raw0.map(t => String(t.id)));
+  const raw = raw0.concat((LV.remoteQueued || []).filter(t => !ids0.has(String(t.id))));
+  LV.tasks = raw.filter(t => t && t.title && t.status !== 'merged' && !/^cmt-|^apr-/.test(String(t.id || ''))).map((t, i) => {
+    const ti = liveTeam(t.team), j = liveRole(ti, t.role);
+    const st = ['queued', 'working', 'done', 'check', 'approval', 'cancel'].includes(t.status) ? t.status : 'working';
+    const imgs = x => Array.isArray(x) ? x.filter(y => y && y.url).slice(0, 8) : [];
+    const versions = (Array.isArray(t.versions) ? t.versions : []).filter(v => v && v.v).map(v => ({ v: +v.v, at: String(v.at || ''), by: String(v.by || ''), note: String(v.note || ''), result: String(v.result || ''), images: imgs(v.images), edit: !!v.editOf }));
+    return { id: String(t.id != null ? t.id : i), title: String(t.title), team: ti, role: j, status: st, at: String(t.at || ''), doneAt: String(t.doneAt || ''), okAt: String(t.okAt || ''), decidedBy: String(t.decidedBy || ''), note: String(t.note || ''), result: String(t.result || ''), by: String(t.by || ''), images: imgs(t.images), kind: t.kind === 'routine' ? 'routine' : 'approval', flag: String(t.flag || ''), v: +t.v || versions.length || 0, versions, log: Array.isArray(t.log) ? t.log.slice(-30) : [], merged: Array.isArray(t.merged) ? t.merged.map(String) : [] };
+  }).filter(t => PEND(t.status) || (t.okAt || t.doneAt || t.at).startsWith(today));
+  LV.appr = (Array.isArray(d.approvals) ? d.approvals : []).filter(a => a && a.title && (a.status === 'wait' || !a.at || String(a.okAt || a.at).startsWith(today))).map((a, i) => ({ no: a.no != null ? a.no : i + 1, by: String(a.decidedBy || ''), ref: String(a.ref || ''), title: String(a.title), team: liveTeam(a.team), edited: !!a.edited, v: +a.v || 1, act: a.act !== false, status: a.status === 'ok' ? 'ok' : a.status === 'cancel' ? 'cancel' : 'wait' }));
+  // 바뀐 것 → 움직임
+  const tr = CHIEF.track;
+  LV.tasks.forEach(t => {
+    const prev = LV.seen.get(t.id);
+    const isNew = !prev && LV.loaded;
+    if (isNew && t.team >= 0) {
+      const c = CHIEF.track; const go0 = Math.max(c.t, now + .2);
+      c.go(go0, teamSpot(t.team), 320, 'stand'); const arrive = c.t; LV.quiet.set(t.id, arrive + 4);
+      liveBub(CHIEF, arrive, 1.8, shortTx((whoOf(t).me ? '대표님 지시 · ' : '자동 · ') + TEAMS[t.team].roles[t.role] + ' 배정!', 18), whoOf(t).me ? 'o' : 's');
+      liveBub(A(t.team, t.role), arrive + .9, 2.2, shortTx(t.title, 16), 's');
+      c.hold(arrive + 2.4); c.go(c.t, CHIEF_DESK, 320, 'sit');
+      if (t.status !== 'working') LV.pendingDone = (LV.pendingDone || []).concat([{ t, at: arrive + 4 }]);
+    }
+    if (prev && isWork(prev.status) && !isWork(t.status) && t.team >= 0) LV.pendingDone = (LV.pendingDone || []).concat([{ t, at: now + .2 }]);
+    else if (prev && t.team >= 0 && prev.v && t.v > prev.v) liveBub(A(t.team, t.role), now + .2, 2, 'v' + t.v + ' 수정본 제출!', 'o');
+    if (prev && t.team >= 0 && !isAuto(t) && PEND(prev.status) && t.status === 'done') liveBub(A(t.team, t.role), now + .4, 2, '결재 완료!', 'm');
+    if (prev && t.team >= 0 && PEND(prev.status) && t.status === 'cancel') liveBub(A(t.team, t.role), now + .4, 2, '반려됨', 'y');
+    LV.seen.set(t.id, { status: t.status, v: t.v });
+  });
+  (LV.pendingDone || []).forEach(p => {
+    const t = p.t, a = A(t.team, t.role);
+    LV.flights.push({ t0: p.at, task: t });
+    liveBub(a, p.at - .3, 1.8, t.status === 'check' ? '[확인 필요] 표시' : PEND(t.status) ? (t.v > 1 ? 'v' + t.v + ' ' : '') + '결재 요청!' : isAuto(t) ? '자동 완료!' : '완료!', t.status === 'check' ? 'y' : PEND(t.status) ? 'o' : 'm');
+    LV.fresh.set(t.id, p.at + .6);
+  });
+  LV.pendingDone = [];
+  LV.loaded = true;
+  LV.comments = (d && d.comments) || LV.remoteComments || {};
+  LV.domKey = JSON.stringify([LV.tasks, LV.appr, LV.comments]);
+}
+const OFFICE_API = 'https://script.google.com/macros/s/AKfycbwCZ0iacFm3uy2appO61VPhNN8MM-lmSzLpGHXELluiL5LJs59ZHc7jazWKKF2ScHLv/exec';   // 휴대폰·온라인 화면이 읽는 실제 업무 기록
+const LIVE_FILE = location.protocol === 'file:';
+function liveApply(o) { if (!o || typeof o !== 'object') return; LV.data = o; LV.lastOk = Date.now(); liveIngest(performance.now() / 1000); }
+function liveLoad() {
+  if (document.hidden && LV.loaded) return;
+  if (!LIVE_FILE) {
+    fetch(OFFICE_API + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(liveApply).catch(() => {
+      const cb = '__office' + Date.now(), sc = document.createElement('script');
+      window[cb] = o => { liveApply(o); delete window[cb]; sc.remove(); };
+      sc.onerror = () => { delete window[cb]; sc.remove(); };
+      sc.src = OFFICE_API + '?callback=' + cb; document.head.appendChild(sc);
+    });
+    return;
+  }
+  fetch(OFFICE_API + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(o => { LV.remoteQueued = (o.tasks || []).filter(t => t.status === 'queued' && t.src === 'screen'); LV.remoteComments = o.comments || {}; }).catch(() => { });
+  const s = document.createElement('script');
+  s.src = 'live.js?ts=' + Date.now();
+  s.onload = () => { s.remove(); if (window.OFFICE_LIVE) { LV.data = window.OFFICE_LIVE; LV.lastOk = Date.now(); liveIngest(performance.now() / 1000); } };
+  s.onerror = () => { s.remove(); };
+  document.head.appendChild(s);
+}
+function liveCardsByTeam() {
+  const by = TEAMS.map(() => []);
+  const tk = t => String(t.okAt || t.doneAt || t.at);
+  LV.tasks.filter(t => t.team >= 0 && !isWork(t.status)).sort((p, q) => (tk(p) < tk(q) ? -1 : 1)).forEach(t => by[t.team].push(t));
+  // 승인 대기(남은 일)를 먼저 자리 잡고, 남는 칸에 오늘 승인 완료
+  return by.map(list => { const p = list.filter(t => PEND(t.status)).slice(-6), d = list.filter(t => !PEND(t.status)).slice(-(6 - p.length) || list.length); return p.concat(p.length >= 6 ? [] : d).sort((a, b) => (tk(a) < tk(b) ? -1 : 1)); });
+}
+function renderLive(Ts) {
+  const K = SC * DPR;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#080A0F'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(STATIC, 0, 0, W, H);
+  const tasks = LV.tasks, working = new Map();
+  tasks.forEach(t => { if ((t.status === 'working' || t.status === 'queued') && t.team >= 0) working.set(t.team * 10 + t.role, t); });
+  // 회의실 화면
+  const x = 590, y = 232, w = 220, h = 72, now = new Date(), ck = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+  rr(ctx, x, y, w, h, 8); ctx.fillStyle = '#080C13'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(18,227,184,.55)'; ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const doneN = tasks.filter(t => t.status === 'done').length, pendN = tasks.filter(t => PEND(t.status)).length, autoN = tasks.filter(t => isAuto(t) && !isWork(t.status)).length, aprN = tasks.filter(t => !isAuto(t) && PEND(t.status) && !isWork(t.status)).length, wkN = tasks.filter(t => isWork(t.status)).length;
+  const meeting = tasks.some(t => (t.status === 'working' || t.status === 'queued') && /주간\s*회의|주간회의/.test(t.title));
+  LV.meeting = meeting;
+  ctx.font = f(800, 15); ctx.fillStyle = '#12E3B8'; ctx.fillText((meeting ? '주간회의 · ' : '실시간 · ') + ck, 700, y + 17);
+  if (meeting) { ctx.font = f(900, 24); ctx.fillStyle = '#FFC24B'; ctx.fillText('주간 성과보고 중', 700, y + 45); }
+  else if (!tasks.length) { ctx.font = f(900, 24); ctx.fillStyle = '#C9D3E3'; ctx.fillText('업무 지시 대기 중', 700, y + 45); }
+  else { ctx.font = f(900, 25); ctx.fillStyle = '#FFFFFF'; ctx.font = f(900, 21); ctx.fillText('진행 ' + wkN + ' · 결재 ' + aprN + ' · 자동 ' + autoN, 700, y + 45); }
+  ctx.textAlign = 'left';
+  // 팀 진행 바 · 카드
+  const cards = liveCardsByTeam();
+  TEAMS.forEach(t => {
+    const list = cards[t.id], wn = tasks.filter(q => q.team === t.id && PEND(q.status)).length, dn = tasks.filter(q => q.team === t.id && q.status === 'done').length;
+    const r = t.r, bx = r.x + r.w - 196, by = r.y + 28, bw = 110;
+    rr(ctx, bx, by, bw, 16, 5); ctx.fillStyle = '#0B1018'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = rgba(t.color, .45); ctx.stroke();
+    if (dn + wn > 0) { rr(ctx, bx + 2, by + 2, Math.max(6, (bw - 4) * dn / (dn + wn)), 12, 4); ctx.fillStyle = t.color; ctx.fill(); }
+    ctx.font = f(900, 22); ctx.fillStyle = t.color; ctx.textBaseline = 'middle'; ctx.textAlign = 'right'; ctx.fillText(dn + '건', r.x + r.w - 20, by + 9); ctx.textAlign = 'left';
+    list.forEach((c, k) => {
+      const fl = LV.flights.find(q => q.task.id === c.id); if (fl && Ts < fl.t0 + .6) return;
+      const px = r.x + 20 + (k % 3) * 156, py = r.y + 192 + Math.floor(k / 3) * 50, col = t.color;
+      const fr = LV.fresh.get(c.id), age = fr ? Ts - fr : 99, sc = age >= 0 && age < .38 ? backOut(age / .38) : 1;
+      ctx.save(); ctx.translate(px + 74, py + 22); ctx.scale(sc, sc); ctx.translate(-74, -22);
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(ctx, 2, 4, 148, 44, 6); ctx.fill();
+      rr(ctx, 0, 0, 148, 44, 6); ctx.fillStyle = '#F1F4F9'; ctx.fill();
+      rr(ctx, 0, 0, 7, 44, [6, 0, 0, 6]); ctx.fillStyle = c.status === 'check' ? '#FFD84A' : c.status === 'approval' ? '#FF7A1A' : c.status === 'cancel' ? '#8E9BB2' : col; ctx.fill();
+      ctx.textBaseline = 'alphabetic';
+      fitText(ctx, c.title, 130, 900, 16, 10.5); ctx.fillStyle = '#121722'; ctx.fillText(c.title, 14, 20);
+      const nc = cmtsOf(c).length;
+      const sub = (c.v > 1 ? 'v' + c.v + ' · ' : '') + (isAuto(c) ? (c.flag === 'check' ? '자동 · 확인 필요 · ' : '자동 ✓ · ') : c.status === 'done' ? '결재 ✓ · ' : c.status === 'cancel' ? '반려 · ' : '') + ((c.images || []).length ? '시안 ' + c.images.length + ' · ' : '') + (nc ? '댓글 ' + nc + ' · ' : '') + (hmOf(c.okAt || c.doneAt || c.at) ? hmOf(c.okAt || c.doneAt || c.at) + ' · ' : '') + (c.status === 'done' ? (isAuto(c) ? (c.note || '') : '') : (c.note || (c.status === 'check' ? '확인 필요' : '결재 대기')));
+      fitText(ctx, sub, 92, 700, 12, 8.5); ctx.fillStyle = '#5A667C'; ctx.fillText(sub, 14, 37);
+      { const w = whoOf(c); ctx.font = f(900, 11); ctx.fillStyle = w.me ? '#E8651A' : '#8E9BB2'; ctx.textAlign = 'right'; ctx.fillText(w.me ? '대표님' : '자동', 142, 37); ctx.textAlign = 'left'; }
+      if (age >= 0 && age < 4) { rr(ctx, 106, -15, 44, 19, 5); ctx.fillStyle = '#FF7A1A'; ctx.fill(); ctx.font = f(900, 12); ctx.fillStyle = '#1A0F05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW', 128, -5); ctx.textAlign = 'left'; }
+      ctx.restore();
+    });
+    LV.pile.clear();
+  });
+  // 직원 (지시 받은 사람만 일함)
+  TEAMS.forEach(t => {
+    for (let j = 0; j < t.roles.length; j++) {
+      const a = A(t.id, j), s = { x: deskX(t.id, j), y: seatY(t.id), pose: 'sit' }, wk = working.has(t.id * 10 + j);
+      if (wk) { ctx.fillStyle = rgba(t.color, .16 + .08 * Math.sin(Ts * 3)); ctx.beginPath(); ctx.ellipse(s.x, s.y + 8, 46, 14, 0, 0, 6.283); ctx.fill(); }
+      ctx.globalAlpha = wk ? 1 : .78; drawActor(a, s, Ts); ctx.globalAlpha = 1;
+      drawDesk(s.x, s.y, t.color, wk && working.get(t.id * 10 + j).status === 'working', a, Ts);
+    }
+  });
+  // 비서실장
+  let cs = evalActor(CHIEF, Ts); if (!cs) cs = LV.meeting ? { x: 700, y: 440, pose: 'stand' } : { x: CHIEF_DESK.x, y: CHIEF_DESK.y, pose: 'sit' };
+  if (cs.pose === 'sit') drawActor(CHIEF, cs, Ts);
+  drawChiefDesk(Ts, cs.pose === 'sit' && working.size > 0);
+  if (cs.pose !== 'sit') drawActor(CHIEF, cs, Ts, false);
+  // 날아가는 결과물
+  for (const fl of LV.flights) {
+    if (Ts < fl.t0 || Ts >= fl.t0 + .6) continue;
+    const c = fl.task, list = cards[c.team], k = Math.max(0, list.findIndex(q => q.id === c.id)), r = TEAMS[c.team].r;
+    const q = (Ts - fl.t0) / .6, x0 = deskX(c.team, c.role) - 30, y0 = seatY(c.team) - 30, x1 = r.x + 20 + (k % 3) * 156 + 74, y1 = r.y + 192 + Math.floor(k / 3) * 50 + 22;
+    const xx = lerp(x0, x1, q), yy = lerp(y0, y1, q) - Math.sin(q * Math.PI) * 60;
+    ctx.save(); ctx.translate(xx, yy); ctx.rotate(q * 6.283);
+    ctx.fillStyle = '#F4F7FB'; ctx.fillRect(-9, -11, 18, 22); ctx.fillStyle = TEAMS[c.team].color; ctx.fillRect(-9, -11, 18, 5);
+    ctx.restore();
+  }
+  // 말풍선: 이벤트 + 일하는 직원의 진행 표시
+  for (const b of LV.bubbles) {
+    if (Ts < b.t0 || Ts >= b.t1) continue;
+    const s = b.who === CHIEF ? cs : { x: deskX(b.who.team, b.who.role), y: seatY(b.who.team), pose: 'sit' };
+    drawBubble(s.x, headTop(s) - 4, b.text, b.kind, Ts - b.t0, b.t1 - b.t0);
+  }
+  working.forEach((t, key) => {
+    const a = A(t.team, t.role), ph = (Ts + a.id * 2.3) % 9;
+    if (ph > 2.8 || (LV.quiet.get(t.id) || 0) > Ts || LV.bubbles.some(b => b.who === a && Ts >= b.t0 - .5 && Ts < b.t1 + .5)) return;
+    const s = { x: deskX(t.team, t.role), y: seatY(t.team), pose: 'sit' };
+    drawBubble(s.x, headTop(s) - 4, (t.status === 'queued' ? '접수 · 곧 시작 · ' : '작업 중 · ') + shortTx(t.title, 12), t.status === 'queued' ? 'y' : 'g', ph, 2.8);
+  });
+}
+function renderLiveDOM(Ts) {
+  ['ovStart', 'ovEnd', 'sumBox'].forEach(id => { $(id).style.opacity = 0; show($(id), false); });
+  $('toast').style.opacity = 0; $('fakeCursor').style.opacity = 0; $('hint').style.opacity = 0;
+  const now = new Date(), ck = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+  if (ck !== lastClock) { lastClock = ck; drawPixClock($('hClock'), ck, '#12E3B8', 6, false); }
+  $('liveDot').style.opacity = (.35 + .65 * (Math.sin(Ts * 5) * .5 + .5)).toFixed(2);
+  const wk = LV.tasks.filter(t => isWork(t.status)).length, wn = wk, dn = LV.tasks.filter(t => !isAuto(t) && t.status === 'done').length, an = LV.tasks.filter(t => isAuto(t) && !isWork(t.status)).length, pend = LV.appr.filter(a => a.status === 'wait').length;
+  const state = wk ? '업무 중 ' + wk + '건' + (pend ? ' · 결재 대기 ' + pend : '') : pend ? '결재 대기 ' + pend + '건' : '지시 대기';
+  if ($('hstate').dataset.v !== state) { $('hstate').dataset.v = state; $('hstate').innerHTML = '<b>●</b> ' + state; }
+  setTxt($('bDone'), String(dn)); setTxt($('bWait'), String(pend)); setTxt($('bAuto'), String(an));
+  const upd = hmOf(LV.data && LV.data.updated), right = !LV.data ? 'live.js 연결 대기 (같은 폴더에서 열어 주세요)' : '실시간 연결' + (upd ? ' · 마지막 업데이트 ' + upd : '');
+  if ($('bRight').dataset.v !== right) { $('bRight').dataset.v = right; $('bRight').textContent = right; }
+  setTxt($('apprCnt'), '대기 ' + pend + '건'); $('apprCnt').classList.toggle('zero', pend === 0);
+  // 모바일 머리 · 숫자
+  setTxt($('mClk'), ck); setTxt($('mWork'), String(wk)); setTxt($('mDone'), String(an)); setTxt($('mWait'), String(pend));
+  setTxt($('mApprCnt'), pend + '건'); $('mApprCnt').classList.toggle('zero', pend === 0);
+  if ($('mState').dataset.v !== state) { $('mState').dataset.v = state; $('mState').innerHTML = '<b>●</b> ' + state; }
+  if (LV.builtKey === LV.domKey) return;
+  LV.builtKey = LV.domKey;
+  if (RS.t && $('rs').classList.contains('on')) rsThread();
+  if ($('lp').classList.contains('on')) lpRender();
+  FEED.forEach(it => show(it.el, false)); APPR.forEach(it => show(it.el, false));
+  // 피드: 실제 업무 기록만 (최신이 위)
+  let box = $('liveFeed'); if (!box) { box = document.createElement('div'); box.id = 'liveFeed'; $('feed').appendChild(box); }
+  const ev = [];
+  LV.tasks.forEach(t => {
+    const lab = t.team >= 0 ? TEAMS[t.team].name : CHIEF_T, col = t.team >= 0 ? TEAMS[t.team].color : '#FF7A1A';
+    if (!isWork(t.status) && isAuto(t)) ev.push({ task: t, k: String(t.doneAt || t.at), hm: hmOf(t.doneAt || t.at), lab, col, tx: t.title + (t.flag === 'check' ? ' · 자동 완료 [확인 필요]' : ' · 자동 완료') });
+    else if (!isWork(t.status)) ev.push({ task: t, k: String(t.doneAt || t.at), hm: hmOf(t.doneAt || t.at), lab, col, tx: t.title + (t.v > 1 ? ' v' + t.v : '') + (t.status === 'check' ? ' · [확인 필요]' : ' · 결재 요청') });
+    if (!isAuto(t) && (t.status === 'done' || t.status === 'cancel')) ev.push({ task: t, k: String(t.okAt || t.doneAt || t.at), hm: hmOf(t.okAt || t.doneAt || t.at), lab, col, tx: t.title + (t.v > 1 ? ' v' + t.v : '') + (t.status === 'done' ? ' · 결재 완료 ✓' : ' · 반려') });
+    ev.push({ task: t, k: String(t.at), hm: hmOf(t.at), lab, col, tx: (t.status === 'queued' ? '지시 접수 · ' : t.status === 'working' ? '진행 중 · ' : '배정 · ') + t.title });
+  });
+  ev.sort((p, q) => (p.k < q.k ? 1 : -1));
+  LV.ev = ev;
+  $('mFeed').innerHTML = ev.length ? ev.slice(0, 20).map((e, i) => `<div class="mrow" data-ev="${i}"><span class="tm">${e.hm || '--:--'}</span><span class="lb" style="color:${e.col}">${esc(e.lab)}</span><span class="tx">${esc(e.tx)}</span>${whoHtml(e.task)}</div>`).join('') : '<div class="mempty">업무 지시 대기 중…</div>';
+  box.innerHTML = ev.slice(0, 7).map((e, i) => `<div class="fl" data-ev="${i}" style="cursor:pointer;opacity:1;transform:translateY(${10 + i * 70}px);border-left-color:${e.col}"><div class="fm"><span class="ft">${e.hm || '--:--'}</span><span style="color:${e.col}">${esc(e.lab)}</span>${whoHtml(e.task)}</div><div class="fx">${esc(e.tx)}</div></div>`).join('');
+  setTxt($('feedEmpty'), '업무 지시 대기 중…'); show($('feedEmpty'), ev.length === 0);
+  // 승인대기함: 승인대기.md 와 같은 내용
+  let ab = $('liveAppr'); if (!ab) { ab = document.createElement('div'); ab.id = 'liveAppr'; $('appr').appendChild(ab); }
+  const aw = LV.appr.filter(a => a.status === 'wait'), list = aw.slice(-6).concat(LV.appr.filter(a => a.status === 'ok').slice(-Math.max(0, 6 - aw.length))).slice(0, 6); LV.apList = list;
+  $('mAppr').innerHTML = list.length ? list.map((a, i) => `<div class="mrow${a.status === 'ok' ? ' ok' : ''}" data-ap="${i}" style="border-left:4px solid ${a.team >= 0 ? TEAMS[a.team].color : '#FF7A1A'}"><span class="no">${esc(String(a.no))}</span><span class="tx">${esc(a.title)}</span><span class="bt">${a.status === 'ok' ? '승인 ✓' : '보기 · 승인'}</span></div>`).join('') : '<div class="mempty">승인 요청 없음</div>';
+  ab.innerHTML = list.map((a, i) => `<div class="ai${a.status === 'ok' ? ' ok' : ''}" data-ap="${i}" style="opacity:1;transform:translateY(${8 + i * 52}px);border-left:5px solid ${a.team >= 0 ? TEAMS[a.team].color : '#FF7A1A'}"><span class="no">${esc(String(a.no))}</span><span class="tx">${esc(a.title)}</span><span class="st">${a.status === 'ok' ? '승인 ✓' : '대기'}</span></div>`).join('');
+  show($('apprEmpty'), list.length === 0);
+}
+
+/* ---------------- 업무 지시 (화면에서) ---------------- */
+// 대표님 전용 링크(#k=...)로 열면 지시 · 승인 가능, 그냥 주소는 보기 전용
+(() => { try { const k = new URLSearchParams(location.hash.slice(1)).get('k'); if (k) localStorage.setItem('officeToken', k); } catch (e) { } })();
+const officeToken = () => (window.OFFICE_TOKEN || (() => { try { return localStorage.getItem('officeToken') || ''; } catch (e) { return ''; } })());
+const curWho = () => { try { return localStorage.getItem('officeWho') || ''; } catch (e) { return ''; } };
+function whoChips(boxId) {
+  const box = $(boxId), cur = curWho();
+  box.innerHTML = PEOPLE.map(n => '<button type="button" class="chip2' + (cur === n ? ' on' : '') + '" data-who="' + n + '" style="' + (cur === n ? 'background:#FF9A4A' : '') + '">' + n + '</button>').join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-who]'); if (!b) return; try { localStorage.setItem('officeWho', b.dataset.who); } catch (err) { } whoChips('omWhoSel'); if ($('rsWhoSel')) whoChips('rsWhoSel'); });
+const OM = { team: -1, role: -1 };
+function omOpen(team, role) {
+  OM.team = team == null ? -1 : team; OM.role = role == null ? -1 : role;
+  omRender(); whoChips('omWhoSel'); $('omMsg').textContent = ''; $('omMsg').className = '';
+  const vo = !officeToken(); show($('omView'), vo); $('omSend').disabled = vo;
+  $('om').classList.add('on'); setTimeout(() => $('omText').focus(), 50);
+}
+function omRender() {
+  const tb = $('omTeams'), rb = $('omRoles');
+  tb.innerHTML = '<button type="button" class="chip2' + (OM.team < 0 ? ' on' : '') + '" data-t="-1" style="' + (OM.team < 0 ? 'background:#FF7A1A' : '') + '">알아서 배정</button>' +
+    TEAMS.map((t, i) => '<button type="button" class="chip2' + (OM.team === i ? ' on' : '') + '" data-t="' + i + '" style="' + (OM.team === i ? 'background:' + t.color : 'border-color:' + rgba(t.color, .55)) + '">' + esc(t.name) + '</button>').join('');
+  rb.innerHTML = OM.team < 0 ? '<span style="font-size:14px;color:#7F8BA3">비서실장이 맞는 직원에게 배정해요</span>' :
+    '<button type="button" class="chip2' + (OM.role < 0 ? ' on' : '') + '" data-r="-1" style="' + (OM.role < 0 ? 'background:' + TEAMS[OM.team].color : '') + '">팀 안에서 알아서</button>' +
+    TEAMS[OM.team].roles.map((r, j) => '<button type="button" class="chip2' + (OM.role === j ? ' on' : '') + '" data-r="' + j + '" style="' + (OM.role === j ? 'background:' + TEAMS[OM.team].color : '') + '">' + esc(r) + '</button>').join('');
+  $('omWho').textContent = OM.team < 0 ? '' : '· ' + TEAMS[OM.team].name + (OM.role >= 0 ? ' ' + TEAMS[OM.team].roles[OM.role] : '');
+}
+$('omTeams').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; OM.team = +b.dataset.t; OM.role = -1; omRender(); });
+$('omRoles').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; OM.role = +b.dataset.r; omRender(); });
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('.om').classList.remove('on')));
+document.querySelectorAll('.om').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('on'); }));
+$('orderBtn').addEventListener('click', e => { e.stopPropagation(); omOpen(-1, -1); });
+$('mOrder').addEventListener('click', e => { e.stopPropagation(); omOpen(-1, -1); });
+$('mLogo').src = $('logoImg').src;
+$('omSend').addEventListener('click', async () => {
+  const text = $('omText').value.trim(), msg = $('omMsg');
+  if (!text && !ATT.om.length) { msg.textContent = '무엇을 시킬지 적어 주세요'; msg.className = 'err'; return; }
+  const token = officeToken(); if (!token) { show($('omView'), true); return; }
+  if (!curWho()) { msg.textContent = '지시자를 골라 주세요 (김영진 / 박진수)'; msg.className = 'err'; return; }
+  const body = { token, who: curWho(), text, files: [], team: OM.team >= 0 ? TEAMS[OM.team].name : '', role: OM.team >= 0 && OM.role >= 0 ? TEAMS[OM.team].roles[OM.role] : '' };
+  $('omSend').disabled = true; msg.textContent = '보내는 중…'; msg.className = '';
+  try {
+    if (ATT.om.length) body.files = await attUpload('om', msg);
+    const r = await fetch(OFFICE_API + '?action=order', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    const o = await r.json();
+    if (o.ok) {
+      $('omText').value = ''; ATT.om = []; attRender('om');
+      msg.textContent = '접수됐어요! 1~2분 안에 시작해요'; msg.className = '';
+      setTimeout(() => $('om').classList.remove('on'), 1300); liveLoad();
+    } else if (o.error === 'token') { show($('omView'), true); msg.textContent = '전용 링크가 아니에요'; msg.className = 'err'; }
+    else { msg.textContent = '보내지 못했어요 (' + (o.error || '오류') + ')'; msg.className = 'err'; }
+  } catch (err) { msg.textContent = /첨부|전용|15MB/.test(err.message || '') ? err.message : '인터넷 연결을 확인해 주세요'; msg.className = 'err'; }
+  $('omSend').disabled = false;
+});
+/* ---------------- 첨부파일 (코멘트 · 업무 지시) ---------------- */
+const ATT = { rs: [], om: [] };
+function attRender(k) { $(k + 'Att').innerHTML = ATT[k].map((f, i) => '<div class="attc">' + (f.thumb ? '<img src="' + f.thumb + '" alt="">' : '<span class="ic">📄</span>') + '<span class="nm">' + esc(f.name) + '</span><span class="rm" data-rm="' + i + '" title="빼기">✕</span></div>').join(''); }
+async function attPrep(file) {
+  if (/^image\//.test(file.type) && !/gif|svg/.test(file.type)) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const sc = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const d = c.toDataURL('image/jpeg', .88); URL.revokeObjectURL(url);
+      return { name: String(file.name || '사진.jpg').replace(/\.(heic|heif|png|webp|jpeg)$/i, '.jpg'), mime: 'image/jpeg', data: d.split(',')[1], thumb: d };
+    } catch (e) { /* 브라우저가 못 여는 사진(HEIC 등)은 원본 그대로 */ }
+  }
+  if (file.size > 15 * 1024 * 1024) throw new Error('15MB 넘는 파일은 못 올려요: ' + file.name);
+  const u = new Uint8Array(await file.arrayBuffer()); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return { name: file.name || '파일', mime: file.type || 'application/octet-stream', data: btoa(bin), thumb: '' };
+}
+async function attAdd(k, list, msgEl) {
+  for (const f of Array.from(list || [])) {
+    if (ATT[k].length >= 6) { msgEl.textContent = '첨부는 6개까지예요'; msgEl.className = 'err'; break; }
+    try { ATT[k].push(await attPrep(f)); } catch (e) { msgEl.textContent = e.message || '파일을 읽지 못했어요'; msgEl.className = 'err'; }
+  }
+  attRender(k);
+}
+async function attUpload(k, msgEl) {
+  const out = [];
+  for (let i = 0; i < ATT[k].length; i++) {
+    const f = ATT[k][i]; msgEl.textContent = '첨부 올리는 중… ' + (i + 1) + '/' + ATT[k].length; msgEl.className = '';
+    const r = await fetch(OFFICE_API + '?action=upload', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: officeToken(), name: f.name, mime: f.mime, data: f.data }) });
+    const o = await r.json(); if (!o.ok) throw new Error(o.error === 'token' ? '전용 링크가 아니에요' : '첨부를 올리지 못했어요 (' + (o.error || '오류') + ')');
+    out.push({ name: o.name, mime: o.mime, url: o.url, full: o.full, id: o.id });
+  }
+  return out;
+}
+const filesHtml = fl => (fl || []).length ? '<div class="cfiles">' + fl.map(f => (/^image\//.test(f.mime || '') || /lh3\.googleusercontent/.test(f.url || '')) ? '<a href="' + esc(f.full || f.url) + '" target="_blank" rel="noopener"><img src="' + esc(f.url) + '" alt="' + esc(f.name || '') + '" loading="lazy"></a>' : '<a class="fl" href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.name || '파일') + '</a>').join('') + '</div>' : '';
+['rs', 'om'].forEach(k => {
+  $(k + 'File').addEventListener('change', async e => { await attAdd(k, e.target.files, $(k === 'rs' ? 'rsMsg' : 'omMsg')); e.target.value = ''; });
+  $(k + 'Att').addEventListener('click', e => { const x = e.target.closest('[data-rm]'); if (x) { ATT[k].splice(+x.dataset.rm, 1); attRender(k); } });
+  // 끌어다 놓기
+  const box = $(k).querySelector('.ombox');
+  box.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); box.classList.add('drop'); } });
+  box.addEventListener('dragleave', e => { if (e.target === box) box.classList.remove('drop'); });
+  box.addEventListener('drop', e => { box.classList.remove('drop'); const fl = Array.from((e.dataTransfer && e.dataTransfer.files) || []); if (fl.length) { e.preventDefault(); attAdd(k, fl, $(k === 'rs' ? 'rsMsg' : 'omMsg')); } });
+});
+const clipName = (type) => { const d = new Date(); return '캡처_' + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + '.' + ((type || 'image/png').split('/')[1] || 'png'); };
+const clipFiles = dt => { const out = []; Array.from((dt && dt.items) || []).forEach(it => { if (it.kind === 'file') { const f = it.getAsFile(); if (f) out.push(/^image\//.test(f.type) && (!f.name || /^image\.\w+$/i.test(f.name)) ? new File([f], clipName(f.type), { type: f.type }) : f); } }); if (!out.length) Array.from((dt && dt.files) || []).forEach(f => out.push(f)); return out; };
+// 캡처 붙여넣기: 결과 · 지시 창이 열려 있으면 어디서든 Ctrl+V / ⌘V
+document.addEventListener('paste', e => {
+  const k = $('rs').classList.contains('on') ? 'rs' : $('om').classList.contains('on') ? 'om' : ''; if (!k || !officeToken()) return;
+  const fl = clipFiles(e.clipboardData); if (!fl.length) return;
+  e.preventDefault(); attAdd(k, fl, $(k === 'rs' ? 'rsMsg' : 'omMsg'));
+});
+// 「📋 캡처 붙여넣기」 버튼 (휴대폰처럼 Ctrl+V가 없는 곳)
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-clip]'); if (!b) return;
+  const k = b.dataset.clip, msg = $(k === 'rs' ? 'rsMsg' : 'omMsg');
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.read) throw new Error('nosupport');
+    const items = await navigator.clipboard.read(), fl = [];
+    for (const it of items) { const ty = it.types.find(t => /^image\//.test(t)); if (ty) { const bl = await it.getType(ty); fl.push(new File([bl], clipName(ty), { type: ty })); } }
+    if (!fl.length) { msg.textContent = '복사된 캡처가 없어요. 화면을 캡처해서 복사한 뒤 눌러 주세요'; msg.className = 'err'; return; }
+    msg.textContent = ''; await attAdd(k, fl, msg);
+  } catch (err) { msg.textContent = err.message === 'nosupport' ? '이 브라우저는 버튼 붙여넣기가 안 돼요. Ctrl+V(⌘V)로 붙여 주세요' : '붙여넣기를 허용해 주세요. 또는 Ctrl+V(⌘V)로 붙여도 돼요'; msg.className = 'err'; }
+});
+const RS = { t: null };
+function cmtsOf(t) { const c = LV.comments || {}; if (!t) return []; let l = (c[t.id] || []).slice(); (t.merged || []).forEach(id => { l = l.concat(c[id] || []); }); return l.sort((p, q) => (String(p.at) < String(q.at) ? -1 : 1)); }
+function rsThread() {
+  const list = cmtsOf(RS.t);
+  $('rsCmts').innerHTML = list.length ? list.map(c => '<div class="cmt' + (c.me ? ' me' : '') + '"><span class="cm">' + esc(String(c.by || '')) + ' · ' + esc(hmOf(c.at) || '') + '</span>' + esc(String(c.text || '')) + filesHtml(c.files) + '</div>').join('') : '<div class="cmt nocmt">아직 코멘트가 없어요</div>';
+}
+function showResult(t, vSel) {
+  if (t && t.id && vSel == null) t = LV.tasks.find(x => x.id === t.id) || t;   // 항상 최신 기록으로
+  RS.t = t; RS.editing = false; rsThread(); whoChips('rsWhoSel'); $('rsMsg').textContent = ''; $('rsMsg').className = '';
+  const vers = t.versions || [], nV = vers.length, vi = vSel != null ? vSel : nV - 1, cur = nV ? vers[vi] : null, latest = !nV || vi === nV - 1;
+  RS.vi = vi;
+  $('rsVer').innerHTML = nV > 1 ? vers.map((v, i) => '<button type="button" class="vtab' + (i === vi ? ' on' : '') + '" data-v="' + i + '">v' + v.v + (i === nV - 1 ? ' 최신' : '') + (i === nV - 1 && t.status === 'done' ? '<span class="ok">✓</span>' : '') + '</button>').join('') : '';
+  show($('rsVer'), nV > 1);
+  show($('rsOld'), !latest); if (!latest) $('rsOld').textContent = '지난 버전 (v' + cur.v + ') 보는 중이에요 · 승인은 최신 v' + vers[nV - 1].v + '에서 해요';
+  const imgs = latest ? (t.images || []) : (cur.images || []);
+  $('rsImgs').innerHTML = imgs.map((im, i) => '<figure><img src="' + esc(im.url) + '" data-full="' + esc(im.full || im.url) + '" alt="시안 ' + (i + 1) + '" loading="lazy"><figcaption>' + esc(im.name || ('시안 ' + (i + 1))) + '</figcaption></figure>').join('');
+  show($('rsImgs'), imgs.length > 0);
+  // 이 카드에 걸린 승인 항목
+  const ap = (LV.appr || []).find(a => a.ref && a.ref === t.id && a.status !== 'cancel');
+  RS.ap = ap || null; show($('rsEdit'), false); $('rsApMsg').textContent = ''; $('rsApMsg').className = '';
+  if (ap && latest) {
+    show($('rsAp'), true); show($('rsApBox'), true);
+    const done = ap.status !== 'wait', vo0 = !officeToken();
+    $('rsApLbl').textContent = done ? (ap.status === 'cancel' ? '반려됨' : 'v' + ap.v + ' 승인됨' + (ap.edited ? ' (수정)' : '')) + (ap.by ? ' · ' + ap.by : '') : ap.no + '번 · v' + (t.v || ap.v) + ' 결재 대기' + (ap.act ? ' · 승인하면 직원이 처리' : ' · 승인하면 완료');
+    ['rsOk', 'rsEditBtn', 'rsReject'].forEach(id => { show($(id), !done); $(id).disabled = vo0; });
+    $('rsOk').textContent = '승인'; $('rsEditBtn').textContent = '직접 고치기'; $('rsEdit').value = t.result || '';
+  } else { show($('rsAp'), false); show($('rsApBox'), false); }
+  const vo = !officeToken(); $('rsCmt').disabled = vo; $('rsSend').disabled = vo; if (vo) { $('rsMsg').textContent = '보기 전용 주소예요'; $('rsMsg').className = 'err'; }
+  $('rsTitle').textContent = t.title + (nV ? ' · v' + (cur ? cur.v : t.v) : '');
+  const st = isAuto(t) && !isWork(t.status) ? '자동 업무 · 완료' + (t.flag === 'check' ? ' (확인 필요)' : '') + ' · 결재 없음(시작 · 마감 보고로 확인)' : ({ done: '결재 완료', check: '확인 필요 · 결재 대기', approval: '결재 대기', working: '진행 중', queued: '접수됨', cancel: '반려' }[t.status] || '');
+  $('rsMeta').textContent = (t.team >= 0 ? TEAMS[t.team].name + ' · ' + TEAMS[t.team].roles[t.role] : CHIEF_T) + ' · ' + (latest ? st : 'v' + cur.v + ' 제출 ' + (hmOf(cur.at) || '')) + (latest && hmOf(t.okAt || t.doneAt || t.at) ? ' · ' + hmOf(t.okAt || t.doneAt || t.at) : '') + (cur && cur.note ? ' · ' + cur.note : '') + ' · 지시: ' + (t.by || '자동 업무 · Aside 루틴');
+  $('rsBody').textContent = (latest ? t.result : cur.result) || t.note || '결과 요약이 아직 없어요.';
+  const lg = t.log || [];
+  $('rsLog').innerHTML = lg.length ? '<div class="h">진행 기록</div>' + lg.map(l => { const c = l.type === 'ok' || l.type === 'done' ? 'ok' : l.type === 'reject' ? 'rj' : l.type === 'comment' ? 'cm' : ''; return '<div><span class="tm">' + esc(String(l.at || '').slice(5).replace('-', '/')) + '</span><span class="' + c + '">' + esc(String(l.text || '')) + '</span> · ' + esc(String(l.who || '')) + filesHtml(l.files) + '</div>'; }).join('') : '';
+  show($('rsLog'), lg.length > 0);
+  $('rs').classList.add('on');
+}
+// 화면 누르기: 결과 카드 → 결과 보기 / 직원 책상 → 그 직원에게 지시
+cv.addEventListener('click', e => {
+  if (!LV.on) return;
+  let x, y;
+  if (document.body.classList.contains('mobile')) { const r = cv.getBoundingClientRect(); x = (e.clientX - r.left) / r.width * W; y = (e.clientY - r.top) / r.height * H; }
+  else { const m = new DOMMatrix(getComputedStyle(stage).transform).inverse(), p = m.transformPoint(new DOMPoint(e.clientX, e.clientY)); x = (p.x - 24) * W / 1050; y = (p.y - 96) * H / 900; }
+  if (x >= 590 && x <= 810 && y >= 232 && y <= 304) { lpOpen(x < 665 ? 'work' : x < 738 ? 'appr' : 'auto'); return; }
+  const cards = liveCardsByTeam();
+  for (const t of TEAMS) {
+    const r = t.r;
+    for (let k = 0; k < cards[t.id].length; k++) { const cx = r.x + 20 + (k % 3) * 156, cy = r.y + 192 + Math.floor(k / 3) * 50; if (x >= cx && x <= cx + 148 && y >= cy && y <= cy + 44) { showResult(cards[t.id][k]); return; } }
+    for (let j = 0; j < t.roles.length; j++) { const dx = deskX(t.id, j), dy = seatY(t.id); if (Math.abs(x - dx) < 52 && y > dy - 70 && y < dy + 50) { const w = LV.tasks.find(q => q.team === t.id && q.role === j && (q.status === 'working' || q.status === 'queued')); if (w) showResult(w); else omOpen(t.id, j); return; } }
+  }
+});
+cv.style.cursor = 'pointer';
+// 진행 · 완료 · 승인 대기 목록 팝업
+const LP = { tab: 'work' };
+function lpRender() {
+  const tasks = LV.tasks || [], work = tasks.filter(t => isWork(t.status)), auto = tasks.filter(t => isAuto(t) && !isWork(t.status)), done = tasks.filter(t => !isAuto(t) && (t.status === 'done' || t.status === 'cancel')), appr = (LV.appr || []).filter(a => a.status === 'wait');
+  const tabs = [['appr', '결재 대기', appr.length], ['work', '진행 중', work.length], ['done', '결재 완료', done.filter(t => t.status === 'done').length], ['auto', '자동 업무', auto.length]];
+  $('lpTabs').innerHTML = tabs.map(([k, l, n]) => '<button type="button" class="ltab' + (LP.tab === k ? ' on' : '') + '" data-tab="' + k + '">' + l + ' ' + n + '</button>').join('');
+  const cur = tabs.find(x => x[0] === LP.tab); $('lpTitle').textContent = cur[1] + ' ' + cur[2] + '건';
+  const stLab = { queued: ['접수', '#FFD84A'], working: ['작업 중', '#12E3B8'], done: ['결재 완료 ✓', '#12E3B8'], check: ['확인 필요', '#FFD84A'], approval: ['승인 대기', '#FF9A4A'], cancel: ['반려', '#8E9BB2'] };
+  let html = '';
+  if (LP.tab === 'appr') {
+    const quick = appr.filter(a => !a.act);
+    html = (quick.length && officeToken() ? '<div class="bulk"><span>게시 · 등록 같은 바깥 일이 없는 확인용 결재 ' + quick.length + '건</span><button type="button" id="lpBulk">한 번에 승인</button></div>' : '') + appr.map((a, i) => { const col = a.team >= 0 ? TEAMS[a.team].color : '#FF7A1A'; return '<div class="lrow" data-lap="' + i + '"><span class="bar" style="background:' + col + '"></span><div class="mid"><div class="t1">' + esc(a.no + '. ' + a.title + (a.v > 1 ? ' · v' + a.v : '')) + '</div><div class="t2">' + esc((a.team >= 0 ? TEAMS[a.team].name : '') + (a.act ? ' · 승인하면 직원이 처리' : ' · 확인 승인')) + '</div></div><span class="stt" style="color:#FF9A4A">보기 · 승인</span></div>'; }).join('');
+    LP.items = appr;
+  } else {
+    const list = (LP.tab === 'work' ? work : LP.tab === 'auto' ? auto : done).slice().sort((p, q) => (hmOf(q.doneAt || q.at) > hmOf(p.doneAt || p.at) ? 1 : -1));
+    html = list.map((t, i) => { const col = t.team >= 0 ? TEAMS[t.team].color : '#FF7A1A', s = isAuto(t) ? (t.flag === 'check' ? ['자동 · 확인 필요', '#FFD84A'] : ['자동 완료', '#12E3B8']) : (stLab[t.status] || ['', '#8E9BB2']), w = whoOf(t);
+      return '<div class="lrow" data-lt="' + i + '"><span class="bar" style="background:' + col + '"></span><div class="mid"><div class="t1">' + esc(t.title + (t.v > 1 ? ' · v' + t.v : '')) + '</div><div class="t2">' + esc((t.team >= 0 ? TEAMS[t.team].name + ' · ' + TEAMS[t.team].roles[t.role] : CHIEF_T) + ' · ' + (hmOf(t.doneAt || t.at) || '') + ' · ' + w.k + (t.note ? ' · ' + t.note : '')) + '</div></div><span class="stt" style="color:' + s[1] + '">' + s[0] + '</span></div>'; }).join('');
+    LP.items = list;
+  }
+  $('lpList').innerHTML = html || '<div class="lempty">' + (LP.tab === 'work' ? '지금 진행 중인 업무가 없어요' : LP.tab === 'auto' ? '오늘 자동 업무 기록이 없어요' : LP.tab === 'done' ? '오늘 결재 완료된 업무가 없어요' : '결재 대기 항목이 없어요') + '</div>';
+}
+function lpOpen(tab) { LP.tab = tab || 'work'; lpRender(); $('lp').classList.add('on'); }
+$('lpTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { LP.tab = b.dataset.tab; lpRender(); } });
+$('lpList').addEventListener('click', async e => {
+  if (e.target.id === 'lpBulk') {
+    const token = officeToken(), btn = e.target; if (!token) return;
+    if (!curWho()) { alert('승인하는 사람(김영진 / 박진수)을 먼저 골라 주세요. 아무 결과 카드를 열면 고를 수 있어요.'); return; }
+    const quick = (LV.appr || []).filter(a => a.status === 'wait' && !a.act);
+    if (!quick.length || !confirm(curWho() + ' 이름으로 ' + quick.length + '건을 한 번에 승인할까요?')) return;
+    btn.disabled = true; let n = 0;
+    for (const a of quick) {
+      btn.textContent = '승인 중… ' + (++n) + '/' + quick.length;
+      try { await fetch(OFFICE_API + '?action=approve', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, who: curWho(), no: a.no, ref: a.ref, decision: 'ok', text: '' }) }); } catch (err) { }
+      const src = LV.data && (LV.data.approvals || []).find(x => x.ref === a.ref && x.no === a.no); if (src) src.status = 'ok';
+      const tk = LV.data && (LV.data.tasks || []).find(x => x.id === a.ref); if (tk && PEND(tk.status)) { tk.status = 'done'; tk.okAt = todayStr() + ' ' + pad2(new Date().getHours()) + ':' + pad2(new Date().getMinutes()); }
+    }
+    liveIngest(performance.now() / 1000); lpRender(); liveLoad(); return;
+  }
+  const r = e.target.closest('[data-lt],[data-lap]'); if (!r || !LP.items) return;
+  if (r.dataset.lap != null) openAppr(LP.items[+r.dataset.lap]); else showResult(LP.items[+r.dataset.lt]);
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-list]'); if (b) lpOpen(b.dataset.list); });
+// 피드 줄 누르기 → 결과
+$('feed').addEventListener('click', e => { const r = e.target.closest('[data-ev]'); if (!r || !LV.ev) return; const ev = LV.ev[+r.dataset.ev]; if (ev && ev.task) showResult(ev.task); });
+$('mFeed').addEventListener('click', e => { const r = e.target.closest('[data-ev]'); if (!r || !LV.ev) return; const ev = LV.ev[+r.dataset.ev]; if (ev && ev.task) showResult(ev.task); });
+// 승인대기함 → 승인 팝업
+const AP = { a: null, editing: false };
+function apOpen(a) {
+  AP.a = a; AP.editing = false;
+  const t = LV.tasks.find(x => x.id === a.ref) || (LV.data && (LV.data.tasks || []).find(x => x.id === a.ref)) || null;
+  AP.draft = t ? String(t.result || '') : '';
+  $('apTitle').textContent = a.no + '. ' + a.title;
+  $('apMeta').textContent = (a.team >= 0 ? TEAMS[a.team].name : '') + (t ? ' · ' + (t.title || '') + (hmOf(t.doneAt || t.at) ? ' · ' + hmOf(t.doneAt || t.at) : '') : '') + (a.status === 'ok' ? ' · 승인됨' + (a.edited ? '(수정)' : '') : a.status === 'cancel' ? ' · 반려됨' : ' · 승인 대기');
+  $('apBody').textContent = AP.draft || (t && t.note ? t.note + '\n\n' : '') + (AP.draft ? '' : '초안 전문이 화면에 아직 없어요. 승인하면 Aside가 원래 초안대로 처리하고, 수정하기에 바꿀 내용을 적으면 그대로 반영해요.');
+  $('apLabel').textContent = '승인할 내용'; show($('apBody'), true); show($('apEdit'), false); $('apEdit').value = AP.draft;
+  const done = a.status !== 'wait', vo = !officeToken();
+  ['apOk', 'apEditBtn', 'apReject'].forEach(id => { show($(id), !done); $(id).disabled = vo; });
+  $('apOk').textContent = '승인'; $('apEditBtn').textContent = '수정하기';
+  $('apMsg').textContent = vo ? '보기 전용 주소예요' : done ? '이미 처리됐어요' : ''; $('apMsg').className = vo ? 'err' : '';
+  $('ap').classList.add('on');
+}
+function openAppr(a) { const t = a && a.ref && LV.tasks.find(x => x.id === a.ref); if (t) showResult(t); else apOpen(a); }
+$('appr').addEventListener('click', e => { const r = e.target.closest('[data-ap]'); if (r && LV.apList) openAppr(LV.apList[+r.dataset.ap]); });
+$('mAppr').addEventListener('click', e => { const r = e.target.closest('[data-ap]'); if (r && LV.apList) openAppr(LV.apList[+r.dataset.ap]); });
+$('rsVer').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && RS.t) showResult(RS.t, +b.dataset.v); });
+$('rsImgs').addEventListener('click', e => { const im = e.target.closest('img[data-full]'); if (im) window.open(im.dataset.full, '_blank'); });
+$('rsEditBtn').addEventListener('click', () => {
+  RS.editing = !RS.editing; show($('rsEdit'), RS.editing);
+  $('rsOk').textContent = RS.editing ? '수정 후 승인' : '승인'; $('rsEditBtn').textContent = RS.editing ? '원래대로' : '직접 고치기';
+  if (RS.editing) setTimeout(() => $('rsEdit').focus(), 30);
+});
+async function rsDecide(decision) {
+  const a = RS.ap, token = officeToken(), msg = $('rsApMsg'); if (!a || !token) return;
+  if (!curWho()) { msg.textContent = '승인하는 사람을 골라 주세요 (김영진 / 박진수)'; msg.className = 'err'; return; }
+  const text = decision === 'edit' ? $('rsEdit').value.trim() : '';
+  if (decision === 'edit' && !text) { msg.textContent = '고칠 내용을 적어 주세요'; msg.className = 'err'; return; }
+  ['rsOk', 'rsEditBtn', 'rsReject'].forEach(id => $(id).disabled = true); msg.textContent = '보내는 중…'; msg.className = '';
+  try {
+    const r = await fetch(OFFICE_API + '?action=approve', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, who: curWho(), no: a.no, ref: a.ref, decision, text }) });
+    const o = await r.json();
+    if (o.ok || o.error === 'done') {
+      const src = LV.data && (LV.data.approvals || []).find(x => (a.ref && x.ref === a.ref) || String(x.no) === String(a.no));
+      if (src) { src.status = decision === 'reject' ? 'cancel' : 'ok'; if (decision === 'edit') src.edited = true; const tk = (LV.data.tasks || []).find(x => x.id === a.ref); if (tk && PEND(tk.status)) { tk.status = decision === 'reject' ? 'cancel' : 'done'; tk.okAt = todayStr() + ' ' + pad2(new Date().getHours()) + ':' + pad2(new Date().getMinutes()); } liveIngest(performance.now() / 1000); }
+      msg.textContent = decision === 'reject' ? '반려했어요' : a.act ? '승인했어요! 완료로 옮기고, 직원이 1~2분 안에 처리해요' : '승인했어요! 완료로 옮겼어요'; show($('rsEdit'), false);
+      ['rsOk', 'rsEditBtn', 'rsReject'].forEach(id => show($(id), false)); $('rsApLbl').textContent = decision === 'reject' ? '반려됨' : '승인됨'; liveLoad();
+    } else { msg.textContent = o.error === 'token' ? '전용 링크가 아니에요' : '처리하지 못했어요 (' + (o.error || '오류') + ')'; msg.className = 'err'; ['rsOk', 'rsEditBtn', 'rsReject'].forEach(id => $(id).disabled = false); }
+  } catch (err) { msg.textContent = '인터넷 연결을 확인해 주세요'; msg.className = 'err'; ['rsOk', 'rsEditBtn', 'rsReject'].forEach(id => $(id).disabled = false); }
+}
+$('rsOk').addEventListener('click', () => rsDecide(RS.editing ? 'edit' : 'ok'));
+$('rsReject').addEventListener('click', () => { if (confirm('이 항목을 반려할까요?')) rsDecide('reject'); });
+$('apEditBtn').addEventListener('click', () => {
+  AP.editing = !AP.editing; show($('apEdit'), AP.editing); show($('apBody'), !AP.editing);
+  $('apLabel').textContent = AP.editing ? '고칠 내용 (이대로 처리돼요)' : '승인할 내용';
+  $('apOk').textContent = AP.editing ? '수정 후 승인' : '승인'; $('apEditBtn').textContent = AP.editing ? '원래대로' : '수정하기';
+  if (AP.editing) setTimeout(() => $('apEdit').focus(), 30);
+});
+async function apSend(decision) {
+  const a = AP.a, token = officeToken(); if (!a || !token) return;
+  const text = decision === 'edit' ? $('apEdit').value.trim() : '';
+  if (decision === 'edit' && !text) { $('apMsg').textContent = '고칠 내용을 적어 주세요'; $('apMsg').className = 'err'; return; }
+  ['apOk', 'apEditBtn', 'apReject'].forEach(id => $(id).disabled = true); $('apMsg').textContent = '보내는 중…'; $('apMsg').className = '';
+  try {
+    const r = await fetch(OFFICE_API + '?action=approve', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, who: curWho(), no: a.no, ref: a.ref, decision, text }) });
+    const o = await r.json();
+    if (o.ok || o.error === 'done') {
+      const src = LV.data && (LV.data.approvals || []).find(x => (a.ref && x.ref === a.ref) || String(x.no) === String(a.no));
+      if (src) { src.status = decision === 'reject' ? 'cancel' : 'ok'; if (decision === 'edit') src.edited = true; const tk = (LV.data.tasks || []).find(x => x.id === a.ref); if (tk && PEND(tk.status)) { tk.status = decision === 'reject' ? 'cancel' : 'done'; tk.okAt = todayStr() + ' ' + pad2(new Date().getHours()) + ':' + pad2(new Date().getMinutes()); } liveIngest(performance.now() / 1000); }
+      $('apMsg').textContent = decision === 'reject' ? '반려했어요' : a.act ? '승인했어요! 직원이 1~2분 안에 처리해요' : '승인했어요! 완료로 옮겼어요'; setTimeout(() => $('ap').classList.remove('on'), 1200); liveLoad();
+    } else { $('apMsg').textContent = o.error === 'token' ? '전용 링크가 아니에요' : '처리하지 못했어요 (' + (o.error || '오류') + ')'; $('apMsg').className = 'err'; ['apOk', 'apEditBtn', 'apReject'].forEach(id => $(id).disabled = false); }
+  } catch (err) { $('apMsg').textContent = '인터넷 연결을 확인해 주세요'; $('apMsg').className = 'err'; ['apOk', 'apEditBtn', 'apReject'].forEach(id => $(id).disabled = false); }
+}
+$('apOk').addEventListener('click', () => apSend(AP.editing ? 'edit' : 'ok'));
+$('rsSend').addEventListener('click', async () => {
+  const t = RS.t, token = officeToken(), text = $('rsCmt').value.trim(), msg = $('rsMsg');
+  if (!t || !token) return; if (!text && !ATT.rs.length) { msg.textContent = '코멘트를 적거나 파일을 첨부해 주세요'; msg.className = 'err'; return; }
+  if (!curWho()) { msg.textContent = '코멘트 쓰는 사람을 골라 주세요'; msg.className = 'err'; return; }
+  const work = $('rsWork').checked;
+  $('rsSend').disabled = true; msg.textContent = '보내는 중…'; msg.className = '';
+  try {
+    const files = ATT.rs.length ? await attUpload('rs', msg) : [];
+    const r = await fetch(OFFICE_API + '?action=comment', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, who: curWho(), ref: t.id, text, work, files }) });
+    const o = await r.json();
+    if (o.ok) {
+      ATT.rs = []; attRender('rs');
+      LV.comments = LV.comments || {}; (LV.comments[t.id] = LV.comments[t.id] || []).push({ at: new Date().toISOString().replace('T', ' '), by: curWho() || '대표님', text: text || '(첨부파일)', files, me: true });
+      if (LV.data) LV.data.comments = LV.comments; LV.remoteComments = LV.comments;
+      rsThread(); $('rsCmt').value = ''; msg.textContent = work ? '남겼어요! 1~2분 안에 반영해요' : '남겼어요'; msg.className = ''; liveLoad();
+    } else { msg.textContent = o.error === 'token' ? '전용 링크가 아니에요' : '보내지 못했어요 (' + (o.error || '오류') + ')'; msg.className = 'err'; }
+  } catch (err) { msg.textContent = /첨부|전용|15MB/.test(err.message || '') ? err.message : '인터넷 연결을 확인해 주세요'; msg.className = 'err'; }
+  $('rsSend').disabled = false;
+});
+$('apReject').addEventListener('click', () => { if (confirm('이 항목을 반려할까요?')) apSend('reject'); });
+
+/* ---------------- 시간 · 입력 ---------------- */
+let T = 0, playing = true, freeze = false, waitMode = false, waiting = false, last = performance.now();
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  waitMode = q.has('wait');
+  if (q.has('t')) T = clamp(parseFloat(q.get('t')) || 0, 0, LOOP - .001); else T = 0;
+  freeze = q.has('freeze'); playing = !freeze;
+  waiting = waitMode && T < 2.55;
+}
+function render(T) { renderWorld(T); renderDOM(T); }
+function tick(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (playing) {
+    T += dt;
+    if (waiting && T > 2.35) T = .35;
+    if (T >= LOOP) { T -= LOOP; if (waitMode) waiting = true; }
+  }
+  if (LV.on) { const ts = now / 1000; renderLive(ts); renderLiveDOM(ts); } else render(T);
+  requestAnimationFrame(tick);
+}
+$('startBtn').addEventListener('click', e => { e.stopPropagation(); if (T < 2.55 || T > 102.4) { T = 2.55; } waiting = false; playing = true; freeze = false; });
+addEventListener('dblclick', e => { if (e.target.closest && e.target.closest('.om, #orderBtn')) return; if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); });
+addEventListener('keydown', e => {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); playing = !playing; freeze = false; }
+  else if (e.code === 'KeyR') { T = 0; waiting = waitMode; playing = true; }
+});
+let hideT = 0;
+function poke() { document.body.classList.remove('nocursor'); clearTimeout(hideT); hideT = setTimeout(() => document.body.classList.add('nocursor'), 2000); }
+addEventListener('mousemove', poke); poke();
+addEventListener('resize', () => { layout(); });
+addEventListener('hashchange', readHash);
+(async () => {
+  try { await Promise.all([document.fonts.load(f(900, 20)), document.fonts.load(f(800, 20)), document.fonts.load(f(700, 12))]); await document.fonts.ready; } catch (e) { }
+  readHash(); layout(); window.__ready = true; last = performance.now();
+  // 데모 없음: 처음부터 실제 업무 모드
+  LV.on = true; CHIEF.track = new Track().start(performance.now() / 1000, CHIEF_DESK, 'sit');
+  requestAnimationFrame(tick);
+  if (LIVE_FILE) { const tk = document.createElement('script'); tk.src = 'office_token.js'; document.head.appendChild(tk); }
+  liveLoad(); setInterval(liveLoad, LIVE_FILE ? 4000 : 12000); document.addEventListener('visibilitychange', () => { if (!document.hidden) liveLoad(); });
+})();
+</script>
+</body>
+</html>

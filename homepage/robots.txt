@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://anseongkkakdugi.com/sitemap.xml

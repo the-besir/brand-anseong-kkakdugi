@@ -22,7 +22,10 @@ GitHub the-besir (Organization)
 
 ### 1차에 만드는 것
 - 기존 본사앱(app.anseongkkakdugi.com) 메뉴 중 `ai`를 뺀 14개
-- 점주앱(owner.anseongkkakdugi.com) 기능 (분석 필요, 5장 참고)
+- 점주앱(owner.anseongkkakdugi.com) 기능 전부 (5장). 점주앱은 웹앱 그대로 iOS·Android 앱으로도 낸다
+- 전자서명 페이지(기존 본사앱 `sign.html`)
+- 브랜드 홈페이지(anseongkkakdugi.com): 우리가 관리한다. 창업 문의 신청서를 server 로 연결
+- AI 오피스 화면(office.anseongkkakdugi.com): 옮겨 두고, 기록을 server 실행 기록으로 바꾼다
 - 승인함, 루틴 관리, 맥미니 수집기, iOS·Android 앱
 
 ### 2차로 미루는 것
@@ -39,6 +42,8 @@ brand-anseong-kkakdugi/
 ├─ admin/           Next.js 16             본사 콘솔 (대표·본사 직원, 더비서 운영자)
 ├─ portal/          Next.js 16             점주 포털 (모바일 우선, 앱에서 띄움)
 ├─ agent/           Node + Playwright      맥미니 수집기
+├─ homepage/        정적 사이트            브랜드 홈페이지 (기존 그대로, 빌드 없음)
+├─ office/          정적 페이지            AI 오피스 화면 (기존 office.html)
 ├─ packages/
 │  ├─ shared/       타입, zod 스키마, 상수, 유틸 (server·admin·portal·agent 공용)
 │  ├─ ui/           기존 본사앱 UI (CSS·아이콘·테마)를 React로 옮긴 것
@@ -57,6 +62,8 @@ brand-anseong-kkakdugi/
 | admin | 14001 | Vercel | app.anseongkkakdugi.com (기존 본사앱 주소) |
 | portal | 14000 | Vercel | owner.anseongkkakdugi.com (기존 점주앱 주소) |
 | agent | - | 맥미니 (launchd) | - |
+| homepage | - | Vercel (정적) | anseongkkakdugi.com |
+| office | - | Vercel (정적) | office.anseongkkakdugi.com |
 
 - 포트는 baby-rang(18080·13000·13001)과 겹치지 않게 14000번대를 쓴다.
 - Node 22, pnpm 10. 서버와 admin·portal은 Dockerfile도 같이 둔다(나중에 이동 대비).
@@ -69,7 +76,7 @@ brand-anseong-kkakdugi/
 | 사용자 | 대표, 본사 직원, 더비서 운영자 | 가맹점주 |
 | 데이터 범위 | 전 매장 | 자기 매장만 |
 | 화면 | PC 우선, 모바일 대응 | 모바일 우선 |
-| 로그인 | 이메일 + 비밀번호 | 휴대폰 인증 (기존 PIN 대체) |
+| 로그인 | 이메일 + 비밀번호 | 매장 선택 + PIN 6자리 (기존 방식 유지) |
 
 앱(iOS·Android)은 하나로 만들고, 로그인한 역할에 따라 admin 또는 portal을 띄운다.
 
@@ -97,15 +104,20 @@ brand-anseong-kkakdugi/
 
 ## 5. 점주 포털 (portal)
 
-기존 점주앱은 아직 분석 전이다. 본사앱 데이터 기준으로 추정한 1차 기능:
-- 발주: 상품 선택, 15시 마감 안내, 확정·저장 상태, 내역
-- 공지: 목록, 확인·동의
-- 계약: 내 계약 보기, 전자서명 (기존 `sign.html` 흐름)
-- 매출: 내 매장 일매출
-- 정산: 로열티 청구·입금 내역
-- 점검: 내 매장 점검 결과
+기존 점주앱(owner.anseongkkakdugi.com, 2026-12-13 분석)을 그대로 옮긴다. 화면은 폭 640px 한 단, 위에 매장 이름과 새로고침·로그아웃, 그 아래 고정 탭 5개. 스타일은 기존 점주앱 CSS(`packages/ui/styles/kk-owner.css`).
 
-→ owner.anseongkkakdugi.com 분석 후 확정한다.
+| 탭 | 기존 기능 | 기존 API |
+|---|---|---|
+| 발주 | 발주 가능/마감 배너(오후 3시, 남은 시간, 배송일), 본사 안내 문구, "우리 매장 자주 시키는 품목" 먼저, 장바구니·메모, 제출·취소, 접수 시 알림톡, 말로 발주(음성, 2차) | kkpStoreData, kkpOrder, kkpCancel |
+| 현황 | 내 매장 발주 기록 일별(30일)·월별 합계, 엑셀 받기 | kkpDash |
+| 정산 | 월별 로열티(청구 전이면 매출 기준 예상액)·물류비·기타 청구, 입금 완료/청구됨, 미수금 | kkpSettle |
+| 공지 | 본사 공지, 필수품목 협의, 동의서(서명 패드), 확인 표시, 안 읽은 수 배지 | kkpNotices, kkpNoticeAck |
+| 요청 | 본사에 요청 보내기, 답변 확인 | kkpRequest |
+
+- 로그인: 매장 선택 + 본사가 발급한 PIN 6자리(`kkpStoreLogin`). PIN이 없으면 이름·휴대폰 번호로 발급 요청(`kkpPinRequest`) → 본사가 확인 후 문자로 보낸다. PIN은 해시로 저장한다.
+- 앱으로 넣은 발주는 본사 확인 후 제때로 들어간다(기존 안내 문구와 같음, DESIGN.md 6.1).
+- 공지 종류는 공지·협의(필수품목)·동의 세 가지 → `NoticeType`에 `NEGOTIATION`을 더한다.
+- 전자서명(`/sign/[링크]`)은 portal 의 로그인 없는 공개 페이지로 둔다.
 
 ## 6. 서버 (server) 모듈
 

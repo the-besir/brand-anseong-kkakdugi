@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles/kk.css": "./src/styles/kk.css",
+    "./styles/kk-owner.css": "./src/styles/kk-owner.css",
     "./styles/kk-ext.css": "./src/styles/kk-ext.css"
   },
   "scripts": {
