@@ -10,4 +10,5 @@ RUN pnpm turbo run build --filter=server
 WORKDIR /repo/server
 ENV NODE_ENV=production
 EXPOSE 14080
-CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node dist/main"]
+# 실행할 때는 pnpm 을 거치지 않는다. corepack 이 시작할 때마다 pnpm 을 내려받아 기동이 30초 넘게 늦어진다.
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node dist/main"]

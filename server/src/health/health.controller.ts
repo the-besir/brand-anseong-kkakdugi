@@ -1,11 +1,17 @@
 import { Controller, Get } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
-@Controller('health')
+@Controller()
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** 배포 플랫폼의 기본 상태 확인(GET /)용. DB 를 보지 않고 바로 응답한다. */
   @Get()
+  root() {
+    return { ok: true, service: 'brand-anseong-kkakdugi-server' };
+  }
+
+  @Get('health')
   async check() {
     const db = await this.prisma.$queryRaw`SELECT 1`
       .then(() => 'ok' as const)
