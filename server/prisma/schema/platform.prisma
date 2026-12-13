@@ -25,6 +25,7 @@ model User {
   password    String? // argon2 해시
   phone       String? // 암호화(enc:v1:...). baby-rang 과 같은 방식
   phoneHash   String?   @unique // 번호로 찾을 때 쓰는 HMAC
+  pinHash     String? // 점주 로그인 PIN 6자리 (scrypt). 매장 선택 + PIN 으로 들어온다
   hqRole      HqRole?
   canApprove  Boolean   @default(false)
   active      Boolean   @default(true)
@@ -175,4 +176,26 @@ model ExternalAccount {
   updatedAt       DateTime  @updatedAt
 
   @@unique([kind, scope])
+}
+
+/// 로그인 시도 제한. key 예: "pin:<storeId>", "pw:<email>"
+model LoginThrottle {
+  key         String    @id
+  count       Int       @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+/// 점주 PIN 발급 요청 (로그인 화면에서 이름·휴대폰 번호를 남긴다)
+model PinRequest {
+  id        String    @id @default(uuid(7))
+  storeId   String
+  name      String
+  phone     String // 암호화
+  status    String    @default("open") // open, done, rejected
+  handledBy String?
+  handledAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([status, createdAt])
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
 import { Icon, type IconName } from '@the-besir/ui';
+import { useMe } from '@the-besir/web/client';
 
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
@@ -29,7 +30,10 @@ function greeting() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { me } = useMe();
   const view = currentMenu(pathname);
+  // 권한이 없는 메뉴는 숨긴다. 서버도 같은 규칙으로 막는다
+  const canSee = (k: HqMenuKey) => !!me && (me.access[k] ?? 'NONE') !== 'NONE';
   const isDash = view === 'dash';
   const menu = view === 'more' ? null : HQ_MENUS[view];
   const bottom: { key: HqMenuKey | 'more'; label: string; icon: IconName }[] = [
@@ -51,10 +55,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <small>안성깍두기 본사</small>
           </div>
         </div>
-        {HQ_MENU_GROUPS.map((g) => (
+        {HQ_MENU_GROUPS.filter((g) => g.keys.some(canSee)).map((g) => (
           <div key={g.label || 'top'}>
             {g.label && <div className="navlab">{g.label}</div>}
-            {g.keys.map((k) => (
+            {g.keys.filter(canSee).map((k) => (
               <Link key={k} href={href(k)} className={`nav ${view === k ? 'on' : ''}`}>
                 <Icon name={k as IconName} />
                 {HQ_MENUS[k].label}
@@ -70,7 +74,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div>
             {isDash ? (
               <>
-                <div className="hi">{greeting()}, 대표님</div>
+                <div className="hi">
+                  {greeting()}
+                  {me ? `, ${me.user.name}님` : ''}
+                </div>
                 <h1>안성깍두기 본사</h1>
               </>
             ) : (

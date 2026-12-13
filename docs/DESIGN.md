@@ -60,7 +60,8 @@
 
 ### 2.2 토큰
 - access JWT 15분, refresh 토큰 30일(회전, DB에 해시 저장, 기기별).
-- 웹: httpOnly 쿠키. 앱 WebView도 같은 쿠키를 쓴다.
+- 웹: 화면(vercel.app)과 server 주소가 달라서 admin·portal 의 `/api/*` 중계(BFF, `packages/web`)가 토큰을 자기 주소의 httpOnly 쿠키에 두고 server 에는 Authorization 헤더로 넘긴다. 브라우저 자바스크립트는 토큰을 볼 수 없다. 앱 WebView도 같은 쿠키를 쓴다.
+- 갱신 토큰은 한 번 쓰면 바뀐다. 이미 쓴 토큰이 다시 오면 도난으로 보고 그 사용자의 로그인을 모두 끊는다.
 - 서명 링크 등에 쓰는 휴대폰 인증번호: 6자리, 3분, Redis 저장, 번호당 하루 10회 제한.
 
 ### 2.3 본사 권한
@@ -662,9 +663,10 @@ defineRoutine({
 
 | 앱 | 키 |
 |---|---|
-| server | `DATABASE_URL` `DIRECT_URL` `REDIS_URL` `JWT_ACCESS_SECRET` `JWT_REFRESH_SECRET` `DATA_ENCRYPTION_KEY` `PHONE_HASH_SECRET` `S3_ENDPOINT` `S3_BUCKET` `S3_ACCESS_KEY` `S3_SECRET_KEY` `SOLAPI_API_KEY` `SOLAPI_API_SECRET` `META_APP_ID` `META_APP_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `KAKAO_REST_API_KEY` `FCM_SERVICE_ACCOUNT` `APNS_KEY` `ADMIN_URL` `PORTAL_URL` `CONTROL_URL`(선택) `CONTROL_PUBLIC_KEY`(선택) |
-| admin | `NEXT_PUBLIC_API_URL` `NEXT_PUBLIC_NAVER_MAP_KEY`(또는 Leaflet 타일만 쓰면 없음) |
-| portal | `NEXT_PUBLIC_API_URL` |
+| server (1단계부터 필수) | `DATABASE_URL` `DIRECT_URL` `JWT_SECRET` `DATA_ENCRYPTION_KEY`(32바이트 base64) `PHONE_HASH_SECRET` `ADMIN_URL` `PORTAL_URL`. 필수 값이 없으면 서버가 뜨지 않는다(`src/common/env.ts`) |
+| server (단계별 추가) | `REDIS_URL` `S3_ENDPOINT` `S3_BUCKET` `S3_ACCESS_KEY` `S3_SECRET_KEY` `SOLAPI_API_KEY` `SOLAPI_API_SECRET` `META_APP_ID` `META_APP_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `KAKAO_REST_API_KEY` `FCM_SERVICE_ACCOUNT` `APNS_KEY` `AI_EXECUTOR` `AI_MODEL` `ANTHROPIC_API_KEY` `CONTROL_URL`(선택) `CONTROL_PUBLIC_KEY`(선택) |
+| admin | `API_URL` (server 주소. 브라우저가 아니라 admin 의 /api 중계가 쓴다) |
+| portal | `API_URL` |
 | agent (맥미니 로컬) | `SERVER_URL` `AGENT_TOKEN` |
 
 ---

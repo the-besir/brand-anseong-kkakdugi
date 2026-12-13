@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { ThemeButton } from '@the-besir/ui';
+import { logout, useMe } from '@the-besir/web/client';
 
 const TABS = [
   { key: 'console', label: '관리자', href: '/' },
@@ -12,6 +13,7 @@ const TABS = [
 export function TopHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const { me } = useMe();
   const current = pathname.startsWith('/office') ? 'office' : 'console';
 
   return (
@@ -25,6 +27,10 @@ export function TopHeader() {
         ))}
       </nav>
       <span className="grow" />
+      {me && <span className="sm mut">{me.user.name}</span>}
+      <button className="btn sm ghost" onClick={() => void logout()}>
+        로그아웃
+      </button>
       <ThemeButton />
     </header>
   );

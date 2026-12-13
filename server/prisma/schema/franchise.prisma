@@ -231,6 +231,7 @@ model ContractSigner {
 
 enum NoticeType {
   GENERAL
+  NEGOTIATION // 필수품목 협의
   CONSENT // 동의서
 }
 

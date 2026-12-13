@@ -11,13 +11,16 @@
     "lint": "eslint \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "agent:create": "ts-node scripts/create-agent-node.ts",
-    "test": "jest"
+    "test": "jest",
+    "user:create-admin": "ts-node scripts/create-admin.ts",
+    "db:seed-stores": "ts-node scripts/seed-stores.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.3",
     "@nestjs/core": "^11.0.1",
+    "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-express": "^11.0.1",
     "@prisma/adapter-pg": "^7.6.0",
     "@prisma/client": "^7.6.0",

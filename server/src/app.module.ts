@@ -2,6 +2,12 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
+import { AuditModule } from './audit/audit.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
+import { StoresModule } from './stores/stores.module';
+import { ApprovalsModule } from './approvals/approvals.module';
 import { AgentModule } from './agent/agent.module';
 import { AiModule } from './ai/ai.module';
 
@@ -10,6 +16,12 @@ import { AiModule } from './ai/ai.module';
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     HealthModule,
+    AuditModule,
+    NotificationsModule,
+    AuthModule,
+    UsersModule,
+    StoresModule,
+    ApprovalsModule,
     AgentModule,
     AiModule,
   ],

@@ -21,8 +21,10 @@ nvm use            # Node 22
 pnpm install
 cp server/.env.example server/.env   # DATABASE_URL 등 채우기
 pnpm db:generate
-pnpm db:migrate    # 첫 마이그레이션
-pnpm dev           # server + admin + portal
+pnpm db:migrate    # 마이그레이션 적용
+pnpm --filter server db:seed-stores      # 매장 11곳 (기존 s1~s11)
+pnpm --filter server user:create-admin   # 대표 계정 (비밀번호는 화면에 안 보이게 입력)
+pnpm dev           # server + admin + portal (admin·portal 은 API_URL 로 server 를 찾는다, 기본 localhost:14080)
 ```
 
 맥미니 실행기:
