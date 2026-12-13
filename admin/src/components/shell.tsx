@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
-import { Icon, ThemeButton, type IconName } from '@the-besir/ui';
+import { Icon, type IconName } from '@the-besir/ui';
 
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
@@ -42,7 +42,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const inBottom = bottom.some((b) => b.key === view);
 
   return (
-    <div className="app">
+    <div className="app with-top">
       <aside className="side">
         <div className="brand">
           <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
@@ -81,9 +81,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             )}
           </div>
           <div className="grow" />
-          <div className="actsTop row">
-            <ThemeButton />
-          </div>
         </div>
         {children}
       </main>

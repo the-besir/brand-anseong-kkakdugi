@@ -1,5 +1,20 @@
 {
   "framework": "nextjs",
   "installCommand": "cd .. && pnpm install --frozen-lockfile",
-  "buildCommand": "cd .. && pnpm turbo run build --filter=admin"
+  "buildCommand": "cd .. && pnpm turbo run build --filter=admin",
+  "headers": [
+    {
+      "source": "/office/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
 }

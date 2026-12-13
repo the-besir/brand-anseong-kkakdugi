@@ -25,7 +25,7 @@ GitHub the-besir (Organization)
 - 점주앱(owner.anseongkkakdugi.com) 기능 전부 (5장). 점주앱은 웹앱 그대로 iOS·Android 앱으로도 낸다
 - 전자서명 페이지(기존 본사앱 `sign.html`)
 - 브랜드 홈페이지(anseongkkakdugi.com): 우리가 관리한다. 창업 문의 신청서를 server 로 연결
-- AI 오피스 화면(office.anseongkkakdugi.com): 옮겨 두고, 기록을 server 실행 기록으로 바꾼다
+- AI 오피스 화면(기존 office.anseongkkakdugi.com): 본사 콘솔 상단 `AI 본사` 탭(/office)으로 합친다. 기록은 server 실행 기록으로 바꾼다
 - 승인함, 루틴 관리, 맥미니 수집기, iOS·Android 앱
 
 ### 2차로 미루는 것
@@ -39,11 +39,10 @@ baby-rang처럼 앱을 루트에 둔다. 다만 Turborepo를 쓴다.
 ```
 brand-anseong-kkakdugi/
 ├─ server/          NestJS 11 + Prisma 7   API, 스케줄러(루틴), 수집기 작업 API
-├─ admin/           Next.js 16             본사 콘솔 (대표·본사 직원, 더비서 운영자)
+├─ admin/           Next.js 16             본사 콘솔 (대표·본사 직원, 더비서 운영자). 상단 탭: 관리자 · AI 본사(오피스 화면, public/office)
 ├─ portal/          Next.js 16             점주 포털 (모바일 우선, 앱에서 띄움)
 ├─ agent/           Node + Playwright      맥미니 수집기
 ├─ homepage/        정적 사이트            브랜드 홈페이지 (기존 그대로, 빌드 없음)
-├─ office/          정적 페이지            AI 오피스 화면 (기존 office.html)
 ├─ packages/
 │  ├─ shared/       타입, zod 스키마, 상수, 유틸 (server·admin·portal·agent 공용)
 │  ├─ ui/           기존 본사앱 UI (CSS·아이콘·테마)를 React로 옮긴 것
@@ -63,7 +62,6 @@ brand-anseong-kkakdugi/
 | portal | 14000 | Vercel | owner.anseongkkakdugi.com (기존 점주앱 주소) |
 | agent | - | 맥미니 (launchd) | - |
 | homepage | - | Vercel (정적) | anseongkkakdugi.com |
-| office | - | Vercel (정적) | office.anseongkkakdugi.com |
 
 - 포트는 baby-rang(18080·13000·13001)과 겹치지 않게 14000번대를 쓴다.
 - Node 22, pnpm 10. 서버와 admin·portal은 Dockerfile도 같이 둔다(나중에 이동 대비).
