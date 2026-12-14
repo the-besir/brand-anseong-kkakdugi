@@ -151,11 +151,13 @@ model OrderItem {
 }
 
 enum BillingKind {
-  ROYALTY
-  SUPPLY
+  ROYALTY // 로열티 (R)
+  SUPPLY // 물류비 (L)
+  OPEN // 가맹점 오픈비: 가입비 · 교육비 · 보증금 (O)
   ETC
 }
 
+/// 연체는 저장하지 않고 납부 기한으로 계산한다(ISSUED · PARTIAL 이면서 기한 지남)
 enum BillingStatus {
   DRAFT
   ISSUED
@@ -185,7 +187,10 @@ model Billing {
   items    BillingItem[]
   payments Payment[]
 
-  @@unique([kind, storeId, period])
+  // 같은 종류 · 매장 · 기간은 한 장만. 취소한 청구서는 빼고 센다: 부분 유니크 인덱스 Billing_kind_storeId_period_live_key
+  // (20261216020000_billing). Prisma 가 표현 못 해서 migrate diff 가 이 인덱스를 DROP 하려 하면 그 줄은 지운다
+  @@index([kind, storeId, period])
+  @@index([status, dueAt])
 }
 
 model BillingItem {
@@ -193,6 +198,7 @@ model BillingItem {
   billingId String
   name      String
   amount    Int
+  taxable   Boolean @default(true) // 세금계산서 대상. 계약이행보증금은 false
   billing   Billing @relation(fields: [billingId], references: [id], onDelete: Cascade)
 }
 
