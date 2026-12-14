@@ -11,6 +11,7 @@ model DailySales {
   orders      Int?
   guests      Int?
   source      String // kiwoom, okpos, manual
+  note        String? // 직접 입력할 때 남긴 비고
   collectedAt DateTime
 
   @@id([storeId, date])

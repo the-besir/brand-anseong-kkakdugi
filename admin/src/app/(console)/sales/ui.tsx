@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { SetSub, StoreLite } from './sales-data';
+import { dailyOf, storeOrder, ymNow, addYm, type SalesData, type SetSub } from './sales-data';
 
 /** 기존 앱 kpi(): 카드 한 칸 */
 export function K({ l, v, s, cls }: { l: ReactNode; v: ReactNode; s?: ReactNode; cls?: string }) {
@@ -19,12 +19,13 @@ export function TypeTag({ type }: { type?: string }) {
   return type === 'DIRECT' ? <span className="tag blu">직영</span> : <span className="tag">가맹</span>;
 }
 
-/** 매장 순서: 운영 매장 먼저(코드순), 폐업은 뒤로 */
-export function storeNames(stores: StoreLite[] | undefined) {
-  if (!stores) return [];
-  return [...stores]
-    .sort((a, b) => (a.status === 'CLOSED' ? 1 : 0) - (b.status === 'CLOSED' ? 1 : 0))
-    .map((s) => s.name);
+/** 기존 salesStoresAll(): 월매출 표에 있는 매장 + 일매출 매장 (매장 목록 순서, 폐업은 뒤로) */
+export function salesStoresAll(data: SalesData) {
+  const ys = data.monthly(Number(ymNow().slice(0, 4)))?.years || [];
+  const names: string[] = [];
+  ys.forEach((y) => (data.monthly(y)?.rows || []).forEach((r) => names.push(r.name)));
+  [addYm(ymNow(), -1), ymNow()].forEach((ym) => dailyOf(data, ym).forEach((r) => names.push(r.store)));
+  return storeOrder(data.stores, names);
 }
 
 /** 기존 앱 salesStoreChips(): 전체 + 매장 버튼 */

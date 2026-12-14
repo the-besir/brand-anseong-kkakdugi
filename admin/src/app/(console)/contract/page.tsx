@@ -17,6 +17,15 @@ const TABS: [Tab, string][] = [
   ['기타', '기타 계약서'],
   ['expiry', '가맹계약 만료 현황'],
 ];
+/** 창업 문의(api/v1/leads/:id)에서 계약서에 옮겨 담는 값 */
+interface LeadPrefill {
+  name: string | null;
+  phone: string | null;
+  address: string | null;
+  storeId: string | null;
+  disclosedAt: string | null;
+  contractedAt: string | null;
+}
 const tabOf = (c: Contract) => (c.kind === '보관' ? c.category : c.kind);
 
 /** 계약서: 기존 본사앱 viewContract (전자계약 목록 · 가맹계약 만료 현황 · 작성 · 보관)
@@ -34,9 +43,33 @@ export default function ContractPage() {
 
   useEffect(() => {
     api<CStore[]>('stores')
-      .then((ss) => setStores(ss.filter((s) => s.type !== 'PARTNER')))
+      .then((ss) => {
+        const list = ss.filter((s) => s.type !== 'PARTNER');
+        setStores(list);
+        // 가맹 개설 › 창업 문의에서 '가맹계약서 만들기'로 오면 (?lead=) 문의 내용으로 가맹계약서를 채워 연다
+        const leadId = new URLSearchParams(window.location.search).get('lead');
+        if (!leadId) return;
+        router.replace('/contract');
+        api<LeadPrefill>(`leads/${leadId}`)
+          .then((l) => {
+            const c = newDraft('franchise', list.find((s) => s.id === l.storeId) ?? null);
+            const f = { ...c.fields };
+            if (l.name) {
+              f['가맹점 사장님명'] = f['가맹점 사장님명'] || l.name;
+              f['성명'] = f['성명'] || l.name;
+            }
+            if (l.address && !f['점포소재지']) f['점포소재지'] = l.address;
+            if (l.disclosedAt) f['정보공개서 제공일'] = l.disclosedAt;
+            if (l.contractedAt) f['계약체결일'] = l.contractedAt;
+            const signers = c.signers.map((o) =>
+              o.role === '을' ? { ...o, name: o.name || l.name || '', phone: o.phone || l.phone || '' } : o,
+            );
+            setForm({ ...c, fields: f, signers, title: c.storeId ? c.title : `${c.title}${l.name ? ` - ${l.name}` : ''}` });
+          })
+          .catch((e: Error) => toast(e.message));
+      })
       .catch((e: Error) => toast(e.message));
-  }, []);
+  }, [router]);
 
   const list = contracts.filter((c) => tabOf(c) === tab).reverse();
   const cnt = (k: Tab) => contracts.filter((c) => tabOf(c) === k).length;

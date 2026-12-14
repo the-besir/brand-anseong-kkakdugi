@@ -1,7 +1,7 @@
 'use client';
 
 import { fmt, man, monthTot, pctS, sum, ymNow, type Monthly, type SalesData, type SetSub, type Sub } from './sales-data';
-import { K, StoreChips, TypeTag, storeNames } from './ui';
+import { K, StoreChips, TypeTag, salesStoresAll } from './ui';
 
 const thisYear = () => Number(ymNow().slice(0, 4));
 
@@ -41,7 +41,7 @@ export function SalesMonthView({ data, sub, set }: { data: SalesData; sub: Sub; 
           <button className="on" style={{ minWidth: 90 }}>{cy}년</button>
           <button onClick={() => set({ dsY: cy + 1 })}>›</button>
         </div>
-        <StoreChips k="dsSt" val={stf} names={storeNames(data.stores)} set={set} />
+        <StoreChips k="dsSt" val={stf} names={salesStoresAll(data)} set={set} />
       </div>
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <K l={cy + '년 누적'} v={tot ? man(Math.round(tot)) : '—'} s={cnt + '개월 기록'} />
@@ -203,7 +203,7 @@ export function SalesYearView({ data, sub, set }: { data: SalesData; sub: Sub; s
   return (
     <>
       <div className="row wrap" style={{ gap: 10, marginBottom: 14 }}>
-        <StoreChips k="dsSt" val={stf} names={storeNames(data.stores)} set={set} />
+        <StoreChips k="dsSt" val={stf} names={salesStoresAll(data)} set={set} />
       </div>
       {Y.length ? (
         <>

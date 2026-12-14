@@ -77,6 +77,11 @@ export function AreaMap({ stores, drawReq, onManage }: { stores: AreaStore[]; dr
   const [freePan, setFreePan] = useState(false);
   const [pending, setPending] = useState<LL[] | null>(null);
   const [q, setQ] = useState('');
+  // 가맹 개설의 '상권 매출 보기'는 /area?q=주소 로 온다. 검색칸을 채워 둔다
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get('q');
+    if (v) setQ(v);
+  }, []);
   const [aq, setAq] = useState('');
   const [mapOk, setMapOk] = useState(false);
 

@@ -2,10 +2,11 @@
 
 import type { ReactNode } from 'react';
 import {
-  addDays, addYm, dayRows, lastDay, man, pctS, today, ymNow,
+  addDays, addYm, dailyOf, dayxOf, fmt, lastDay, man, pctS, today, ymNow,
   type SalesData, type SetSub, type Sub,
 } from './sales-data';
-import { K, Seg, storeNames } from './ui';
+import { menuModel } from './menu';
+import { K, Seg } from './ui';
 
 type Amt = Record<string, number>;
 
@@ -61,16 +62,22 @@ function rkAmt(data: SalesData, from: string, to: string): Amt | undefined {
   let loading = false;
   const cur = ymNow();
   for (let ym = from.slice(0, 7); ym <= to.slice(0, 7); ym = addYm(ym, 1)) {
+    if (data.days(ym) === undefined) loading = true;
+    const R = dailyOf(data, ym);
+    R.forEach((r) => { if (r.date >= from && r.date <= to) o[r.store] = (o[r.store] || 0) + r.amount; });
     const last = ym + '-' + String(lastDay(ym)).padStart(2, '0');
+    // 다 끝난 달은 월매출 표 값으로 바꾼다
     if (from <= ym + '-01' && to >= last && ym < cur) {
       const M = data.monthly(Number(ym.slice(0, 4)));
       if (M === undefined) { loading = true; continue; }
       const mi = Number(ym.slice(5)) - 1;
-      M?.rows.forEach((r) => { const v = r.months[mi]; if (v) o[r.name] = (o[r.name] || 0) + v / 10_000; });
-    } else {
-      const D = data.daily(ym);
-      if (D === undefined) { loading = true; continue; }
-      dayRows(D).forEach((r) => { if (r.date >= from && r.date <= to) o[r.store] = (o[r.store] || 0) + r.amount; });
+      M?.rows.forEach((r) => {
+        const v = r.months[mi];
+        if (v != null && v > 0) {
+          const dsum = R.filter((x) => x.store === r.name).reduce((a, x) => a + x.amount, 0);
+          o[r.name] = (o[r.name] || 0) - dsum + v / 10_000;
+        }
+      });
     }
   }
   if (loading) return undefined;
@@ -86,13 +93,14 @@ export function SalesRank({ data, sub, set }: { data: SalesData; sub: Sub; set: 
   const unit = (sub.rkUnit as string) || 'day';
   const td = today();
   // 기록이 있는 마지막 날 (이번 달 · 지난달 일매출에서)
-  const recent = [...dayRows(data.daily(addYm(ymNow(), -1))), ...dayRows(data.daily(ymNow()))].map((r) => r.date).filter((d) => d <= td).sort();
-  const lastD = recent.pop() || td;
-  const defKey = unit === 'day' ? lastD : unit === 'month' ? ymNow() : td.slice(0, 4);
+  const R = [...dailyOf(data, addYm(ymNow(), -1)), ...dailyOf(data, ymNow())];
+  const lastD = R.map((r) => r.date).filter((d) => d <= td).sort().pop() || td;
+  const lastMx = [...dayxOf(data, addYm(ymNow(), -1)), ...dayxOf(data, ymNow())].filter((r) => r.top.length).map((r) => r.date).sort().pop();
+  const defKey = unit === 'day' ? (what === 'menu' && lastMx ? lastMx : lastD) : unit === 'month' ? ymNow() : td.slice(0, 4);
   let key = (sub['rk_' + unit] as string) || defKey;
   if (key > defKey) key = defKey;
   const [from, to, label] = rkPeriod(unit, key);
-  const partial = (unit === 'month' && key === ymNow()) || (unit === 'year' && key === td.slice(0, 4));
+  const partial = (unit === 'month' && key === ymNow()) || (unit === 'year' && key === td.slice(0, 4)) || (unit === 'day' && dailyOf(data, key.slice(0, 7)).some((r) => r.date === key && r.live));
   const pName = unit === 'day' ? '지난주 같은 요일' : unit === 'month' ? (partial ? '지난달 같은 기간' : '지난달') : partial ? '작년 같은 기간' : '작년';
   return (
     <>
@@ -116,7 +124,7 @@ export function SalesRank({ data, sub, set }: { data: SalesData; sub: Sub; set: 
       {what === 'store' ? (
         <RkStores data={data} unit={unit} from={from} to={to} label={label} partial={partial} pName={pName} />
       ) : (
-        <RkMenus data={data} sub={sub} set={set} unit={unit} label={label} />
+        <RkMenus data={data} sub={sub} set={set} unit={unit} k={key} from={from} to={to} label={label} partial={partial} pName0={pName} />
       )}
     </>
   );
@@ -166,6 +174,7 @@ function RkStores({ data, unit, from, to, label, partial, pName }: { data: Sales
                   <td><RkMedal i={i} /></td>
                   <td className="b" style={{ whiteSpace: 'nowrap' }}>
                     {n}
+                    {unit === 'day' && dailyOf(data, from.slice(0, 7)).some((r) => r.live && r.store === n && r.date === from) ? <> <span className="xs mut">잠정</span></> : null}
                     <div className="hbar rkm"><i style={{ width: ((v / mx) * 100).toFixed(1) + '%' }}></i></div>
                   </td>
                   <td className="rkx"><div className="hbar"><i style={{ width: ((v / mx) * 100).toFixed(1) + '%' }}></i></div></td>
@@ -194,21 +203,124 @@ function RkStores({ data, unit, from, to, label, partial, pName }: { data: Sales
   );
 }
 
-/* 메뉴 판매 순위: 메뉴 판매 API 가 아직 없어 조건 버튼 + 빈 상태 */
-function RkMenus({ data, sub, set, unit, label }: { data: SalesData; sub: Sub; set: SetSub; unit: string; label: string }) {
+/* ===== 메뉴 판매 순위 (기존 rkMenus) ===== */
+function RkMenus({ data, sub, set, unit, k: key, from, to, label, partial, pName0 }: { data: SalesData; sub: Sub; set: SetSub; unit: string; k: string; from: string; to: string; label: string; partial: boolean; pName0: string }) {
+  let pName = pName0;
+  const M = menuModel(data);
+  if (!M) return <div className="card"><div className="empty">{M === null ? '메뉴 데이터를 읽지 못했어요: 서버 응답 오류' : '메뉴 판매 데이터를 불러오는 중…'}</div></div>;
   const st = (sub.rkSt as string) || '전체';
   const grp = (sub.rkG as string) || '';
   const by = (sub.rkBy as string) || 'a';
+  const gOf: Record<string, string> = {};
+  M.R.forEach((x) => { if (!gOf[x.m]) gOf[x.m] = x.g; });
+  const SKIP = ['옵션(0원)', '배달료', '리뷰이벤트'];
+  const okG = (g: string) => (grp ? g === grp : !SKIP.includes(g));
+  type X = { q: number; a: number; g: string };
+  const agg = (f: string, t: string) => {
+    const o: Record<string, X> = {};
+    if (unit === 'day') {
+      for (let ym = f.slice(0, 7); ym <= t.slice(0, 7); ym = addYm(ym, 1))
+        dayxOf(data, ym).forEach((r) => {
+          if (r.date < f || r.date > t || (st !== '전체' && r.store !== st)) return;
+          r.top.forEach(([n, q, a]) => { const g = gOf[n] || '기타'; if (!okG(g)) return; const x = o[n] || (o[n] = { q: 0, a: 0, g }); x.q += Number(q) || 0; x.a += (Number(a) || 0) / 10000; });
+        });
+    } else
+      M.R.forEach((x) => {
+        if (x.ym < f.slice(0, 7) || x.ym > t.slice(0, 7) || (st !== '전체' && x.st !== st) || !okG(x.g)) return;
+        const y = o[x.m] || (o[x.m] = { q: 0, a: 0, g: x.g });
+        y.q += x.q; y.a += x.a;
+      });
+    return o;
+  };
+  const cur = agg(from, to);
+  let pf: string, pt: string;
+  if (unit === 'year') {
+    const lm = M.months.filter((m) => m.slice(0, 4) === key).pop() || key + '-12';
+    pf = Number(key) - 1 + '-01-01';
+    pt = Number(key) - 1 + lm.slice(4) + '-28';
+  } else [pf, pt] = rkShift(unit, from, to, -1);
+  const prev = agg(pf, pt);
+  // 진행 중인 달 · 해는 메뉴 데이터가 어제까지만 있으니, 비교 기간을 같은 일수로 환산
+  if (partial && unit !== 'day') {
+    const yd = addDays(today(), -1);
+    const days = (a: string, b: string) => Math.max(1, Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5) + 1);
+    const pm = addYm(key, -1);
+    const pEnd = unit === 'month'
+      ? pm + '-' + String(lastDay(pm)).padStart(2, '0')
+      : Number(key) - 1 + '-' + yd.slice(5, 7) + '-' + String(new Date(Number(key) - 1, Number(yd.slice(5, 7)), 0).getDate()).padStart(2, '0');
+    const f = days(from, yd) / days(pf, pEnd);
+    Object.values(prev).forEach((x) => { x.q *= f; x.a *= f; });
+    pName = unit === 'month' ? '지난달 (같은 일수 환산)' : '작년 같은 기간';
+  }
+  const val = (x: X) => (by === 'q' ? x.q : x.a);
+  const rows = Object.entries(cur).filter(([, x]) => val(x) > 0).sort((a, b) => val(b[1]) - val(a[1]));
+  const prk: Record<string, number> = {};
+  Object.entries(prev).filter(([, x]) => val(x) > 0).sort((a, b) => val(b[1]) - val(a[1])).forEach(([n], i) => (prk[n] = i + 1));
   const groups = ['메인(쭈꾸미)', '볶음밥', '사이드', '추가·사리', '주류', '음료'];
+  const ctl = (
+    <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
+      <Seg k="rkSt" opts={[['전체', '전체 매장'], ...M.stores.map((s) => [s, s] as [string, string])]} cur={st} set={set} />
+      <Seg k="rkG" opts={[['', '전체 메뉴'], ...groups.map((g) => [g, g.replace('(쭈꾸미)', '')] as [string, string])]} cur={grp} set={set} />
+      <Seg k="rkBy" opts={[['a', '매출순'], ['q', '수량순']]} cur={by} set={set} />
+    </div>
+  );
+  if (!rows.length)
+    return (
+      <>
+        {ctl}
+        <div className="card"><div className="empty">{label} 메뉴 판매 기록이 없어요{unit === 'day' ? ' (POS 연동 매장만 일별 메뉴가 있어요)' : ''}</div></div>
+      </>
+    );
+  const tq = rows.reduce((a, [, x]) => a + x.q, 0), ta = rows.reduce((a, [, x]) => a + x.a, 0);
+  const mx = val(rows[0][1]);
+  const N = sub.rkAll ? rows.length : Math.min(30, rows.length);
   return (
     <>
-      <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
-        <Seg k="rkSt" opts={[['전체', '전체 매장'], ...storeNames(data.stores).map((s) => [s, s] as [string, string])]} cur={st} set={set} />
-        <Seg k="rkG" opts={[['', '전체 메뉴'], ...groups.map((g) => [g, g.replace('(쭈꾸미)', '')] as [string, string])]} cur={grp} set={set} />
-        <Seg k="rkBy" opts={[['a', '매출순'], ['q', '수량순']]} cur={by} set={set} />
-      </div>
+      {ctl}
       <div className="card">
-        <div className="empty">{label} 메뉴 판매 기록이 없어요{unit === 'day' ? ' (POS 연동 매장만 일별 메뉴가 있어요)' : ''}</div>
+        <h3>
+          {label} 메뉴 {by === 'q' ? '수량' : '매출'} 순위{st !== '전체' ? ' · ' + st : ''}{' '}
+          <span className="r xs mut">{rows.length}개 메뉴 · {fmt(tq)}개 · {man(Math.round(ta))}</span>
+        </h3>
+        <div className="tw">
+          <table>
+            <tbody>
+              <tr>
+                <th style={{ width: 44 }}>순위</th>
+                <th>메뉴</th>
+                <th className="rkx">분류</th>
+                <th className="rkx" style={{ minWidth: 120 }}></th>
+                <th className={'n' + (by === 'a' ? ' rkx' : '')}>수량</th>
+                <th className={'n' + (by === 'q' ? ' rkx' : '')}>매출</th>
+                <th className="n rkx">비중</th>
+                <th className="n"><span className="rkx">{pName} 대비</span><span className="rkm" style={{ margin: 0 }}>대비</span></th>
+                <th className="n"><span className="rkx">순위 </span>변동</th>
+              </tr>
+              {rows.slice(0, N).map(([n, x], i) => (
+                <tr key={n}>
+                  <td><RkMedal i={i} /></td>
+                  <td className="b">{n}<div className="hbar rkm"><i style={{ width: ((val(x) / mx) * 100).toFixed(1) + '%' }}></i></div></td>
+                  <td className="xs mut rkx" style={{ whiteSpace: 'nowrap' }}>{(x.g || '').replace('(쭈꾸미)', '')}</td>
+                  <td className="rkx"><div className="hbar"><i style={{ width: ((val(x) / mx) * 100).toFixed(1) + '%' }}></i></div></td>
+                  <td className={'n' + (by === 'q' ? ' b' : ' rkx')}>{fmt(x.q)}</td>
+                  <td className={'n' + (by === 'a' ? ' b' : ' rkx')}>{man(Math.round(x.a * 10) / 10)}</td>
+                  <td className="n mut rkx">{Math.round((val(x) / (by === 'q' ? tq : ta)) * 100)}%</td>
+                  <td className="n"><RkChg a={val(x)} b={prev[n] ? val(prev[n]) : null} /></td>
+                  <td className="n"><RkMove r={i + 1} pr={prk[n]} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {rows.length > 30 ? (
+          <div style={{ textAlign: 'center', marginTop: 8 }}>
+            <button className="btn sm ghost" onClick={() => set({ rkAll: !sub.rkAll })}>{sub.rkAll ? '30위까지만' : '전체 ' + rows.length + '개 보기'}</button>
+          </div>
+        ) : null}
+        <div className="xs mut" style={{ marginTop: 8 }}>
+          {unit === 'day' ? '일별은 POS가 연동된 매장의 그날 많이 팔린 메뉴(매장별 상위 12개) 기준이에요.' : 'POS 상품별 매출(월 단위) 기준' + (partial ? ', 진행 중인 기간은 지금까지 들어온 데이터만 있어요.' : '.')}
+          {' '}옵션(0원) · 배달료 · 리뷰이벤트는 &quot;전체 메뉴&quot;에서 빠져요.
+        </div>
       </div>
     </>
   );

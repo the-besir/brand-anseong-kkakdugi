@@ -1,19 +1,11 @@
 'use client';
 
 import { toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
 import { ymNow, type SalesData, type SetSub, type Sub } from './sales-data';
 import { K, TypeTag } from './ui';
 
 const soon = () => toast('준비 중이에요');
-
-/* ===== 메뉴 판매 (기존 salesMenu). 메뉴 판매 API 가 아직 없어 빈 상태 ===== */
-export function SalesMenu() {
-  return (
-    <div className="card">
-      <div className="empty">메뉴 판매 데이터가 아직 없어요</div>
-    </div>
-  );
-}
 
 /* ===== 고객 분석 (기존 salesCust · v12.27). 리뷰 · 영수증 API 가 아직 없어 데이터 없는 상태로 그린다 ===== */
 const CU_W: [string, string, string][] = [['연인', '연인 · 배우자', '#ef4a2f'], ['친구', '친구', '#2f6bed'], ['동료', '지인 · 동료', '#109a5b'], ['가족', '가족', '#d99a00'], ['혼자', '혼자', '#7a4ce0']];
@@ -187,12 +179,22 @@ export function SalesPos({ data, go }: { data: SalesData; go: (tab: string) => v
                 <tr key={s.id}>
                   <td>{s.name}</td>
                   <td><TypeTag type={s.type} /></td>
-                  <td><input defaultValue={s.posStoreId || ''} placeholder="연동 후 입력" onBlur={(e) => e.target.value !== (s.posStoreId || '') && soon()} /></td>
+                  <td><input
+                      defaultValue={s.posStoreId || ''}
+                      placeholder="연동 후 입력"
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (v === (s.posStoreId || '')) return;
+                        api(`stores/${s.id}`, { method: 'PATCH', body: { posStoreId: v } })
+                          .then(() => { s.posStoreId = v; })
+                          .catch((er: Error) => toast(er.message));
+                      }}
+                    /></td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <button className="btn sm" style={{ marginTop: 10 }} onClick={soon}>+ 매장 추가 (직영/가맹)</button>
+          <button className="btn sm" style={{ marginTop: 10 }} onClick={() => { window.location.href = '/stores'; }}>+ 매장 추가 (직영/가맹)</button>
         </div>
       </div>
     </>

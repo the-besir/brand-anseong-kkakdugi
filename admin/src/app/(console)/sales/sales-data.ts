@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 
@@ -20,12 +20,6 @@ export interface Monthly {
   rows: (StoreCell & { months: (number | null)[] })[];
   totals: number[];
 }
-export interface Daily {
-  month: string;
-  days: number;
-  rows: (StoreCell & { days: (number | null)[] })[];
-  totals: number[];
-}
 export interface StoreLite {
   id: string;
   code: string;
@@ -36,68 +30,144 @@ export interface StoreLite {
   posVendor: string | null;
   posStoreId: string | null;
 }
+/** sales/days 한 줄 (원) */
+export interface DayRec {
+  storeId: string;
+  date: string;
+  total: number;
+  hall: number | null;
+  delivery: number | null;
+  takeout: number | null;
+  lunch: number | null;
+  orders: number | null;
+  guests: number | null;
+  source: string;
+  note: string | null;
+  collectedAt: string;
+}
+export interface HourRec {
+  storeId: string;
+  date: string;
+  hour: number;
+  amount: number;
+  orders: number | null;
+}
+export interface MenuResp {
+  items: { id: string; name: string; group: string }[];
+  rows: { storeId: string; month: string; menuId: string; channel: string; taste: string; qty: number; amount: number }[];
+}
+export interface LiveRec {
+  storeId: string;
+  name: string;
+  date: string;
+  at: string;
+  total: number;
+  orders: number;
+  guests: number | null;
+  hall: number | null;
+  delivery: number | null;
+  takeout: number | null;
+  lunch: number | null;
+  openAmount: number | null;
+  openOrders: number | null;
+  tables: number | null;
+  topMenus: [string, number, number][];
+}
+export interface OrderLite {
+  id: string;
+  no: string | null;
+  source: 'JETTE' | 'DIRECT';
+  type: string;
+  storeId: string;
+  storeName?: string;
+  orderDate: string;
+  deliveryDate: string | null;
+  status: string;
+  supply: number;
+  vat: number;
+  total: number;
+  qty: number;
+  outQty: number | null;
+  items: { name: string; qty: number; unit: string | null; price: number | null; amount: number }[];
+}
 
 /** undefined = 불러오는 중, null = 실패 */
 export interface SalesData {
   monthly(y: number): Monthly | null | undefined;
-  daily(ym: string): Daily | null | undefined;
+  days(ym: string): DayRec[] | null | undefined;
+  hourly(ym: string): HourRec[] | null | undefined;
+  menu(): MenuResp | null | undefined;
+  menuAt: string;
+  live(): LiveRec[] | null | undefined;
+  orders(): OrderLite[] | null | undefined;
   stores: StoreLite[] | undefined;
+  nameOf(id: string): string;
+  /** 다시 불러오기 (live · menu · d<ym> · stores) */
+  reload(key: string): void;
 }
 
-/** 화면이 그리면서 필요한 연 · 월을 요청하면, 그린 뒤에 한 번씩만 불러온다 */
+/** 시간대 매출은 2026-09-01 부터 있다 */
+export const HR_FROM = '2026-09';
+
+/** 화면이 그리면서 필요한 데이터를 요청하면, 그린 뒤에 한 번씩만 불러온다 */
 export function useSalesData(): SalesData {
   const [, setVer] = useState(0);
-  const m = useRef(new Map<number, Monthly | null>());
-  const d = useRef(new Map<string, Daily | null>());
+  const cache = useRef(new Map<string, unknown>());
   const pending = useRef(new Set<string>());
-  const want = useRef<string[]>([]);
+  const want = useRef(new Map<string, string>());
   const [stores, setStores] = useState<StoreLite[] | undefined>(undefined);
+  const [menuAt, setMenuAt] = useState('');
 
-  useEffect(() => {
+  const loadStores = useCallback(() => {
     api<StoreLite[]>('stores')
       .then((s) => setStores(s.filter((x) => x.type !== 'PARTNER')))
       .catch(() => setStores([]));
   }, []);
+  useEffect(loadStores, [loadStores]);
 
   useEffect(() => {
-    const w = want.current;
-    want.current = [];
-    for (const k of w) {
+    const w = [...want.current.entries()];
+    want.current.clear();
+    for (const [k, url] of w) {
       if (pending.current.has(k)) continue;
       pending.current.add(k);
-      const done = () => setVer((v) => v + 1);
-      if (k.startsWith('m')) {
-        const y = Number(k.slice(1));
-        api<Monthly>(`sales/monthly?year=${y}`)
-          .then((r) => m.current.set(y, r))
-          .catch((e: Error) => {
-            m.current.set(y, null);
-            toast(e.message);
-          })
-          .finally(done);
-      } else {
-        const ym = k.slice(1);
-        api<Daily>(`sales/daily?month=${ym}`)
-          .then((r) => d.current.set(ym, r))
-          .catch((e: Error) => {
-            d.current.set(ym, null);
-            toast(e.message);
-          })
-          .finally(done);
-      }
+      api<unknown>(url)
+        .then((r) => {
+          cache.current.set(k, r);
+          if (k === 'menu') setMenuAt(new Date().toISOString());
+        })
+        .catch((e: Error) => {
+          cache.current.set(k, null);
+          if (k !== 'orders') toast(e.message);
+        })
+        .finally(() => {
+          pending.current.delete(k);
+          setVer((v) => v + 1);
+        });
     }
   });
 
+  const get = <T,>(k: string, url: string): T | null | undefined => {
+    if (!cache.current.has(k)) want.current.set(k, url);
+    return cache.current.get(k) as T | null | undefined;
+  };
+  const names = new Map((stores || []).map((s) => [s.id, s.name]));
+
   return {
-    monthly(y) {
-      if (!m.current.has(y)) want.current.push(`m${y}`);
-      return m.current.get(y);
-    },
-    daily(ym) {
-      if (!d.current.has(ym)) want.current.push(`d${ym}`);
-      return d.current.get(ym);
-    },
+    monthly: (y) => get<Monthly>(`m${y}`, `sales/monthly?year=${y}`),
+    days: (ym) => get<DayRec[]>(`d${ym}`, `sales/days?from=${ym}-01&to=${ym}-${String(lastDay(ym)).padStart(2, '0')}`),
+    hourly: (ym) => (ym < HR_FROM ? [] : get<HourRec[]>(`h${ym}`, `sales/hourly?from=${ym}-01&to=${ym}-${String(lastDay(ym)).padStart(2, '0')}`)),
+    menu: () => get<MenuResp>('menu', `sales/menu?from=2020-01&to=${ymNow()}`),
+    menuAt,
+    live: () => get<LiveRec[]>('live', 'sales/live'),
+    orders: () => get<{ orders: OrderLite[] }>('orders', 'orders')?.orders ?? (cache.current.get('orders') === null ? null : undefined),
     stores,
+    nameOf: (id) => names.get(id) ?? '',
+    reload(k) {
+      if (k === 'stores') return loadStores();
+      cache.current.delete(k);
+      setVer((v) => v + 1);
+    },
   };
 }
 
@@ -125,6 +195,17 @@ export const dLabel = (ds: string) => {
   const [, mo, dd] = ds.split('-').map(Number);
   return `${mo}/${dd}(${DOW[dow(ds)]})`;
 };
+const KSTT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
+/** 기존 dtLabel: 12/14 09:30 */
+export const dtLabel = (iso: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(d).slice(5).replace('-', '/') + ' ' + KSTT.format(d);
+};
+export const liveAgo = (at: string) => {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
+  return m < 1 ? '방금' : m < 60 ? m + '분 전' : Math.floor(m / 60) + '시간 전';
+};
 
 /* ---------- 숫자 (기존 앱과 같은 표기. 입력은 만원 단위) ---------- */
 export const fmt = (n: number | null | undefined, d = 0) =>
@@ -143,12 +224,80 @@ export const man = (n: number | null | undefined) => {
 export const pctS = (p: number | null | undefined, d = 1) =>
   p == null || !isFinite(p) ? '—' : (p > 0 ? '+' : '') + (p * 100).toFixed(d) + '%';
 export const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
-/** 원 → 만원 */
-export const w2m = (v: number | null | undefined) => (v == null ? null : v / 10_000);
 
-/* ---------- 데이터 가공 (만원) ---------- */
+/* ---------- 데이터 가공 (기존 L.daily · L.dayx · ST.live · ST.hrs 모양으로) ---------- */
 
-/** 한 해 · 한 달의 매장 합계. 월매출 표가 없는(이번 달) 달은 일매출 합계로 본다 */
+/** 기존 L.daily 한 줄 (amount 만원) */
+export interface LDaily { date: string; store: string; storeId: string; amount: number; live?: boolean; src?: string; note?: string; at?: string }
+
+/** 기존 liveToday(): 오늘 날짜 실시간만 */
+export function liveToday(data: SalesData) {
+  const td = today();
+  const S = (data.live() || []).filter((s) => s.date === td);
+  if (!S.length) return null;
+  const sm = (k: keyof LiveRec) => S.reduce((a, s) => a + (Number(s[k]) || 0), 0);
+  const at = S.map((s) => s.at).sort().pop()!;
+  return {
+    at, S,
+    amt: sm('total'), cnt: sm('orders'), persons: sm('guests'),
+    hall: sm('hall') + sm('lunch'), dlv: sm('delivery'), pack: sm('takeout'),
+    openAmt: sm('openAmount'), openCnt: sm('openOrders'), tableCnt: sm('tables'),
+  };
+}
+
+/** 입력 시각 (한국 시간 'YYYY-MM-DD HH:mm') */
+const inputAt = (iso: string) =>
+  iso ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 16) : '';
+
+/**
+ * 한 달 일매출(만원) + 기존처럼 오늘 · 어제 확정값이 없으면 실시간 값을 잠정으로 넣는다.
+ * 불러오는 중이면 [] 로 본다.
+ */
+export function dailyOf(data: SalesData, ym: string): LDaily[] {
+  const R: LDaily[] = (data.days(ym) || []).map((r) => ({ date: r.date, store: data.nameOf(r.storeId), storeId: r.storeId, amount: r.total / 10_000, src: r.source, note: r.note ?? '', at: inputAt(r.collectedAt) }));
+  const td = today(), yd = addDays(td, -1);
+  const live = data.live() || [];
+  for (const d of [td, yd]) {
+    if (d.slice(0, 7) !== ym || R.some((r) => r.date === d)) continue;
+    live.filter((s) => s.date === d && s.total).forEach((s) => R.push({ date: d, store: s.name, storeId: s.storeId, amount: Math.round(s.total / 1000) / 10, live: true }));
+  }
+  return R;
+}
+
+/** 기존 L.dayx: POS 가 채널까지 준 날 (원) */
+export interface LDayx { date: string; store: string; tot: number; hall: number; dlv: number; pack: number; lunch: number; top: [string, number, number][] }
+export function dayxOf(data: SalesData, ym: string): LDayx[] {
+  const out: LDayx[] = (data.days(ym) || [])
+    .filter((r) => r.hall != null || r.delivery != null || r.takeout != null || r.lunch != null)
+    .map((r) => ({ date: r.date, store: data.nameOf(r.storeId), tot: r.total, hall: r.hall || 0, dlv: r.delivery || 0, pack: r.takeout || 0, lunch: r.lunch || 0, top: [] }));
+  // 오늘(진행 중)은 실시간 값 + 많이 팔린 메뉴
+  const td = today();
+  if (td.slice(0, 7) === ym && !out.some((r) => r.date === td))
+    (data.live() || []).filter((s) => s.date === td && s.total).forEach((s) =>
+      out.push({ date: td, store: s.name, tot: s.total, hall: s.hall || 0, dlv: s.delivery || 0, pack: s.takeout || 0, lunch: s.lunch || 0, top: s.topMenus || [] }));
+  return out;
+}
+
+/** 기존 ST.hrs: 날짜|매장 → 시간대 매출(h) · 결제 건수(c) */
+export interface Hrs { date: string; store: string; h: number[]; c: number[] }
+export function hrsOf(data: SalesData, yms: string[]) {
+  const M = new Map<string, Hrs>();
+  let loading = false;
+  for (const ym of yms) {
+    const R = data.hourly(ym);
+    if (R === undefined) loading = true;
+    (R || []).forEach((r) => {
+      const k = r.date + '|' + r.storeId;
+      const x = M.get(k) ?? { date: r.date, store: data.nameOf(r.storeId), h: Array(24).fill(0), c: Array(24).fill(0) };
+      x.h[r.hour] += r.amount;
+      x.c[r.hour] += r.orders || 0;
+      M.set(k, x);
+    });
+  }
+  return { rows: [...M.values()], loading };
+}
+
+/** 기존 monthTot: 월매출 표(만원). 이번 달은 일매출 합계(진행 중) */
 export function monthTot(M: Monthly | null | undefined, y: number, mi: number, stf: string) {
   if (!M) return null;
   let t = 0,
@@ -162,28 +311,42 @@ export function monthTot(M: Monthly | null | undefined, y: number, mi: number, s
     }
   }
   if (!n) return null;
-  const cur = ymNow();
   const ym = `${y}-${String(mi + 1).padStart(2, '0')}`;
-  return { tot: t, n, src: ym === cur ? ('d' as const) : ('m' as const) };
-}
-
-/** 일매출을 날짜 → 매장 → 만원 으로 */
-export function dayRows(D: Daily | null | undefined, stf = '') {
-  const out: { date: string; store: string; amount: number }[] = [];
-  if (!D) return out;
-  for (const r of D.rows) {
-    if (stf && r.name !== stf) continue;
-    r.days.forEach((v, i) => {
-      if (v != null && v > 0) out.push({ date: `${D.month}-${String(i + 1).padStart(2, '0')}`, store: r.name, amount: v / 10_000 });
-    });
-  }
-  return out;
+  return { tot: t, n, src: ym === ymNow() ? ('d' as const) : ('m' as const) };
 }
 
 export function salesOf(M: Monthly | null | undefined, name: string, mi: number) {
   const r = M?.rows.find((x) => x.name === name);
   const v = r?.months[mi];
   return v == null ? null : v / 10_000;
+}
+
+/** 기존 storeOrder(): 매장 목록 순서(폐업은 뒤로) */
+export function storeOrder(stores: StoreLite[] | undefined, names: Iterable<string>) {
+  const ord = new Map((stores || []).map((s, i) => [s.name, (s.status === 'CLOSED' ? 100 : 0) + i]));
+  return [...new Set(names)].filter(Boolean).sort((a, b) => (ord.get(a) ?? 999) - (ord.get(b) ?? 999));
+}
+
+/** 기존 costRows(ym): 매장별 매출(원) · 발주(부가세 포함, 원) */
+export function costRows(data: SalesData, ym: string) {
+  const op = (data.stores || []).filter((s) => s.status !== 'CLOSED');
+  const cur = ym === ymNow();
+  const D = dailyOf(data, ym);
+  const M = data.monthly(Number(ym.slice(0, 4)));
+  const mi = Number(ym.slice(5)) - 1;
+  const salesOfYm = (n: string) => {
+    const d = sum(D.filter((r) => r.store === n).map((r) => r.amount));
+    const m = salesOf(M, n, mi);
+    return (cur ? d : m != null ? m : d) * 10_000;
+  };
+  const ord = (data.orders() || []).filter((o) => o.orderDate.slice(0, 7) === ym && !['CANCELED', 'REJECTED'].includes(o.status));
+  const rows = op.map((s) => {
+    const sales = salesOfYm(s.name);
+    const x = ord.filter((o) => o.storeId === s.id);
+    const cost = sum(x.map((o) => o.total));
+    return { s, sales, cost, n: x.length, ratio: sales ? cost / sales : null };
+  });
+  return { rows };
 }
 
 export type Sub = Record<string, string | number | boolean | null | undefined>;

@@ -182,6 +182,8 @@ export class SalesService {
       orders: r.orders,
       guests: r.guests,
       source: r.source,
+      note: r.note,
+      collectedAt: r.collectedAt,
     }));
   }
 
@@ -270,6 +272,7 @@ export class SalesService {
       lunch: d.lunch ?? null,
       orders: d.orders ?? null,
       guests: d.guests ?? null,
+      note: d.note?.trim() || null,
       source: 'manual',
       collectedAt: new Date(),
     };

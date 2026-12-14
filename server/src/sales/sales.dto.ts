@@ -1,4 +1,11 @@
-import { IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 /** 일매출 직접 입력 (기존 '구글 시트에 기록'). 금액은 원 */
 export class DailyInputDto {
@@ -12,4 +19,5 @@ export class DailyInputDto {
   @IsOptional() @IsInt() @Min(0) lunch?: number;
   @IsOptional() @IsInt() @Min(0) orders?: number;
   @IsOptional() @IsInt() @Min(0) guests?: number;
+  @IsOptional() @IsString() @MaxLength(100) note?: string;
 }

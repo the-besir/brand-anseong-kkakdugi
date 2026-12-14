@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { toast } from '@the-besir/ui';
 import { ymNow, useSalesData, type Sub } from './sales-data';
 import { LdCard, LiveCard, SalesDayView } from './day';
 import { SalesMonthTable, SalesMonthView, SalesYear, SalesYearView } from './month';
 import { SalesRank } from './rank';
 import { SalesHealth } from './health';
-import { SalesCust, SalesMenu, SalesPos } from './other';
+import { SalesCust, SalesPos } from './other';
+import { SalesMenu } from './menu';
+import { ExportModal } from './export';
 
 const TABS: [string, string][] = [
   ['daily', '일매출'],
@@ -41,6 +42,8 @@ export default function SalesPage() {
     window.history.replaceState(null, '', u.toString());
   }, [tab]);
   const go = (k: string) => set({ sales: k });
+  const [xls, setXls] = useState(false);
+  const closeXls = useCallback(() => setXls(false), []);
 
   let body;
   if (tab === 'daily')
@@ -48,14 +51,14 @@ export default function SalesPage() {
       <>
         {((sub.dsYm as string) || ymNow()) === ymNow() ? <LiveCard data={data} /> : null}
         <SalesDayView data={data} sub={sub} set={set} />
-        <LdCard kind="d" sub={sub} />
+        <LdCard kind="d" data={data} sub={sub} set={set} />
       </>
     );
   else if (tab === 'month')
     body = (
       <>
         <SalesMonthView data={data} sub={sub} set={set} />
-        <LdCard kind="m" sub={sub} />
+        <LdCard kind="m" data={data} sub={sub} set={set} />
         <SalesMonthTable data={data} sub={sub} />
       </>
     );
@@ -63,7 +66,7 @@ export default function SalesPage() {
     body = (
       <>
         <SalesYearView data={data} sub={sub} set={set} />
-        <LdCard kind="y" sub={sub} />
+        <LdCard kind="y" data={data} sub={sub} set={set} />
         <div style={{ marginTop: 16 }}>
           <SalesYear data={data} />
         </div>
@@ -73,12 +76,12 @@ export default function SalesPage() {
   else if (tab === 'health') body = <SalesHealth data={data} />;
   else if (tab === 'cust') body = <SalesCust sub={sub} set={set} />;
   else if (tab === 'pos') body = <SalesPos data={data} go={go} />;
-  else body = <SalesMenu />;
+  else body = <SalesMenu data={data} sub={sub} set={set} />;
 
   return (
     <>
       <div className="row xlsrow" style={{ justifyContent: 'flex-end', margin: '-4px 0 10px' }}>
-        <button className="btn sm" onClick={() => toast('준비 중이에요')} title="엑셀(.xlsx)로 받기">⬇ 엑셀 다운로드</button>
+        <button className="btn sm" onClick={() => setXls(true)} title="엑셀(.xlsx)로 받기">⬇ 엑셀 다운로드</button>
       </div>
       <div className="tabs">
         {TABS.map(([k, l]) => (
@@ -88,6 +91,7 @@ export default function SalesPage() {
         ))}
       </div>
       {body}
+      {xls ? <ExportModal def="sales" stores={data.stores || []} onClose={closeXls} /> : null}
     </>
   );
 }

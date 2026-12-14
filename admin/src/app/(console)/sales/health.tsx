@@ -1,21 +1,27 @@
 'use client';
 
-import { addYm, fmt, salesOf, sum, ymNow, type SalesData } from './sales-data';
+import { addYm, costRows, fmt, salesOf, sum, today, ymNow, type SalesData } from './sales-data';
 import { K } from './ui';
 
-/* ===== 매장 진단 (기존 salesHealth) =====
- * 매출(전년 대비 · 지난달 규모)은 월매출 API 로 계산.
- * 발주/매출 · 마지막 발주는 발주 데이터 연결 전이라 '—' 로 둔다 */
+/* ===== 매장 진단 (기존 salesHealth): 같은 매장 전년 대비 · 발주/매출(원가율) · 발주 간격 · 매출 규모로 위험 매장을 먼저 찾기 ===== */
 export function SalesHealth({ data }: { data: SalesData }) {
   const now = ymNow();
   const yms = [3, 2, 1].map((i) => addYm(now, -i));
   const prevY = (ym: string) => Number(ym.slice(0, 4)) - 1 + ym.slice(4);
   const of = (name: string, ym: string) => salesOf(data.monthly(Number(ym.slice(0, 4))), name, Number(ym.slice(5)) - 1);
   const years = [...new Set(yms.flatMap((ym) => [Number(ym.slice(0, 4)), Number(prevY(ym).slice(0, 4))]))];
-  const loading = years.map((y) => data.monthly(y)).some((m) => m === undefined) || !data.stores;
-  const open = (data.stores || []).filter((s) => s.status === 'OPEN');
+  const orders = data.orders();
+  yms.forEach((ym) => data.days(ym));
+  const loading = years.map((y) => data.monthly(y)).some((m) => m === undefined) || !data.stores || orders === undefined;
+  const open = (data.stores || []).filter((s) => s.status !== 'CLOSED');
   if (loading) return <div className="empty">불러오는 중…</div>;
-  const avgR: number | null = null;
+  const CR: Record<string, { sales: number; cost: number }> = {};
+  yms.forEach((ym) => costRows(data, ym).rows.forEach((r) => { const x = (CR[r.s.id] = CR[r.s.id] || { sales: 0, cost: 0 }); x.sales += r.sales || 0; x.cost += r.cost || 0; }));
+  const tot = Object.values(CR).filter((x) => x.sales > 0);
+  const avgR: number | null = tot.length ? sum(tot.map((x) => x.cost)) / sum(tot.map((x) => x.sales)) : null;
+  const td = today();
+  const lastO: Record<string, string> = {};
+  (orders || []).forEach((o) => { if (['CANCELED', 'REJECTED'].includes(o.status)) return; if (!lastO[o.storeId] || o.orderDate > lastO[o.storeId]) lastO[o.storeId] = o.orderDate; });
   const R = open
     .map((s) => {
       const cur = yms.map((ym) => of(s.name, ym)), prv = yms.map((ym) => of(s.name, prevY(ym)));
@@ -24,14 +30,21 @@ export function SalesHealth({ data }: { data: SalesData }) {
       const yoy = p3 > 0 ? c3 / p3 - 1 : null;
       const lastM = cur[2];
       const lastYoy = cur[2] != null && prv[2] ? cur[2] / prv[2] - 1 : null;
-      const ratio: number | null = null;
-      const gap: number | null = null;
+      const cr = CR[s.id];
+      const ratio = cr && cr.sales > 0 ? cr.cost / cr.sales : null;
+      const gap = lastO[s.id] ? Math.round((Date.parse(td) - Date.parse(lastO[s.id])) / 864e5) : null;
       let score = 100;
       const why: string[] = [], todo: string[] = [];
       if (yoy != null && yoy > 0.6) why.push('전년보다 ' + Math.round(yoy * 100) + '% 높음 · POS 연동 전후 집계 기준이 다른지 확인');
       else if (yoy != null && yoy <= -0.2) { score -= 30; why.push('최근 3개월 매출 전년 대비 ' + Math.round(yoy * 100) + '%'); todo.push('점주 면담 · 상권 변화(경쟁점 · 공사) 확인'); }
       else if (yoy != null && yoy <= -0.1) { score -= 15; why.push('최근 3개월 매출 전년 대비 ' + Math.round(yoy * 100) + '%'); todo.push('지역 마케팅(리뷰 · 인스타) 점검'); }
+      if (ratio != null && avgR != null) {
+        const d = ratio - avgR;
+        if (d >= 0.06) { score -= 20; why.push('발주/매출 ' + Math.round(ratio * 100) + '% (브랜드 평균 ' + Math.round(avgR * 100) + '%보다 높음)'); todo.push('재료 로스 · 1인분 정량 · 폐기 점검'); }
+        else if (d <= -0.06) { score -= 15; why.push('발주/매출 ' + Math.round(ratio * 100) + '% (평균보다 낮음)'); todo.push('필수 재료 외부 구입(사입) 여부 확인'); }
+      }
       if (lastM != null && lastM < 1200) { score -= 15; why.push('지난달 매출 ' + fmt(Math.round(lastM)) + '만 원' + ' (월 1,200만 원 미만)'); todo.push('손익분기 점검 · 폐점 위험 관리'); }
+      if (gap != null && gap >= 10) { score -= 15; why.push('마지막 발주 ' + gap + '일 전'); todo.push('발주 안 하는 이유 확인'); }
       if (s.type === 'DIRECT' || /본점/.test(s.name)) todo.length = Math.min(todo.length, 1);
       return { s, yoy, lastYoy, lastM, ratio, gap, score: Math.max(0, score), why, todo };
     })
