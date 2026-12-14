@@ -25,7 +25,11 @@ a.nav,
 .tophdr .blogo {
   height: 26px;
 }
+/* 탭은 헤더 가로 중앙. 좁은 화면에서는 로고와 겹치니 원래 흐름(로고 옆)으로 둔다 */
 .toptabs {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   gap: 4px;
   background: rgba(127, 127, 127, 0.12);
@@ -41,6 +45,12 @@ a.nav,
   font-size: 13.5px;
   color: var(--mut);
   cursor: pointer;
+}
+@media (max-width: 560px) {
+  .toptabs {
+    position: static;
+    transform: none;
+  }
 }
 .toptabs button.on {
   background: var(--tx);
@@ -509,4 +519,8 @@ html[data-theme='dark'] {
 }
 html[data-theme='light'] {
   color-scheme: light;
+}
+/* 본사 어드민 본문은 폭 제한 없이 화면을 채운다. 좌우 여백은 padding(32px)으로 같게 */
+.hq-shell .main {
+  max-width: none !important;
 }
