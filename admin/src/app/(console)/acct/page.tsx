@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Card, Empty, Kpi, Modal, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { won } from '@/lib/format';
+import { ExpTab, LogiProfTab, RoysetTab } from './extra-tabs';
+import { HqPlTab } from './hq-pl';
+import { OwnerPlTab } from './owner-pl';
 
 type Kind = 'ROYALTY' | 'SUPPLY' | 'OPEN' | 'ETC';
 type BStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'PARTIAL' | 'CANCELED' | 'OVERDUE';
@@ -51,11 +54,16 @@ interface Store {
 }
 
 const TABS = [
+  ['pl', '본사 손익'],
+  ['opl', '점주 손익'],
+  ['royset', '로열티'],
+  ['logiprof', '물류 수익'],
   ['roy', '로열티 청구'],
-  ['supply', '물류비 청구'],
+  ['logi', '물류비 청구'],
   ['open', '오픈비 청구'],
   ['ar', '미수 · 입금'],
-  ['tax', '세금계산서'],
+  ['exp', '비용'],
+  ['tax', '세금계산서 · 내보내기'],
   ['set', '회계 설정'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -98,11 +106,11 @@ function MonthNav({ ym, setYm, title }: { ym: string; setYm: (v: string) => void
   );
 }
 
-/** 회계: 기존 본사앱 viewAcct (로열티 · 물류비 · 오픈비 청구, 미수 · 입금, 세금계산서, 설정) */
+/** 회계: 기존 본사앱 viewAcct (본사 손익 · 점주 손익 · 로열티 · 물류 수익 · 청구 · 미수 · 비용 · 세금계산서 · 설정) */
 export default function AcctPage() {
   const { me } = useMe();
   const canWrite = me?.access.acct === 'WRITE';
-  const [tab, setTab] = useState<Tab>('roy');
+  const [tab, setTab] = useState<Tab>('pl');
   const [sum, setSum] = useState<Summary | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -115,11 +123,11 @@ export default function AcctPage() {
   }, [tick]);
 
   return (
-    <div className="col" style={{ gap: 14 }}>
-      <div className="grid g4">
+    <div>
+      <div className="grid g4" style={{ marginBottom: 14 }}>
         <Kpi
           label="미수금"
-          value={sum ? won(sum.receivable) : '–'}
+          value={sum ? <span className={sum.openCount ? 'red' : ''}>{won(sum.receivable)}</span> : '–'}
           sub={
             sum ? (
               <>
@@ -147,12 +155,19 @@ export default function AcctPage() {
           </button>
         ))}
       </div>
+      <div className="col" style={{ gap: 14 }}>
+      {tab === 'pl' && <HqPlTab />}
+      {tab === 'opl' && <OwnerPlTab />}
+      {tab === 'royset' && <RoysetTab onGoRoy={() => setTab('roy')} />}
+      {tab === 'logiprof' && <LogiProfTab />}
+      {tab === 'exp' && <ExpTab />}
       {tab === 'roy' && <RoyaltyTab canWrite={canWrite} tick={tick} onChanged={changed} onOpen={setOpen} />}
-      {tab === 'supply' && <SupplyTab canWrite={canWrite} tick={tick} onChanged={changed} onOpen={setOpen} />}
+      {tab === 'logi' && <SupplyTab canWrite={canWrite} tick={tick} onChanged={changed} onOpen={setOpen} />}
       {tab === 'open' && <OpenTab canWrite={canWrite} tick={tick} onChanged={changed} onOpen={setOpen} />}
       {tab === 'ar' && <ArTab tick={tick} onOpen={setOpen} />}
       {tab === 'tax' && <TaxTab />}
       {tab === 'set' && <SettingsTab canWrite={canWrite} onSaved={changed} />}
+      </div>
       {open && <BillModal id={open} canWrite={canWrite} bank={sum?.bank ?? null} onClose={() => setOpen(null)} onChanged={changed} />}
     </div>
   );

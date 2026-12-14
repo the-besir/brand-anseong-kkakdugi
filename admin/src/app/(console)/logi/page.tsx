@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Card, Empty, Kpi, Modal, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { dayLabel, man, won } from '@/lib/format';
@@ -80,7 +81,8 @@ const TABS = [
   ['today', '오늘 발주'],
   ['hist', '발주 내역'],
   ['prod', '품목 관리'],
-  ['portal', '점주 안내'],
+  ['portal', '점주 포털'],
+  ['api', '제때 연동'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -110,7 +112,7 @@ function useRemain(closeAt?: string) {
   return `${h ? `${h}시간 ` : ''}${m}분`;
 }
 
-/** 물류 · 발주: 기존 본사앱 viewLogi (월 현황 · 오늘 · 내역 · 품목 · 점주 안내) */
+/** 물류 · 발주: 기존 본사앱 viewLogi (월 현황 · 오늘 · 내역 · 품목 · 점주 포털 · 제때 연동) */
 export default function LogiPage() {
   const { me } = useMe();
   const canWrite = me?.access.logi === 'WRITE';
@@ -148,24 +150,28 @@ export default function LogiPage() {
   const open = cutoff?.open ?? false;
 
   return (
-    <div className="col" style={{ gap: 14 }}>
-      <div className={`banner ${open ? 'ok' : 'no'}`}>
+    <div>
+      <div className={`banner ${open ? 'ok' : 'no'}`} style={{ marginBottom: 14 }}>
         <div className="big">{open ? '발주 가능' : '오늘 발주 마감'}</div>
         <div className="grow sm">
           {open ? (
             <>
-              오후 {(cutoff?.cutoffHour ?? 15) - 12}시 마감까지 <b>{remain}</b> 남았습니다. 취소도 마감 전까지 점주가 직접 할 수 있어요.
+              오후 {(cutoff?.cutoffHour ?? 15) - 12}시 마감까지 <b>{remain}</b> 남았습니다. 취소도 {(cutoff?.cutoffHour ?? 15) - 12}시 전까지 점주가 직접 할 수 있어요.
             </>
           ) : (
-            '마감 시각이 지나 발주 · 취소가 막혔습니다. 내일 0시부터 다시 열립니다.'
+            `오후 ${(cutoff?.cutoffHour ?? 15) - 12}시가 지나 발주 · 취소가 막혔습니다. 내일 0시부터 다시 열립니다.`
           )}
-          <div className="xs mut">마감은 서버(한국 시간) 기준 · 배송일은 발주 다음 날(일요일은 월요일)</div>
+          <div className="xs mut">마감 시각은 서버(한국 시간) 기준으로 강제됩니다 · 배송일은 발주 다음 날</div>
         </div>
         <button className="btn sm" onClick={() => void load(true)}>
           새로고침
         </button>
       </div>
-
+      <div className="row xlsrow" style={{ justifyContent: 'flex-end', margin: '-4px 0 10px' }}>
+        <button className="btn sm" title="엑셀(.xlsx)로 받기" onClick={() => toast('준비 중이에요')}>
+          ⬇ 엑셀 다운로드
+        </button>
+      </div>
       <div className="tabs">
         {TABS.map(([k, l]) => (
           <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>
@@ -174,6 +180,7 @@ export default function LogiPage() {
         ))}
       </div>
 
+      <div className="col" style={{ gap: 14 }}>
       {tab === 'month' && <MonthTab stores={stores} />}
       {tab === 'today' && (
         <TodayTab
@@ -188,6 +195,8 @@ export default function LogiPage() {
       {tab === 'hist' && <HistTab orders={orders} stores={stores} cutoff={cutoff} canWrite={canWrite} onChanged={load} />}
       {tab === 'prod' && <ProductTab products={products} canWrite={canWrite} onChanged={loadProducts} />}
       {tab === 'portal' && <PortalTab canWrite={canWrite} />}
+      {tab === 'api' && <ApiTab orders={orders} />}
+      </div>
 
       {proxy && (
         <ProxyForm
@@ -299,6 +308,11 @@ function OrderRow({
 
 // ───────── 월 발주 현황
 
+/** 매장 색: 한 가지 색 계열(주황→베이지) · 이번 달 발주가 많은 매장일수록 진하게 */
+const SC = ['#c2410c', '#ea580c', '#f97316', '#fb923c', '#fdba74', '#d6b79c', '#bfae9f', '#a8a29e'];
+const ETC = '#e7e5e4';
+const kstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+
 function MonthTab({ stores }: { stores: Store[] }) {
   const [ym, setYm] = useState(kstNowYm());
   const [stf, setStf] = useState('');
@@ -318,32 +332,54 @@ function MonthTab({ stores }: { stores: Store[] }) {
 
   const op = brandStores(stores);
   const days = lastDay(ym);
-  const os = (all ?? []).filter((o) => !stf || o.storeId === stf);
+  const today = kstToday();
+  const osAll = all ?? [];
+  const os = osAll.filter((o) => !stf || o.storeId === stf);
   const pos = prev.filter((o) => !stf || o.storeId === stf);
   const amt = sum(os.map((o) => o.total));
+  const allAmt = sum(osAll.map((o) => o.total));
   const pamt = sum(pos.map((o) => o.total));
   const ordered = new Set(os.map((o) => o.storeId));
+  const jn = os.filter((o) => o.source === 'JETTE').length;
+
+  const rankIds = op
+    .map((s) => [s.id, sum(osAll.filter((o) => o.storeId === s.id).map((o) => o.total))] as const)
+    .sort((a, b) => b[1] - a[1])
+    .map((x) => x[0]);
+  const scol = (id: string) => {
+    const i = rankIds.indexOf(id);
+    return i < 0 ? ETC : SC[Math.min(i, SC.length - 1)];
+  };
+  const segIds = [...rankIds, '_etc'];
+  const sid = (o: Order) => (op.some((s) => s.id === o.storeId) ? o.storeId : '_etc');
+  const sname = (id: string) => op.find((s) => s.id === id)?.name;
+
   const byDay = Array.from({ length: days }, (_, i) => {
     const d = `${ym}-${String(i + 1).padStart(2, '0')}`;
     const x = os.filter((o) => o.orderDate === d);
-    return { d, n: x.length, a: sum(x.map((o) => o.total)) };
+    return { d, x, n: x.length, a: sum(x.map((o) => o.total)) };
   });
   const mx = Math.max(1, ...byDay.map((b) => b.a));
-  const pm = new Map<string, { q: number; a: number }>();
+  const pm = new Map<string, { q: number; a: number; u: string | null }>();
   os.forEach((o) =>
     o.items.forEach((i) => {
-      const x = pm.get(i.name) ?? { q: 0, a: 0 };
+      const x = pm.get(i.name) ?? { q: 0, a: 0, u: i.unit };
       x.q += i.qty;
       x.a += i.amount;
       pm.set(i.name, x);
     }),
   );
-  const prod = [...pm.entries()].sort((a, b) => b[1].a - a[1].a).slice(0, 12);
+  const prod = [...pm.entries()].sort((a, b) => b[1].a - a[1].a);
+  const lgRows = segIds
+    .map((id) => ({ id, s: op.find((q) => q.id === id), v: sum(os.filter((o) => sid(o) === id).map((o) => o.total)) }))
+    .filter((r) => r.v > 0);
+  const lgMax = Math.max(1, ...lgRows.map((r) => r.v));
   const [y, m] = ym.split('-').map(Number);
+  const dow = (d: string) => new Date(`${d}T12:00:00+09:00`).getDay();
 
   return (
-    <>
-      <div className="row">
+    <div>
+      <div className="row" style={{ marginBottom: 12 }}>
         <button className="btn sm" onClick={() => setYm(addYm(ym, -1))}>
           ‹
         </button>
@@ -354,9 +390,9 @@ function MonthTab({ stores }: { stores: Store[] }) {
           ›
         </button>
         <span className="grow" />
-        <span className="sm mut">취소 · 반려 제외 · 금액은 부가세 포함</span>
+        <span className="sm mut">취소 · 반려 제외</span>
       </div>
-      <div className="seg" style={{ flexWrap: 'wrap' }}>
+      <div className="seg" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
         {[{ id: '', name: '전체' }, ...op].map((s) => (
           <button key={s.id} className={stf === s.id ? 'on' : ''} onClick={() => setStf(s.id)}>
             {s.name}
@@ -371,80 +407,183 @@ function MonthTab({ stores }: { stores: Store[] }) {
         <>
           <div className="grid g4">
             <Kpi label="발주 건수" value={`${os.length}건`} sub={`전월 ${pos.length}건`} />
-            <Kpi
-              label="발주 금액"
-              value={man(amt)}
-              sub={pamt ? `전월 대비 ${amt >= pamt ? '▲' : '▼'} ${Math.abs(Math.round((amt / pamt - 1) * 100))}%` : '전월 기록 없음'}
-            />
-            <Kpi label="제때 · 앱" value={`${os.filter((o) => o.source === 'JETTE').length} · ${os.filter((o) => o.source === 'DIRECT').length}건`} sub="제때는 매일 수집" />
-            <Kpi
-              label="발주 매장"
-              value={`${op.filter((s) => ordered.has(s.id)).length} / ${op.length}곳`}
-              sub={`미발주 ${op.filter((s) => !ordered.has(s.id)).length}곳`}
-            />
+            <Kpi label="발주 금액 (부가세 포함)" value={won(amt)} sub={`전월 대비 ${pamt ? `${amt >= pamt ? '+' : ''}${((amt / pamt - 1) * 100).toFixed(1)}%` : '—'}`} />
+            <Kpi label="물류 수익" value="—" sub={`제때 ${jn}건 · 매일 자동 수집 · 수익은 회계 → 물류 수익`} />
+            {stf ? (
+              <Kpi label="전체 대비 비중" value={`${allAmt ? Math.round((amt / allAmt) * 100) : 0}%`} sub={`브랜드 전체 ${won(allAmt)}`} />
+            ) : (
+              <Kpi
+                label="발주 매장"
+                value={`${op.filter((s) => ordered.has(s.id)).length} / ${op.length}곳`}
+                sub={`미발주 ${op.filter((s) => !ordered.has(s.id)).length}곳`}
+              />
+            )}
           </div>
-          <Card title="일별 발주 금액">
+          <div className="card" style={{ marginTop: 14 }}>
+            <h3>
+              일별 발주 금액{' '}
+              <span className="r xs mut">{stf ? sname(stf) ?? '' : '진할수록 이번 달 발주가 많은 매장 · 막대에 올리면 매장별 금액'}</span>
+            </h3>
             <div className="bars" style={{ height: 140 }}>
-              {byDay.map((b) => (
-                <div key={b.d} className="b" title={`${b.d}: ${b.n}건 · ${won(b.a)}`}>
-                  <i style={{ height: Math.round((b.a / mx) * 110) }} />
-                  <span>{Number(b.d.slice(8)) % 5 === 1 || Number(b.d.slice(8)) === days ? Number(b.d.slice(8)) : ''}</span>
-                </div>
-              ))}
+              {byDay.map((b) => {
+                const segs = segIds
+                  .map((id) => [id, sum(b.x.filter((o) => sid(o) === id).map((o) => o.total))] as const)
+                  .filter((x) => x[1] > 0);
+                const tip = `${b.d}: ${b.n}건 · ${won(b.a)}${segs.map((x) => `\n${sname(x[0]) ?? '기타'} ${won(x[1])}`).join('')}`;
+                const dn = Number(b.d.slice(8));
+                return (
+                  <div key={b.d} className="b" title={tip}>
+                    <i
+                      className={b.d === today ? 'on' : ''}
+                      style={{
+                        height: Math.round((b.a / mx) * 110),
+                        display: 'flex',
+                        flexDirection: 'column-reverse',
+                        overflow: 'hidden',
+                        background: 'transparent',
+                      }}
+                    >
+                      {segs.map(([id, v]) => (
+                        <em
+                          key={id}
+                          style={{
+                            display: 'block',
+                            width: '100%',
+                            height: `${b.a ? ((v / b.a) * 100).toFixed(1) : 0}%`,
+                            background: id === '_etc' ? ETC : scol(id),
+                            boxShadow: 'inset 0 1px 0 rgba(255,255,255,.65)',
+                          }}
+                        />
+                      ))}
+                    </i>
+                    <span>{dn % 5 === 1 || dn === days ? dn : ''}</span>
+                  </div>
+                );
+              })}
             </div>
-          </Card>
-          <div className="grid g2" style={{ gridTemplateColumns: '1fr 1.4fr' }}>
-            <Card title="많이 나간 품목" right={<span className="xs mut">품목 기록이 있는 발주만</span>}>
-              {prod.length ? (
-                <table>
-                  <tbody>
-                    {prod.map(([n, v]) => (
-                      <tr key={n}>
-                        <td className="sm">{n}</td>
-                        <td className="n sm">{v.q}개</td>
-                        <td className="n b sm">{man(v.a)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <Empty>—</Empty>
-              )}
-            </Card>
-            <Card title="매장별 발주">
-              <div className="tw">
-                <table className="mgrid">
-                  <thead>
-                    <tr>
-                      <th align="left">매장</th>
-                      <th className="n">건수</th>
-                      <th className="n">금액</th>
-                      <th>최근 발주</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {op
-                      .filter((s) => !stf || s.id === stf)
-                      .map((s) => {
-                        const x = os.filter((o) => o.storeId === s.id);
-                        const last = x.map((o) => o.orderDate).sort().pop();
-                        return (
-                          <tr key={s.id}>
-                            <td>{s.name}</td>
-                            <td className="n">{x.length}</td>
-                            <td className="n b">{man(sum(x.map((o) => o.total)))}</td>
-                            <td className="sm mut">{last ? dayLabel(last) : '–'}</td>
-                          </tr>
-                        );
-                      })}
-                  </tbody>
-                </table>
+            {!stf && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  columnGap: 28,
+                  rowGap: 2,
+                  marginTop: 14,
+                  paddingTop: 12,
+                  borderTop: '1px solid var(--line)',
+                }}
+              >
+                {lgRows.map((r) => (
+                  <div
+                    key={r.id}
+                    className="row"
+                    style={{ padding: '3px 0', gap: 8, cursor: r.s ? 'pointer' : 'default' }}
+                    onClick={r.s ? () => setStf(r.id) : undefined}
+                  >
+                    <i style={{ width: 10, height: 10, borderRadius: 3, background: r.s ? scol(r.id) : ETC, flex: 'none' }} />
+                    <span className="sm" style={{ width: 96 }}>
+                      {r.s ? r.s.name : '기타(취급점 등)'}
+                    </span>
+                    <div className="hbar grow" style={{ height: 6 }}>
+                      <i style={{ width: `${Math.round((r.v / lgMax) * 100)}%`, background: r.s ? scol(r.id) : ETC }} />
+                    </div>
+                    <b className="sm" style={{ width: 84, textAlign: 'right' }}>
+                      {man(r.v)}
+                    </b>
+                    <span className="xs mut" style={{ width: 34, textAlign: 'right' }}>
+                      {amt ? Math.round((r.v / amt) * 100) : 0}%
+                    </span>
+                  </div>
+                ))}
               </div>
-            </Card>
+            )}
+          </div>
+          <div className="card" style={{ marginTop: 14 }}>
+            <h3>
+              전체 매장 발주 현황 <span className="r mut sm">● 발주한 날</span>
+            </h3>
+            <div className="tw">
+              <table className="mgrid">
+                <tbody>
+                  <tr>
+                    <th>매장</th>
+                    {byDay.map((b) => (
+                      <th key={b.d} className={`c ${[0, 6].includes(dow(b.d)) ? 'mut' : ''}`}>
+                        {Number(b.d.slice(8))}
+                      </th>
+                    ))}
+                    <th className="n">건수</th>
+                    <th className="n">금액</th>
+                    <th>최근 발주</th>
+                  </tr>
+                  {op
+                    .filter((s) => !stf || s.id === stf)
+                    .map((s) => {
+                      const x = os.filter((o) => o.storeId === s.id);
+                      const last = x.map((o) => o.orderDate).sort().pop();
+                      return (
+                        <tr key={s.id}>
+                          <td>
+                            <i
+                              style={{
+                                display: 'inline-block',
+                                width: 8,
+                                height: 8,
+                                borderRadius: '50%',
+                                background: scol(s.id),
+                                marginRight: 6,
+                              }}
+                            />
+                            {s.name}
+                          </td>
+                          {byDay.map((b) => {
+                            const k = x.filter((o) => o.orderDate === b.d);
+                            return (
+                              <td key={b.d} className="c">
+                                {k.length > 0 && (
+                                  <span className="dot" style={{ background: scol(s.id) }} title={`${b.d} ${won(sum(k.map((o) => o.total)))}`} />
+                                )}
+                              </td>
+                            );
+                          })}
+                          <td className="n b">{x.length}</td>
+                          <td className="n">{won(sum(x.map((o) => o.total)))}</td>
+                          <td className="xs">{last ? last.slice(5).replace('-', '/') : <span className="red">없음</span>}</td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div className="card" style={{ marginTop: 14 }}>
+            <h3>품목별 발주량</h3>
+            {prod.length ? (
+              <table>
+                <tbody>
+                  <tr>
+                    <th>품목</th>
+                    <th className="n">수량</th>
+                    <th className="n">금액</th>
+                  </tr>
+                  {prod.map(([n, v]) => (
+                    <tr key={n}>
+                      <td>{n}</td>
+                      <td className="n">
+                        {v.q} <span className="mut xs">{v.u ?? ''}</span>
+                      </td>
+                      <td className="n">{won(v.a)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <Empty>이 달 발주가 없어요</Empty>
+            )}
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -629,12 +768,12 @@ function ProductTab({ products, canWrite, onChanged }: { products: Product[]; ca
           <table>
             <thead>
               <tr>
-                <th align="left">품목</th>
-                <th align="left">구분</th>
-                <th align="left">분류</th>
-                <th className="n">공급가</th>
-                <th className="n">점주가(부가세 포함)</th>
-                <th className="n">매입가</th>
+                <th>품목</th>
+                <th>분류</th>
+                <th>단위</th>
+                <th>거래처</th>
+                <th className="n">공급가(점주)</th>
+                <th className="n">매입가(원가)</th>
                 <th className="n">마진</th>
                 <th>판매</th>
                 <th />
@@ -644,16 +783,19 @@ function ProductTab({ products, canWrite, onChanged }: { products: Product[]; ca
               {products.map((p) => (
                 <tr key={p.id} className={p.active ? '' : 'mut'}>
                   <td>
-                    {p.name} <span className="xs mut">{p.unit}</span>
+                    {p.name}
+                    {p.category === 'REQUIRED' && <span className="tag yel"> 구입강제</span>}
                   </td>
-                  <td>{p.category === 'REQUIRED' ? <span className="tag yel">구입강제</span> : '부재료'}</td>
-                  <td className="sm">{p.group ?? ''}</td>
+                  <td>{p.group ?? ''}</td>
+                  <td>{p.unit}</td>
+                  <td>{p.supplier ?? ''}</td>
+                  <td className="n" title={`공급가 ${won(p.price)}${p.taxable ? (p.vatIncluded ? ' (부가세 포함)' : ' + 부가세') : ' (면세)'}`}>
+                    {won(gross(p))}
+                  </td>
                   <td className="n">
-                    {won(p.price)}
-                    {!p.taxable && <span className="xs mut"> 면세</span>}
+                    {p.cost == null ? '' : won(p.cost)}
+                    {p.costEstimated && <span className="tag yel"> 추정</span>}
                   </td>
-                  <td className="n">{won(gross(p))}</td>
-                  <td className="n">{p.cost == null ? '–' : won(p.cost)}</td>
                   <td className="n">{p.cost == null || !p.price ? '' : `${(((p.price - p.cost) / p.price) * 100).toFixed(1)}%`}</td>
                   <td>{p.active ? <span className="tag grn">판매</span> : <span className="tag">중지</span>}</td>
                   <td align="right">
@@ -818,23 +960,76 @@ function PortalTab({ canWrite }: { canWrite: boolean }) {
     }
   };
   return (
-    <div className="grid g2">
-      <Card title="발주 화면 안내 문구">
-        <div className="sm mut" style={{ marginBottom: 8 }}>
-          점주 포털 발주 탭 맨 위에 보입니다. 휴무 · 배송 변경 · 단가 변경 같은 안내를 적어 주세요.
+    <div className="grid g2" style={{ gridTemplateColumns: '1.3fr 1fr' }}>
+      {/* 기존 앱의 '점주 포털 PIN' 자리: 이제 점주는 아이디 · 비밀번호로 들어온다 */}
+      <div className="card">
+        <h3>점주 계정</h3>
+        <div className="sm mut" style={{ marginBottom: 10 }}>
+          매장마다 점주 아이디 · 비밀번호를 만들어 전달하세요. 점주는 포털에 로그인하면 <b>자기 매장 발주 · 3시 전 취소</b>만 할 수 있습니다. 비밀번호를 바꾸면 기존 로그인은 풀립니다.
         </div>
-        <textarea rows={5} value={notice ?? ''} readOnly={!canWrite} onChange={(e) => setNotice(e.target.value)} />
-        {canWrite && (
-          <button className="btn sm" style={{ marginTop: 8 }} onClick={save} disabled={notice == null}>
-            저장
-          </button>
+        <Link className="btn sm" href="/settings?tab=owner">
+          설정 → 점주 계정 열기
+        </Link>
+      </div>
+      <div className="col">
+        <div className="card">
+          <h3>점주 포털 주소</h3>
+          <div className="copybox sm mut" style={{ wordBreak: 'break-all' }}>
+            주소 준비 중
+          </div>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="btn sm" onClick={() => toast('준비 중이에요')}>
+              주소 복사
+            </button>
+            <button className="btn sm ghost" onClick={() => toast('준비 중이에요')}>
+              열어보기
+            </button>
+          </div>
+          <div className="xs mut" style={{ marginTop: 8 }}>
+            폰에서 열고 &apos;홈 화면에 추가&apos;하면 앱처럼 씁니다.
+          </div>
+        </div>
+        <div className="card">
+          <h3>점주 공지</h3>
+          <textarea value={notice ?? ''} readOnly={!canWrite} onChange={(e) => setNotice(e.target.value)} />
+          {canWrite && (
+            <button className="btn sm" style={{ marginTop: 8 }} onClick={save} disabled={notice == null}>
+              저장
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ───────── 제때 연동
+
+function ApiTab({ orders }: { orders: Order[] | null }) {
+  const os = (orders ?? []).filter((o) => o.source === 'JETTE');
+  const last = os.reduce<Order | null>((a, o) => (!a || o.orderDate > a.orderDate ? o : a), null);
+  return (
+    <div className="card" style={{ maxWidth: 720 }}>
+      <h3>
+        제때(JETTE) 물류 <span className="tag grn r">연결됨 · 읽기 전용</span>
+      </h3>
+      <div className="sm">
+        제때 고객지원시스템의 &apos;주문내역 조회(가맹본부)&apos;에서 매장별 주문 · 품목 · 출고 · 금액을 가져와 발주 현황과 내역에 보여줍니다.
+      </div>
+      <div className="row wrap" style={{ marginTop: 10, gap: 6 }}>
+        <span className="tag">앱에 불러온 제때 주문 {os.length}건</span>
+        {last && (
+          <span className="tag">
+            가장 최근 주문 {dayLabel(last.orderDate)} · {last.storeName}
+          </span>
         )}
-      </Card>
-      <Card title="점주 계정">
-        <div className="sm mut">
-          점주 아이디 · 비밀번호는 <b>설정 → 점주 계정</b>에서 만듭니다. 점주는 아이디 · 비밀번호로 들어와 자기 매장 발주와 마감 전 취소만 할 수 있어요.
-        </div>
-      </Card>
+        <a className="btn sm" href="https://ebiz.jette.co.kr/#CS06/CS06050" target="_blank" rel="noreferrer">
+          제때 주문내역 열기
+        </a>
+      </div>
+      <div className="note" style={{ marginTop: 10 }}>
+        주문 입력 · 확정 · 취소는 지금처럼 제때 사이트나 앱에서 직접 해 주세요. 이 앱은 제때 주문을 읽기만 하고, 제때에 주문을 넣거나 바꾸지 않아요.
+      </div>
     </div>
   );
 }

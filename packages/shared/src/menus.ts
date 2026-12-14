@@ -1,13 +1,13 @@
 /**
- * 본사 콘솔(admin) 메뉴. 이름과 설명은 기존 본사앱(app.anseongkkakdugi.com v12.25)을 따른다.
+ * 본사 콘솔(admin) 메뉴. 이름과 설명은 기존 본사앱(app.anseongkkakdugi.com v12.27)을 따른다.
  * AI 비서(ai)는 2차라 목록에서 뺐다.
  */
 export const HQ_MENUS = {
   dash: { label: '대시보드', title: '브랜드 대시보드', sub: '직영 · 가맹 현황, 매출, 물류 발주를 한눈에' },
-  brief: { label: '오늘의 브리핑', title: '오늘의 브리핑', sub: '매출 · 리뷰 · 발주를 한 번에' },
+  brief: { label: '오늘의 브리핑', title: '오늘의 브리핑', sub: '매출 · 리뷰 · 발주 · 뉴스를 한 번에 · 듣기' },
   cal: { label: '캘린더', title: '캘린더', sub: '구글 캘린더 + 계약 만료 · 로열티 납부일' },
   stores: { label: '매장', title: '매장', sub: '직영 · 가맹 매장 정보, 점주, 계약, 폐업 매장 · 거래처' },
-  sales: { label: '매출', title: '매출', sub: '일매출 · 월매출 · 연매출 · 매출 순위 · 메뉴 판매 · POS 연동' },
+  sales: { label: '매출', title: '매출', sub: '일매출 · 월매출 · 연매출 · 매출 순위 · 메뉴 판매 · 고객 분석 · POS 연동' },
   logi: { label: '발주', title: '물류 · 발주', sub: '오후 3시 마감 · 취소도 3시 전 점주가 직접' },
   mkt: { label: '마케팅', title: '마케팅', sub: '네이버 플레이스 리뷰 · 인스타 · 스레드 · 댓글 관리 · 카카오톡' },
   sv: { label: '매장 점검', title: '매장 점검', sub: 'QSC 점검표 · 사진 · 개선 요청' },

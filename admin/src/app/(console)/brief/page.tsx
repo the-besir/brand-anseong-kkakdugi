@@ -1,0 +1,326 @@
+'use client';
+
+import { Suspense, useMemo } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { toast } from '@the-besir/ui';
+import { useMe } from '@the-besir/web/client';
+import { addDays, addYm, DOW, greeting, kstHour, man, sum, today, ymNow } from '../_dash/kk';
+import { brandSales, dailySum, heroSales, okOrder, openStores, salesOf, useKkData, type KkData, type OrderRow } from '../_dash/data';
+import { goHref, Pc, Svg } from '../_dash/ui';
+import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing } from './build';
+
+type Tab = 'd' | 'p' | 'm';
+
+/** 브리핑 카드 머리 아이콘 (기존 BF_IC) */
+const BF_IC: Record<string, [string, string, string]> = {
+  매출: ['sales', '#fff1ec', '#ef4a2f'],
+  리뷰: ['star', '#fff7e0', '#d99a00'],
+  물류: ['logi', '#eaf7f0', '#109a5b'],
+  발주: ['logi', '#eaf7f0', '#109a5b'],
+  '가맹 계약': ['contract', '#eef3ff', '#2f6bed'],
+  계약: ['contract', '#eef3ff', '#2f6bed'],
+  로열티: ['acct', '#f3eefe', '#7a4ce0'],
+  미수: ['acct', '#f3eefe', '#7a4ce0'],
+  상권: ['area', '#e9f6fb', '#1287b5'],
+  마케팅: ['mkt', '#fdeef4', '#d33c79'],
+  '외식 트렌드': ['menu', '#f0f2f5', '#4b5563'],
+  뉴스: ['menu', '#f0f2f5', '#4b5563'],
+  축제: ['cal', '#fff4e5', '#d97706'],
+  일정: ['cal', '#fff4e5', '#d97706'],
+};
+function BfIcon({ k }: { k: string }) {
+  const f = Object.keys(BF_IC).find((x) => k.indexOf(x) >= 0);
+  const [ic, bg, fg] = f ? BF_IC[f] : ['brief', '#f0f2f5', '#4b5563'];
+  return (
+    <span className="bf-ic" style={{ background: bg, color: fg }}>
+      <Svg k={ic} s={18} />
+    </span>
+  );
+}
+/** 브리핑 문장을 "매출: …" 같은 머리말 단위 카드로 나눈다 (기존 bfSections) */
+function bfSections(t: string) {
+  const sents = String(t || '')
+    .replace(/([다요]\.|\?)\s+/g, '$1\n')
+    .split('\n')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const out: { k: string; lines: string[] }[] = [];
+  let cur: { k: string; lines: string[] } | null = null;
+  sents.forEach((s, i) => {
+    const m = s.match(/^([가-힣A-Za-z ]{1,8}):\s*(.*)$/);
+    if (m) {
+      cur = { k: m[1].trim(), lines: [m[2]] };
+      out.push(cur);
+    } else if (i === 0 || /브리핑도 해드릴까요|브리핑입니다/.test(s)) {
+      /* 인사말 · 마무리 */
+    } else if (cur) cur.lines.push(s);
+    else {
+      cur = { k: '요약', lines: [s] };
+      out.push(cur);
+    }
+  });
+  return out;
+}
+function bfBig(lines: string[]) {
+  const m = lines.join(' ').match(/(\d[\d,.]*\s?억\s?\d[\d,]*\s?만\s?원|\d[\d,.]*\s?(억|만)?\s?원|\d+\s?건)/);
+  return m ? m[1] : '';
+}
+const dtLabel = (ms: number) => {
+  const d = new Date(ms + 9 * 3600e3).toISOString();
+  return d.slice(5, 10).replace('-', '/') + ' ' + d.slice(11, 16);
+};
+
+/** 오늘의 브리핑: 오늘 · 저번 달 · 이번 달 (기존 viewBrief). ?tab=p|m 으로 탭 유지 */
+export default function BriefPage() {
+  return (
+    <Suspense>
+      <BriefView />
+    </Suspense>
+  );
+}
+
+function BriefView() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const tab = (['d', 'p', 'm'].includes(params.get('tab') ?? '') ? params.get('tab') : 'd') as Tab;
+  const setTab = (t: Tab) => router.replace(t === 'd' ? '/brief' : `/brief?tab=${t}`, { scroll: false });
+  const { me } = useMe();
+  const k = useKkData();
+  const ceo = me?.user.name ?? '대표';
+
+  const texts = useMemo(() => {
+    if (k.loading || k.error) return null;
+    return { t: buildDayBriefing(k, ceo), m: buildMonthBriefing(k), p: buildPrevMonthBriefing(k) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [k.at, k.loading, k.error, ceo]);
+
+  const td = today();
+  if (!texts) {
+    return (
+      <div className="bf-hero">
+        <div className="d">{dLabelLong(td)}</div>
+        <div className="t">{k.error ? '브리핑을 만들지 못했어요' : '오늘의 브리핑을 만드는 중…'}</div>
+        <div className="s">{k.error || '매출 · 리뷰 · 발주 · 계약 · 뉴스를 모으고 있어요'}</div>
+      </div>
+    );
+  }
+
+  const txt = tab === 'm' ? texts.m : tab === 'p' ? texts.p : texts.t;
+  const hr = kstHour();
+  const night = hr >= 19 || hr < 6;
+  const d = new Date(td + 'T12:00:00+09:00');
+  const secs = bfSections(txt);
+  const mins = Math.max(1, Math.round(String(txt || '').length / 330));
+
+  // 첫 줄 (매출 요약)
+  let head: React.ReactNode = null;
+  if (tab === 'p') {
+    const pm = addYm(ymNow(), -1),
+      cur = brandSales(k, pm),
+      pv = brandSales(k, addYm(pm, -1)),
+      ly = brandSales(k, addYm(pm, -12));
+    if (cur)
+      head = (
+        <>
+          {Number(pm.slice(5))}월 매출 <em>{man(Math.round(cur))}</em>
+          <br />
+          <span style={{ opacity: 0.85, fontSize: 13.5 }}>
+            {pv ? (
+              <>
+                전달보다 <Pc v={cur / pv - 1} cls="b" />
+              </>
+            ) : null}
+            {pv && ly ? ' · ' : ''}
+            {ly ? (
+              <>
+                작년 {Number(pm.slice(5))}월보다 <Pc v={cur / ly - 1} cls="b" />
+              </>
+            ) : null}
+          </span>
+        </>
+      );
+  } else {
+    const HS = heroSales(k);
+    if (HS) {
+      const parts: React.ReactNode[] = [];
+      if (HS.pm)
+        parts.push(
+          <span key="pm">
+            지난달 같은 기간보다 <Pc v={HS.mtd / HS.pm - 1} cls="b" />
+          </span>,
+        );
+      if (HS.lw)
+        parts.push(
+          <span key="lw">
+            {/^어제/.test(HS.ydLabel) ? '어제는' : HS.ydLabel + '은'} 지난주 같은 요일보다 <Pc v={HS.yday / HS.lw - 1} cls="b" />
+          </span>,
+        );
+      if (HS.proj) parts.push(<span key="pj">이 속도면 {HS.M}월 약 {man(Math.round(HS.proj / 100) * 100)}</span>);
+      parts.push(
+        <span key="n">
+          {HS.nSt}곳 기준{HS.partial ? ' (POS 연동 전 매장 제외)' : ''}
+        </span>,
+      );
+      head = (
+        <>
+          {HS.M}월 매출 <em>{man(Math.round(HS.mtd))}</em> · {HS.ydLabel} <em>{man(Math.round(HS.yday))}</em>
+          <br />
+          <span style={{ opacity: 0.85, fontSize: 13.5 }}>{parts.flatMap((x, i) => (i ? [' · ', x] : [x]))}</span>
+        </>
+      );
+    }
+  }
+
+  // 오늘 탭 KPI
+  const yd = addDays(td, -1);
+  const ydS = dailySum(k, yd);
+  const lwS = dailySum(k, addDays(yd, -7));
+  const ydPct = ydS && lwS && lwS.tot ? ydS.tot / lwS.tot - 1 : null;
+  const ordY: OrderRow[] = (k.orders ?? []).filter((o) => o.orderDate === yd && okOrder(o));
+  const kp = (l: string, v: React.ReactNode, x: React.ReactNode) => (
+    <div className="card" key={l}>
+      <div className="l">{l}</div>
+      <div className="v">{v}</div>
+      <div className="x">{x}</div>
+    </div>
+  );
+
+  return (
+    <>
+      <div className={`bf-hero${night ? ' night' : ''}`}>
+        <div className="bf-seg">
+          <button className={tab === 'd' ? 'on' : ''} onClick={() => setTab('d')}>
+            오늘
+          </button>
+          <button className={tab === 'p' ? 'on' : ''} onClick={() => setTab('p')}>
+            저번 달
+          </button>
+          <button className={tab === 'm' ? 'on' : ''} onClick={() => setTab('m')}>
+            이번 달
+          </button>
+        </div>
+        <div className="d">
+          {d.getMonth() + 1}월 {d.getDate()}일 {DOW[d.getDay()]}요일 · {tab === 'm' ? '이번 달 브리핑' : tab === 'p' ? '저번 달 브리핑' : '오늘의 브리핑'}
+        </div>
+        <div className="t">
+          {greeting(hr)}, {ceo} 대표님
+        </div>
+        <div className="s">{head}</div>
+        <div className="bf-play" onClick={() => toast('준비 중이에요')}>
+          <span className="pb">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+            </svg>
+          </span>
+          <span>
+            <b>{tab === 'm' ? '이번 달 브리핑 듣기' : tab === 'p' ? '저번 달 브리핑 듣기' : '오늘 브리핑 듣기'}</b>
+            <small>약 {mins}분 · 밝은 여성 목소리</small>
+          </span>
+        </div>
+      </div>
+
+      {tab === 'd' ? (
+        <div className="bf-k">
+          {kp(
+            '어제 매출',
+            ydS ? man(Math.round(ydS.tot * 10) / 10) : '—',
+            ydS ? (
+              <>
+                {ydS.n}곳
+                {ydPct != null ? (
+                  <>
+                    {' · 지난주 같은 요일 '}
+                    <span className={ydPct >= 0 ? 'grn' : 'red'}>
+                      {ydPct >= 0 ? '▲' : '▼'}
+                      {Math.abs(ydPct * 100).toFixed(0)}%
+                    </span>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              '아직 안 들어왔어요'
+            ),
+          )}
+          {kp('오늘 매출', '—', '10시부터 집계')}
+          {kp('어제 발주', ordY.length ? man(Math.round(sum(ordY.map((o) => o.total || 0)) / 1e4)) : '0', ordY.length + '건')}
+          {kp('어제 새 리뷰', '—', '네이버 플레이스')}
+          {kp('챙길 매장', '—', '매장 진단 준비 중')}
+        </div>
+      ) : null}
+
+      <div className="bf-grid">
+        {secs.map((s, i) => {
+          const big = bfBig(s.lines);
+          return (
+            <div className="card bf-sec" key={s.k + i}>
+              <div className="hd">
+                <BfIcon k={s.k} />
+                <b>{s.k}</b>
+              </div>
+              {big ? <div className="big">{big}</div> : null}
+              {s.lines.map((l, j) => (
+                <p key={j}>{l}</p>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+
+      <TodoCard k={k} />
+
+      <div className="row" style={{ marginTop: 12 }}>
+        <span className="xs mut grow">{dtLabel(k.at)} 기준 · 시트 매출 · POS · 리뷰 · 발주 · 계약 · 뉴스</span>
+        <button
+          className="btn sm ghost"
+          onClick={() => {
+            k.reload();
+            toast('새로 만드는 중…');
+          }}
+        >
+          새로고침
+        </button>
+      </div>
+    </>
+  );
+}
+
+const dLabelLong = (td: string) => {
+  const d = new Date(td + 'T12:00:00+09:00');
+  return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`;
+};
+
+/**
+ * 오늘 챙길 일 (기존: 매장 진단 · 법정 일정 · SV 개선 요청 · 점주 요청 · 창업 문의).
+ * 지금 있는 데이터로는 전년 대비 크게 떨어진 매장만 잡는다. 하나도 없으면 기존처럼 카드를 숨긴다.
+ */
+function TodoCard({ k }: { k: KkData }) {
+  const router = useRouter();
+  const pm = addYm(ymNow(), -1);
+  const it = openStores(k)
+    .map((s) => {
+      const c = salesOf(k, s.name, pm),
+        p = salesOf(k, s.name, addYm(pm, -12));
+      return c != null && p ? { s, d: c / p - 1 } : null;
+    })
+    .filter((x): x is { s: (typeof k.stores)[number]; d: number } => !!x && x.d <= -0.2)
+    .slice(0, 4);
+  if (!it.length) return null;
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3>
+        오늘 챙길 일 <span className="r xs mut">{it.length}개</span>
+      </h3>
+      {it.map(({ s, d }) => (
+        <div key={s.id} className="bf-todo" onClick={() => router.push(goHref('sales', 'health'))}>
+          <span className="bf-ic" style={{ background: '#fff1ec', color: '#ef4a2f' }}>
+            <Svg k="sales" s={17} />
+          </span>
+          <span className="tx">
+            {s.name} {Number(pm.slice(5))}월 매출 전년비 {Math.round(d * 100)}%<small>작년 같은 달보다 크게 줄었어요</small>
+          </span>
+          <span className="mut">›</span>
+        </div>
+      ))}
+    </div>
+  );
+}

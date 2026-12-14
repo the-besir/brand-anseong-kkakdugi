@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Card, Empty, Kpi, Modal, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
@@ -158,22 +159,22 @@ export default function NoticePage() {
   const today = kstToday();
 
   return (
-    <div className="col" style={{ gap: 14 }}>
-      <div className="grid g4">
-        <Kpi label="공지 · 협의 · 동의" value={`${live.length}건`} />
+    <div>
+      <div className="grid g4" style={{ marginBottom: 14 }}>
+        <Kpi label="공지 · 협의" value={`${live.length}건`} />
         <Kpi
-          label="미확인 매장"
+          label="미확인 점주"
           value={`${live.filter((n) => n.status === 'active').reduce((a, n) => a + n.targetCount - n.responded, 0)}건`}
-          sub="확인 · 응답 안 한 매장"
+          sub="확인 버튼을 안 누른 매장"
         />
         <Kpi label="새 요청" value={`${newReq}건`} sub="점주가 보낸 요청 · 건의" />
         <Kpi label="진행 중 협의" value={`${live.filter((n) => n.type === 'NEGOTIATION' && n.status === 'active').length}건`} sub="필수품목 거래조건 변경" />
       </div>
 
-      <div className="row wrap" style={{ gap: 8 }}>
+      <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
         <div className="seg">
           <button className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>
-            공지 · 협의 · 동의
+            공지 · 협의
           </button>
           <button className={tab === 'req' ? 'on' : ''} onClick={() => setTab('req')}>
             점주 요청 {newReq || ''}
@@ -182,11 +183,11 @@ export default function NoticePage() {
         <span className="grow" />
         {canWrite && (
           <>
+            <button className="btn" onClick={() => setEdit({ type: 'CONSENT', consentKind: 'ACCOUNT', title: '매장 계정 사용 동의서', body: ACCOUNT_BODY, allStores: true })}>
+              + 매장 계정 로그인 동의서
+            </button>
             <button className="btn" onClick={() => setEdit({ type: 'CONSENT', consentKind: 'PROMO', allStores: true, endsAt: addDays(today, 5), meta: { from: addDays(today, 7), to: addDays(today, 37) } })}>
               + 광고 · 판촉 동의서
-            </button>
-            <button className="btn" onClick={() => setEdit({ type: 'CONSENT', consentKind: 'ACCOUNT', title: '매장 계정 사용 동의서', body: ACCOUNT_BODY, allStores: true })}>
-              + 계정 사용 동의서
             </button>
             <button
               className="btn"
@@ -212,19 +213,56 @@ export default function NoticePage() {
 
       {tab === 'list' ? (
         !rows ? (
-          <Card>
-            <Empty>불러오는 중…</Empty>
-          </Card>
+          <div className="empty load">점주 소통 기록을 불러오는 중…</div>
         ) : !rows.length ? (
-          <Card>
-            <Empty>아직 보낸 공지가 없어요. 점주 앱 공지 탭에 올라가고, 점주가 확인 · 의견 · 서명하면 여기서 매장별로 보여요.</Empty>
-          </Card>
+          <Empty>아직 보낸 공지가 없어요</Empty>
         ) : (
           rows.map((n) => <NoticeCard key={n.id} n={n} onOpen={() => setView(n.id)} />)
         )
       ) : (
         <Requests reqs={reqs} canWrite={canWrite} onChanged={reload} />
       )}
+
+      <div className="card" style={{ marginTop: 14 }}>
+        <h3>
+          점주 앱 <span className="r xs mut">발주 · 본사 공지 · 요청을 한 곳에서</span>
+        </h3>
+        <div className="sm">점주는 이 앱 하나로 발주하고, 공지를 확인하고, 협의 의견과 요청을 보내요. 매장별 아이디 · 비밀번호로 들어가요.</div>
+        <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
+          <span className="yel sm">페이지 주소가 아직 없어요</span>
+          <span className="grow" />
+          <button className="btn sm" onClick={() => toast('준비 중이에요')}>
+            링크 복사
+          </button>
+          <button className="btn sm" onClick={() => toast('준비 중이에요')}>
+            열기
+          </button>
+        </div>
+        <div className="xs mut" style={{ marginTop: 6 }}>
+          확인 안 한 공지가 있으면 발주 포털 위쪽 안내에도 &apos;본사 공지 N건 확인 대기&apos;가 떠요.
+        </div>
+      </div>
+      {/* 기존 앱의 점주 PIN 카드 자리: 이제 점주는 아이디 · 비밀번호로 들어온다 */}
+      <div className="card" style={{ marginTop: 14 }}>
+        <h3>
+          점주 계정 <span className="r xs mut">아이디 · 비밀번호 · 발주 포털과 점주 앱에 같이 써요</span>
+        </h3>
+        <div className="row wrap" style={{ gap: 8 }}>
+          <span className="sm grow">점주 아이디 · 비밀번호는 설정 → 점주 계정에서 만들고, 비밀번호를 잊으면 새로 정해 주면 돼요.</span>
+          <Link className="btn" href="/settings?tab=owner">
+            점주 계정 관리
+          </Link>
+        </div>
+        <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
+          <span className="sm grow">점주 네이버 · 인스타 · 제때 계정은 한 화면에서 넣어요</span>
+          <button className="btn acc" onClick={() => toast('준비 중이에요')}>
+            매장 계정 한번에 로그인
+          </button>
+        </div>
+        <div className="xs mut" style={{ marginTop: 8 }}>
+          비밀번호는 서버에 암호화(해시)로만 저장돼요. 점주가 앱에서 계정 요청을 보내면 점주 요청에 떠요.
+        </div>
+      </div>
 
       {view && (
         <NoticeView
@@ -256,10 +294,10 @@ export default function NoticePage() {
 function NoticeCard({ n, onOpen }: { n: NoticeRow; onOpen: () => void }) {
   const [label, cls] = TYPE_TAG[n.type];
   return (
-    <div className={`card ${n.status === 'void' ? 'mut' : ''}`} style={{ cursor: 'pointer' }} onClick={onOpen}>
-      <div className="row wrap" style={{ gap: '6px 10px' }}>
+    <div className={`card ${n.status === 'void' ? 'mut' : ''}`} style={{ marginBottom: 10, cursor: 'pointer' }} onClick={onOpen}>
+      <div className="row wrap" style={{ gap: '6px 10px', alignItems: 'center' }}>
         <span className={`tag ${cls}`}>{n.type === 'CONSENT' && n.consentKind ? CKIND[n.consentKind] : label}</span>
-        {n.status === 'void' && <span className="tag">무효</span>}
+        {n.status === 'void' && <span className="tag">무효 (재발행됨)</span>}
         <b>{n.title}</b>
         <span className="grow" />
         <span className="xs mut">{dt(n.createdAt)}</span>
@@ -363,6 +401,11 @@ function NoticeView({
                   {d.status === 'closed' ? '결과 고쳐 저장' : '결과 통지 보내기'}
                 </button>
               )}
+              {d.type === 'NEGOTIATION' && (
+                <button className="btn" onClick={() => printNegotiation(d, targets, meeting, result)}>
+                  협의 기록 인쇄 · PDF
+                </button>
+              )}
               {d.status === 'active' && (
                 <button className="btn" onClick={() => void run(() => api(`notices/${id}/remind`, { method: 'POST' }), '아직 확인 안 한 매장에 다시 알렸어요')}>
                   다시 알리기
@@ -402,7 +445,7 @@ function NoticeView({
           {d.type === 'CONSENT' && d.endsAt ? ` · 동의 마감 ${md(d.endsAt)}` : ''}
           {d.status === 'void' ? ' · 무효' : ''}
         </div>
-        <div className="sm" style={{ whiteSpace: 'pre-wrap', marginTop: 10 }}>
+        <div className="sm" style={{ whiteSpace: 'pre-wrap', marginTop: 10, maxHeight: 220, overflow: 'auto' }}>
           {d.body}
         </div>
 
@@ -477,6 +520,25 @@ function NoticeView({
         )}
     </Modal>
   );
+}
+
+/** 기존 ntPrint: 협의 기록을 새 창에 그려 인쇄 · PDF 로 저장 */
+function printNegotiation(d: Detail, targets: StoreAck[], meeting: string, result: string) {
+  const e = (v: string | null | undefined) =>
+    String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
+  const w = window.open('', '_blank');
+  if (!w) return toast('팝업이 막혔어요');
+  w.document.write(
+    `<html><head><meta charset="utf-8"><title>협의 기록 · ${e(d.title)}</title><style>body{font-family:-apple-system,sans-serif;padding:28px;line-height:1.6;color:#111}h1{font-size:20px}h2{font-size:15px;margin-top:22px;border-bottom:1px solid #ccc}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;font-size:13px;vertical-align:top;text-align:left}pre{white-space:pre-wrap;font-family:inherit}</style></head><body>` +
+      `<h1>필수품목 거래조건 변경 협의 기록</h1><div>주식회사 푸름에프엔비 (안성깍두기 가맹본부) · 작성 ${md(kstToday())}</div>` +
+      `<h2>1. 통지 (${e(dt(d.createdAt))})</h2><b>${e(d.title)}</b><pre>${e(d.body)}</pre><div>협의 기간: ${e(d.startsAt)} ~ ${e(d.endsAt)} · 대상: ${targets.map((s) => e(s.name)).join(', ')}</div>` +
+      `<h2>2. 점주 확인 · 의견</h2><table><tr><th>매장</th><th>확인 시각</th><th>의견</th></tr>${targets
+        .map((s) => `<tr><td>${e(s.name)}</td><td>${s.readAt ? e(dt(s.readAt)) : '미확인'}</td><td><pre>${e(s.opinion)}</pre></td></tr>`)
+        .join('')}</table>` +
+      `<h2>3. 협의 회의록</h2><pre>${e(meeting || '(없음)')}</pre><h2>4. 결과 통지</h2><pre>${e(result || '(아직 없음)')}</pre></body></html>`,
+  );
+  w.document.close();
+  setTimeout(() => w.print(), 400);
 }
 
 function NoticeEditor({
@@ -688,17 +750,12 @@ function Requests({ reqs, canWrite, onChanged }: { reqs: Req[] | null; canWrite:
         <Empty>불러오는 중…</Empty>
       </Card>
     );
-  if (!reqs.length)
-    return (
-      <Card>
-        <Empty>점주 요청이 아직 없어요. 점주 앱 요청 탭에서 보내면 여기에 쌓여요.</Empty>
-      </Card>
-    );
+  if (!reqs.length) return <Empty>점주 요청이 아직 없어요. 점주 앱 요청 탭에서 요청을 보내면 여기에 쌓여요.</Empty>;
   return (
     <>
       {reqs.map((r) => (
-        <div key={r.id} className="card">
-          <div className="row wrap" style={{ gap: '6px 10px' }}>
+        <div key={r.id} className="card" style={{ marginBottom: 10 }}>
+          <div className="row wrap" style={{ gap: '6px 10px', alignItems: 'center' }}>
             <b>{r.storeName}</b>
             <span className="tag">{r.kind}</span>
             <span className={`tag ${REQ[r.status][1]}`}>{REQ[r.status][0]}</span>

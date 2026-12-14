@@ -1,0 +1,237 @@
+/**
+ * 브리핑 문장 만들기 (기존 buildDayBriefing · buildMonthBriefing · buildPrevMonthBriefing).
+ * 일매출 · 월매출 · 물류 발주는 실제 값. 리뷰 · 뉴스 · 일정처럼 아직 수집하지 않는 것은 "연동 전" 한 줄로 둔다.
+ */
+import { addDays, addYm, DOW, kstHour, speakMan, sum, today, ymNow } from '../_dash/kk';
+import { brandSales, dailySum, okOrder, openStores, salesOf, type KkData } from '../_dash/data';
+
+const md2 = (x: string) => Number(x.slice(5, 7)) + '월 ' + Number(x.slice(8, 10)) + '일';
+/** 원 → "12만 원" 식 읽기 */
+const wonS = (v: number) => speakMan(Math.round(v / 1000) / 10);
+
+export function buildDayBriefing(k: KkData, ceo: string) {
+  const td = today(),
+    yd = addDays(td, -1);
+  const d = new Date(td + 'T12:00:00+09:00');
+  const h0 = kstHour();
+  const out = [`${h0 < 12 ? '좋은 아침입니다' : '안녕하세요'}, ${ceo} 대표님. ${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일, 오늘의 브랜드 브리핑입니다.`];
+  out.push('일정: 캘린더 연동 전이라 일정은 아직 보여 드리지 못해요.');
+
+  // 매출
+  const ys = dailySum(k, yd);
+  const hiLo = (d0: string) => {
+    const by: Record<string, number> = {};
+    k.daily
+      .filter((r) => r.date === d0)
+      .forEach((r) => {
+        by[r.store] = (by[r.store] || 0) + (Number(r.amount) || 0);
+      });
+    const e = Object.entries(by).sort((a, b) => b[1] - a[1]);
+    if (e.length < 2) return '';
+    const hi = e[0],
+      lo = e[e.length - 1];
+    return ` 가장 높은 매장은 ${hi[0]} ${speakMan(Math.round(hi[1] * 10) / 10)}, 가장 낮은 매장은 ${lo[0]} ${speakMan(Math.round(lo[1] * 10) / 10)}이에요.`;
+  };
+  if (ys) out.push(`매출: 어제 ${ys.n}개 매장 매출은 ${speakMan(ys.tot)}입니다.` + hiLo(yd));
+  else
+    out.push(
+      h0 >= 7
+        ? '매출: 어제 매출이 아직 앱에 들어오지 않았어요. 자동 연동을 확인하고 들어오면 바로 알려드릴게요.'
+        : '매출: 어제 확정 매출은 아침 6시에 들어와요. 들어오면 바로 알려드릴게요.',
+    );
+
+  // 매출 구성 (어제 채널별 값이 있을 때)
+  const L = k.dash?.latest;
+  if (L && L.date === yd) {
+    const S = L.stores.filter((s) => s.hall != null || s.delivery != null || s.takeout != null);
+    if (S.length) {
+      const hall = sum(S.map((s) => (s.hall || 0) + (s.lunch || 0))),
+        dlv = sum(S.map((s) => s.delivery || 0)),
+        pack = sum(S.map((s) => s.takeout || 0));
+      out.push(`매출 구성: 어제 POS 연동 ${S.length}개 매장 전체 매출 ${wonS(sum(S.map((s) => s.total)))} 중 홀 매출 ${wonS(hall)}, 배달 매출 ${wonS(dlv)}, 포장 매출 ${wonS(pack)}이에요.`);
+    }
+  }
+
+  out.push('리뷰: 리뷰 수집 연동 전이라 아직 집계하지 못해요.');
+
+  // 물류: 어제 발주 기준
+  if (k.orders) {
+    const O = k.orders.filter(okOrder);
+    const yo = O.filter((o) => o.orderDate === yd);
+    let s = '';
+    if (yo.length) {
+      const by: Record<string, number> = {};
+      yo.forEach((o) => {
+        const n = o.storeName ?? '';
+        by[n] = (by[n] || 0) + (o.total || 0);
+      });
+      s =
+        `물류: 어제(${md2(yd)}) 발주는 ${yo.length}건, 총 ${wonS(sum(yo.map((o) => o.total)))}이에요. ` +
+        Object.entries(by)
+          .sort((a, b) => b[1] - a[1])
+          .map(([n, v]) => `${n} ${wonS(v)}`)
+          .join(', ') +
+        '.';
+    } else {
+      const last = O.filter((o) => o.orderDate < td)
+        .map((o) => o.orderDate)
+        .sort()
+        .pop();
+      s =
+        `물류: 어제(${md2(yd)})는 발주가 없었어요.` +
+        (last ? ` 마지막 발주는 ${md2(last)} ${[...new Set(O.filter((o) => o.orderDate === last).map((o) => o.storeName))].join(', ')}이에요.` : '');
+    }
+    const dv = O.filter((o) => o.deliveryDate === td);
+    if (dv.length) s += ` 오늘 배송 받는 매장은 ${[...new Set(dv.map((o) => o.storeName))].join(', ')}이에요.`;
+    const gap = openStores(k)
+      .map((st) => ({
+        n: st.name,
+        l: O.filter((o) => o.storeId === st.id)
+          .map((o) => o.orderDate)
+          .sort()
+          .pop(),
+      }))
+      .filter((x) => x.l && x.l <= addDays(td, -8));
+    if (gap.length) s += ` ${gap.map((x) => x.n).join(', ')}은 일주일 넘게 발주가 없어요.`;
+    out.push(s);
+  }
+
+  out.push('외식 트렌드: 뉴스 연동 전이라 아직 가져오지 못해요.');
+  out.push('저번 달이나 이번 달 브리핑도 해드릴까요?');
+  return out.join('\n');
+}
+
+/** 한 달 일매출 (매장별 합, 만원). upto 까지 */
+function bfMo(k: KkData, ym: string, upto?: string) {
+  const by: Record<string, number> = {};
+  const days = new Set<string>();
+  k.daily.forEach((r) => {
+    if (r.date.slice(0, 7) !== ym || (upto && r.date > upto)) return;
+    by[r.store] = (by[r.store] || 0) + (Number(r.amount) || 0);
+    days.add(r.date);
+  });
+  const dl = [...days].sort();
+  return { by, tot: sum(Object.values(by)), n: dl.length, last: dl[dl.length - 1] || '' };
+}
+function bfPct(a: number | null, b: number | null) {
+  if (!b || a == null) return '';
+  const v = (a / b - 1) * 100;
+  return Math.abs(v) < 0.5 ? '비슷해요' : Math.abs(v).toFixed(0) + '퍼센트 ' + (v > 0 ? '많아요' : '적어요');
+}
+const bfMan = (v: number) => speakMan(Math.round(v * 10) / 10 >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
+function bfOrd(k: KkData, ym: string) {
+  if (!k.orders) return '물류 발주는 아직 볼 수 없어요.';
+  const os = k.orders.filter((o) => o.orderDate.slice(0, 7) === ym && okOrder(o));
+  if (!os.length) return '물류 발주는 아직 없어요.';
+  const none = openStores(k)
+    .filter((st) => !os.some((o) => o.storeId === st.id))
+    .map((x) => x.name);
+  return `물류 발주는 ${os.length}건, ${wonS(sum(os.map((o) => o.total)))}이에요.` + (none.length ? ` 발주가 없는 매장은 ${none.join(', ')}이에요.` : '');
+}
+
+export function buildMonthBriefing(k: KkData) {
+  const td = today(),
+    mo = ymNow(),
+    m = Number(mo.slice(5));
+  const pm = addYm(mo, -1),
+    ly = addYm(mo, -12);
+  const cur = bfMo(k, mo, td);
+  const out = [`${m}월 이번 달 브리핑입니다.`];
+  if (!cur.n) out.push(`매출: ${m}월 일매출은 아직 들어온 게 없어요. 매일 아침 6시에 전날 매출이 들어와요.`);
+  else {
+    const dN = Number(cur.last.slice(8));
+    const cut = (ym: string) => ym + '-' + String(Math.min(dN, new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate())).padStart(2, '0');
+    const p = bfMo(k, pm, cut(pm)),
+      y = bfMo(k, ly, cut(ly));
+    const dim = new Date(Number(mo.slice(0, 4)), m, 0).getDate();
+    let t = `매출: ${m}월 1일부터 ${dN}일까지 누적 매출은 ${bfMan(cur.tot)}이에요.`;
+    if (p.tot) t += ` 지난달 같은 기간보다 ${bfPct(cur.tot, p.tot)}.`;
+    {
+      const both = Object.keys(cur.by).filter((x) => (y.by[x] || 0) > 0);
+      const yc = sum(both.map((x) => cur.by[x])),
+        yp = sum(both.map((x) => y.by[x]));
+      if (yp) t += ` 작년 같은 기간보다는 ${bfPct(yc, yp)}` + (both.length < Object.keys(cur.by).length ? ` (작년에도 있던 ${both.length}개 매장 기준)` : '') + '.';
+    }
+    t += ` 하루 평균 ${bfMan(cur.tot / dN)}이고, 이 속도면 월말 약 ${bfMan((cur.tot / dN) * dim)}이 예상돼요.`;
+    out.push(t);
+    const e = Object.entries(cur.by).sort((a, b) => b[1] - a[1]);
+    if (e.length > 1) {
+      let s2 =
+        `매장: 이번 달 1위는 ${e[0][0]} ${bfMan(e[0][1])}` +
+        (e[1] ? `, 2위 ${e[1][0]} ${bfMan(e[1][1])}` : '') +
+        (e[2] ? `, 3위 ${e[2][0]} ${bfMan(e[2][1])}` : '') +
+        `이고, 가장 낮은 매장은 ${e[e.length - 1][0]} ${bfMan(e[e.length - 1][1])}이에요.`;
+      const ch = e
+        .map(([x, v]) => [x, p.by[x] ? v / p.by[x] - 1 : null] as const)
+        .filter((x): x is readonly [string, number] => x[1] != null)
+        .sort((a, b) => a[1] - b[1]);
+      if (ch.length > 1) {
+        const dn = ch[0],
+          up = ch[ch.length - 1];
+        if (up[1] > 0.05) s2 += ` 지난달 같은 기간보다 가장 많이 오른 매장은 ${up[0]}(${Math.round(up[1] * 100)}퍼센트 증가)`;
+        if (dn[1] < -0.05) s2 += `${up[1] > 0.05 ? ', ' : ' '}가장 많이 떨어진 매장은 ${dn[0]}(${Math.round(-dn[1] * 100)}퍼센트 감소)`;
+        if (up[1] > 0.05 || dn[1] < -0.05) s2 += '이에요.';
+      }
+      out.push(s2);
+    }
+  }
+  out.push('물류: 이번 달 ' + bfOrd(k, mo));
+  out.push('리뷰: 리뷰 수집 연동 전이라 아직 집계하지 못해요.');
+  out.push('오늘 추가 업무가 있다면 음성으로 말해주세요.');
+  return out.join('\n');
+}
+
+export function buildPrevMonthBriefing(k: KkData) {
+  const pm = addYm(ymNow(), -1),
+    m = Number(pm.slice(5));
+  const pp = addYm(pm, -1),
+    ly = addYm(pm, -12);
+  const out = [`${m}월 지난달 결산 브리핑입니다.`];
+  const d = bfMo(k, pm);
+  const stM: Record<string, number> = {};
+  k.stores.forEach((st) => {
+    const v = salesOf(k, st.name, pm);
+    if (v != null) stM[st.name] = v;
+  });
+  const useM = Object.keys(stM).length > 0;
+  const by = useM ? stM : d.by;
+  const tot = useM ? (brandSales(k, pm) ?? sum(Object.values(stM))) : d.tot;
+  if (!tot) out.push(`매출: ${m}월 매출 자료가 아직 없어요.`);
+  else {
+    const prevT = brandSales(k, pp) ?? bfMo(k, pp).tot,
+      lyT = brandSales(k, ly) ?? bfMo(k, ly).tot;
+    const dim = new Date(Number(pm.slice(0, 4)), m, 0).getDate();
+    let t = `매출: ${m}월 브랜드 전체 매출은 ${bfMan(tot)}이에요.`;
+    if (prevT) t += ` 전달(${Number(pp.slice(5))}월)보다 ${bfPct(tot, prevT)}.`;
+    if (lyT) t += ` 작년 ${m}월보다는 ${bfPct(tot, lyT)}.`;
+    t += ` 하루 평균 ${bfMan(tot / dim)}이에요.`;
+    out.push(t);
+    const e = Object.entries(by)
+      .filter((x) => x[1] > 0)
+      .sort((a, b) => b[1] - a[1]);
+    if (e.length > 1) {
+      let s2 =
+        `매장: 1위 ${e[0][0]} ${bfMan(e[0][1])}` +
+        (e[1] ? `, 2위 ${e[1][0]} ${bfMan(e[1][1])}` : '') +
+        (e[2] ? `, 3위 ${e[2][0]} ${bfMan(e[2][1])}` : '') +
+        `이고, 가장 낮은 매장은 ${e[e.length - 1][0]} ${bfMan(e[e.length - 1][1])}이에요.`;
+      const down = e
+        .map(([x]) => [x, salesOf(k, x, ly)] as const)
+        .filter(([x, pv]) => pv && by[x] / pv - 1 <= -0.2)
+        .map(([x, pv]) => x + '(' + Math.round((1 - by[x] / pv!) * 100) + '퍼센트 감소)');
+      if (down.length) s2 += ` 작년보다 20퍼센트 넘게 떨어진 매장은 ${down.join(', ')}이에요.`;
+      const upP = e
+        .map(([x]) => [x, salesOf(k, x, pp) || bfMo(k, pp).by[x]] as const)
+        .filter(([, pv]) => pv)
+        .map(([x, pv]) => [x, by[x] / pv! - 1] as const)
+        .sort((a, b) => b[1] - a[1]);
+      if (upP.length && upP[0][1] > 0.05) s2 += ` 전달보다 가장 많이 오른 매장은 ${upP[0][0]}(${Math.round(upP[0][1] * 100)}퍼센트 증가)이에요.`;
+      out.push(s2);
+    }
+  }
+  out.push('물류: ' + m + '월 ' + bfOrd(k, pm));
+  out.push('리뷰: 리뷰 수집 연동 전이라 아직 집계하지 못해요.');
+  out.push('이번 달 브리핑도 이어서 들으시려면 말씀해 주세요.');
+  return out.join('\n');
+}
+

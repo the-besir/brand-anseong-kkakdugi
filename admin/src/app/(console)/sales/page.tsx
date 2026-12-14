@@ -1,154 +1,93 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, toast } from '@the-besir/ui';
-import { api } from '@the-besir/web/client';
-import { man } from '@/lib/format';
+import { toast } from '@the-besir/ui';
+import { ymNow, useSalesData, type Sub } from './sales-data';
+import { LdCard, LiveCard, SalesDayView } from './day';
+import { SalesMonthTable, SalesMonthView, SalesYear, SalesYearView } from './month';
+import { SalesRank } from './rank';
+import { SalesHealth } from './health';
+import { SalesCust, SalesMenu, SalesPos } from './other';
 
-interface StoreCell {
-  id: string;
-  name: string;
-  status: string;
-  total: number;
-}
-interface Monthly {
-  year: number;
-  years: number[];
-  rows: (StoreCell & { months: (number | null)[] })[];
-  totals: number[];
-}
-interface Daily {
-  month: string;
-  days: number;
-  rows: (StoreCell & { days: (number | null)[] })[];
-  totals: number[];
-}
+const TABS: [string, string][] = [
+  ['daily', '일매출'],
+  ['month', '월매출'],
+  ['year', '연매출'],
+  ['rank', '매출 순위'],
+  ['health', '매장 진단'],
+  ['menu', '메뉴 판매'],
+  ['cust', '고객 분석'],
+  ['pos', 'POS 연동'],
+];
+const KEYS = TABS.map((t) => t[0]);
 
-const thisYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()).slice(0, 4));
-
-/** 매출: 연도별 월 매출표(매장 × 월). 월을 누르면 그 달 일매출표 */
+/** 매출 (기존 viewSales): 일 · 월 · 연매출, 순위, 매장 진단, 메뉴 판매, 고객 분석, POS 연동 */
 export default function SalesPage() {
-  const [year, setYear] = useState(thisYear);
-  const [m, setM] = useState<Monthly | null>(null);
-  const [month, setMonth] = useState<string | null>(null);
-  const [d, setD] = useState<Daily | null>(null);
+  // 기존 앱의 ST.sub 처럼 탭 · 연 · 월 · 매장 필터를 한 곳에 둔다 (sales = 지금 탭)
+  const [sub, setSub] = useState<Sub>({ sales: 'month' });
+  const set = useCallback((patch: Sub) => setSub((s) => ({ ...s, ...patch })), []);
+  const data = useSalesData();
 
+  // ?tab= 와 맞추기
   useEffect(() => {
-    setM(null);
-    api<Monthly>(`sales/monthly?year=${year}`)
-      .then(setM)
-      .catch((e: Error) => toast(e.message));
-  }, [year]);
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (t && KEYS.includes(t)) set({ sales: t });
+  }, [set]);
+  const tab = KEYS.includes(sub.sales as string) ? (sub.sales as string) : 'month';
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (u.searchParams.get('tab') === tab) return;
+    u.searchParams.set('tab', tab);
+    window.history.replaceState(null, '', u.toString());
+  }, [tab]);
+  const go = (k: string) => set({ sales: k });
 
-  const openMonth = useCallback((ym: string) => {
-    setMonth(ym);
-    setD(null);
-    api<Daily>(`sales/daily?month=${ym}`)
-      .then(setD)
-      .catch((e: Error) => toast(e.message));
-  }, []);
+  let body;
+  if (tab === 'daily')
+    body = (
+      <>
+        {((sub.dsYm as string) || ymNow()) === ymNow() ? <LiveCard data={data} /> : null}
+        <SalesDayView data={data} sub={sub} set={set} />
+        <LdCard kind="d" sub={sub} />
+      </>
+    );
+  else if (tab === 'month')
+    body = (
+      <>
+        <SalesMonthView data={data} sub={sub} set={set} />
+        <LdCard kind="m" sub={sub} />
+        <SalesMonthTable data={data} sub={sub} />
+      </>
+    );
+  else if (tab === 'year')
+    body = (
+      <>
+        <SalesYearView data={data} sub={sub} set={set} />
+        <LdCard kind="y" sub={sub} />
+        <div style={{ marginTop: 16 }}>
+          <SalesYear data={data} />
+        </div>
+      </>
+    );
+  else if (tab === 'rank') body = <SalesRank data={data} sub={sub} set={set} />;
+  else if (tab === 'health') body = <SalesHealth data={data} />;
+  else if (tab === 'cust') body = <SalesCust sub={sub} set={set} />;
+  else if (tab === 'pos') body = <SalesPos data={data} go={go} />;
+  else body = <SalesMenu />;
 
   return (
-    <div className="col" style={{ gap: 14 }}>
-      <div className="seg" style={{ alignSelf: 'flex-start' }}>
-        {(m?.years.length ? m.years : [thisYear]).map((y) => (
-          <button key={y} className={y === year ? 'on' : ''} onClick={() => setYear(y)}>
-            {y}년
+    <>
+      <div className="row xlsrow" style={{ justifyContent: 'flex-end', margin: '-4px 0 10px' }}>
+        <button className="btn sm" onClick={() => toast('준비 중이에요')} title="엑셀(.xlsx)로 받기">⬇ 엑셀 다운로드</button>
+      </div>
+      <div className="tabs">
+        {TABS.map(([k, l]) => (
+          <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => go(k)}>
+            {l}
           </button>
         ))}
       </div>
-
-      <Card title={`${year}년 월 매출`} right={<span className="xs mut">단위 만원 · 월을 누르면 일별</span>}>
-        {!m ? (
-          <Empty>불러오는 중…</Empty>
-        ) : m.rows.length === 0 ? (
-          <Empty>{year}년 매출 기록이 없어요.</Empty>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table>
-              <thead>
-                <tr>
-                  <th align="left">매장</th>
-                  {Array.from({ length: 12 }, (_, i) => {
-                    const ym = `${year}-${String(i + 1).padStart(2, '0')}`;
-                    return (
-                      <th key={i} align="right">
-                        <a href="#" onClick={(e) => { e.preventDefault(); openMonth(ym); }} className={month === ym ? 'acc' : ''}>
-                          {i + 1}월
-                        </a>
-                      </th>
-                    );
-                  })}
-                  <th align="right">연 합계</th>
-                </tr>
-              </thead>
-              <tbody>
-                {m.rows.map((r) => (
-                  <tr key={r.id} className={r.status === 'CLOSED' ? 'mut' : ''}>
-                    <td>
-                      <b>{r.name}</b>
-                      {r.status === 'CLOSED' && <span className="tag" style={{ marginLeft: 6 }}>폐업</span>}
-                    </td>
-                    {r.months.map((v, i) => (
-                      <td key={i} align="right">{v == null ? '' : man(v)}</td>
-                    ))}
-                    <td align="right"><b>{man(r.total)}</b></td>
-                  </tr>
-                ))}
-                <tr>
-                  <td><b>합계</b></td>
-                  {m.totals.map((v, i) => (
-                    <td key={i} align="right"><b>{v ? man(v) : ''}</b></td>
-                  ))}
-                  <td align="right"><b>{man(m.totals.reduce((a, v) => a + v, 0))}</b></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {month && (
-        <Card title={`${month.replace('-', '년 ')}월 일매출`} right={<span className="xs mut">단위 만원</span>}>
-          {!d ? (
-            <Empty>불러오는 중…</Empty>
-          ) : d.rows.length === 0 ? (
-            <Empty>이 달은 일별 매출 기록이 없어요(월 합계만 있어요).</Empty>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th align="left">매장</th>
-                    {Array.from({ length: d.days }, (_, i) => (
-                      <th key={i} align="right">{i + 1}</th>
-                    ))}
-                    <th align="right">합계</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.rows.map((r) => (
-                    <tr key={r.id}>
-                      <td><b>{r.name}</b></td>
-                      {r.days.map((v, i) => (
-                        <td key={i} align="right" className="xs">{v == null ? '' : (v / 10_000).toFixed(0)}</td>
-                      ))}
-                      <td align="right"><b>{man(r.total)}</b></td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td><b>합계</b></td>
-                    {d.totals.map((v, i) => (
-                      <td key={i} align="right" className="xs"><b>{v ? (v / 10_000).toFixed(0) : ''}</b></td>
-                    ))}
-                    <td align="right"><b>{man(d.totals.reduce((a, v) => a + v, 0))}</b></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-      )}
-    </div>
+      {body}
+    </>
   );
 }
