@@ -39,10 +39,9 @@ interface AccountRequestRow {
 }
 
 const TABS = [
-  { key: 'hq', label: '본사 계정', admin: true },
-  { key: 'owner', label: '점주 계정', admin: true },
-  { key: 'request', label: '계정 요청', admin: true },
-  { key: 'me', label: '내 비밀번호', admin: false },
+  { key: 'hq', label: '본사 계정' },
+  { key: 'owner', label: '점주 계정' },
+  { key: 'request', label: '계정 요청' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
@@ -63,15 +62,16 @@ function Settings() {
   const { me } = useMe();
   const initial = (useSearchParams().get('tab') as TabKey | null) ?? 'hq';
   const isAdmin = me?.user.kind === 'OPERATOR' || me?.user.hqRole === 'ADMIN';
-  const tabs = TABS.filter((t) => !t.admin || isAdmin);
   const [tab, setTab] = useState<TabKey>(initial);
-  const current = tabs.find((t) => t.key === tab) ? tab : 'me';
 
   if (!me) return null;
+  // 내 비밀번호 변경은 헤더 프로필 메뉴로 옮겼다. 여기 남은 건 대표 · 운영자용 계정 관리뿐
+  if (!isAdmin) return <Empty>계정 · 권한 관리는 대표만 할 수 있어요. 내 비밀번호는 오른쪽 위 프로필에서 바꿔요.</Empty>;
+  const current = TABS.some((t) => t.key === tab) ? tab : 'hq';
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="seg" style={{ alignSelf: 'flex-start' }}>
-        {tabs.map((t) => (
+        {TABS.map((t) => (
           <button key={t.key} className={current === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
             {t.label}
           </button>
@@ -80,7 +80,6 @@ function Settings() {
       {current === 'hq' && <HqUsers selfId={me.user.id} />}
       {current === 'owner' && <OwnerUsers />}
       {current === 'request' && <AccountRequests onGoOwner={() => setTab('owner')} />}
-      {current === 'me' && <MyPassword />}
     </div>
   );
 }
@@ -682,36 +681,5 @@ function AccountRequests({ onGoOwner }: { onGoOwner: () => void }) {
         )}
       </Card>
     </>
-  );
-}
-
-/* ───────────── 내 비밀번호 ───────────── */
-
-function MyPassword() {
-  const [f, setF] = useState({ current: '', next: '', again: '' });
-  const submit = async () => {
-    if (f.next !== f.again) return toast('새 비밀번호가 서로 달라요.');
-    try {
-      await api('auth/password', { body: { current: f.current, next: f.next } });
-      setF({ current: '', next: '', again: '' });
-      toast('비밀번호를 바꿨어요.');
-    } catch (e) {
-      toast((e as Error).message);
-    }
-  };
-  return (
-    <Card title="내 비밀번호 바꾸기">
-      <div className="col" style={{ maxWidth: 360 }}>
-        <label>지금 비밀번호</label>
-        <input type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
-        <label>새 비밀번호 (8자 이상)</label>
-        <input type="password" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
-        <label>새 비밀번호 한 번 더</label>
-        <input type="password" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} />
-        <button className="btn pri" onClick={submit} disabled={!f.current || f.next.length < 8}>
-          바꾸기
-        </button>
-      </div>
-    </Card>
   );
 }

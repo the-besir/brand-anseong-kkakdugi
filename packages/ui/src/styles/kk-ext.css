@@ -46,6 +46,97 @@ a.nav,
   background: var(--tx);
   color: var(--bg);
 }
+/* 헤더 우측 프로필 버튼과 레이어 (내 정보 · 다크 모드 · 비밀번호 변경 · 로그아웃) */
+.profile {
+  position: relative;
+}
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: var(--bg3);
+  color: var(--tx);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.avatar[aria-expanded='true'] {
+  border-color: var(--tx);
+}
+.profile-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 70;
+  width: 240px;
+  padding: 6px;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.45);
+}
+.profile-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.profile-who small {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-item,
+.themetgl {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-item:hover,
+.themetgl:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+.tgl {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--line2);
+  transition: background 0.15s;
+  flex: none;
+}
+.tgl::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.tgl.on {
+  background: var(--acc);
+}
+.tgl.on::after {
+  transform: translateX(14px);
+}
 /* 헤더 높이만큼 사이드바를 내린다. 기존 테마 규칙이 !important 라 같은 방식으로 덮는다 */
 .with-top .side {
   top: 52px !important;
