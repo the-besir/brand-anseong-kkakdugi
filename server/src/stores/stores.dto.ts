@@ -10,6 +10,7 @@ import {
   IsString,
   Length,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -41,4 +42,11 @@ export class StoreDto {
   @IsOptional() @IsString() posVendor?: string;
   @IsOptional() @IsString() posStoreId?: string;
   @IsOptional() @IsString() note?: string;
+  @IsOptional() @IsString() bizNo?: string;
+  @IsOptional() @IsString() @MaxLength(60) bizName?: string;
+  @IsOptional() @IsString() @MaxLength(30) bizOwner?: string;
+  @IsOptional() @IsString() @MaxLength(60) bizType?: string;
+  @IsOptional() @IsString() @MaxLength(100) bizItem?: string;
+  @IsOptional() @IsString() @MaxLength(200) bizAddress?: string;
+  @IsOptional() @IsString() @MaxLength(100) taxEmail?: string;
 }

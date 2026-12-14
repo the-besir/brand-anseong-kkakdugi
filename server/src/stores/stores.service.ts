@@ -7,6 +7,7 @@ import type { Prisma, Store } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { decryptForView, encryptField, normalizePhone } from '../common/crypto';
+import { formatBizNo, normalizeBizNo, validBizNo } from '../common/biz';
 import { byStoreCode } from '../common/sort';
 import { PrismaService } from '../prisma/prisma.service';
 import type { StoreDto } from './stores.dto';
@@ -18,6 +19,7 @@ function view(s: Store) {
   return {
     ...s,
     ownerPhone: decryptForView(s.ownerPhone),
+    bizNo: s.bizNo ? formatBizNo(s.bizNo) : null,
     contractStart: ymd(s.contractStart),
     contractEnd: ymd(s.contractEnd),
     royaltyValue: s.royaltyValue == null ? null : Number(s.royaltyValue),
@@ -87,6 +89,25 @@ export class StoresService {
     return view(s);
   }
 
+  /** 빈 값은 지우기, 있으면 숫자 10자리 + 검증 규칙 */
+  private bizNo(v: string | undefined) {
+    if (v === undefined) return undefined;
+    if (!v.trim()) return null;
+    if (!validBizNo(v))
+      throw new BadRequestException(
+        '사업자등록번호를 확인해 주세요. (숫자 10자리, 예: 644-86-01384)',
+      );
+    return normalizeBizNo(v);
+  }
+
+  private taxEmail(v: string | undefined) {
+    if (v === undefined) return undefined;
+    if (!v.trim()) return null;
+    if (!/^\S+@\S+\.\S+$/.test(v.trim()))
+      throw new BadRequestException('세금계산서 이메일을 확인해 주세요.');
+    return v.trim();
+  }
+
   private fields(
     d: StoreDto,
   ): Omit<Prisma.StoreCreateInput, 'code' | 'name' | 'type' | 'status'> {
@@ -118,6 +139,13 @@ export class StoresService {
       posVendor: d.posVendor,
       posStoreId: d.posStoreId,
       note: d.note,
+      bizNo: this.bizNo(d.bizNo),
+      bizName: d.bizName,
+      bizOwner: d.bizOwner,
+      bizType: d.bizType,
+      bizItem: d.bizItem,
+      bizAddress: d.bizAddress,
+      taxEmail: this.taxEmail(d.taxEmail),
     };
   }
 }

@@ -30,6 +30,13 @@ interface Store {
   posStoreId: string | null;
   note: string | null;
   aliases: string[];
+  bizNo: string | null;
+  bizName: string | null;
+  bizOwner: string | null;
+  bizType: string | null;
+  bizItem: string | null;
+  bizAddress: string | null;
+  taxEmail: string | null;
 }
 
 const TYPE_LABEL: Record<StoreType, string> = { DIRECT: '직영', FRANCHISE: '가맹', PARTNER: '거래처' };
@@ -104,7 +111,10 @@ export default function StoresPage() {
                   const left = daysLeft(s.contractEnd);
                   return (
                     <tr key={s.id}>
-                      <td><b>{s.name}</b></td>
+                      <td>
+                        <b>{s.name}</b>
+                        {s.type !== 'PARTNER' && !s.bizNo && <span className="tag yel" style={{ marginLeft: 6 }}>사업자 정보 없음</span>}
+                      </td>
                       <td>{TYPE_LABEL[s.type]}</td>
                       <td className={s.status === 'OPEN' ? 'grn' : s.status === 'CLOSED' ? 'mut' : 'yel'}>{STATUS_LABEL[s.status]}</td>
                       <td className="sm">{s.address ?? '–'}</td>
@@ -187,6 +197,13 @@ function StoreForm({
       posVendor: f.posVendor ?? undefined,
       posStoreId: f.posStoreId ?? undefined,
       note: f.note ?? undefined,
+      bizNo: f.bizNo ?? undefined,
+      bizName: f.bizName ?? undefined,
+      bizOwner: f.bizOwner ?? undefined,
+      bizType: f.bizType ?? undefined,
+      bizItem: f.bizItem ?? undefined,
+      bizAddress: f.bizAddress ?? undefined,
+      taxEmail: f.taxEmail ?? undefined,
     };
     try {
       await api(f.id ? `stores/${f.id}` : 'stores', { method: f.id ? 'PATCH' : 'POST', body });
@@ -267,6 +284,20 @@ function StoreForm({
             {input('posStoreId', 'POS 매장 ID')}
             {input('closeNote', '폐업 · 상태 메모')}
           </div>
+          <div className="b sm" style={{ marginTop: 6 }}>
+            사업자 정보 <span className="xs mut">로열티 · 물류비 세금계산서를 이 사업자로 발행해요. 직영은 본사 법인(또는 종사업장) 번호</span>
+          </div>
+          <div className="grid g3">
+            {input('bizNo', '사업자등록번호 (예: 644-86-01384)')}
+            {input('bizName', '상호')}
+            {input('bizOwner', '대표자')}
+          </div>
+          <div className="grid g3">
+            {input('bizType', '업태 (예: 음식점업)')}
+            {input('bizItem', '종목 (예: 한식)')}
+            {input('taxEmail', '세금계산서 이메일', 'email')}
+          </div>
+          {input('bizAddress', '사업장 주소 (매장 주소와 다를 때만)')}
           <div>
             <label>메모</label>
             <textarea rows={2} value={f.note ?? ''} readOnly={!canWrite} onChange={(e) => set('note', e.target.value)} />
