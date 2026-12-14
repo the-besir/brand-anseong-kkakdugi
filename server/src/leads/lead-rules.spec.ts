@@ -51,6 +51,25 @@ describe('lead rules', () => {
     ).toEqual([]);
   });
 
+  it('기존 문구 · 날짜 형식', () => {
+    expect(
+      leadWarnings(
+        {
+          advised: false,
+          stage: 'CONTRACTED',
+          disclosedAt: '2026-12-10',
+          contractedAt: '2026-12-15',
+        },
+        '2026-12-20',
+      )[0],
+    ).toBe(
+      '경고: 계약일이 숙려 기간(12/24(목)) 전이에요. 가맹사업법 위반 소지가 있어요',
+    );
+    expect(nextAction('DISCLOSED', '2026-12-01', false, '2026-12-20')).toBe(
+      '계약 가능 (12/15(화)부터)',
+    );
+  });
+
   it('다음 할 일', () => {
     expect(nextAction('DISCLOSED', '2026-12-01', false, '2026-12-10')).toBe(
       '계약 · 가맹금 수령 가능까지 5일',

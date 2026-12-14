@@ -38,6 +38,13 @@ export const OPEN_CHECKLIST = [
   '오픈 행사 · SNS 홍보',
 ];
 
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+/** 기존 본사앱 dLabel: 12/24(목) */
+export const dLabel = (ymd: string) => {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${DOW[d.getUTCDay()]})`;
+};
+
 const daysBetween = (a: string, b: string) =>
   Math.round(
     (new Date(`${b}T00:00:00Z`).getTime() -
@@ -72,16 +79,16 @@ export function leadWarnings(
   if (!isLate(l.stage)) return [];
   if (!l.disclosedAt)
     return [
-      '정보공개서 제공일이 없어요. 계약 전에 꼭 제공하고 날짜를 넣어 주세요.',
+      '주의: 정보공개서 제공일이 없어요. 계약 전에 꼭 제공하고 날짜를 넣어 주세요',
     ];
   const w = coolingOff(l.disclosedAt, l.advised, today)!;
   if (l.contractedAt && l.contractedAt < w.okFrom)
     return [
-      `계약일이 숙려 기간(${w.okFrom}부터 가능) 전이에요. 가맹사업법 위반 소지가 있어요.`,
+      `경고: 계약일이 숙려 기간(${dLabel(w.okFrom)}) 전이에요. 가맹사업법 위반 소지가 있어요`,
     ];
   if (!l.contractedAt && w.left > 0)
     return [
-      `아직 숙려 기간이에요. ${w.okFrom}부터 계약 · 가맹금 수령이 가능해요.`,
+      `주의: 아직 숙려 기간이에요. ${dLabel(w.okFrom)}부터 계약 · 가맹금 수령이 가능해요`,
     ];
   return [];
 }
@@ -98,7 +105,7 @@ export function nextAction(
     if (!w) return '정보공개서 제공일 기록';
     return w.left > 0
       ? `계약 · 가맹금 수령 가능까지 ${w.left}일`
-      : `계약 가능 (${w.okFrom}부터)`;
+      : `계약 가능 (${dLabel(w.okFrom)}부터)`;
   }
   return {
     INQUIRY: '첫 상담 일정 잡기',
