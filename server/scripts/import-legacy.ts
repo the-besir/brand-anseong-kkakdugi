@@ -31,7 +31,7 @@ function cellValue(v: ExcelJS.CellValue): unknown {
   if (v == null) return null;
   if (v instanceof Date) return v;
   if (typeof v === 'object') {
-    if ('result' in v) return cellValue(v.result as ExcelJS.CellValue);
+    if ('result' in v) return cellValue(v.result);
     if ('richText' in v) return v.richText.map((t) => t.text).join('');
     if ('text' in v) return (v as { text: unknown }).text;
     if ('error' in v) return null;
@@ -53,7 +53,7 @@ function rowsOf(wb: ExcelJS.Workbook, name: string): Row[] {
   return out;
 }
 
-const str = (v: unknown) => (v == null ? '' : String(v as string).trim());
+const str = (v: unknown) => (v == null ? '' : String(v).trim());
 const num = (v: unknown) => {
   const n = typeof v === 'number' ? v : Number(str(v).replace(/,/g, ''));
   return Number.isFinite(n) ? n : 0;
@@ -493,10 +493,15 @@ async function main() {
     for (let i = 0; i < items.length; i += 5000)
       await prisma.orderItem.createMany({ data: items.slice(i, i + 5000) });
 
-    await prisma.lead.deleteMany({
+    // 창업 문의는 본사가 단계 · 상담 기록을 이어 쓰므로 지우지 않고, 없는 것(이름 + 접수 경로 기준)만 더한다
+    const had = await prisma.lead.findMany({
       where: { source: { startsWith: 'sheet:' } },
+      select: { name: true, source: true },
     });
-    if (leads.length) await prisma.lead.createMany({ data: leads });
+    const newLeads = leads.filter(
+      (l) => !had.some((h) => h.name === l.name && h.source === l.source),
+    );
+    if (newLeads.length) await prisma.lead.createMany({ data: newLeads });
 
     for (const a of accounts) {
       await prisma.externalAccount.upsert({
@@ -568,7 +573,7 @@ async function main() {
         storeId,
         name,
         month,
-        amount: Math.round((r[i] as number) * 10000),
+        amount: Math.round(r[i] * 10000),
       });
     });
   }

@@ -12,6 +12,7 @@ import { OrdersModule } from './orders/orders.module';
 import { NoticesModule } from './notices/notices.module';
 import { BillingModule } from './billing/billing.module';
 import { InspectionsModule } from './inspections/inspections.module';
+import { LeadsModule } from './leads/leads.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -34,6 +35,7 @@ import { PosModule } from './pos/pos.module';
     NoticesModule,
     BillingModule,
     InspectionsModule,
+    LeadsModule,
     DashboardModule,
     ApprovalsModule,
     JobsModule,

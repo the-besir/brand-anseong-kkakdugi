@@ -351,43 +351,58 @@ model Area {
   updatedAt DateTime   @updatedAt
 }
 
+/// 기존 본사앱 단계: 문의 · 상담 · 상권 검토 · 정보공개서 제공 · 계약 · 공사 · 준비 · 교육 · 오픈 · 보류
 enum LeadStage {
   INQUIRY
   CONSULTING
   SITE_REVIEW
-  CONTRACTING
+  DISCLOSED
+  CONTRACTED
   PREPARING
+  TRAINING
   OPENED
-  DROPPED
+  ON_HOLD
 }
 
 /// 창업 문의 → 가맹 개설
 model Lead {
-  id        String    @id @default(uuid(7))
-  name      String
-  phone     String? // 암호화
-  region    String?
-  budget    String?
-  source    String?
-  stage     LeadStage @default(INQUIRY)
-  areaId    String?
-  storeId   String?
-  assignee  String?
-  memo      String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id           String    @id @default(uuid(7))
+  name         String
+  phone        String? // 암호화
+  region       String?
+  budget       String?
+  source       String?
+  stage        LeadStage @default(INQUIRY)
+  areaId       String?
+  storeId      String? // 오픈하면 연결할 매장
+  assignee     String?
+  memo         String?
+  address      String? // 후보 점포 주소
+  openTarget   DateTime? @db.Date // 오픈 목표일
+  // 정보공개서 · 숙려 기간: 제공일부터 14일(변호사 · 가맹거래사 자문을 받았으면 7일)이 지나야 계약 · 가맹금 수령 가능
+  disclosedAt  DateTime? @db.Date
+  disclosedHow String? // 이메일(수신확인) · 직접 전달 · 등기
+  advised      Boolean   @default(false)
+  nearbyDoc    Boolean   @default(false) // 인근 가맹점 현황 문서도 줌
+  contractedAt DateTime? @db.Date
+  checklist    Json? // 오픈 준비 체크 { "0": true, ... } (항목은 서버 OPEN_CHECKLIST 순서)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   activities LeadActivity[]
 }
 
+/// 상담 기록 · 단계 변경 기록
 model LeadActivity {
   id     String   @id @default(uuid(7))
   leadId String
-  kind   String
+  kind   String // note · stage
   body   String
-  at     DateTime
+  at     DateTime @default(now())
   by     String?
   lead   Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, at])
 }
 
 model InspectionTemplate {
