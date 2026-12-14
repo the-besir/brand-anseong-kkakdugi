@@ -62,3 +62,10 @@ html[data-theme] .with-top .side {
   border: 0;
   background: #08080a;
 }
+
+/* 밝은 테마의 흰 .btn 규칙이 강조 버튼(.btn.acc)을 덮어 글자가 안 보이던 것 (점주앱 발주하기) */
+html[data-theme='light'] .btn.acc {
+  background: var(--grad);
+  border: 0;
+  color: #fff;
+}

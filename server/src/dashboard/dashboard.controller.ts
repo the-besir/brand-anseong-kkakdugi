@@ -29,7 +29,10 @@ export class DashboardController {
         _sum: { total: true },
       }),
       this.prisma.order.count({
-        where: { orderDate: dbDate(today), status: { not: 'CANCELED' } },
+        where: {
+          orderDate: dbDate(today),
+          status: { notIn: ['CANCELED', 'REJECTED'] },
+        },
       }),
       this.prisma.approval.count({ where: { status: 'PENDING' } }),
     ]);

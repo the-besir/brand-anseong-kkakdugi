@@ -71,6 +71,9 @@ model Product {
   costEstimated Boolean         @default(false)
   supplier      String?
   jetteCode     String?
+  jetteName     String?         @unique // 제때 품목명 원문. 제때 발주 품목과 이 이름으로 맞춘다
+  group         String? // 제때 분류: 수산·공산·농산·소모품
+  taxable       Boolean         @default(true) // 부가세 대상(면세 수산물은 false)
   active        Boolean         @default(true)
   sort          Int             @default(0)
   note          String?
@@ -85,9 +88,12 @@ enum OrderSource {
 
 enum OrderStatus {
   DRAFT // 기존 "저장"
-  SUBMITTED
-  CONFIRMED // 기존 "확정"
-  CANCELED
+  SUBMITTED // 접수
+  CONFIRMED // 확정
+  SHIPPED // 출고
+  DELIVERED // 배송완료
+  REJECTED // 반려
+  CANCELED // 취소
 }
 
 enum OrderType {
@@ -110,6 +116,8 @@ model Order {
   qty           Int
   outQty        Int?
   createdBy     String? // userId 또는 "jette"
+  memo          String? // 점주 메모
+  hqNote        String? // 본사 답(반려 사유 등). 점주에게 보인다
   jetteSyncedAt DateTime? // DIRECT 주문이 제때에 입력된 시각
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt

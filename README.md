@@ -24,6 +24,7 @@ pnpm db:generate
 pnpm db:migrate    # 마이그레이션 적용
 pnpm --filter server db:seed-stores      # 매장 11곳 (기존 s1~s11)
 pnpm --filter server user:create-admin   # 대표 계정 (비밀번호는 화면에 안 보이게 입력)
+pnpm --filter server db:seed-products    # 물류 품목 초안 (제때 발주 기록에서, 없는 품목만 추가. --dry 로 미리보기)
 pnpm dev           # server + admin + portal (admin·portal 은 API_URL 로 server 를 찾는다, 기본 localhost:14080)
 ```
 
