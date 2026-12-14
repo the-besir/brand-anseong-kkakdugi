@@ -80,12 +80,20 @@ export default function ConnPage() {
     }
   };
 
-  // 어제(KST) 매출을 받는 작업을 만든다. 처리기가 로그인해 받으면 상태가 '연결됨'으로 바뀐다
+  // 수집 작업을 만든다. 처리기가 로그인해 받으면 상태가 '연결됨'으로 바뀐다
+  // 오케이포스: 그 매장 어제 매출, 키움: 키움 매장 전체 어제 매출, 제때: 배송일 앞뒤 3일 발주
   const collect = async (c: Conn) => {
     const d = new Date(Date.now() + 9 * 3_600_000 - 86_400_000).toISOString().slice(0, 10);
     try {
-      await api('pos/collect', { body: { date: d, storeId: c.scope } });
-      toast(`${c.storeName} ${d} 매출을 받는 중이에요. 잠시 뒤 새로고침해 상태를 확인해 주세요.`);
+      if (c.kind === 'jette') {
+        await api('jette/collect', { body: {} });
+        toast('제때 발주를 받는 중이에요. 잠시 뒤 새로고침해 상태를 확인해 주세요.');
+        return;
+      }
+      await api('pos/collect', {
+        body: c.kind === 'kiwoom_pos' ? { date: d, vendor: 'kiwoom' } : { date: d, storeId: c.scope },
+      });
+      toast(`${c.storeName ?? '키움 매장'} ${d} 매출을 받는 중이에요. 잠시 뒤 새로고침해 상태를 확인해 주세요.`);
     } catch (e) {
       toast((e as Error).message);
     }
@@ -143,10 +151,10 @@ export default function ConnPage() {
                     <td align="right" style={{ whiteSpace: 'nowrap' }}>
                       {canWrite && known(c.kind) && (
                         <>
-                          {c.kind === 'okpos' && c.hasPassword && (
+                          {['okpos', 'kiwoom_pos', 'jette'].includes(c.kind) && c.hasPassword && (
                             <>
                               <button className="btn sm ghost" onClick={() => void collect(c)}>
-                                어제 매출 받기
+                                {c.kind === 'jette' ? '발주 받기' : '어제 매출 받기'}
                               </button>{' '}
                             </>
                           )}

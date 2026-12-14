@@ -11,34 +11,56 @@ import { dbDate, kstDate } from '../common/kst';
 import { FatalJobError, JobWorker } from '../jobs/job-worker';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  OkposClient,
-  OkposLoginError,
-  type OkposProduct,
-  type OkposSite,
-} from './okpos.client';
+import { KiwoomClient, KiwoomLoginError } from './kiwoom.client';
+import { OkposClient, OkposLoginError, type OkposSite } from './okpos.client';
+
+type Product = { name: string; qty: number; amount: number };
+
+/** POS 종류와 상관없이 수집에 쓰는 모양 */
+interface PosSource {
+  vendor: 'okpos' | 'kiwoom';
+  day(date: string): Promise<
+    | {
+        total: number;
+        orders: number;
+        guests: number;
+        takeout: number;
+        delivery: number;
+      }
+    | undefined
+  >;
+  hours(
+    date: string,
+  ): Promise<{ hour: number; amount: number; orders: number }[]>;
+  products(date: string): Promise<Product[]>;
+}
 
 /**
- * 홀 · 점심 · 포장 · 배달 나누기. 기존 시트(대표AI_일별상세)와 같은 규칙 (2026-12-10 · 11 본점 값으로 맞춰 봄)
- * - 점심 = '점심' 이 들어간 상품 (점심특선)
- * - 포장 = '포장' 이 들어간 상품 (쭈꾸미포장(비조리)). POS 포장 채널 금액이 더 크면 그 값
- * - 배달 = POS 배달 채널
- * - 홀 = 나머지
+ * 상품 이름으로 홀 · 점심 · 포장 · 배달을 나눈다. 기존 시트(대표AI_일별상세)와 같은 규칙.
+ * 오케이포스 본점 12/10 · 11, 키움 4개 매장 12/11 ~ 13 값으로 맞춰 봤다.
+ * - 배달: (배) · 배달      예) (배)쭈꾸미철판2인, 볶음밥(배달), 쿨피스[배달]
+ * - 포장: (포) · 포장      예) 우동사리(포), 쭈꾸미포장(비조리)
+ * - 점심: 점심 · (정) · (런) · 정식 · 런치   예) 점심특선, [점심]200 쭈꾸미, 쭈꾸미삼겹(정), (런)쭈꾸미정식
+ * - 홀: 나머지
+ * POS 의 포장 · 배달 채널 금액이 상품으로 센 값보다 크면 채널 값을 쓴다.
  */
 export function splitChannels(
   day: { total: number; takeout: number; delivery: number },
-  products: OkposProduct[],
+  products: Product[],
 ) {
-  const sum = (re: RegExp) =>
-    products.filter((p) => re.test(p.name)).reduce((s, p) => s + p.amount, 0);
-  const lunch = sum(/점심/);
-  const takeout = Math.max(sum(/포장/), day.takeout);
-  const delivery = day.delivery;
+  const s = { lunch: 0, takeout: 0, delivery: 0 };
+  for (const p of products) {
+    if (/\(배\)|배달/.test(p.name)) s.delivery += p.amount;
+    else if (/\(포\)|포장/.test(p.name)) s.takeout += p.amount;
+    else if (/점심|\(정\)|\(런\)|정식|런치/.test(p.name)) s.lunch += p.amount;
+  }
+  const takeout = Math.max(s.takeout, day.takeout);
+  const delivery = Math.max(s.delivery, day.delivery);
   return {
-    lunch,
+    lunch: s.lunch,
     takeout,
     delivery,
-    hall: day.total - lunch - takeout - delivery,
+    hall: day.total - s.lunch - takeout - delivery,
   };
 }
 
@@ -58,7 +80,11 @@ const kstHour = () =>
     }).format(new Date()),
   ) % 24;
 
-/** POS 매출 수집 (DESIGN.md 7.2 pos.daily · pos.live). 지금은 오케이포스만. 키움은 분석 후 붙인다 */
+/**
+ * POS 매출 수집 (DESIGN.md 7.2 pos.daily · pos.live).
+ * - 오케이포스: 매장마다 계정 (연동 kind okpos, scope 매장)
+ * - 키움: 본사 회사 계정 하나 (연동 kind kiwoom_pos, config.companyCode) + 매장 코드 Store.posStoreId
+ */
 @Injectable()
 export class PosService
   implements OnApplicationBootstrap, OnApplicationShutdown
@@ -109,7 +135,7 @@ export class PosService
     if (hour === 9) await this.enqueueDaily(yesterday(today), 'retry');
     if (hour >= 8) {
       const slot = `${today}T${hour}:${Math.floor(min / 20)}`;
-      for (const s of await this.collectable()) {
+      for (const s of await this.collectable(true)) {
         await this.jobs.enqueue(
           'pos.live',
           { storeId: s.id },
@@ -119,11 +145,27 @@ export class PosService
     }
   }
 
-  /** 수집 대상: 운영 중이고 POS 가 오케이포스인 매장 */
-  private collectable() {
-    return this.prisma.store.findMany({
-      where: { status: 'OPEN', posVendor: 'okpos' },
+  /**
+   * 수집 대상: 운영 중이고 POS 가 오케이포스 · 키움인 매장.
+   * 일정(scheduled)으로 돌 때는 로그인에 실패한 계정의 매장을 뺀다. 틀린 비밀번호로 계속 시도하면 계정이 잠길 수 있다.
+   * 연동 화면에서 계정을 다시 저장하면 상태가 '확인 전'으로 돌아가 다시 돈다.
+   */
+  private async collectable(scheduled = false) {
+    const stores = await this.prisma.store.findMany({
+      where: { status: 'OPEN', posVendor: { in: ['okpos', 'kiwoom'] } },
     });
+    if (!scheduled) return stores;
+    const failed = await this.prisma.externalAccount.findMany({
+      where: { kind: { in: ['okpos', 'kiwoom_pos'] }, status: 'login_failed' },
+      select: { kind: true, scope: true },
+    });
+    const kiwoomFailed = failed.some((a) => a.kind === 'kiwoom_pos');
+    const okposFailed = new Set(
+      failed.filter((a) => a.kind === 'okpos').map((a) => a.scope),
+    );
+    return stores.filter((s) =>
+      s.posVendor === 'kiwoom' ? !kiwoomFailed : !okposFailed.has(s.id),
+    );
   }
 
   /**
@@ -134,16 +176,18 @@ export class PosService
     date: string,
     mode: 'first' | 'retry' | 'manual',
     storeId?: string,
+    vendor?: 'okpos' | 'kiwoom',
   ) {
     const onlyMissing = mode === 'retry';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
       throw new BadRequestException('날짜를 확인해 주세요.');
-    const stores = (await this.collectable()).filter(
-      (s) => !storeId || s.id === storeId,
+    const stores = (await this.collectable(mode !== 'manual')).filter(
+      (s) =>
+        (!storeId || s.id === storeId) && (!vendor || s.posVendor === vendor),
     );
     if (storeId && !stores.length)
       throw new BadRequestException(
-        '오케이포스로 연결된 운영 매장이 아니에요.',
+        'POS(오케이포스 · 키움)가 연결된 운영 매장이 아니에요.',
       );
     const done = onlyMissing
       ? new Set(
@@ -151,7 +195,7 @@ export class PosService
             await this.prisma.dailySales.findMany({
               where: {
                 date: dbDate(date),
-                source: 'okpos',
+                source: { in: ['okpos', 'kiwoom'] },
                 storeId: { in: stores.map((s) => s.id) },
               },
               select: { storeId: true },
@@ -180,23 +224,17 @@ export class PosService
     }));
   }
 
-  /** 매장의 오케이포스 계정으로 로그인한 클라이언트 */
-  private async client(store: Store) {
-    const acct = await this.prisma.externalAccount.findUnique({
-      where: { kind_scope: { kind: 'okpos', scope: store.id } },
-    });
-    const password = decryptField(acct?.secret);
-    const site = (acct?.config as { site?: OkposSite } | null)?.site;
-    if (!acct?.username || !password || !site) {
-      throw new FatalJobError(
-        `${store.name}: 연동 화면에 오케이포스 계정(아이디 · 비밀번호 · 접속 사이트)이 없어요.`,
-      );
-    }
-    const c = new OkposClient(site);
+  /** 연동 계정의 로그인 결과를 상태에 남긴다. 비밀번호가 틀린 건 다시 해도 같아서 재시도하지 않는다 */
+  private async login(
+    acct: { id: string; status: string },
+    store: Store,
+    run: () => Promise<void>,
+    isLoginError: (e: unknown) => boolean,
+  ) {
     try {
-      await c.login(acct.username, password);
+      await run();
     } catch (e) {
-      const login = e instanceof OkposLoginError;
+      const login = isLoginError(e);
       await this.prisma.externalAccount.update({
         where: { id: acct.id },
         data: {
@@ -205,23 +243,88 @@ export class PosService
           checkedAt: new Date(),
         },
       });
-      // 비밀번호가 틀린 건 다시 해도 같다
-      if (login) throw new FatalJobError(`${store.name}: ${e.message}`);
+      if (login)
+        throw new FatalJobError(`${store.name}: ${(e as Error).message}`);
       throw e;
     }
     await this.prisma.externalAccount.update({
       where: { id: acct.id },
       data: { status: 'connected', message: null, checkedAt: new Date() },
     });
-    return c;
+  }
+
+  /** 매장의 POS 에 로그인한 수집기 */
+  private async source(store: Store): Promise<PosSource> {
+    if (store.posVendor === 'okpos') {
+      const acct = await this.prisma.externalAccount.findUnique({
+        where: { kind_scope: { kind: 'okpos', scope: store.id } },
+      });
+      const password = decryptField(acct?.secret);
+      const site = (acct?.config as { site?: OkposSite } | null)?.site;
+      if (!acct?.username || !password || !site) {
+        throw new FatalJobError(
+          `${store.name}: 연동 화면에 오케이포스 계정(아이디 · 비밀번호 · 접속 사이트)이 없어요.`,
+        );
+      }
+      const c = new OkposClient(site);
+      await this.login(
+        acct,
+        store,
+        () => c.login(acct.username!, password),
+        (e) => e instanceof OkposLoginError,
+      );
+      return {
+        vendor: 'okpos',
+        day: async (date) =>
+          (await c.days(date, date)).find((d) => d.date === date),
+        hours: (date) => c.hours(date),
+        products: (date) => c.products(date),
+      };
+    }
+    if (store.posVendor === 'kiwoom') {
+      const code = store.posStoreId?.trim();
+      if (!code) {
+        throw new FatalJobError(
+          `${store.name}: 매장 정보의 POS 매장 ID 에 키움 매장 코드(예: 0002)를 넣어 주세요.`,
+        );
+      }
+      const acct = await this.prisma.externalAccount.findUnique({
+        where: { kind_scope: { kind: 'kiwoom_pos', scope: 'hq' } },
+      });
+      const password = decryptField(acct?.secret);
+      const company = (acct?.config as { companyCode?: string } | null)
+        ?.companyCode;
+      if (!acct?.username || !password || !company) {
+        throw new FatalJobError(
+          '연동 화면에 키움POS 계정(회사코드 · 아이디 · 비밀번호)이 없어요.',
+        );
+      }
+      const c = new KiwoomClient();
+      await this.login(
+        acct,
+        store,
+        () => c.login(company, acct.username!, password),
+        (e) => e instanceof KiwoomLoginError,
+      );
+      return {
+        vendor: 'kiwoom',
+        day: async (date) => {
+          const d = (await c.days(code, date, date)).find(
+            (x) => x.date === date,
+          );
+          return d && { ...d, takeout: 0 };
+        },
+        hours: (date) => c.hours(code, date),
+        products: (date) => c.products(code, date),
+      };
+    }
+    throw new FatalJobError(`${store.name}: 수집할 수 있는 POS 가 아니에요.`);
   }
 
   private async store(job: Job) {
     const { storeId } = job.params as { storeId: string };
     const s = await this.prisma.store.findUnique({ where: { id: storeId } });
     if (!s) throw new FatalJobError('매장을 찾을 수 없어요.');
-    if (s.posVendor !== 'okpos')
-      throw new FatalJobError(`${s.name}: POS 가 오케이포스가 아니에요.`);
     return s;
   }
 
@@ -229,21 +332,19 @@ export class PosService
   private async runDaily(job: Job) {
     const store = await this.store(job);
     const { date } = job.params as { date: string };
-    const c = await this.client(store);
-    const [days, hours, products] = await Promise.all([
-      c.days(date, date),
-      c.hours(date),
-      c.products(date),
+    const pos = await this.source(store);
+    const [day, hours, products] = await Promise.all([
+      pos.day(date),
+      pos.hours(date),
+      pos.products(date),
     ]);
-    const day = days.find((d) => d.date === date);
     if (!day) return { storeId: store.id, date, total: 0, note: '매출 없음' };
-    const ch = splitChannels(day, products);
     const data = {
       total: day.total,
-      ...ch,
+      ...splitChannels(day, products),
       orders: day.orders,
       guests: day.guests,
-      source: 'okpos',
+      source: pos.vendor,
       collectedAt: new Date(),
     };
     await this.prisma.$transaction([
@@ -270,12 +371,11 @@ export class PosService
   private async runLive(job: Job) {
     const store = await this.store(job);
     const date = kstDate();
-    const c = await this.client(store);
-    const [days, products] = await Promise.all([
-      c.days(date, date),
-      c.products(date),
+    const pos = await this.source(store);
+    const [day, products] = await Promise.all([
+      pos.day(date),
+      pos.products(date),
     ]);
-    const day = days.find((d) => d.date === date);
     const ch = day
       ? splitChannels(day, products)
       : { hall: 0, lunch: 0, takeout: 0, delivery: 0 };
