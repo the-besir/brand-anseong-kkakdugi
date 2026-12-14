@@ -524,3 +524,11 @@ html[data-theme='light'] {
 .hq-shell .main {
   max-width: none !important;
 }
+
+/* 로그인 화면 로고: .auth-hero 가 세로 flex 라 기본값(stretch)으로 가로만 늘어나던 것. 원래 비율 유지 */
+.auth-hero .blogo {
+  align-self: flex-start;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
