@@ -1,8 +1,12 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { PasswordInput } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
+
+/** 로그인 정보 저장: 이메일만 이 브라우저에 둔다. 비밀번호는 브라우저 비밀번호 관리자에 맡긴다 */
+const SAVED_EMAIL = 'kk.admin.email';
 
 /** 기존 본사앱 로그인 화면(왼쪽 소개 + 오른쪽 로그인 카드). 구글·연결 코드 로그인은 이메일 로그인으로 바꿨다 */
 function LoginForm() {
@@ -11,6 +15,17 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(SAVED_EMAIL);
+      if (saved) {
+        setEmail(saved);
+        setRemember(true);
+      }
+    } catch {}
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -18,6 +33,10 @@ function LoginForm() {
     setError('');
     try {
       await api('session/login', { body: { email, password } });
+      try {
+        if (remember) localStorage.setItem(SAVED_EMAIL, email.trim());
+        else localStorage.removeItem(SAVED_EMAIL);
+      } catch {}
       window.location.href = next.startsWith('/') ? next : '/';
     } catch (err) {
       setError((err as Error).message);
@@ -58,7 +77,17 @@ function LoginForm() {
           <label htmlFor="em">이메일</label>
           <input id="em" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <label htmlFor="pw">비밀번호</label>
-          <input id="pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput
+            id="pw"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <label className="remember">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            로그인 정보 저장
+          </label>
           <button className="btn pri" style={{ width: '100%', marginTop: 8 }} disabled={busy}>
             {busy ? '확인 중…' : '로그인'}
           </button>

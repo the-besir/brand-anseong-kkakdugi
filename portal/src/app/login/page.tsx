@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { PasswordInput } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 
 interface StoreOption {
@@ -8,6 +9,7 @@ interface StoreOption {
   name: string;
 }
 
+/** 로그인 정보 저장: 고른 매장만 이 기기에 둔다. PIN 은 브라우저 비밀번호 관리자에 맡긴다(매장 이름을 아이디로) */
 const LAST_STORE = 'kk.slast';
 
 /** 기존 점주앱 로그인: 매장 선택 + 본사가 발급한 PIN 6자리. PIN 이 없으면 발급 요청 */
@@ -17,6 +19,7 @@ export default function OwnerLoginPage() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [reqOpen, setReqOpen] = useState(false);
   const [req, setReq] = useState({ name: '', phone: '' });
   const [reqState, setReqState] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -29,18 +32,23 @@ export default function OwnerLoginPage() {
         try {
           last = localStorage.getItem(LAST_STORE) ?? '';
         } catch {}
-        setStoreId(s.find((x) => x.id === last)?.id ?? s[0]?.id ?? '');
+        const saved = s.find((x) => x.id === last)?.id;
+        setRemember(last !== '-'); // '-' 는 저장하지 않기로 고른 경우
+        setStoreId(saved ?? s[0]?.id ?? '');
       })
       .catch(() => setStores([]));
   }, []);
 
-  const login = async () => {
+  const login = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (busy || pin.length !== 6 || !storeId) return;
     setBusy(true);
     setError('');
     try {
       await api('session/login', { body: { storeId, pin } });
       try {
-        localStorage.setItem(LAST_STORE, storeId);
+        if (remember) localStorage.setItem(LAST_STORE, storeId);
+        else localStorage.setItem(LAST_STORE, '-');
       } catch {}
       window.location.href = '/order';
     } catch (e) {
@@ -74,7 +82,8 @@ export default function OwnerLoginPage() {
             <small>발주 · 본사 공지 · 요청</small>
           </div>
         </div>
-        <div className="col">
+        <form className="col" onSubmit={login}>
+          <input type="text" autoComplete="username" value={stores?.find((x) => x.id === storeId)?.name ?? ''} readOnly hidden />
           <label htmlFor="ls">매장</label>
           <select id="ls" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
             {!stores && <option>불러오는 중…</option>}
@@ -85,22 +94,24 @@ export default function OwnerLoginPage() {
             ))}
           </select>
           <label htmlFor="lp">PIN (숫자 6자리 · 본사 발급)</label>
-          <input
+          <PasswordInput
             id="lp"
-            type="password"
             inputMode="numeric"
             maxLength={6}
-            autoComplete="one-time-code"
+            autoComplete="current-password"
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ''))}
-            onKeyDown={(e) => e.key === 'Enter' && pin.length === 6 && void login()}
           />
-          <button className="btn pri" onClick={login} disabled={busy || pin.length !== 6 || !storeId}>
+          <label className="remember">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            로그인 정보 저장 (이 기기에서 매장 기억)
+          </label>
+          <button className="btn pri" type="submit" disabled={busy || pin.length !== 6 || !storeId}>
             {busy ? '확인 중…' : '들어가기'}
           </button>
           {error && <div className="red sm">{error}</div>}
           <div className="xs mut">발주 · 취소는 매일 오후 3시까지.</div>
-        </div>
+        </form>
       </div>
       <div className="login card" style={{ marginTop: 12 }}>
         <div className="row">

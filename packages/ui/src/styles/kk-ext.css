@@ -69,3 +69,48 @@ html[data-theme='light'] .btn.acc {
   border: 0;
   color: #fff;
 }
+
+/* 비밀번호 보기 버튼 (로그인) */
+.pw-wrap {
+  position: relative;
+}
+.pw-wrap input {
+  width: 100%;
+  padding-right: 44px;
+}
+.pw-eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mut);
+  cursor: pointer;
+}
+.pw-eye:hover {
+  color: inherit;
+}
+.pw-eye:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+/* 로그인 정보 저장 체크 */
+.remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--mut);
+  cursor: pointer;
+  user-select: none;
+}
+.remember input {
+  width: auto;
+  margin: 0;
+}
