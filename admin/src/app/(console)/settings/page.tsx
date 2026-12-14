@@ -183,7 +183,7 @@ function NewHqForm({ onDone }: { onDone: () => void }) {
           <input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         </div>
         <div>
-          <label>처음 비밀번호 (8자 이상)</label>
+          <label>처음 비밀번호 (6자 이상)</label>
           <input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
         </div>
         <div>
@@ -289,10 +289,10 @@ function HqUserEditor({ user, self, onSaved }: { user: UserRow; self: boolean; o
 
       {!self && (
         <div style={{ marginTop: 16 }}>
-          <label>비밀번호 재설정 (8자 이상)</label>
+          <label>비밀번호 재설정 (6자 이상)</label>
           <div className="row">
             <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <button className="btn" onClick={resetPassword} disabled={password.length < 8}>
+            <button className="btn" onClick={resetPassword} disabled={password.length < 6}>
               바꾸기
             </button>
           </div>
@@ -425,14 +425,14 @@ function OwnerUsers() {
               />
             </div>
             <div>
-              <label>처음 비밀번호 (8자 이상)</label>
+              <label>처음 비밀번호 (6자 이상)</label>
               <input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
             </div>
           </div>
           <label style={{ marginTop: 10 }}>매장</label>
           <StorePicker value={f.storeIds} onChange={(storeIds) => setF({ ...f, storeIds })} />
           <div className="row" style={{ marginTop: 10, justifyContent: 'flex-end' }}>
-            <button className="btn pri" onClick={create} disabled={!f.name || f.username.length < 4 || f.password.length < 8 || !f.storeIds.length}>
+            <button className="btn pri" onClick={create} disabled={!f.name || f.username.length < 4 || f.password.length < 6 || !f.storeIds.length}>
               만들기
             </button>
           </div>
@@ -474,7 +474,7 @@ function OwnerUsers() {
                       <input
                         type="password"
                         autoComplete="new-password"
-                        placeholder={u.username ? '새 비밀번호 (바꿀 때만)' : '비밀번호 (8자 이상)'}
+                        placeholder={u.username ? '새 비밀번호 (바꿀 때만)' : '비밀번호 (6자 이상)'}
                         value={editLogin.password}
                         onChange={(e) => setEditLogin({ ...editLogin, password: e.target.value })}
                       />
@@ -484,7 +484,7 @@ function OwnerUsers() {
                           onClick={() => saveLogin(u)}
                           disabled={
                             editLogin.username.length < 4 ||
-                            (!!editLogin.password && editLogin.password.length < 8) ||
+                            (!!editLogin.password && editLogin.password.length < 6) ||
                             (!u.username && !editLogin.password)
                           }
                         >

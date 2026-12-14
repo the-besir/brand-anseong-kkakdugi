@@ -33,11 +33,11 @@ async function main() {
   const operator = process.argv.includes('--operator');
   const name = await ask('이름: ');
   const email = (await ask('로그인 이메일: ')).toLowerCase();
-  const password = await ask('비밀번호(8자 이상, 화면에 안 보임): ', true);
+  const password = await ask('비밀번호(6자 이상, 화면에 안 보임): ', true);
   const again = await ask('비밀번호 한 번 더: ', true);
   if (!name || !/^\S+@\S+\.\S+$/.test(email))
     throw new Error('이름과 이메일을 확인해 주세요.');
-  if (password.length < 8) throw new Error('비밀번호는 8자 이상이에요.');
+  if (password.length < 6) throw new Error('비밀번호는 6자 이상이에요.');
   if (password !== again) throw new Error('비밀번호가 서로 달라요.');
 
   const prisma = connect();

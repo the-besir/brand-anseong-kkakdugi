@@ -29,11 +29,11 @@ export default function OwnerPasswordPage() {
       <b>비밀번호 바꾸기</b>
       <label htmlFor="pc">지금 비밀번호</label>
       <PasswordInput id="pc" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
-      <label htmlFor="pn">새 비밀번호 (8자 이상)</label>
+      <label htmlFor="pn">새 비밀번호 (6자 이상)</label>
       <PasswordInput id="pn" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
       <label htmlFor="pa">새 비밀번호 한 번 더</label>
       <PasswordInput id="pa" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} />
-      <button className="btn pri" type="submit" disabled={busy || !f.current || f.next.length < 8}>
+      <button className="btn pri" type="submit" disabled={busy || !f.current || f.next.length < 6}>
         {busy ? '바꾸는 중…' : '바꾸기'}
       </button>
     </form>

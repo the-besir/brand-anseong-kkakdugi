@@ -88,7 +88,7 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
         <div className="col" style={{ gap: 10 }}>
           <label htmlFor="pw-cur">지금 비밀번호</label>
           <PasswordInput id="pw-cur" autoFocus autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
-          <label htmlFor="pw-next">새 비밀번호 (8자 이상)</label>
+          <label htmlFor="pw-next">새 비밀번호 (6자 이상)</label>
           <PasswordInput id="pw-next" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
           <label htmlFor="pw-again">새 비밀번호 한 번 더</label>
           <PasswordInput id="pw-again" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} />
@@ -96,7 +96,7 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
             <button type="button" className="btn ghost" onClick={onClose}>
               취소
             </button>
-            <button type="submit" className="btn pri" disabled={busy || !f.current || f.next.length < 8}>
+            <button type="submit" className="btn pri" disabled={busy || !f.current || f.next.length < 6}>
               {busy ? '바꾸는 중…' : '바꾸기'}
             </button>
           </div>

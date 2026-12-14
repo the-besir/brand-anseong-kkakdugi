@@ -23,6 +23,6 @@ export class AccountRequestDto {
 export class ChangePasswordDto {
   @IsString() current!: string;
   @IsString()
-  @MinLength(8, { message: '비밀번호는 8자 이상이에요.' })
+  @MinLength(6, { message: '비밀번호는 6자 이상이에요.' })
   next!: string;
 }

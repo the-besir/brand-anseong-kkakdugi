@@ -19,7 +19,7 @@ export class CreateHqUserDto {
   @IsString() @Length(1, 30) name!: string;
   @IsEmail() email!: string;
   @IsString()
-  @MinLength(8, { message: '비밀번호는 8자 이상이에요.' })
+  @MinLength(6, { message: '비밀번호는 6자 이상이에요.' })
   password!: string;
   @IsIn(['ADMIN', 'STAFF']) hqRole!: 'ADMIN' | 'STAFF';
   @IsOptional() @IsBoolean() canApprove?: boolean;
@@ -29,7 +29,7 @@ export class CreateOwnerDto {
   @IsString() @Length(1, 30) name!: string;
   @Matches(USERNAME, { message: USERNAME_MSG }) username!: string;
   @IsString()
-  @MinLength(8, { message: '비밀번호는 8자 이상이에요.' })
+  @MinLength(6, { message: '비밀번호는 6자 이상이에요.' })
   password!: string;
   @IsOptional() @IsString() @Length(9, 20) phone?: string;
   @IsString({ each: true }) storeIds!: string[];
@@ -55,7 +55,7 @@ export class StoresDto {
 
 export class ResetPasswordDto {
   @IsString()
-  @MinLength(8, { message: '비밀번호는 8자 이상이에요.' })
+  @MinLength(6, { message: '비밀번호는 6자 이상이에요.' })
   password!: string;
 }
 
