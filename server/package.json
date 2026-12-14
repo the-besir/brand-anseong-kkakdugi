@@ -13,7 +13,8 @@
     "test": "jest",
     "user:create-admin": "ts-node scripts/create-admin.ts",
     "db:seed-stores": "ts-node scripts/seed-stores.ts",
-    "start:worker": "node dist/worker"
+    "start:worker": "node dist/worker",
+    "import:legacy": "ts-node scripts/import-legacy.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -45,6 +46,7 @@
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
+    "exceljs": "^4.4.0",
     "globals": "^16.0.0",
     "jest": "^30.0.0",
     "prettier": "^3.4.2",

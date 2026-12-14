@@ -3,6 +3,7 @@
 enum StoreType {
   DIRECT // 직영
   FRANCHISE // 가맹
+  PARTNER // 거래처 (본사 물류를 받는 다른 브랜드·업체. 매장 통계·점주 로그인에서 빠진다)
 }
 
 enum StoreStatus {
@@ -32,6 +33,8 @@ model Store {
   hours         String? // "매일 11:30-22:00 (브레이크 15:00-17:00)"
   closedDays    Int[] // 정기 휴무 요일, 0=일
   links         Json? // place, insta, threads, blog, kakao
+  profile       Json? // 시도·시군구, 배달 여부, 휴무 원문, 오픈일, 평수, 좌석 등 화면용 부가 정보
+  aliases       String[] // 다른 시스템에서 쓰는 이름 (제때 매장명 등). 가져오기 매칭용
   ownerName     String?
   ownerPhone    String? // 암호화
   ownerEmail    String?

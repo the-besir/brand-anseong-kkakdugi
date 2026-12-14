@@ -152,10 +152,13 @@ export class AuthService {
     });
   }
 
-  /** 로그인 화면의 매장 목록 (운영·오픈 준비 매장만, 이름만) */
+  /** 로그인 화면의 매장 목록 (운영·오픈 준비 중인 브랜드 매장만, 이름만. 거래처는 뺀다) */
   async loginStores() {
     const rows = await this.prisma.store.findMany({
-      where: { status: { in: ['OPEN', 'PREPARING'] } },
+      where: {
+        status: { in: ['OPEN', 'PREPARING'] },
+        type: { not: 'PARTNER' },
+      },
       select: { id: true, code: true, name: true },
     });
     return rows.sort(byStoreCode).map(({ id, name }) => ({ id, name }));

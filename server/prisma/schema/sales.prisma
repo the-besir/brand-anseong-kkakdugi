@@ -62,3 +62,14 @@ model LiveSales {
   tables     Int?
   topMenus   Json // [[메뉴, 수량, 금액]…]
 }
+
+/// 월 매출 (만원 단위 기존 시트 '매장 월 매출 현황'에서 옮긴 이력 포함). 일매출이 없는 기간의 매출 추이용
+model MonthlySales {
+  storeId String
+  month   DateTime @db.Date // 그 달 1일
+  amount  Int // 원
+  source  String // sheet-monthly, daily(일매출 합계로 만든 값)
+  note    String?
+
+  @@id([storeId, month])
+}
