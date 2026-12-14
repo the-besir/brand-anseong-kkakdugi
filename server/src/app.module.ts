@@ -16,6 +16,8 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { JobsModule } from './jobs/jobs.module';
 import { AiModule } from './ai/ai.module';
+import { ConnectionsModule } from './connections/connections.module';
+import { PosModule } from './pos/pos.module';
 
 @Module({
   imports: [
@@ -36,6 +38,8 @@ import { AiModule } from './ai/ai.module';
     ApprovalsModule,
     JobsModule,
     AiModule,
+    ConnectionsModule,
+    PosModule,
   ],
 })
 export class AppModule {}

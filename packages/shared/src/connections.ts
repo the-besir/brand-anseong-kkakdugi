@@ -1,0 +1,57 @@
+/**
+ * 외부 계정 연동 종류. 본사가 admin 연동 화면에서 아이디·비밀번호를 넣으면 server 가 암호화해 두고,
+ * 작업 처리기(JobWorker)가 로그인할 때만 풀어 쓴다(docs/DESIGN.md 7.4).
+ * scope: hq = 본사 계정 하나, store = 매장마다 따로.
+ */
+export interface ConnField {
+  key: string;
+  label: string;
+  options?: { value: string; label: string }[];
+}
+
+export const CONN_KINDS = {
+  kiwoom_pos: {
+    label: '키움POS',
+    scope: 'hq',
+    hint: '회사 계정 하나로 연결된 매장 매출을 모두 본다',
+    fields: [{ key: 'companyCode', label: '회사코드' }],
+  },
+  okpos: {
+    label: '오케이포스',
+    scope: 'store',
+    hint: '매장마다 계정이 따로다. 접속 사이트도 매장마다 다르다',
+    fields: [
+      {
+        key: 'site',
+        label: '접속 사이트',
+        options: [
+          { value: 'kis', label: 'kis.okpos.co.kr' },
+          { value: 'nice', label: 'nice.okpos.co.kr' },
+        ],
+      },
+    ],
+  },
+  jette: { label: '제때 물류', scope: 'hq', hint: '본사 발주 계정', fields: [] },
+  naver_place: { label: '네이버 플레이스', scope: 'hq', hint: '스마트플레이스 리뷰 · 통계', fields: [] },
+  naver_place_admin: { label: '네이버 플레이스 관리자', scope: 'hq', hint: '스마트플레이스 관리자 계정', fields: [] },
+  naver: { label: '네이버', scope: 'hq', hint: '네이버 계정', fields: [] },
+  naver_blog: { label: '네이버 블로그', scope: 'hq', hint: '블로그 게시', fields: [] },
+  instagram: { label: '인스타그램', scope: 'hq', hint: '게시 · 댓글', fields: [] },
+  threads: { label: '쓰레드', scope: 'hq', hint: '게시 · 댓글', fields: [] },
+  google: { label: '구글', scope: 'hq', hint: '캘린더 · 시트', fields: [] },
+  littly: { label: '리틀리', scope: 'hq', hint: '링크 페이지', fields: [] },
+} as const satisfies Record<string, { label: string; scope: 'hq' | 'store'; hint: string; fields: readonly ConnField[] }>;
+
+export type ConnKind = keyof typeof CONN_KINDS;
+
+/** unchecked: 저장만 하고 아직 로그인 확인 전 */
+export type ConnStatus = 'unchecked' | 'connected' | 'login_failed' | 'expired' | 'revoked' | 'not_set';
+
+export const CONN_STATUS_LABEL: Record<ConnStatus, string> = {
+  unchecked: '확인 전',
+  connected: '연결됨',
+  login_failed: '로그인 실패',
+  expired: '만료',
+  revoked: '해제됨',
+  not_set: '미설정',
+};

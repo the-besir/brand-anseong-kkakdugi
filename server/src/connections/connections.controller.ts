@@ -1,0 +1,29 @@
+import { Body, Controller, Delete, Get, Param, Put } from '@nestjs/common';
+import { CurrentUser, Menu } from '../auth/auth.decorators';
+import type { AuthUser } from '../auth/auth.types';
+import { ConnectionDto } from './connections.dto';
+import { ConnectionsService } from './connections.service';
+
+/** 연동 메뉴: POS · 물류 등 외부 계정. 비밀번호는 저장만 되고 응답에는 나가지 않는다 */
+@Controller('api/v1/connections')
+export class ConnectionsController {
+  constructor(private readonly connections: ConnectionsService) {}
+
+  @Get()
+  @Menu('conn', 'READ')
+  list() {
+    return this.connections.list();
+  }
+
+  @Put()
+  @Menu('conn', 'WRITE')
+  save(@CurrentUser() actor: AuthUser, @Body() d: ConnectionDto) {
+    return this.connections.save(actor, d);
+  }
+
+  @Delete(':id')
+  @Menu('conn', 'WRITE')
+  remove(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.connections.remove(actor, id);
+  }
+}

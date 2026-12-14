@@ -172,6 +172,7 @@ model ExternalAccount {
   checkedAt       DateTime?
   consentNoticeId String? // 점주 계정이면 동의서 공지 필수
   oauth           Json? // 공식 API 토큰. 서버 키로 봉투 암호화
+  config          Json? // 서비스별 추가 정보 (키움 회사코드, 오케이포스 사이트 등). 비밀 아님
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
