@@ -557,6 +557,10 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
 - 구독 로그인 토큰(`claude setup-token`, `CLAUDE_CODE_OAUTH_TOKEN`)이나 Claude Code CLI 를 서버에서 돌리는 방식은 쓰지 않는다. 개발사가 만든 시스템을 구독 로그인으로 돌리는 것은 Anthropic 이 허용하지 않는다.
 - 모델은 `AI_MODEL`(기본 claude-opus-5-5). 답글 초안처럼 가벼운 일은 더 작은 모델로 낮출 수 있다.
 - 대화형 비서(`ai` 메뉴)는 대표가 자기 Claude 앱에 우리 원격 MCP 서버를 커넥터로 붙여 쓰는 방식도 함께 둔다(2차).
+- **목소리(읽어주기·받아쓰기)만 예외.** Claude 에는 음성 기능이 없어서 Gemini 또는 OpenAI 를 쓴다(기존 본사앱도 목소리는 Gemini).
+  - 화면은 공급자를 모른다. 읽어주기 팝업(`admin/src/app/(console)/_dash/voice.tsx`)은 `POST /tts` 에서 WAV 만 받는다.
+  - 서버 `TtsService` 가 `TTS_PROVIDER`(gemini | openai)로 공급자를 고른다. 비우면 키가 있는 쪽(Gemini 먼저). 공급자 코드는 `server/src/ai/tts.providers.ts`.
+  - 목소리는 기존 본사앱 이름(Autonoe 등)으로 받고 공급자마다 가까운 목소리로 바꾼다. 키가 없거나 실패하면 기기 목소리로 읽는다.
 
 ## 8. 루틴
 
@@ -630,7 +634,7 @@ defineRoutine({
 | 앱 | 키 |
 |---|---|
 | server (1단계부터 필수) | `DATABASE_URL` `DIRECT_URL` `JWT_SECRET` `DATA_ENCRYPTION_KEY`(32바이트 base64) `PHONE_HASH_SECRET` `ADMIN_URL` `PORTAL_URL`. 필수 값이 없으면 서버가 뜨지 않는다(`src/common/env.ts`) |
-| server (단계별 추가) | `REDIS_URL` `S3_ENDPOINT` `S3_BUCKET` `S3_ACCESS_KEY` `S3_SECRET_KEY` `SOLAPI_API_KEY` `SOLAPI_API_SECRET` `META_APP_ID` `META_APP_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `KAKAO_REST_API_KEY` `FCM_SERVICE_ACCOUNT` `APNS_KEY` `JOB_WORKER` `JOB_CONCURRENCY` `AI_MODEL` `ANTHROPIC_API_KEY` `CONTROL_URL`(선택) `CONTROL_PUBLIC_KEY`(선택) |
+| server (단계별 추가) | `REDIS_URL` `S3_ENDPOINT` `S3_BUCKET` `S3_ACCESS_KEY` `S3_SECRET_KEY` `SOLAPI_API_KEY` `SOLAPI_API_SECRET` `META_APP_ID` `META_APP_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `KAKAO_REST_API_KEY` `FCM_SERVICE_ACCOUNT` `APNS_KEY` `JOB_WORKER` `JOB_CONCURRENCY` `AI_MODEL` `ANTHROPIC_API_KEY` `TTS_PROVIDER` `GEMINI_API_KEY` `OPENAI_API_KEY` `CONTROL_URL`(선택) `CONTROL_PUBLIC_KEY`(선택) |
 | admin | `API_URL` (server 주소. 브라우저가 아니라 admin 의 /api 중계가 쓴다) |
 | portal | `API_URL` |
 

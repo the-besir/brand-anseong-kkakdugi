@@ -15,7 +15,8 @@
     "db:seed-stores": "ts-node scripts/seed-stores.ts",
     "db:seed-products": "ts-node scripts/seed-products.ts",
     "start:worker": "node dist/worker",
-    "import:legacy": "ts-node scripts/import-legacy.ts"
+    "import:legacy": "ts-node scripts/import-legacy.ts",
+    "tts:sample": "ts-node scripts/tts-sample.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
