@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { CurrentUser, Menu, OwnerOnly } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
+import { ownerStore } from '../auth/owner-store';
 import {
   OrderQueryDto,
   OrderSettingsDto,
@@ -110,21 +111,17 @@ export class OwnerOrdersController {
 
   @Get()
   home(@CurrentUser() actor: AuthUser, @Query('storeId') storeId?: string) {
-    return this.orders.ownerHome(this.orders.ownerStore(actor, storeId));
+    return this.orders.ownerHome(ownerStore(actor, storeId));
   }
 
   @Get('history')
   history(@CurrentUser() actor: AuthUser, @Query('storeId') storeId?: string) {
-    return this.orders.ownerHistory(this.orders.ownerStore(actor, storeId));
+    return this.orders.ownerHistory(ownerStore(actor, storeId));
   }
 
   @Post()
   submit(@CurrentUser() actor: AuthUser, @Body() d: OrderSubmitDto) {
-    return this.orders.submit(
-      actor,
-      this.orders.ownerStore(actor, d.storeId),
-      d,
-    );
+    return this.orders.submit(actor, ownerStore(actor, d.storeId), d);
   }
 
   @Post(':id/cancel')

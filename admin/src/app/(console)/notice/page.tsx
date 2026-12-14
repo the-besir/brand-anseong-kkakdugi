@@ -1,0 +1,740 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { Card, Empty, Kpi, toast } from '@the-besir/ui';
+import { api, useMe } from '@the-besir/web/client';
+
+type NType = 'GENERAL' | 'NEGOTIATION' | 'CONSENT';
+type CKind = 'ACCOUNT' | 'AD' | 'PROMO' | 'ETC';
+interface PromoMeta {
+  event?: string;
+  from?: string;
+  to?: string;
+  rate?: string;
+  limit?: string;
+  cost?: string;
+}
+interface NoticeRow {
+  id: string;
+  type: NType;
+  title: string;
+  body: string;
+  allStores: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  status: 'active' | 'closed' | 'void';
+  consentKind: CKind | null;
+  meta: PromoMeta | null;
+  meeting: string | null;
+  result: string | null;
+  createdAt: string;
+  targetCount: number;
+  responded: number;
+  opinions: number;
+  agreed: number;
+  disagreed: number;
+  consent: { need: number | null; pct: number; ok: boolean | null; short: number; franchise: number; agreed: number } | null;
+}
+interface StoreAck {
+  id: string;
+  name: string;
+  type: string;
+  target: boolean;
+  readAt: string | null;
+  opinion: string | null;
+  opinionAt: string | null;
+  agreedAt: string | null;
+  disagreedAt: string | null;
+  disagreeReason: string | null;
+  signerName: string | null;
+  signerBirth: string | null;
+  signerPhone: string | null;
+  signature: string | null;
+}
+type Detail = Omit<NoticeRow, 'targetCount' | 'responded' | 'opinions' | 'agreed' | 'disagreed' | 'consent'> & {
+  storeIds: string[];
+  stores: StoreAck[];
+};
+interface Req {
+  id: string;
+  storeName: string;
+  userName: string;
+  kind: string;
+  body: string;
+  status: 'open' | 'doing' | 'done';
+  answer: string | null;
+  answeredAt: string | null;
+  createdAt: string;
+}
+interface Store {
+  id: string;
+  name: string;
+  type: string;
+  status: string;
+}
+
+const TYPE_TAG: Record<NType, [string, string]> = {
+  GENERAL: ['공지', 'blu'],
+  NEGOTIATION: ['필수품목 협의', 'yel'],
+  CONSENT: ['동의서', 'red'],
+};
+const CKIND: Record<CKind, string> = { ACCOUNT: '매장 계정 로그인 동의', AD: '광고 동의', PROMO: '판촉 동의', ETC: '기타 동의' };
+const REQ: Record<Req['status'], [string, string]> = { open: ['접수', 'red'], doing: ['처리중', 'yel'], done: ['완료', 'grn'] };
+
+const kstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+const addDays = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const dt = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const md = (ymd: string | null) => (ymd ? `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8))}` : '');
+const phone = (v: string | null) => (v ? v.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : '');
+const brand = (ss: Store[]) => ss.filter((s) => s.type !== 'PARTNER' && s.status !== 'CLOSED');
+const won = (v?: string) => (v ? `${Number(v.replace(/\D/g, '')).toLocaleString('ko-KR')}원` : '');
+
+const NEGOTIATION_BODY = (from: string, to: string) =>
+  `1. 변경 내용\n- 품목: \n- 현재 공급가: 원 → 변경 공급가: 원 (적용 예정일: )\n\n2. 변경 사유와 근거\n- (원재료 시세 · 매입가 변동 자료 등 구체적으로)\n\n3. 협의 방법과 기간\n- 기간: ${md(from)} ~ ${md(to)}\n- 방법: 점주 앱 공지 탭에 의견 남기기 또는 본사 방문 · 전화 협의\n\n의견을 주시면 본사 입장과 판단 근거를 정리해 결과를 다시 알려 드리겠습니다. 결과 통지 전에는 변경을 적용하지 않습니다.`;
+
+/** 초안: 서버가 계정 정보를 암호화해 두고 정해진 일에만 쓴다는 현재 구조에 맞춘 문구. 보내기 전에 검토 필요 */
+const ACCOUNT_BODY = `안성깍두기 본사는 매장 운영 지원을 위해 아래와 같이 매장 계정 사용에 대한 동의를 요청드립니다.
+
+1. 사용하는 계정
+- 매장 POS(키움 · 오케이포스), 배달앱, 네이버 플레이스 등 본사가 안내한 매장 계정
+
+2. 사용 목적
+- 매출 · 메뉴 판매 기록 조회와 집계
+- 리뷰 확인과 (승인된) 답글 등록
+- 위 목적 외에는 사용하지 않습니다. 결제 · 정산 계좌 변경, 메뉴 · 가격 변경은 하지 않습니다.
+
+3. 보관과 보호
+- 계정 정보는 본사 서버에 암호화해서 보관하고, 담당자도 원문을 볼 수 없습니다.
+- 자동 조회는 본사 서버에서만 실행되고, 접속 기록을 남깁니다.
+
+4. 기간과 철회
+- 가맹계약 기간 동안 사용하며, 언제든 점주 앱 요청 탭에서 "동의 철회"로 철회할 수 있습니다.
+- 철회하면 보관 중인 계정 정보를 지체 없이 지웁니다.`;
+
+const promoBody = (kind: 'AD' | 'PROMO', m: PromoMeta) =>
+  `${kind === 'AD' ? '광고' : '판촉행사'} 실시에 대한 동의를 요청드립니다.
+
+1. 행사 이름: ${m.event ?? ''}
+2. 실시 기간: ${md(m.from ?? null)} ~ ${md(m.to ?? null)}
+3. 점주 분담 비율: ${m.rate ? `${m.rate}%` : ''}
+4. 점주 분담 한도: 매장당 ${won(m.limit)}${m.cost ? `\n5. 예상 총비용: ${won(m.cost)}` : ''}
+
+행사 내용:
+`;
+
+/** 점주 소통: 기존 본사앱 viewNotice (공지 · 필수품목 협의 · 동의서 · 점주 요청) */
+export default function NoticePage() {
+  const { me } = useMe();
+  const canWrite = me?.access.notice === 'WRITE';
+  const [tab, setTab] = useState<'list' | 'req'>('list');
+  const [rows, setRows] = useState<NoticeRow[] | null>(null);
+  const [reqs, setReqs] = useState<Req[] | null>(null);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [view, setView] = useState<string | null>(null);
+  const [edit, setEdit] = useState<Partial<Detail> | null>(null);
+
+  const reload = useCallback(() => {
+    api<NoticeRow[]>('notices')
+      .then(setRows)
+      .catch((e: Error) => toast(e.message));
+    api<Req[]>('owner-requests')
+      .then(setReqs)
+      .catch((e: Error) => toast(e.message));
+  }, []);
+  useEffect(() => {
+    reload();
+    api<Store[]>('stores')
+      .then(setStores)
+      .catch((e: Error) => toast(e.message));
+  }, [reload]);
+
+  const live = (rows ?? []).filter((n) => n.status !== 'void');
+  const newReq = (reqs ?? []).filter((r) => r.status === 'open').length;
+  const today = kstToday();
+
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <div className="grid g4">
+        <Kpi label="공지 · 협의 · 동의" value={`${live.length}건`} />
+        <Kpi
+          label="미확인 매장"
+          value={`${live.filter((n) => n.status === 'active').reduce((a, n) => a + n.targetCount - n.responded, 0)}건`}
+          sub="확인 · 응답 안 한 매장"
+        />
+        <Kpi label="새 요청" value={`${newReq}건`} sub="점주가 보낸 요청 · 건의" />
+        <Kpi label="진행 중 협의" value={`${live.filter((n) => n.type === 'NEGOTIATION' && n.status === 'active').length}건`} sub="필수품목 거래조건 변경" />
+      </div>
+
+      <div className="row wrap" style={{ gap: 8 }}>
+        <div className="seg">
+          <button className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>
+            공지 · 협의 · 동의
+          </button>
+          <button className={tab === 'req' ? 'on' : ''} onClick={() => setTab('req')}>
+            점주 요청 {newReq || ''}
+          </button>
+        </div>
+        <span className="grow" />
+        {canWrite && (
+          <>
+            <button className="btn" onClick={() => setEdit({ type: 'CONSENT', consentKind: 'PROMO', allStores: true, endsAt: addDays(today, 5), meta: { from: addDays(today, 7), to: addDays(today, 37) } })}>
+              + 광고 · 판촉 동의서
+            </button>
+            <button className="btn" onClick={() => setEdit({ type: 'CONSENT', consentKind: 'ACCOUNT', title: '매장 계정 사용 동의서', body: ACCOUNT_BODY, allStores: true })}>
+              + 계정 사용 동의서
+            </button>
+            <button
+              className="btn"
+              onClick={() =>
+                setEdit({
+                  type: 'NEGOTIATION',
+                  title: '필수품목 거래조건 변경 협의 안내',
+                  body: NEGOTIATION_BODY(today, addDays(today, 14)),
+                  allStores: true,
+                  startsAt: today,
+                  endsAt: addDays(today, 14),
+                })
+              }
+            >
+              + 필수품목 협의
+            </button>
+            <button className="btn pri" onClick={() => setEdit({ type: 'GENERAL', allStores: true })}>
+              + 공지 쓰기
+            </button>
+          </>
+        )}
+      </div>
+
+      {tab === 'list' ? (
+        !rows ? (
+          <Card>
+            <Empty>불러오는 중…</Empty>
+          </Card>
+        ) : !rows.length ? (
+          <Card>
+            <Empty>아직 보낸 공지가 없어요. 점주 앱 공지 탭에 올라가고, 점주가 확인 · 의견 · 서명하면 여기서 매장별로 보여요.</Empty>
+          </Card>
+        ) : (
+          rows.map((n) => <NoticeCard key={n.id} n={n} onOpen={() => setView(n.id)} />)
+        )
+      ) : (
+        <Requests reqs={reqs} canWrite={canWrite} onChanged={reload} />
+      )}
+
+      {view && (
+        <NoticeView
+          id={view}
+          canWrite={canWrite}
+          onClose={() => setView(null)}
+          onChanged={reload}
+          onEdit={(d) => {
+            setView(null);
+            setEdit(d);
+          }}
+        />
+      )}
+      {edit && (
+        <NoticeEditor
+          n={edit}
+          stores={brand(stores)}
+          onClose={() => setEdit(null)}
+          onSaved={() => {
+            setEdit(null);
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function NoticeCard({ n, onOpen }: { n: NoticeRow; onOpen: () => void }) {
+  const [label, cls] = TYPE_TAG[n.type];
+  return (
+    <div className={`card ${n.status === 'void' ? 'mut' : ''}`} style={{ cursor: 'pointer' }} onClick={onOpen}>
+      <div className="row wrap" style={{ gap: '6px 10px' }}>
+        <span className={`tag ${cls}`}>{n.type === 'CONSENT' && n.consentKind ? CKIND[n.consentKind] : label}</span>
+        {n.status === 'void' && <span className="tag">무효</span>}
+        <b>{n.title}</b>
+        <span className="grow" />
+        <span className="xs mut">{dt(n.createdAt)}</span>
+      </div>
+      <div className="row wrap xs" style={{ gap: 12, marginTop: 6 }}>
+        {n.consent?.need != null ? (
+          <span className={n.consent.ok ? 'grn' : 'yel'}>
+            동의 {n.consent.agreed}/{n.consent.franchise}곳 ({Math.round(n.consent.pct * 100)}%) · 기준 {Math.round(n.consent.need * 100)}%
+            {n.consent.short ? ` · ${n.consent.short}곳 더 필요` : ''}
+          </span>
+        ) : n.type === 'CONSENT' ? (
+          <span className={n.agreed < n.targetCount ? 'yel' : 'grn'}>
+            서명 {n.agreed}/{n.targetCount}곳{n.disagreed ? ` · 미동의 ${n.disagreed}곳` : ''}
+          </span>
+        ) : (
+          <span className={n.responded < n.targetCount ? 'yel' : 'grn'}>
+            확인 {n.responded}/{n.targetCount}곳
+          </span>
+        )}
+        {n.type === 'NEGOTIATION' && (
+          <>
+            <span>의견 {n.opinions}건</span>
+            {n.endsAt && <span>마감 {md(n.endsAt)}</span>}
+            <span className={`tag ${n.status === 'closed' ? 'grn' : ''}`}>{n.status === 'closed' ? '결과 통지 완료' : '협의 중'}</span>
+          </>
+        )}
+        {n.type === 'CONSENT' && n.endsAt && <span>동의 마감 {md(n.endsAt)}</span>}
+      </div>
+    </div>
+  );
+}
+
+function NoticeView({
+  id,
+  canWrite,
+  onClose,
+  onChanged,
+  onEdit,
+}: {
+  id: string;
+  canWrite: boolean;
+  onClose: () => void;
+  onChanged: () => void;
+  onEdit: (d: Detail) => void;
+}) {
+  const [d, setD] = useState<Detail | null>(null);
+  const [meeting, setMeeting] = useState('');
+  const [result, setResult] = useState('');
+  const [sig, setSig] = useState<StoreAck | null>(null);
+
+  const load = useCallback(() => {
+    api<Detail>(`notices/${id}`)
+      .then((x) => {
+        setD(x);
+        setMeeting(x.meeting ?? '');
+        setResult(x.result ?? '');
+      })
+      .catch((e: Error) => toast(e.message));
+  }, [id]);
+  useEffect(load, [load]);
+
+  const run = async (fn: () => Promise<unknown>, msg: string, close = false) => {
+    try {
+      await fn();
+      toast(msg);
+      onChanged();
+      if (close) onClose();
+      else load();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
+  if (!d) return null;
+  const [label, cls] = TYPE_TAG[d.type];
+  const targets = d.stores.filter((s) => s.target || s.readAt || s.agreedAt || s.disagreedAt);
+  const signed = d.stores.some((s) => s.agreedAt);
+
+  return (
+    <div className="modal show" onClick={(e) => e.target === e.currentTarget && onClose()} style={{ display: 'flex' }}>
+      <div className="box" style={{ maxWidth: 760 }}>
+        <h2>
+          <span className={`tag ${cls}`}>{d.type === 'CONSENT' && d.consentKind ? CKIND[d.consentKind] : label}</span> {d.title}
+        </h2>
+        <div className="xs mut">
+          {dt(d.createdAt)}
+          {d.type === 'NEGOTIATION' && d.endsAt ? ` · 협의 ${md(d.startsAt)} ~ ${md(d.endsAt)}` : ''}
+          {d.type === 'CONSENT' && d.endsAt ? ` · 동의 마감 ${md(d.endsAt)}` : ''}
+          {d.status === 'void' ? ' · 무효' : ''}
+        </div>
+        <div className="sm" style={{ whiteSpace: 'pre-wrap', marginTop: 10, maxHeight: 220, overflow: 'auto' }}>
+          {d.body}
+        </div>
+
+        <div className="b sm" style={{ marginTop: 14 }}>
+          매장별 {d.type === 'CONSENT' ? '동의 · 서명' : d.type === 'NEGOTIATION' ? '확인 · 의견' : '확인'}
+        </div>
+        <div style={{ maxHeight: 280, overflow: 'auto' }}>
+          {targets.map((s) => (
+            <div key={s.id} className="row" style={{ gap: 8, padding: '6px 0', borderBottom: '1px solid var(--line)', alignItems: 'flex-start' }}>
+              <b className="sm" style={{ width: 120 }}>
+                {s.name}
+                {!s.target && <span className="xs mut"> (대상 아님)</span>}
+              </b>
+              <span className="sm grow">
+                {d.type === 'CONSENT' ? (
+                  s.agreedAt ? (
+                    <>
+                      <span className="grn">서명 {dt(s.agreedAt)}</span> · {s.signerName} · {s.signerBirth} · {phone(s.signerPhone)}{' '}
+                      <button className="btn sm ghost" onClick={() => setSig(s)}>
+                        서명 보기
+                      </button>
+                    </>
+                  ) : s.disagreedAt ? (
+                    <span className="red">
+                      동의하지 않음 {dt(s.disagreedAt)}
+                      {s.disagreeReason ? ` · ${s.disagreeReason}` : ''}
+                    </span>
+                  ) : (
+                    <span className="yel">아직 응답 안 함</span>
+                  )
+                ) : s.readAt ? (
+                  <>
+                    <span className="grn">확인 {dt(s.readAt)}</span>
+                    {s.opinion && <div style={{ whiteSpace: 'pre-wrap', marginTop: 2 }}>의견: {s.opinion}</div>}
+                  </>
+                ) : (
+                  <span className="red">아직 확인 안 함</span>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {d.type === 'NEGOTIATION' && (
+          <div style={{ marginTop: 12 }}>
+            <label>협의 회의록 (날짜 · 장소 · 방식 · 참석자 · 나온 의견)</label>
+            <textarea rows={3} value={meeting} readOnly={!canWrite} onChange={(e) => setMeeting(e.target.value)} />
+            <label style={{ marginTop: 8 }}>결과 통지 (의견별 본사 입장 · 판단 근거 · 최종 결정 조건)</label>
+            <textarea rows={4} value={result} readOnly={!canWrite} onChange={(e) => setResult(e.target.value)} />
+            <div className="xs mut" style={{ marginTop: 4 }}>
+              처음 통지하면 같은 매장에 &quot;[협의 결과]&quot; 공지가 자동으로 올라가요.
+            </div>
+          </div>
+        )}
+
+        <div className="row wrap" style={{ marginTop: 12, gap: 6 }}>
+          {canWrite && d.status !== 'void' && (
+            <>
+              {d.type === 'NEGOTIATION' && (
+                <button
+                  className="btn pri"
+                  onClick={() =>
+                    result.trim()
+                      ? void run(() => api(`notices/${id}/result`, { body: { meeting, result } }), '결과를 저장하고 점주에게 알렸어요')
+                      : toast('결과 내용을 적어 주세요')
+                  }
+                >
+                  {d.status === 'closed' ? '결과 고쳐 저장' : '결과 통지 보내기'}
+                </button>
+              )}
+              {d.status === 'active' && (
+                <button className="btn" onClick={() => void run(() => api(`notices/${id}/remind`, { method: 'POST' }), '아직 확인 안 한 매장에 다시 알렸어요')}>
+                  다시 알리기
+                </button>
+              )}
+              {!(d.type === 'CONSENT' && signed) && (
+                <button className="btn" onClick={() => onEdit(d)}>
+                  고치기
+                </button>
+              )}
+            </>
+          )}
+          <span className="grow" />
+          {canWrite && d.status !== 'void' && (
+            <button
+              className="btn ghost red"
+              onClick={() =>
+                confirm(
+                  d.stores.some((s) => s.readAt || s.agreedAt || s.disagreedAt)
+                    ? '이미 확인 · 서명한 매장이 있어 기록은 남기고 무효로 바꿔요. 점주 앱에서는 사라져요. 진행할까요?'
+                    : '이 공지를 지울까요?',
+                ) && void run(() => api(`notices/${id}`, { method: 'DELETE' }), '처리했어요', true)
+              }
+            >
+              {d.stores.some((s) => s.readAt || s.agreedAt || s.disagreedAt) ? '무효 처리' : '삭제'}
+            </button>
+          )}
+          <button className="btn ghost" onClick={onClose}>
+            닫기
+          </button>
+        </div>
+
+        {sig && (
+          <div className="note" style={{ marginTop: 12 }}>
+            <div className="row">
+              <b className="grow">
+                {sig.name} · {sig.signerName} 서명 ({dt(sig.agreedAt)})
+              </b>
+              <button className="btn sm ghost" onClick={() => setSig(null)}>
+                닫기
+              </button>
+            </div>
+            {sig.signature && (
+              <div style={{ background: '#fff', borderRadius: 10, padding: 4, marginTop: 6 }}>
+                <img src={sig.signature} alt={`${sig.signerName} 서명`} style={{ width: '100%', maxWidth: 420, height: 'auto' }} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NoticeEditor({
+  n,
+  stores,
+  onClose,
+  onSaved,
+}: {
+  n: Partial<Detail>;
+  stores: Store[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [f, setF] = useState<Partial<Detail>>({ ...n, storeIds: n.storeIds ?? [] });
+  const [busy, setBusy] = useState(false);
+  const set = <K extends keyof Detail>(k: K, v: Detail[K]) => setF((x) => ({ ...x, [k]: v }));
+  const meta = f.meta ?? {};
+  const setMeta = (k: keyof PromoMeta, v: string) => setF((x) => ({ ...x, meta: { ...(x.meta ?? {}), [k]: v } }));
+  const promo = f.type === 'CONSENT' && (f.consentKind === 'AD' || f.consentKind === 'PROMO');
+  const franchise = stores.filter((s) => s.type === 'FRANCHISE');
+
+  const save = async () => {
+    if (!f.title?.trim()) return toast('제목을 넣어 주세요');
+    if (!f.body?.trim()) return toast('내용을 넣어 주세요');
+    if (!f.allStores && !f.storeIds?.length) return toast('받는 매장을 골라 주세요');
+    setBusy(true);
+    const body = {
+      type: f.type,
+      title: f.title,
+      body: f.body,
+      allStores: !!f.allStores,
+      storeIds: f.allStores ? [] : f.storeIds,
+      startsAt: f.startsAt || null,
+      endsAt: f.endsAt || null,
+      consentKind: f.type === 'CONSENT' ? f.consentKind : undefined,
+      meta: promo ? f.meta : undefined,
+    };
+    try {
+      if (f.id) await api(`notices/${f.id}`, { method: 'PATCH', body: { ...body, type: undefined, consentKind: undefined } });
+      else await api('notices', { body });
+      toast(f.id ? '고쳤어요' : '점주 앱에 올리고 알렸어요');
+      onSaved();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal show" onClick={(e) => e.target === e.currentTarget && onClose()} style={{ display: 'flex' }}>
+      <div className="box" style={{ maxWidth: 760 }}>
+        <h2>
+          {f.id ? '고치기' : f.type === 'NEGOTIATION' ? '필수품목 거래조건 변경 협의' : f.type === 'CONSENT' ? '동의서 만들기' : '공지 쓰기'}
+        </h2>
+        <div className="col" style={{ gap: 10 }}>
+          {f.type === 'CONSENT' && !f.id && (
+            <div>
+              <label>동의서 종류</label>
+              <select
+                value={f.consentKind ?? 'PROMO'}
+                onChange={(e) => {
+                  const k = e.target.value as CKind;
+                  setF((x) => ({
+                    ...x,
+                    consentKind: k,
+                    ...(k === 'ACCOUNT' ? { title: '매장 계정 사용 동의서', body: ACCOUNT_BODY } : {}),
+                  }));
+                }}
+              >
+                {(Object.keys(CKIND) as CKind[]).map((k) => (
+                  <option key={k} value={k}>
+                    {CKIND[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {promo && (
+            <>
+              <div className="note">
+                점주가 비용을 일부라도 내는 광고 · 판촉은 <b>전체 가맹점({franchise.length}곳)의 광고 50% · 판촉 70% 이상</b>에게 미리 동의를 받아야 해요. 동의서에는
+                행사 이름 · 기간 · 점주 분담 비율 · 분담 한도가 꼭 들어가야 해요.
+              </div>
+              <div className="grid g3">
+                <div>
+                  <label>행사 이름</label>
+                  <input value={meta.event ?? ''} placeholder="예: 12월 2인 볶음밥 무료" onChange={(e) => setMeta('event', e.target.value)} />
+                </div>
+                <div>
+                  <label>실시 시작</label>
+                  <input type="date" value={meta.from ?? ''} onChange={(e) => setMeta('from', e.target.value)} />
+                </div>
+                <div>
+                  <label>실시 끝</label>
+                  <input type="date" value={meta.to ?? ''} onChange={(e) => setMeta('to', e.target.value)} />
+                </div>
+                <div>
+                  <label>점주 분담 비율 (%)</label>
+                  <input inputMode="numeric" value={meta.rate ?? ''} onChange={(e) => setMeta('rate', e.target.value.replace(/\D/g, ''))} />
+                </div>
+                <div>
+                  <label>점주 분담 한도 (1곳당, 원)</label>
+                  <input inputMode="numeric" value={meta.limit ?? ''} onChange={(e) => setMeta('limit', e.target.value.replace(/\D/g, ''))} />
+                </div>
+                <div>
+                  <label>예상 총비용 (원, 선택)</label>
+                  <input inputMode="numeric" value={meta.cost ?? ''} onChange={(e) => setMeta('cost', e.target.value.replace(/\D/g, ''))} />
+                </div>
+              </div>
+              <div className="row">
+                <span className="grow" />
+                <button
+                  className="btn sm"
+                  onClick={() =>
+                    setF((x) => ({
+                      ...x,
+                      title: x.title || `[${x.consentKind === 'AD' ? '광고' : '판촉'} 동의] ${meta.event ?? ''}`,
+                      body: promoBody(x.consentKind as 'AD' | 'PROMO', meta) + (x.body?.split('행사 내용:\n')[1] ?? ''),
+                    }))
+                  }
+                >
+                  위 조건으로 본문 채우기
+                </button>
+              </div>
+            </>
+          )}
+          <div>
+            <label>제목</label>
+            <input value={f.title ?? ''} onChange={(e) => set('title', e.target.value)} />
+          </div>
+          {f.type !== 'GENERAL' && (
+            <div className="grid g3">
+              {f.type === 'NEGOTIATION' && (
+                <div>
+                  <label>협의 시작</label>
+                  <input type="date" value={f.startsAt ?? ''} onChange={(e) => set('startsAt', e.target.value)} />
+                </div>
+              )}
+              <div>
+                <label>{f.type === 'NEGOTIATION' ? '협의 마감' : '동의 마감'}</label>
+                <input type="date" value={f.endsAt ?? ''} onChange={(e) => set('endsAt', e.target.value)} />
+              </div>
+            </div>
+          )}
+          <div>
+            <label>내용</label>
+            <textarea rows={10} value={f.body ?? ''} onChange={(e) => set('body', e.target.value)} />
+          </div>
+          {f.consentKind === 'ACCOUNT' && f.type === 'CONSENT' && (
+            <div className="note">
+              초안이에요. 지금 서비스 구조(본사 서버에 암호화 보관, 정해진 조회 · 답글에만 사용)에 맞췄어요. 실제로 쓰는 계정 · 목적과 맞는지 확인하고 필요하면 법률 검토 후
+              보내 주세요.
+            </div>
+          )}
+          {f.type === 'NEGOTIATION' && (
+            <div className="note">
+              공정위 고시에 따라 ① 변경 내용 · 사유 · 근거와 협의 기간 · 방법을 충분한 기간을 두고 알리고 ② 의견을 듣고 ③ 결과(의견별 본사 입장 · 판단 근거 · 결정된
+              조건)를 변경 전에 다시 알려야 해요.
+            </div>
+          )}
+          <div>
+            <label>받는 매장</label>
+            <div className="row wrap" style={{ gap: 10 }}>
+              <label className="row sm" style={{ gap: 6, color: 'inherit' }}>
+                <input type="checkbox" style={{ width: 'auto' }} checked={!!f.allStores} onChange={(e) => set('allStores', e.target.checked)} />
+                전체 매장 (운영 중인 직영 · 가맹)
+              </label>
+              {!f.allStores &&
+                stores.map((s) => (
+                  <label key={s.id} className="row sm" style={{ gap: 4, color: 'inherit' }}>
+                    <input
+                      type="checkbox"
+                      style={{ width: 'auto' }}
+                      checked={!!f.storeIds?.includes(s.id)}
+                      onChange={(e) =>
+                        set('storeIds', e.target.checked ? [...(f.storeIds ?? []), s.id] : (f.storeIds ?? []).filter((x) => x !== s.id))
+                      }
+                    />
+                    {s.name}
+                  </label>
+                ))}
+            </div>
+          </div>
+          <div className="row">
+            <button className="btn pri" onClick={save} disabled={busy}>
+              {f.id ? '저장' : '점주 앱에 올리기'}
+            </button>
+            <button className="btn ghost" onClick={onClose}>
+              닫기
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Requests({ reqs, canWrite, onChanged }: { reqs: Req[] | null; canWrite: boolean; onChanged: () => void }) {
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const send = async (r: Req, status?: Req['status']) => {
+    try {
+      await api(`owner-requests/${r.id}`, { method: 'PATCH', body: { status, answer: draft[r.id] || undefined } });
+      setDraft((d) => ({ ...d, [r.id]: '' }));
+      toast('점주에게 알렸어요');
+      onChanged();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  if (!reqs)
+    return (
+      <Card>
+        <Empty>불러오는 중…</Empty>
+      </Card>
+    );
+  if (!reqs.length)
+    return (
+      <Card>
+        <Empty>점주 요청이 아직 없어요. 점주 앱 요청 탭에서 보내면 여기에 쌓여요.</Empty>
+      </Card>
+    );
+  return (
+    <>
+      {reqs.map((r) => (
+        <div key={r.id} className="card">
+          <div className="row wrap" style={{ gap: '6px 10px' }}>
+            <b>{r.storeName}</b>
+            <span className="tag">{r.kind}</span>
+            <span className={`tag ${REQ[r.status][1]}`}>{REQ[r.status][0]}</span>
+            <span className="xs mut">{r.userName}</span>
+            <span className="grow" />
+            <span className="xs mut">{dt(r.createdAt)}</span>
+          </div>
+          <div className="sm" style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}>
+            {r.body}
+          </div>
+          {r.answer && (
+            <div className="sm blu" style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}>
+              본사 답변 ({dt(r.answeredAt)}): {r.answer}
+            </div>
+          )}
+          {canWrite && (
+            <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
+              <input
+                placeholder={r.answer ? '답변 고쳐 쓰기' : '답변 쓰기'}
+                style={{ flex: 1, minWidth: 160 }}
+                value={draft[r.id] ?? ''}
+                onChange={(e) => setDraft((d) => ({ ...d, [r.id]: e.target.value }))}
+              />
+              <button className="btn sm pri" onClick={() => (draft[r.id]?.trim() ? void send(r, 'doing') : toast('답변을 적어 주세요'))}>
+                답변
+              </button>
+              {r.status !== 'done' && (
+                <button className="btn sm" onClick={() => void send(r, 'done')}>
+                  완료
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}

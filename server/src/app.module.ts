@@ -9,6 +9,7 @@ import { UsersModule } from './users/users.module';
 import { StoresModule } from './stores/stores.module';
 import { SalesModule } from './sales/sales.module';
 import { OrdersModule } from './orders/orders.module';
+import { NoticesModule } from './notices/notices.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -26,6 +27,7 @@ import { AiModule } from './ai/ai.module';
     StoresModule,
     SalesModule,
     OrdersModule,
+    NoticesModule,
     DashboardModule,
     ApprovalsModule,
     JobsModule,

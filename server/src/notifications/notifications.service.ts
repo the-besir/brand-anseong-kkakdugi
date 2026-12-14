@@ -32,6 +32,19 @@ export class NotificationsService {
     );
   }
 
+  /** 매장에 연결된 점주 전원에게 */
+  async notifyStoreOwners(storeIds: string[], n: NewNotification) {
+    if (!storeIds.length) return;
+    const members = await this.prisma.storeMember.findMany({
+      where: {
+        storeId: { in: storeIds },
+        user: { kind: 'OWNER', active: true },
+      },
+      select: { userId: true },
+    });
+    await this.notifyUsers([...new Set(members.map((m) => m.userId))], n);
+  }
+
   list(userId: string) {
     return this.prisma.notification.findMany({
       where: { userId },

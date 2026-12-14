@@ -247,18 +247,24 @@ enum NoticeType {
   CONSENT // 동의서
 }
 
+/// 공지 · 필수품목 협의 · 동의서. status: active | closed(협의 결과 통지됨) | void(무효)
 model Notice {
-  id        String     @id @default(uuid(7))
-  type      NoticeType
-  title     String
-  body      String
-  allStores Boolean    @default(false)
-  startsAt  DateTime?
-  endsAt    DateTime?
-  status    String     @default("active")
-  createdBy String
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id          String     @id @default(uuid(7))
+  type        NoticeType
+  title       String
+  body        String
+  allStores   Boolean    @default(false)
+  startsAt    DateTime? // 협의 시작
+  endsAt      DateTime? // 협의 · 동의 마감
+  status      String     @default("active")
+  consentKind String? // 동의서 종류: ACCOUNT(매장 계정 로그인) · AD(광고, 50%) · PROMO(판촉, 70%) · ETC
+  meta        Json? // 광고 · 판촉 동의서 조건: 행사 이름 · 기간 · 분담 비율 · 한도 · 예상 비용
+  meeting     String? // 협의 회의록
+  result      String? // 협의 결과 통지 내용
+  resultAt    DateTime?
+  createdBy   String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
   targets NoticeTarget[]
   acks    NoticeAck[]
@@ -272,31 +278,41 @@ model NoticeTarget {
   @@id([noticeId, storeId])
 }
 
+/// 매장별 확인 · 의견 · 동의 서명. 서명 이미지는 PNG data URL, 생년월일 · 연락처는 암호화
 model NoticeAck {
   noticeId        String
   storeId         String
   userId          String
   readAt          DateTime?
+  opinion         String? // 협의 의견
+  opinionAt       DateTime?
   agreedAt        DateTime?
+  disagreedAt     DateTime?
+  disagreeReason  String?
   revokedAt       DateTime?
+  signature       String?
+  signerName      String?
+  signerBirth     String?
+  signerPhone     String?
   signatureFileId String?
   notice          Notice    @relation(fields: [noticeId], references: [id], onDelete: Cascade)
 
   @@id([noticeId, storeId])
 }
 
-/// 점주 → 본사 요청 (동의 철회, 문의)
+/// 점주 → 본사 요청. status: open(접수) | doing(처리중) | done(완료)
 model OwnerRequest {
-  id         String   @id @default(uuid(7))
+  id         String    @id @default(uuid(7))
   storeId    String
   userId     String
   kind       String
   body       String
-  status     String   @default("open")
+  status     String    @default("open")
   answer     String?
   answeredBy String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  answeredAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 }
 
 enum AreaStatus {

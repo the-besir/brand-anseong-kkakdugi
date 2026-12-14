@@ -36,7 +36,9 @@ export async function api<T = unknown>(
     } catch {}
     throw new ApiError(msg, r.status);
   }
-  return (r.status === 204 ? undefined : await r.json()) as T;
+  // 돌려줄 값이 없는 요청은 201 · 200 이어도 본문이 비어 있다(서명 · 확인 · 취소 등)
+  const text = await r.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export interface Me {

@@ -135,7 +135,7 @@ export class OrdersService {
       targetId: id,
       diff: { from: o.status, to: d.status, note: d.note ?? null },
     });
-    await this.notifyOwners(o.storeId, {
+    await this.notifications.notifyStoreOwners([o.storeId], {
       kind: 'order.status',
       title: `발주 ${o.no} ${STATUS_KO[d.status]}`,
       body: d.status === 'REJECTED' ? `반려 사유: ${d.note}` : undefined,
@@ -234,7 +234,7 @@ export class OrdersService {
         link: '/logi',
       });
     } else {
-      await this.notifyOwners(storeId, {
+      await this.notifications.notifyStoreOwners([storeId], {
         kind: 'order.proxy',
         title: `본사가 대신 넣은 ${title}`,
         link: '/order',
@@ -362,14 +362,6 @@ export class OrdersService {
         ),
       })),
     };
-  }
-
-  /** 점주가 볼 매장: 지정한 매장이 내 매장인지 확인, 없으면 첫 매장 */
-  ownerStore(actor: AuthUser, storeId?: string) {
-    const id = storeId ?? actor.storeIds[0];
-    if (!id || !actor.storeIds.includes(id))
-      throw new ForbiddenException('연결된 매장이 없어요.');
-    return id;
   }
 
   // ───────── 품목
@@ -506,20 +498,6 @@ export class OrdersService {
         u.id,
         u.kind === 'OWNER' ? `점주 ${u.name}` : `본사 ${u.name}`,
       ]),
-    );
-  }
-
-  private async notifyOwners(
-    storeId: string,
-    n: { kind: string; title: string; body?: string; link?: string },
-  ) {
-    const members = await this.prisma.storeMember.findMany({
-      where: { storeId, user: { kind: 'OWNER', active: true } },
-      select: { userId: true },
-    });
-    await this.notifications.notifyUsers(
-      members.map((m) => m.userId),
-      n,
     );
   }
 
