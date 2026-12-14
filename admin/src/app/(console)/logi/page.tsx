@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Kpi, toast } from '@the-besir/ui';
+import { Card, Empty, Kpi, Modal, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { dayLabel, man, won } from '@/lib/format';
 
@@ -722,9 +722,22 @@ function ProductForm({
   };
 
   return (
-    <div className="modal show" onClick={(e) => e.target === e.currentTarget && onClose()} style={{ display: 'flex' }}>
-      <div className="box">
-        <h2>{f.id ? '품목 수정' : '품목 추가'}</h2>
+    <Modal
+      title={f.id ? '품목 수정' : '품목 추가'}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>
+            닫기
+          </button>
+          {canWrite && (
+            <button className="btn pri" onClick={save}>
+              저장
+            </button>
+          )}
+        </>
+      }
+    >
         <div className="col" style={{ gap: 10 }}>
           <div className="grid g3">
             <div>
@@ -777,19 +790,8 @@ function ProductForm({
             <span className="sm mut">점주가 {won(gross({ price: f.price ?? 0, taxable: !!f.taxable, vatIncluded: !!f.vatIncluded }))}</span>
           </div>
           {f.jetteName && <div className="xs mut">제때 품목명: {f.jetteName}</div>}
-          <div className="row">
-            {canWrite && (
-              <button className="btn pri" onClick={save}>
-                저장
-              </button>
-            )}
-            <button className="btn ghost" onClick={onClose}>
-              닫기
-            </button>
-          </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -869,9 +871,22 @@ function ProxyForm({
   };
 
   return (
-    <div className="modal show" onClick={(e) => e.target === e.currentTarget && onClose()} style={{ display: 'flex' }}>
-      <div className="box">
-        <h2>본사 대리 발주</h2>
+    <Modal
+      title="본사 대리 발주"
+      onClose={onClose}
+      footer={
+        <>
+          <b>{won(total)}</b>
+          <span className="grow" />
+          <button className="btn ghost" onClick={onClose}>
+            닫기
+          </button>
+          <button className="btn pri" onClick={submit} disabled={busy}>
+            발주 넣기
+          </button>
+        </>
+      }
+    >
         <div className="col" style={{ gap: 10 }}>
           <div>
             <label>매장</label>
@@ -883,7 +898,7 @@ function ProxyForm({
               ))}
             </select>
           </div>
-          <div className="tw" style={{ maxHeight: '45vh', overflow: 'auto' }}>
+          <div className="tw">
             <table>
               <thead>
                 <tr>
@@ -919,18 +934,7 @@ function ProxyForm({
             <label>메모</label>
             <input value={memo} placeholder="선택" onChange={(e) => setMemo(e.target.value)} />
           </div>
-          <div className="row">
-            <b>{won(total)}</b>
-            <span className="grow" />
-            <button className="btn ghost" onClick={onClose}>
-              닫기
-            </button>
-            <button className="btn pri" onClick={submit} disabled={busy}>
-              발주 넣기
-            </button>
-          </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

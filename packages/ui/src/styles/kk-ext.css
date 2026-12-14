@@ -242,3 +242,54 @@ html[data-theme='light'] .btn.acc {
     display: none;
   }
 }
+
+/* 공용 Modal: 내용만 스크롤되고 버튼 줄은 모달 아래에 붙는다 */
+.modal.mx {
+  z-index: 100; /* 상단 헤더(z 60 · 70) 위로 */
+  align-items: center;
+  overflow: hidden;
+  padding: 24px 14px;
+}
+.modal.mx .box {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  overflow: hidden;
+}
+.modal.mx .mx-head {
+  margin: 0;
+  padding: 20px 22px 12px;
+  flex: none;
+}
+.modal.mx .mx-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 22px 18px;
+  overscroll-behavior: contain;
+}
+.modal.mx .mx-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 22px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line2);
+  background: inherit;
+}
+.modal.mx .mx-foot .grow {
+  flex: 1;
+}
+@media (max-width: 640px) {
+  .modal.mx {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal.mx .box {
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0 !important;
+  }
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Icon, PasswordInput, ThemeToggle, toast } from '@the-besir/ui';
+import { Icon, Modal, PasswordInput, ThemeToggle, toast } from '@the-besir/ui';
 import { api, logout, useMe } from '@the-besir/web/client';
 
 const ROLE: Record<string, string> = { OPERATOR: '운영자', ADMIN: '대표', STAFF: '본사 직원' };
@@ -82,26 +82,28 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="modal show" onClick={(e) => e.target === e.currentTarget && onClose()} style={{ display: 'flex' }}>
-      <form className="box" style={{ maxWidth: 420 }} onSubmit={save}>
-        <h2>비밀번호 변경</h2>
-        <div className="col" style={{ gap: 10 }}>
-          <label htmlFor="pw-cur">지금 비밀번호</label>
-          <PasswordInput id="pw-cur" autoFocus autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
-          <label htmlFor="pw-next">새 비밀번호 (6자 이상)</label>
-          <PasswordInput id="pw-next" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
-          <label htmlFor="pw-again">새 비밀번호 한 번 더</label>
-          <PasswordInput id="pw-again" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} />
-          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
-            <button type="button" className="btn ghost" onClick={onClose}>
-              취소
-            </button>
-            <button type="submit" className="btn pri" disabled={busy || !f.current || f.next.length < 6}>
-              {busy ? '바꾸는 중…' : '바꾸기'}
-            </button>
-          </div>
-        </div>
+    <Modal
+      title="비밀번호 변경"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn ghost" onClick={onClose}>
+            취소
+          </button>
+          <button type="submit" form="pw-form" className="btn pri" disabled={busy || !f.current || f.next.length < 6}>
+            {busy ? '바꾸는 중…' : '바꾸기'}
+          </button>
+        </>
+      }
+    >
+      <form id="pw-form" className="col" style={{ gap: 10 }} onSubmit={save}>
+        <label htmlFor="pw-cur">지금 비밀번호</label>
+        <PasswordInput id="pw-cur" autoFocus autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
+        <label htmlFor="pw-next">새 비밀번호 (6자 이상)</label>
+        <PasswordInput id="pw-next" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
+        <label htmlFor="pw-again">새 비밀번호 한 번 더</label>
+        <PasswordInput id="pw-again" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} />
       </form>
-    </div>
+    </Modal>
   );
 }

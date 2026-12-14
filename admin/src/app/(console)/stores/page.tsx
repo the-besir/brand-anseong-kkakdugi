@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, toast } from '@the-besir/ui';
+import { Card, Empty, Modal, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type StoreType = 'DIRECT' | 'FRANCHISE' | 'PARTNER';
@@ -198,9 +198,16 @@ function StoreForm({
   };
 
   return (
-    <div className="modal show" onClick={(e) => e.target === e.currentTarget && onClose()} style={{ display: 'flex' }}>
-      <div className="box">
-        <h2>{f.id ? '매장 정보' : '매장 추가'}</h2>
+    <Modal
+      title={f.id ? '매장 정보' : '매장 추가'}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>닫기</button>
+          {canWrite && <button className="btn pri" onClick={save}>저장</button>}
+        </>
+      }
+    >
         <div className="col" style={{ gap: 10 }}>
           <div className="grid g3">
             {input('name', '매장명')}
@@ -265,12 +272,7 @@ function StoreForm({
             <textarea rows={2} value={f.note ?? ''} readOnly={!canWrite} onChange={(e) => set('note', e.target.value)} />
           </div>
           {!!f.aliases?.length && <div className="xs mut">다른 이름(제때 등): {f.aliases.join(', ')}</div>}
-          <div className="row">
-            {canWrite && <button className="btn pri" onClick={save}>저장</button>}
-            <button className="btn ghost" onClick={onClose}>닫기</button>
-          </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

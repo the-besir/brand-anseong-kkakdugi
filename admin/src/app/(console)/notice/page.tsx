@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Kpi, toast } from '@the-besir/ui';
+import { Card, Empty, Kpi, Modal, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type NType = 'GENERAL' | 'NEGOTIATION' | 'CONSENT';
@@ -339,25 +339,77 @@ function NoticeView({
   const signed = d.stores.some((s) => s.agreedAt);
 
   return (
-    <div className="modal show" onClick={(e) => e.target === e.currentTarget && onClose()} style={{ display: 'flex' }}>
-      <div className="box" style={{ maxWidth: 760 }}>
-        <h2>
+    <Modal
+      wide
+      onClose={onClose}
+      title={
+        <>
           <span className={`tag ${cls}`}>{d.type === 'CONSENT' && d.consentKind ? CKIND[d.consentKind] : label}</span> {d.title}
-        </h2>
+        </>
+      }
+      footer={
+        <>
+          {canWrite && d.status !== 'void' && (
+            <>
+              {d.type === 'NEGOTIATION' && (
+                <button
+                  className="btn pri"
+                  onClick={() =>
+                    result.trim()
+                      ? void run(() => api(`notices/${id}/result`, { body: { meeting, result } }), '결과를 저장하고 점주에게 알렸어요')
+                      : toast('결과 내용을 적어 주세요')
+                  }
+                >
+                  {d.status === 'closed' ? '결과 고쳐 저장' : '결과 통지 보내기'}
+                </button>
+              )}
+              {d.status === 'active' && (
+                <button className="btn" onClick={() => void run(() => api(`notices/${id}/remind`, { method: 'POST' }), '아직 확인 안 한 매장에 다시 알렸어요')}>
+                  다시 알리기
+                </button>
+              )}
+              {!(d.type === 'CONSENT' && signed) && (
+                <button className="btn" onClick={() => onEdit(d)}>
+                  고치기
+                </button>
+              )}
+            </>
+          )}
+          <span className="grow" />
+          {canWrite && d.status !== 'void' && (
+            <button
+              className="btn ghost red"
+              onClick={() =>
+                confirm(
+                  d.stores.some((s) => s.readAt || s.agreedAt || s.disagreedAt)
+                    ? '이미 확인 · 서명한 매장이 있어 기록은 남기고 무효로 바꿔요. 점주 앱에서는 사라져요. 진행할까요?'
+                    : '이 공지를 지울까요?',
+                ) && void run(() => api(`notices/${id}`, { method: 'DELETE' }), '처리했어요', true)
+              }
+            >
+              {d.stores.some((s) => s.readAt || s.agreedAt || s.disagreedAt) ? '무효 처리' : '삭제'}
+            </button>
+          )}
+          <button className="btn ghost" onClick={onClose}>
+            닫기
+          </button>
+        </>
+      }
+    >
         <div className="xs mut">
           {dt(d.createdAt)}
           {d.type === 'NEGOTIATION' && d.endsAt ? ` · 협의 ${md(d.startsAt)} ~ ${md(d.endsAt)}` : ''}
           {d.type === 'CONSENT' && d.endsAt ? ` · 동의 마감 ${md(d.endsAt)}` : ''}
           {d.status === 'void' ? ' · 무효' : ''}
         </div>
-        <div className="sm" style={{ whiteSpace: 'pre-wrap', marginTop: 10, maxHeight: 220, overflow: 'auto' }}>
+        <div className="sm" style={{ whiteSpace: 'pre-wrap', marginTop: 10 }}>
           {d.body}
         </div>
 
         <div className="b sm" style={{ marginTop: 14 }}>
           매장별 {d.type === 'CONSENT' ? '동의 · 서명' : d.type === 'NEGOTIATION' ? '확인 · 의견' : '확인'}
         </div>
-        <div style={{ maxHeight: 280, overflow: 'auto' }}>
+        <div>
           {targets.map((s) => (
             <div key={s.id} className="row" style={{ gap: 8, padding: '6px 0', borderBottom: '1px solid var(--line)', alignItems: 'flex-start' }}>
               <b className="sm" style={{ width: 120 }}>
@@ -406,53 +458,6 @@ function NoticeView({
           </div>
         )}
 
-        <div className="row wrap" style={{ marginTop: 12, gap: 6 }}>
-          {canWrite && d.status !== 'void' && (
-            <>
-              {d.type === 'NEGOTIATION' && (
-                <button
-                  className="btn pri"
-                  onClick={() =>
-                    result.trim()
-                      ? void run(() => api(`notices/${id}/result`, { body: { meeting, result } }), '결과를 저장하고 점주에게 알렸어요')
-                      : toast('결과 내용을 적어 주세요')
-                  }
-                >
-                  {d.status === 'closed' ? '결과 고쳐 저장' : '결과 통지 보내기'}
-                </button>
-              )}
-              {d.status === 'active' && (
-                <button className="btn" onClick={() => void run(() => api(`notices/${id}/remind`, { method: 'POST' }), '아직 확인 안 한 매장에 다시 알렸어요')}>
-                  다시 알리기
-                </button>
-              )}
-              {!(d.type === 'CONSENT' && signed) && (
-                <button className="btn" onClick={() => onEdit(d)}>
-                  고치기
-                </button>
-              )}
-            </>
-          )}
-          <span className="grow" />
-          {canWrite && d.status !== 'void' && (
-            <button
-              className="btn ghost red"
-              onClick={() =>
-                confirm(
-                  d.stores.some((s) => s.readAt || s.agreedAt || s.disagreedAt)
-                    ? '이미 확인 · 서명한 매장이 있어 기록은 남기고 무효로 바꿔요. 점주 앱에서는 사라져요. 진행할까요?'
-                    : '이 공지를 지울까요?',
-                ) && void run(() => api(`notices/${id}`, { method: 'DELETE' }), '처리했어요', true)
-              }
-            >
-              {d.stores.some((s) => s.readAt || s.agreedAt || s.disagreedAt) ? '무효 처리' : '삭제'}
-            </button>
-          )}
-          <button className="btn ghost" onClick={onClose}>
-            닫기
-          </button>
-        </div>
-
         {sig && (
           <div className="note" style={{ marginTop: 12 }}>
             <div className="row">
@@ -470,8 +475,7 @@ function NoticeView({
             )}
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -523,11 +527,21 @@ function NoticeEditor({
   };
 
   return (
-    <div className="modal show" onClick={(e) => e.target === e.currentTarget && onClose()} style={{ display: 'flex' }}>
-      <div className="box" style={{ maxWidth: 760 }}>
-        <h2>
-          {f.id ? '고치기' : f.type === 'NEGOTIATION' ? '필수품목 거래조건 변경 협의' : f.type === 'CONSENT' ? '동의서 만들기' : '공지 쓰기'}
-        </h2>
+    <Modal
+      wide
+      onClose={onClose}
+      title={f.id ? '고치기' : f.type === 'NEGOTIATION' ? '필수품목 거래조건 변경 협의' : f.type === 'CONSENT' ? '동의서 만들기' : '공지 쓰기'}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>
+            닫기
+          </button>
+          <button className="btn pri" onClick={save} disabled={busy}>
+            {f.id ? '저장' : '점주 앱에 올리기'}
+          </button>
+        </>
+      }
+    >
         <div className="col" style={{ gap: 10 }}>
           {f.type === 'CONSENT' && !f.id && (
             <div>
@@ -657,17 +671,8 @@ function NoticeEditor({
                 ))}
             </div>
           </div>
-          <div className="row">
-            <button className="btn pri" onClick={save} disabled={busy}>
-              {f.id ? '저장' : '점주 앱에 올리기'}
-            </button>
-            <button className="btn ghost" onClick={onClose}>
-              닫기
-            </button>
-          </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
