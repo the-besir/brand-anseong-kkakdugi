@@ -126,7 +126,7 @@ export default function OrderTab() {
   };
 
   return (
-    <>
+    <div className="owner-pg">
       <div className={`banner ${open ? 'ok' : 'no'}`}>
         <div className="big">{open ? '발주 가능' : '오늘 발주 마감'}</div>
         <div className="sm grow">
@@ -140,7 +140,7 @@ export default function OrderTab() {
         </div>
       </div>
       {S.notice && (
-        <div className="note" style={{ marginTop: 10, whiteSpace: 'pre-wrap' }}>
+        <div className="note brk" style={{ marginTop: 10, whiteSpace: 'pre-wrap' }}>
           {S.notice}
         </div>
       )}
@@ -155,19 +155,19 @@ export default function OrderTab() {
             {c}
           </div>
           {P.filter((p) => p.cat === c).map((p) => (
-            <div key={p.id} className="row card" style={{ padding: '10px 12px', marginBottom: 6 }}>
-              <div className="grow">
+            <div key={p.id} className="row card op-item" style={{ padding: '10px 12px', marginBottom: 6 }}>
+              <div className="grow brk">
                 <div className="b">{p.name}</div>
                 <div className="xs mut">
                   {p.unit} · {won(p.price)}
                   {p.note ? ` · ${p.note}` : ''}
                 </div>
               </div>
-              <button className="btn sm" onClick={() => q(p.id, -1)} disabled={!open}>
+              <button className="btn sm op-qb" aria-label={`${p.name} 빼기`} onClick={() => q(p.id, -1)} disabled={!open}>
                 −
               </button>
               <b style={{ width: 30, textAlign: 'center' }}>{cart[p.id] ?? 0}</b>
-              <button className="btn sm" onClick={() => q(p.id, 1)} disabled={!open}>
+              <button className="btn sm op-qb" aria-label={`${p.name} 더하기`} onClick={() => q(p.id, 1)} disabled={!open}>
                 ＋
               </button>
             </div>
@@ -184,7 +184,7 @@ export default function OrderTab() {
           onChange={(e) => setMemo(e.target.value)}
         />
       </div>
-      <div className="row" style={{ position: 'sticky', bottom: 0, background: 'var(--bg)', padding: '12px 0', marginTop: 8 }}>
+      <div className="row op-bar" style={{ position: 'sticky', bottom: 0, background: 'var(--bg)', padding: '12px 0', marginTop: 8 }}>
         <div>
           <div className="xs mut">합계</div>
           <div className="big">{won(total)}</div>
@@ -212,10 +212,10 @@ export default function OrderTab() {
               <span className="grow" />
               <b>{won(o.total)}</b>
             </div>
-            <div className="sm" style={{ marginTop: 6 }}>
+            <div className="sm brk" style={{ marginTop: 6 }}>
               {o.items.map((i) => `${i.name} ${i.qty}`).join(' · ')}
             </div>
-            {o.hqNote && <div className="xs blu">본사: {o.hqNote}</div>}
+            {o.hqNote && <div className="xs blu brk">본사: {o.hqNote}</div>}
             {o.orderDate === S.cutoff.today && open && ['SUBMITTED', 'CONFIRMED'].includes(o.status) && (
               <button className="btn sm ghost" style={{ marginTop: 8 }} onClick={() => void cancel(o)}>
                 취소
@@ -226,6 +226,6 @@ export default function OrderTab() {
       ) : (
         <div className="card mut">최근 2주 동안 앱으로 넣은 발주가 없어요. 제때 발주 기록은 현황 탭에서 볼 수 있어요.</div>
       )}
-    </>
+    </div>
   );
 }

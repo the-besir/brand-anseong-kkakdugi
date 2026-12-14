@@ -75,7 +75,7 @@ export default function SettleTab() {
   };
 
   return (
-    <>
+    <div className="owner-pg">
       <div className="kgrid">
         <div className="card kk">
           <div className="l">{cur ? Number(cur.period.slice(5)) : ''}월 예상 로열티</div>
@@ -95,18 +95,18 @@ export default function SettleTab() {
           {unpaid.map((b) => (
             <div key={b.id} className="row" style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
               <span className={`ot-tag ${ST[b.status][1]}`}>{ST[b.status][0]}</span>
-              <span className="sm grow">
+              <span className="sm grow brk">
                 {b.kindName} {b.period} <span className="xs mut">· 기한 {md(b.dueAt)}</span>
               </span>
               <b className="sm">{won(b.left)}</b>
             </div>
           ))}
-          {d.bank && <div className="note" style={{ marginTop: 10 }}>입금 계좌: {d.bank}</div>}
+          {d.bank && <div className="note brk" style={{ marginTop: 10 }}>입금 계좌: {d.bank}</div>}
         </div>
       )}
 
       <div className="card" style={{ marginTop: 12 }}>
-        <div className="row">
+        <div className="row wrap">
           <b className="grow">월별 정산</b>
           {rate && (
             <span className="xs mut">
@@ -153,7 +153,7 @@ export default function SettleTab() {
                   </div>
                 )}
                 {m.bills.map((b) => (
-                  <div key={b.id} className="xs mut">
+                  <div key={b.id} className="xs mut brk">
                     청구서 {b.no} · 발행 {b.issuedAt}
                     {b.dueAt ? ` · 기한 ${b.dueAt}` : ''}
                     {b.payments.length ? ` · 입금 ${b.payments.map((p) => p.paidAt).join(', ')}` : ''}
@@ -167,6 +167,6 @@ export default function SettleTab() {
       <div className="xs mut" style={{ marginTop: 8 }}>
         로열티는 본사가 청구서를 보내면 청구 금액, 아니면 POS 매출 × 요율로 계산한 예상값이에요. 제때 발주는 제때에서 따로 정산돼요. 금액이 다르면 요청 탭에서 알려 주세요.
       </div>
-    </>
+    </div>
   );
 }

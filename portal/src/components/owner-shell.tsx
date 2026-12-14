@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { OWNER_TABS, type OwnerTabKey } from '@the-besir/shared';
+import { ProfileMenu } from '@the-besir/ui';
 import { api, logout, useMe } from '@the-besir/web/client';
 
 /**
- * 기존 점주앱 레이아웃: 폭 640px 한 단, 위에 매장 이름과 새로고침·로그아웃, 그 아래 고정 탭(.otabs).
+ * 기존 점주앱 레이아웃: 폭 640px 한 단, 위에 로고 · 매장 이름과 프로필(새로고침 · 비밀번호 · 로그아웃), 그 아래 고정 탭(.otabs).
  */
 export function OwnerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -14,7 +15,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
   const { me } = useMe();
   const storeName = me?.stores.map((s) => s.name).join(' · ') ?? '';
   const seg = pathname.split('/')[1];
-  const tab: OwnerTabKey | null = seg in OWNER_TABS ? (seg as OwnerTabKey) : seg === 'password' ? null : 'order';
+  const tab: OwnerTabKey = seg in OWNER_TABS ? (seg as OwnerTabKey) : 'order';
   // 공지 탭 배지: 확인 · 응답 안 한 공지 수. 공지 · 요청 탭에서 바뀌면 kk:unread 로 알려 준다
   const [unread, setUnread] = useState(0);
   useEffect(() => {
@@ -29,24 +30,19 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
   return (
     <div id="app">
       <div className="main" style={{ maxWidth: 640, margin: '0 auto' }}>
-        <div className="row" style={{ marginBottom: 14 }}>
-          <div className="brand" style={{ padding: 0 }}>
-            <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
-            <div>
-              <b>{storeName}</b>
-              <small>안성깍두기 점주</small>
-            </div>
-          </div>
+        <div className="owner-top">
+          <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
+          <b className="owner-store">{storeName}</b>
           <span className="grow" />
-          <button className="btn sm ghost" onClick={() => location.reload()}>
-            새로고침
-          </button>
-          <button className="btn sm ghost" onClick={() => router.push('/password')}>
-            비밀번호
-          </button>
-          <button className="btn sm ghost" onClick={() => confirm('로그아웃할까요?') && void logout()}>
-            로그아웃
-          </button>
+          {me && (
+            <ProfileMenu
+              name={me.user.name}
+              sub={[storeName, me.user.username].filter(Boolean).join(' · ')}
+              items={[{ icon: 'refresh', label: '새로고침', onClick: () => location.reload() }]}
+              onChangePassword={(current, next) => api('auth/password', { body: { current, next } }).then(() => undefined)}
+              onLogout={() => confirm('로그아웃할까요?') && void logout()}
+            />
+          )}
         </div>
         <div className="otabs">
           {(Object.keys(OWNER_TABS) as OwnerTabKey[]).map((k) => (

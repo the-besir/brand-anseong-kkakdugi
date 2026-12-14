@@ -34,6 +34,7 @@ export const ICONS = {
   eye: "<path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
   user: "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0116 0\"/>",
   lock: "<rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 018 0v4\"/>",
+  refresh: "<path d=\"M20 11a8 8 0 10-2.3 5.7M20 4v7h-7\"/>",
   logout: "<path d=\"M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l5-5-5-5M15 12H3\"/>",
   chevL: "<path d=\"M15 6l-6 6 6 6\"/>",
   chevD: "<path d=\"M6 9l6 6 6-6\"/>",

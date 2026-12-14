@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@the-besir/web/client';
 import { addDays, addMonths, manK, won } from '@/lib/format';
 
@@ -25,8 +25,14 @@ const sumTot = (xs: Row[]) => xs.reduce((a, o) => a + o.tot, 0);
 
 function Bars({ rows, hi }: { rows: [string, number, string][]; hi: string }) {
   const mx = Math.max(1, ...rows.map((r) => r[1]));
+  // 좁은 화면에서는 막대가 가로로 스크롤된다. 최근(오른쪽 끝)이 먼저 보이게 끝으로 민다
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [rows.length, hi]);
   return (
-    <div className="kbars">
+    <div className="kbars" ref={box}>
       {rows.map(([l, v, sub]) => (
         <div key={l} className={`kb${hi === l ? ' on' : ''}`} title={`${l} ${won(v)}`}>
           <span className="kv">{v ? manK(v) : ''}</span>
@@ -129,7 +135,7 @@ export default function StatusTab() {
     .slice(0, 8);
 
   return (
-    <>
+    <div className="owner-pg">
       <div className="kseg">
         {(
           [
@@ -179,7 +185,7 @@ export default function StatusTab() {
               <span className="xs mut" style={{ width: 18 }}>
                 {i + 1}
               </span>
-              <span className="sm grow">{n}</span>
+              <span className="sm grow brk">{n}</span>
               <span className="xs mut">{q}개</span>
               <b className="sm" style={{ width: 72, textAlign: 'right' }}>
                 {manK(a)}
@@ -199,7 +205,7 @@ export default function StatusTab() {
               </span>
               <b className="sm">{won(o.tot)}</b>
             </summary>
-            <div className="xs" style={{ margin: '6px 0 0 4px', lineHeight: 1.8 }}>
+            <div className="xs brk" style={{ margin: '6px 0 0 4px', lineHeight: 1.8 }}>
               {o.it.map(([n, q, a], i) => (
                 <div key={i}>
                   {n} × {q} <span className="mut">{won(a)}</span>
@@ -215,7 +221,7 @@ export default function StatusTab() {
         ))}
       </div>
       <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn sm" onClick={() => download(O)} disabled={!O.length}>
+        <button className="btn sm op-wide" onClick={() => download(O)} disabled={!O.length}>
           발주 기록 받기 (엑셀)
         </button>
         <span className="grow" />
@@ -223,6 +229,6 @@ export default function StatusTab() {
       <div className="xs mut" style={{ marginTop: 8 }}>
         제때 발주는 본사가 제때 기록을 가져와 보여 줘요. 금액은 부가세 포함이에요.
       </div>
-    </>
+    </div>
   );
 }

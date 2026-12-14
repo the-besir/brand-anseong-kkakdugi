@@ -47,6 +47,8 @@ export interface Me {
     kind: 'OPERATOR' | 'HQ' | 'OWNER';
     name: string;
     email: string | null;
+    /** 점주 로그인 아이디 */
+    username: string | null;
     hqRole: 'ADMIN' | 'STAFF' | null;
     canApprove: boolean;
   };

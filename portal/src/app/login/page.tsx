@@ -79,7 +79,7 @@ export default function OwnerLoginPage() {
   };
 
   return (
-    <div id="app">
+    <div id="app" className="op-login">
       <div className="login card">
         <div className="brand">
           <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
@@ -113,7 +113,7 @@ export default function OwnerLoginPage() {
         </form>
       </div>
       <div className="login card" style={{ marginTop: 12 }}>
-        <div className="row">
+        <div className="row op-acct">
           <b className="grow">계정이 없거나 비밀번호를 잊으셨나요?</b>
           {!reqOpen && (
             <button className="btn sm" onClick={() => setReqOpen(true)}>

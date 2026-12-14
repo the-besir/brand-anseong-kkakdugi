@@ -31,7 +31,7 @@ export default function RequestTab() {
   };
 
   return (
-    <>
+    <div className="owner-pg">
       <div className="card">
         <b>본사에 요청 보내기</b>
         <div className="col" style={{ marginTop: 8 }}>
@@ -50,7 +50,7 @@ export default function RequestTab() {
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
-          <button className="btn pri" onClick={send} disabled={busy}>
+          <button className="btn pri op-cta" onClick={send} disabled={busy}>
             {busy ? '보내는 중…' : '보내기'}
           </button>
         </div>
@@ -65,24 +65,24 @@ export default function RequestTab() {
       ) : (
         data.requests.map((r) => (
           <div key={r.id} className="card">
-            <div className="row">
+            <div className="row wrap">
               <span className="ot-tag">{r.kind}</span>
               <span className={`ot-tag ${ST[r.status][1]}`}>{ST[r.status][0]}</span>
               <span className="grow" />
               <span className="xs mut">{dtx(r.createdAt)}</span>
             </div>
-            <div className="sm" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
+            <div className="sm brk" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
               {r.body}
             </div>
             {r.answer && (
               <div className="note" style={{ marginTop: 8 }}>
                 <b>본사 답변</b> <span className="xs mut">{dtx(r.answeredAt)}</span>
-                <div style={{ whiteSpace: 'pre-wrap' }}>{r.answer}</div>
+                <div className="brk" style={{ whiteSpace: 'pre-wrap' }}>{r.answer}</div>
               </div>
             )}
           </div>
         ))
       )}
-    </>
+    </div>
   );
 }

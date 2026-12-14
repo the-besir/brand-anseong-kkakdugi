@@ -15,11 +15,11 @@ export default function NoticeTab() {
   if (!data) return <div className="card mut">불러오는 중…</div>;
   if (!data.notices.length) return <div className="card mut">본사 공지가 아직 없어요</div>;
   return (
-    <>
+    <div className="owner-pg">
       {data.notices.map((n) =>
         n.type === 'CONSENT' ? <ConsentCard key={n.id} n={n} onDone={load} /> : <NoticeCard key={n.id} n={n} onDone={load} />,
       )}
-    </>
+    </div>
   );
 }
 
@@ -42,23 +42,23 @@ function NoticeCard({ n, onDone }: { n: OwnerNotice; onDone: () => Promise<void>
   };
   return (
     <div className={`card ot-n${n.unread ? ' new' : ''}`}>
-      <div className="row">
+      <div className="row wrap">
         <span className={`ot-tag ${nego ? 'y' : 'b'}`}>{nego ? '필수품목 협의' : '공지'}</span>
         {nego && n.status === 'closed' && <span className="ot-tag g">결과 통지됨</span>}
         <span className="grow" />
         <span className="xs mut">{dtx(n.createdAt)}</span>
       </div>
-      <div className="b" style={{ fontSize: 16, marginTop: 8 }}>
+      <div className="b brk" style={{ fontSize: 16, marginTop: 8 }}>
         {n.title}
       </div>
       {nego && n.endsAt && <div className="xs mut">의견 마감 {dlx(n.endsAt)}</div>}
-      <div className="sm" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
+      <div className="sm brk" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
         {n.body}
       </div>
       {n.result && (
         <div className="note" style={{ marginTop: 10 }}>
           <b>협의 결과</b>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{n.result}</div>
+          <div className="brk" style={{ whiteSpace: 'pre-wrap' }}>{n.result}</div>
         </div>
       )}
       {nego && open && (
@@ -69,7 +69,7 @@ function NoticeCard({ n, onDone }: { n: OwnerNotice; onDone: () => Promise<void>
           <textarea rows={3} style={{ width: '100%' }} maxLength={2000} value={op} onChange={(e) => setOp(e.target.value)} />
         </>
       )}
-      <div className="row" style={{ marginTop: 10 }}>
+      <div className="row wrap" style={{ marginTop: 10 }}>
         {n.ack?.readAt && <span className="ot-tag g">확인함 {dtx(n.ack.readAt)}</span>}
         {n.ack?.opinion && <span className="ot-tag">의견 보냄</span>}
         <span className="grow" />
@@ -139,17 +139,17 @@ function ConsentCard({ n, onDone }: { n: OwnerNotice; onDone: () => Promise<void
 
   return (
     <div className={`card ot-n${done ? '' : ' new'}`}>
-      <div className="row">
+      <div className="row wrap">
         <span className="ot-tag r">{CONSENT_TAG[n.consentKind ?? 'ETC']}</span>
         {done && <span className="ot-tag g">서명 완료</span>}
         <span className="grow" />
         <span className="xs mut">{dtx(n.createdAt)}</span>
       </div>
-      <div className="b" style={{ fontSize: 16, marginTop: 8 }}>
+      <div className="b brk" style={{ fontSize: 16, marginTop: 8 }}>
         {n.title}
       </div>
       {n.endsAt && <div className="xs mut">동의 마감 {dlx(n.endsAt)}</div>}
-      <div className="sm" style={{ whiteSpace: 'pre-wrap', marginTop: 8, lineHeight: 1.7 }}>
+      <div className="sm brk" style={{ whiteSpace: 'pre-wrap', marginTop: 8, lineHeight: 1.7 }}>
         {n.body}
       </div>
       {done ? (
@@ -187,10 +187,10 @@ function ConsentCard({ n, onDone }: { n: OwnerNotice; onDone: () => Promise<void
             </button>
           </div>
           <SignaturePad ref={pad} />
-          <label className="xs" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 10 }}>
+          <label className="xs op-check" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 10 }}>
             <input type="checkbox" style={{ width: 'auto' }} checked={f.agree} onChange={(e) => setF({ ...f, agree: e.target.checked })} />위 내용을 읽고 동의합니다
           </label>
-          <button className="btn pri" style={{ width: '100%', marginTop: 10 }} onClick={sign} disabled={busy}>
+          <button className="btn pri op-cta" style={{ width: '100%', marginTop: 10 }} onClick={sign} disabled={busy}>
             {busy ? '보내는 중…' : '동의하고 서명하기'}
           </button>
           {a?.disagreedAt ? (
