@@ -1,0 +1,144 @@
+# 기존 본사앱과 재구축본 비교
+
+> 작성 2026-12-14.
+> - 기존: app.anseongkkakdugi.com **v12.27**. 화면과 로직이 `index.html` 한 파일에 있고, 백엔드는 Google Apps Script와 구글 시트다.
+> - 계획(PLAN.md)의 기준 코드는 v12.25(`~/personal/프로젝트/더비서/kkakdugi_code_2026-12-11`)다.
+> - 그 뒤로 바뀐 것은 **매출 → 고객 분석** 탭 하나다(v12.26 추가, v12.27 방문 횟수 분포 추가).
+>
+> 분석 방법:
+> - 라이브 소스를 v12.25 스냅샷과 비교했다.
+> - 로그인한 기존 앱의 메모리 데이터(D, ST)를 조회만 했다. 쓰기는 하지 않았다.
+> - 우리 DB는 테이블별 건수만 조회했다.
+
+## 1. 기존 메뉴 구조
+
+사이드바 묶음(`GROUPS`):
+
+| 묶음 | 메뉴 |
+|---|---|
+| (없음) | dash, brief, ai, cal |
+| 운영 | sales, logi, mkt, sv, notice |
+| 성장 | open, contract, area, comp |
+| 관리 | acct, conn |
+
+각 메뉴의 화면 함수, 하위 탭, 주요 동작, 쓰는 API는 아래와 같다.
+
+| 키 | 제목 · 부제 | 하위 탭 · 영역 (함수) | 주요 동작 | API |
+|---|---|---|---|---|
+| dash | 브랜드 대시보드 · 직영 · 가맹 현황, 매출, 물류 발주를 한눈에 | **`dashTopM`**: 검색창, 바로가기 8개, 이번 달 누적(전월 · 전년 같은 기간 대비, 일별 막대, 월말 예상), 어제 매장 순위, 최근 리뷰<br>**`liveCard`**: 실시간 POS<br>**`viewDashBase` · `dashExtra`**: 직영 · 가맹 구성, 리뷰 감성 30일, 잘 팔리는 메뉴 TOP5, 매장별 전년 대비 히트맵, 월 추이, 오늘 발주, 매장별 이번 달, 챙길 일(`alertsList`) | 새로고침, 엑셀, 브리핑 듣기 | kkLive |
+| brief | 오늘의 브리핑 · 매출 · 리뷰 · 발주 · 뉴스를 한 번에 · 듣기 | 오늘 · 이번 달 · 저번 달 (`buildDayBriefing`, `buildMonthBriefing`, `buildPrevMonthBriefing`), `socialBrief`, 뉴스, 축제, 일정 | TTS 듣기, SNS 숫자 입력(`saveSns`) | kkNews, kkFestival, calendarList, kkTts, asideQueue |
+| ai | AI 비서 | chat · review · voice · done | (2차) | claude, kkStt, kkTts, kkConsult |
+| sales | 매출 · 일매출 · 월매출 · 연매출 · 매출 순위 · 메뉴 판매 · 고객 분석 · POS 연동 | 아래 표 참고 | 엑셀(`exportModal`) | kkHours, appendRows, kkMenu, kkCust, kkGeocode |
+| logi | 물류 · 발주 · 오후 3시 마감 · 취소도 3시 전 점주가 직접 | 마감 배너 + month · today · hist · prod · portal · api | 확정 · 출고 · 배송완료 · 반려, 대리 취소, 삭제, 본사 대리 발주, 품목 CRUD, 점주 PIN, 포털 안내 문구, 제때 연동 상태 | kkOrders, kkOrderSet, kkOrderDel, kkOrderHQ, kkSetPin, kkPins |
+| contract | 계약서 · 본사 · 가맹점 계약서 작성, 전자서명 발송, 보관 | 목록 + 계약 만료 현황(`contractExpiry`) | 양식(`TPL_FRANCHISE`, `TPL_DISCLOSURE`) 채우기, 매장 정보 끌어오기, 숙려 기간 경고, 미리보기, 본사 서명, 카카오 · 문자 · 메일 발송, 인쇄, 폐기, 삭제, 기존 계약서 보관 | kkContracts, kkContract, kkContractSave, kkContractSend, kkContractVoid, kkContractDel, gmailDraft |
+| (sign.html) | 서명자 페이지 | 공개 페이지 | 보기, 입력칸 채우고 서명, 거절 | kkpSignView, kkpSignSubmit, kkpSignReject |
+| area | 상권 분석 · 주소 검색 · 주변 매출 · 상권(영업지역) 그리기 | **map** `viewArea`: 주소 검색, 반경, 주변 매출<br>**manage** `viewAreaManage`: 다각형 · 원 · 사각형 · 자유곡선 그리기, 목록, 복사, 숨기기, CSV, 겹침 경고, 영업지역 지정 | | kkGeocode, kkOpenub, asideQueue |
+| mkt | 마케팅 · 네이버 플레이스 리뷰 · 인스타 · 스레드 · AI 댓글 관리 · 카카오톡 · Aside 자동 동기화 | naver · insta · threads · post · reply · kakao · acct · links | 리뷰 · 팔로워 추이, 동기화, 전 매장 게시물(AI 문구, 미디어, 예약, 승인, 재게시), 답글(초안, 말투, 승인), 매장 SNS 계정, 미팅 모드, 점주 동의서, 매장 링크 | kkMkt, kkMktSync, kkMktSet, kkMktCredSave, kkMktCredDel, kkPosts, kkPostSave, kkPostMediaPut, kkGenText, kkAcct, kkMeetSet, kkReviews |
+| cal | 캘린더 · 구글 캘린더 + 계약 만료 · 로열티 납부일 | 월 · 주 · 일 · 목록 | 구글 일정 만들기 · 수정 · 삭제, 앱 일정(계약 만료, 로열티 납부일, 법정 일정) | calendarList, calendarCreate, calendarUpdate, calendarDelete |
+| open | 가맹 개설 · 창업 문의부터 오픈까지 · 정보공개서 숙려 기간 · 오픈 준비 | 진행 중 · 전체 · 단계별, 법정 · 세무 일정(`lawCard`) | 리드 CRUD, 9단계(`LEAD_ST`), 숙려 기간(`leadWait`), 체크리스트, 상권 보기, 계약서 만들기 | (문서 D.leads) |
+| sv | 매장 점검 · QSC 점검표 · 사진 · 개선 요청 | 매장 카드, 개선 요청 목록 | 점검표(`SV_ITEMS`, 약 20항목 0~2점), 사진, 점수, 개선 요청(기한 · 완료), 점주에게 보내기 | kkSvPhotoPut, kkSvPhotoGet |
+| notice | 점주 소통 · 공지 · 필수품목 협의 · 점주 요청 | list · req, 점주 PIN(`pinCard`) | 공지 · 협의 작성, 결과 통지, 다시 알리기, 링크 공유, 협의 기록 인쇄, 요청 답변, 요청에서 PIN 발급 | kkNotices, kkNoticeSave, kkNoticeDel, kkRequestSet, kkSetPin |
+| comp | 경쟁 · 배달 · 쭈꾸미 경쟁 브랜드 · 매장 주변 경쟁점 · 배달 현황 | brand · near · dlv | 브랜드 비교(월매출 중간값), 주변 경쟁점 스캔, 배달 비중 30일, 배달앱 평점 입력 | kkOpenub, kkOpenubBds |
+| acct | 회계 · 본사 손익 · 로열티 · 물류 수익 · 청구와 입금 관리 | KPI 4 + pl · opl · royset · logiprof · roy · logi · open · ar · exp · tax · set | 본사 손익(인쇄), 가맹점 증감 시뮬레이션, 현금흐름, 점주 손익 · 창업 계산기, 로열티 설정 · 납부, 물류 수익, 청구서, 미수, 비용 입력, 세금계산서 CSV | gmailDraft (나머지는 문서) |
+| conn | 연동 · Claude · Aside · 구글 시트 · 메일 · 캘린더 · POS · 물류 | 한 화면 | 대표 비밀번호, 6자리 연결 코드, 자동 로그인 링크, 전 기기 로그아웃, AI 키, 솔라피 설정 · 테스트, 바로가기, 시트 다시 읽기, Aside 상태 | setPassword, mintPair, logoutAll, setSecret, kkMsgCfgSet, kkMsgTest, kkLedger, asideStatus |
+
+### 매출 하위 탭
+
+| 탭 | 함수 | 내용 |
+|---|---|---|
+| daily | `salesDayView` | 달력 히트맵, 일 평균 · 최고일 · 요일 패턴<br>실시간 카드<br>시간대별(`hourCard`: 이 날 · 요일 평균 · 월 평균)<br>채널별(`ldCard`: 홀 · 배달 · 포장 · 점심 · 많이 팔린 메뉴)<br>일매출 직접 입력(`saveDaily`) |
+| month | `salesMonthView` | 연도 이동, 매장 칩 필터, KPI 4개, 12개월 타일(전년 대비), 월별 매장 막대, 표 |
+| year | `salesYearView` | 연도 카드(전년 같은 기간 대비) |
+| rank | `salesRank` | 매장 · 메뉴 순위, 일 · 월 · 년 + 기간 이동, 매출순 · 수량순 |
+| health | `salesHealth` | 매장 진단(위험 · 주의 · 양호, 발주/매출 비율) |
+| menu | `salesMenu` | 메뉴그룹, TOP15, 채널별, 매장별, 월 추이, 매장 비교 |
+| cust | `salesCust` | 재방문율, 단골, 방문 횟수 분포, 동행, 방문 목적, 영수증 단가, 카드 유형 (v12.26~27) |
+| pos | `salesPos` | 키움 · 오케이포스 상태, 매장 등록 · POS 매장코드 |
+
+## 2. 메뉴별 재구축 상태 (2026-12-14 기준)
+
+| 기존 | 상태 | 우리 쪽 | 빠진 것 |
+|---|---|---|---|
+| logi | 대부분 | `admin/(console)/logi`, `server/src/orders` | 제때 연동 탭, 엑셀. 점주 PIN 대신 아이디 계정 |
+| notice | 대부분 | `admin/(console)/notice`, `server/src/notices` | 협의 기록 인쇄 · PDF, 링크 공유 |
+| dash | 일부 | `admin/(console)/page.tsx`, `server/src/dashboard` | KPI 4개와 매장별 표만 있다. 나머지는 1장 dash 행 참고 |
+| sales | 일부 | `admin/(console)/sales` | 월 · 일 표만 있다. year · rank · health · menu · cust · pos 없음 |
+| acct | 일부 | `admin/(console)/acct`, `server/src/billing` | pl · opl · royset · logiprof · exp 탭이 없다. 청구서 인쇄 · 발송도 없다 |
+| conn | 다름 | `admin/(console)/conn`, `server/src/connections` | 솔라피, 시트 재동기화, 바로가기 |
+| brief, cal, mkt, sv, open, contract, area, comp | 없음 | 자리 표시(`[menu]/page.tsx`)뿐 | 서버 모듈도 없다. 모델만 일부 있다 |
+
+**우리에만 있는 것**
+- 매장 메뉴(기존엔 sales/pos 탭 안의 매장 등록)
+- 승인함
+- 설정(여러 본사 계정, 메뉴별 권한, 점주 계정, 계정 요청)
+- 루틴
+- 감사 기록
+
+**공통 차이**
+
+| 항목 | 기존 | 재구축본 |
+|---|---|---|
+| 로그인 | 대표 한 명. 비밀번호, 6자리 연결 코드, 자동 로그인 링크, 전 기기 로그아웃 | 이메일 + 비밀번호로 여러 계정 |
+| 점주 로그인 | 매장 + PIN | 아이디 + 비밀번호 (2026-12-14 변경) |
+| 메뉴 배지 | 메뉴마다 건수(`navBadge`) | 없음 |
+| 모바일 하단바 | 홈 · 매출 · (가운데) AI · 발주 · 더보기 시트 | 홈 · 매출 · 승인함 · 발주 · 더보기 |
+| 엑셀 | 일매출, 월매출, 채널별, 메뉴, 발주, 리뷰, 실시간 | 세금계산서 CSV, 포털 현황뿐 |
+| 인쇄 | 손익 계산서, 청구서, 계약서, 협의 기록, 동의 현황 | 없음 |
+| 알림 | 토스트, 배지, 솔라피 알림톡 · 문자 | 모델 · API만 있다. 화면과 솔라피 연동은 없다 |
+| 데이터 원천 | 구글 시트 원장 + 문서 JSON + Aside 수집 | 시트에서 옮긴 정적 데이터. 수집기는 PLAN 4단계 |
+
+## 3. 데이터 비교 (2026-12-14 조회)
+
+| 데이터 | 기존 앱 | 우리 DB | 메모 |
+|---|---|---|---|
+| 매장 | 12곳 (s1~s11 + 마곡직영점 오픈준비) | 41곳 (폐업 · 거래처 포함) | **마곡직영점(`s68fd4c46`, 직영 · 오픈준비)이 없다** |
+| 물류 품목 | 7개 (구입강제) | 39개 (제때 기록에서) | |
+| 발주 | 479건 (2026-06-08 ~, 제때) | 10,084건 (전체 기록) | |
+| 일매출 · 월매출 · 메뉴 판매 | 시트 원장 | DailySales 4,265 · MonthlySales 381 · MenuSales 5,732 | 시간대별은 HourlySales 4,409 |
+| 리뷰 | 370건 (네이버, 2024-06 ~) | 0 | |
+| 상권 | 4개 | 0 | |
+| 공지 · 협의 | 2건 | 0 | |
+| 청구 · 로열티 납부 | 1건(취소) · 납부 기록 1 | 0 | |
+| 주변 경쟁점 | 8개 매장 분 | 0 | |
+| 계약서 · 가맹 문의 · 점검 | 0 · 0 · 0 | 0 · 1 · 0 | |
+| 점주 PIN | 8개 매장 발급 | (폐지) | |
+
+**데이터 모델이 없는 것**
+- 고객 분석(kkCust)
+- 비용(D.expenses, D.directCost)
+- 배달 평점(D.dlvRating)
+- 캘린더 일정
+- 리뷰 요약
+- 미팅 모드
+
+**구조가 다른 것**
+- Contract: 우리는 PDF 파일 방식이다. 기존은 텍스트 양식 + 입력값 + 본사 서명이다.
+- Lead 단계: 우리에게는 '정보공개서 제공' · '교육' 단계가 없다. 그래서 숙려 기간을 계산할 수 없다.
+
+## 4. 진행 순서
+
+**1단계: 화면을 기존과 같게 (2026-12-14 시작)**
+- 메뉴마다 기존 화면 함수의 배치와 클래스를 그대로 옮긴다. 기존 CSS는 `packages/ui/styles/kk.css`다.
+- 서버 API가 있는 곳은 연결한다.
+- 없는 곳은 빈 상태로 둔다. 버튼은 "준비 중" 안내를 띄운다.
+
+**2단계: 기능을 차례로 붙인다**
+1. 계약서 + 전자서명
+2. 매출 탭 API(시간대별 · 메뉴 · 순위 · 실시간)
+3. 대시보드 지표
+4. 마케팅
+5. 가맹 개설 · 매장 점검
+6. 회계 나머지 탭(Expense 모델)
+7. 캘린더 · 브리핑
+8. 상권 분석
+9. 경쟁 · 배달
+10. 배지 · 엑셀 · 인쇄 · 알림톡
+
+**정해야 할 것**
+- 본사 로그인을 기존(대표 한 명 + 연결 코드)처럼 할지, 지금처럼 여러 계정으로 둘지
+- 계약서 저장 구조(양식형으로 바꿀지)
+
+**확인 안 한 것**
+- 고객 분석의 원천 데이터
+- 채널별 일매출(`L.dayx`)이 DailySales의 어느 필드에 들어갔는지
+- `/office`가 실행 기록과 연결됐는지
