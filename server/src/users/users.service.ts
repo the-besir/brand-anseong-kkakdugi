@@ -17,8 +17,7 @@ import {
   maskPhone,
   normalizePhone,
   phoneHash,
-  randomPin,
-  verifySecret,
+  randomPassword,
 } from '../common/crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
@@ -36,18 +35,18 @@ const userInclude = {
 
 type UserRow = Prisma.UserGetPayload<{ include: typeof userInclude }>;
 
-/** 응답용: 비밀번호·PIN 해시는 빼고, 전화번호는 가린다 */
+/** 응답용: 비밀번호 해시는 빼고, 전화번호는 가린다 */
 function view(u: UserRow) {
   return {
     id: u.id,
     kind: u.kind,
     name: u.name,
     email: u.email,
+    username: u.username,
     phone: maskPhone(decryptForView(u.phone)),
     hqRole: u.hqRole,
     canApprove: u.canApprove,
     active: u.active,
-    hasPin: !!u.pinHash,
     lastLoginAt: u.lastLoginAt,
     createdAt: u.createdAt,
     permissions: Object.fromEntries(
@@ -101,11 +100,14 @@ export class UsersService {
 
   async createOwner(actor: AuthUser, d: CreateOwnerDto) {
     await this.assertStores(d.storeIds);
+    await this.assertUsernameFree(d.username);
     const phoneData = d.phone ? await this.phoneData(d.phone) : {};
     const u = await this.prisma.user.create({
       data: {
         kind: 'OWNER',
         name: d.name.trim(),
+        username: d.username,
+        password: await hashSecret(d.password),
         ...phoneData,
         stores: { create: d.storeIds.map((storeId) => ({ storeId })) },
       },
@@ -116,7 +118,7 @@ export class UsersService {
       action: 'user.create',
       target: 'User',
       targetId: u.id,
-      diff: { kind: 'OWNER', storeIds: d.storeIds },
+      diff: { kind: 'OWNER', username: d.username, storeIds: d.storeIds },
     });
     return view(u);
   }
@@ -132,6 +134,11 @@ export class UsersService {
     if (u.kind === 'OWNER' && (d.hqRole || d.canApprove !== undefined)) {
       throw new BadRequestException('점주 계정에는 본사 역할을 줄 수 없어요.');
     }
+    if (d.username && d.username !== u.username) {
+      if (u.kind !== 'OWNER')
+        throw new BadRequestException('아이디는 점주 계정에만 있어요.');
+      await this.assertUsernameFree(d.username);
+    }
     const phoneData = d.phone ? await this.phoneData(d.phone, id) : {};
     const updated = await this.prisma.user.update({
       where: { id },
@@ -140,11 +147,14 @@ export class UsersService {
         hqRole: d.hqRole,
         canApprove: d.canApprove,
         active: d.active,
+        username: d.username,
         ...phoneData,
       },
       include: userInclude,
     });
-    if (d.active === false) await this.revokeSessions(id);
+    // 아이디가 바뀌면 점주가 새 아이디로 다시 들어오게 한다
+    if (d.active === false || (d.username && d.username !== u.username))
+      await this.revokeSessions(id);
     await this.audit.log({
       actor,
       action: 'user.update',
@@ -209,8 +219,6 @@ export class UsersService {
   async resetPassword(actor: AuthUser, id: string, password: string) {
     const u = await this.get(id);
     this.assertCanManage(actor, u);
-    if (u.kind === 'OWNER')
-      throw new BadRequestException('점주는 PIN으로 로그인해요.');
     await this.prisma.user.update({
       where: { id },
       data: { password: await hashSecret(password) },
@@ -224,47 +232,8 @@ export class UsersService {
     });
   }
 
-  /**
-   * 점주 PIN 을 새로 만든다. 응답으로 한 번만 보여 주고 서버에는 해시만 남는다.
-   * 같은 매장의 다른 점주와 PIN 이 겹치지 않게 한다.
-   */
-  async issuePin(actor: AuthUser, id: string) {
-    const u = await this.get(id);
-    if (u.kind !== 'OWNER')
-      throw new BadRequestException('점주 계정만 PIN이 있어요.');
-    const others = await this.prisma.user.findMany({
-      where: {
-        id: { not: id },
-        kind: 'OWNER',
-        pinHash: { not: null },
-        stores: { some: { storeId: { in: u.stores.map((s) => s.storeId) } } },
-      },
-      select: { pinHash: true },
-    });
-    let pin = randomPin();
-    for (let i = 0; i < 20; i++) {
-      const clash = await Promise.all(
-        others.map((o) => verifySecret(pin, o.pinHash)),
-      );
-      if (!clash.some(Boolean)) break;
-      pin = randomPin();
-    }
-    await this.prisma.user.update({
-      where: { id },
-      data: { pinHash: await hashSecret(pin) },
-    });
-    await this.revokeSessions(id);
-    await this.audit.log({
-      actor,
-      action: 'user.pin-issue',
-      target: 'User',
-      targetId: id,
-    });
-    return { pin };
-  }
-
-  async pinRequests() {
-    const rows = await this.prisma.pinRequest.findMany({
+  async accountRequests() {
+    const rows = await this.prisma.accountRequest.findMany({
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
@@ -283,26 +252,26 @@ export class UsersService {
     }));
   }
 
-  async setPinRequestStatus(actor: AuthUser, id: string, status: string) {
-    await this.prisma.pinRequest.update({
+  async setAccountRequestStatus(actor: AuthUser, id: string, status: string) {
+    await this.prisma.accountRequest.update({
       where: { id },
       data: { status, handledBy: actor.id, handledAt: new Date() },
     });
     await this.audit.log({
       actor,
-      action: 'pin-request.status',
-      target: 'PinRequest',
+      action: 'account-request.status',
+      target: 'AccountRequest',
       targetId: id,
       diff: { status },
     });
   }
 
   /**
-   * PIN 요청 한 번에 처리: 요청한 번호의 점주 계정이 있으면 그 매장을 붙이고, 없으면 만든 뒤
-   * PIN 을 발급하고 요청을 처리 완료로 바꾼다. PIN 은 이 응답에서 한 번만 보인다.
+   * 계정 요청 한 번에 처리: 요청한 번호의 점주 계정이 있으면 그 매장을 붙이고 비밀번호를 새로 만들고,
+   * 없으면 받은 아이디로 계정을 만든 뒤 요청을 처리 완료로 바꾼다. 임시 비밀번호는 이 응답에서 한 번만 보인다.
    */
-  async issueFromRequest(actor: AuthUser, id: string) {
-    const r = await this.prisma.pinRequest.findUnique({ where: { id } });
+  async issueFromRequest(actor: AuthUser, id: string, username?: string) {
+    const r = await this.prisma.accountRequest.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('요청을 찾을 수 없어요.');
     const digits = decryptField(r.phone);
     if (!digits)
@@ -312,6 +281,7 @@ export class UsersService {
       select: { name: true },
     });
 
+    const password = randomPassword();
     let user = await this.prisma.user.findUnique({
       where: { phoneHash: phoneHash(digits) },
       include: { stores: true },
@@ -322,8 +292,12 @@ export class UsersService {
         '이 번호는 본사 계정에 등록돼 있어요. 점주 계정 탭에서 직접 만들어 주세요.',
       );
     if (!user) {
+      if (!username)
+        throw new BadRequestException('새 점주 계정의 아이디를 넣어 주세요.');
       const u = await this.createOwner(actor, {
         name: r.name,
+        username,
+        password,
         phone: digits,
         storeIds: [r.storeId],
       });
@@ -331,15 +305,31 @@ export class UsersService {
         where: { id: u.id },
         include: { stores: true },
       });
-    } else if (!user.stores.some((s) => s.storeId === r.storeId)) {
-      await this.prisma.storeMember.create({
-        data: { userId: user.id, storeId: r.storeId },
-      });
+    } else {
+      // 아이디가 아직 없는 기존 점주(PIN 시절 계정)는 받은 아이디를 붙인다
+      if (!user.username) {
+        if (!username)
+          throw new BadRequestException(
+            '이 점주는 아직 아이디가 없어요. 아이디를 넣어 주세요.',
+          );
+        await this.update(actor, user.id, { username });
+      }
+      if (!user.stores.some((s) => s.storeId === r.storeId)) {
+        await this.prisma.storeMember.create({
+          data: { userId: user.id, storeId: r.storeId },
+        });
+      }
+      await this.resetPassword(actor, user.id, password);
     }
 
-    const { pin } = await this.issuePin(actor, user.id);
-    await this.setPinRequestStatus(actor, id, 'done');
-    return { pin, name: user.name, storeName: store.name, created };
+    await this.setAccountRequestStatus(actor, id, 'done');
+    return {
+      username: user.username ?? username!,
+      password,
+      name: user.name,
+      storeName: store.name,
+      created,
+    };
   }
 
   private async get(id: string) {
@@ -366,6 +356,11 @@ export class UsersService {
     });
     if (n !== storeIds.length)
       throw new BadRequestException('없는 매장이 있어요.');
+  }
+
+  private async assertUsernameFree(username: string) {
+    if (await this.prisma.user.findUnique({ where: { username } }))
+      throw new ConflictException('이미 쓰고 있는 아이디예요.');
   }
 
   private async phoneData(raw: string, exceptUserId?: string) {

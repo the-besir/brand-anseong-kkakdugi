@@ -6,7 +6,7 @@ import {
   maskPhone,
   normalizePhone,
   phoneHash,
-  randomPin,
+  randomPassword,
   verifySecret,
 } from './crypto';
 
@@ -16,7 +16,7 @@ beforeAll(() => {
 });
 
 describe('crypto', () => {
-  it('비밀번호·PIN 해시는 맞는 값만 통과한다', async () => {
+  it('비밀번호 해시는 맞는 값만 통과한다', async () => {
     const h = await hashSecret('916728');
     expect(h.startsWith('scrypt$')).toBe(true);
     await expect(verifySecret('916728', h)).resolves.toBe(true);
@@ -43,7 +43,8 @@ describe('crypto', () => {
     expect(maskPhone('01012345678')).toBe('010-****-5678');
   });
 
-  it('PIN 은 항상 숫자 6자리', () => {
-    for (let i = 0; i < 200; i++) expect(randomPin()).toMatch(/^\d{6}$/);
+  it('임시 비밀번호는 헷갈리는 글자 없이 10자', () => {
+    for (let i = 0; i < 200; i++)
+      expect(randomPassword()).toMatch(/^[a-hjkmnp-z2-9]{10}$/);
   });
 });

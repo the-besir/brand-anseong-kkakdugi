@@ -62,32 +62,27 @@ export class AuthService {
     return this.issue(user, ip, device, 'auth.login');
   }
 
-  /** 점주: 매장 선택 + PIN 6자리. 그 매장 점주 중 PIN 이 맞는 사람으로 들어간다 */
-  async loginWithPin(
-    storeId: string,
-    pin: string,
+  /** 점주: 아이디 + 비밀번호 (본사가 만들어 준 계정) */
+  async loginOwner(
+    username: string,
+    password: string,
     ip?: string,
     device?: string,
   ) {
-    const key = `pin:${storeId}`;
+    const id = username.trim().toLowerCase();
+    const key = `owner:${id}`;
     await this.throttle.assertOpen(key);
-    const members = await this.prisma.storeMember.findMany({
-      where: {
-        storeId,
-        user: { kind: 'OWNER', active: true, pinHash: { not: null } },
-      },
-      include: { user: true },
+    const user = await this.prisma.user.findUnique({
+      where: { username: id },
     });
-    let user: User | undefined;
-    for (const m of members) {
-      if (await verifySecret(pin, m.user.pinHash)) {
-        user = m.user;
-        break;
-      }
-    }
-    if (!user) {
+    const ok =
+      !!user &&
+      user.active &&
+      user.kind === 'OWNER' &&
+      (await verifySecret(password, user.password));
+    if (!ok) {
       await this.throttle.fail(key);
-      throw new UnauthorizedException('PIN이 맞지 않아요.');
+      throw new UnauthorizedException('아이디 또는 비밀번호가 맞지 않아요.');
     }
     await this.throttle.reset(key);
     return this.issue(user, ip, device, 'auth.owner-login');
@@ -152,7 +147,7 @@ export class AuthService {
     });
   }
 
-  /** 로그인 화면의 매장 목록 (운영·오픈 준비 중인 브랜드 매장만, 이름만. 거래처는 뺀다) */
+  /** 로그인 화면 계정 요청의 매장 목록 (운영·오픈 준비 중인 브랜드 매장만, 이름만. 거래처는 뺀다) */
   async loginStores() {
     const rows = await this.prisma.store.findMany({
       where: {
@@ -164,8 +159,8 @@ export class AuthService {
     return rows.sort(byStoreCode).map(({ id, name }) => ({ id, name }));
   }
 
-  /** PIN 이 없는 점주가 로그인 화면에서 남기는 발급 요청. 매장당 열린 요청은 3개까지 */
-  async requestPin(storeId: string, name: string, phone: string) {
+  /** 계정이 없거나 비밀번호를 잊은 점주가 로그인 화면에서 남기는 요청. 매장당 열린 요청은 3개까지 */
+  async requestAccount(storeId: string, name: string, phone: string) {
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
     });
@@ -174,7 +169,7 @@ export class AuthService {
     if (!/^01\d{8,9}$/.test(digits)) {
       throw new BadRequestException('휴대폰 번호를 확인해 주세요.');
     }
-    const open = await this.prisma.pinRequest.count({
+    const open = await this.prisma.accountRequest.count({
       where: { storeId, status: 'open' },
     });
     if (open >= 3) {
@@ -182,14 +177,14 @@ export class AuthService {
         '이미 요청이 접수돼 있어요. 본사에서 연락드릴게요.',
       );
     }
-    await this.prisma.pinRequest.create({
+    await this.prisma.accountRequest.create({
       data: { storeId, name: name.trim(), phone: encryptField(digits) },
     });
     await this.notifications.notifyHqAdmins({
-      kind: 'pin.request',
-      title: `${store.name} PIN 발급 요청`,
-      body: `${name.trim()} 점주님이 PIN 발급을 요청했어요.`,
-      link: '/settings?tab=pin',
+      kind: 'account.request',
+      title: `${store.name} 점주 계정 요청`,
+      body: `${name.trim()} 점주님이 계정(아이디 · 비밀번호)을 요청했어요.`,
+      link: '/settings?tab=request',
     });
   }
 
@@ -208,6 +203,7 @@ export class AuthService {
         kind: u.kind,
         name: u.name,
         email: u.email,
+        username: u.username,
         hqRole: u.hqRole,
         canApprove: user.canApprove,
       },

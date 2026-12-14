@@ -12,10 +12,11 @@ import {
 import { AdminOnly, CurrentUser } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import {
+  AccountRequestStatusDto,
   CreateHqUserDto,
   CreateOwnerDto,
+  IssueAccountDto,
   PermissionsDto,
-  PinRequestStatusDto,
   ResetPasswordDto,
   StoresDto,
   UpdateUserDto,
@@ -80,31 +81,29 @@ export class UsersController {
     return this.users.resetPassword(actor, id, d.password);
   }
 
-  @Post('users/:id/pin')
+  @Get('account-requests')
+  accountRequests() {
+    return this.users.accountRequests();
+  }
+
+  /** 요청한 점주 계정을 만들거나 찾아 임시 비밀번호를 발급하고 처리 완료로 바꾼다 */
+  @Post('account-requests/:id/issue')
   @HttpCode(200)
-  issuePin(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
-    return this.users.issuePin(actor, id);
-  }
-
-  @Get('pin-requests')
-  pinRequests() {
-    return this.users.pinRequests();
-  }
-
-  /** 요청한 점주 계정을 만들거나 찾아 PIN 을 발급하고 처리 완료로 바꾼다 */
-  @Post('pin-requests/:id/issue')
-  @HttpCode(200)
-  issueFromRequest(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
-    return this.users.issueFromRequest(actor, id);
-  }
-
-  @Patch('pin-requests/:id')
-  @HttpCode(204)
-  pinRequestStatus(
+  issueFromRequest(
     @CurrentUser() actor: AuthUser,
     @Param('id') id: string,
-    @Body() d: PinRequestStatusDto,
+    @Body() d: IssueAccountDto,
   ) {
-    return this.users.setPinRequestStatus(actor, id, d.status);
+    return this.users.issueFromRequest(actor, id, d.username);
+  }
+
+  @Patch('account-requests/:id')
+  @HttpCode(204)
+  accountRequestStatus(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() d: AccountRequestStatusDto,
+  ) {
+    return this.users.setAccountRequestStatus(actor, id, d.status);
   }
 }

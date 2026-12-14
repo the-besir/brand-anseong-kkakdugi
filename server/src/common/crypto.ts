@@ -17,7 +17,7 @@ function scryptAsync(password: string, salt: Buffer, keylen: number) {
   );
 }
 
-/** 비밀번호·PIN 해시. 형식: scrypt$<salt base64>$<hash base64> */
+/** 비밀번호 해시. 형식: scrypt$<salt base64>$<hash base64> */
 export async function hashSecret(secret: string): Promise<string> {
   const salt = randomBytes(16);
   const hash = await scryptAsync(secret, salt, 32);
@@ -45,8 +45,13 @@ export const randomToken = () => randomBytes(32).toString('base64url');
 export const sha256 = (v: string) =>
   createHash('sha256').update(v).digest('hex');
 
-/** 겹치지 않을 가능성이 높은 6자리 숫자 (앞자리 0 포함) */
-export const randomPin = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
+/** 헷갈리는 글자(0 o 1 l i)를 뺀 임시 비밀번호 10자. 본사가 점주에게 불러 주기 쉽게 소문자·숫자만 */
+const TEMP_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
+export const randomPassword = () =>
+  Array.from(
+    { length: 10 },
+    () => TEMP_CHARS[randomInt(TEMP_CHARS.length)],
+  ).join('');
 
 /** 010-1234-5678, +82 10 … 같은 입력을 01012345678 로 맞춘다 */
 export function normalizePhone(raw: string): string {

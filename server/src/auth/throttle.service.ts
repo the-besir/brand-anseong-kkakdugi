@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 const MAX_FAILS = 5;
 const LOCK_MINUTES = 10;
 
-/** 로그인 실패 5번이면 10분 잠근다. key 는 "pin:<storeId>", "pw:<email>" 처럼 쓴다. */
+/** 로그인 실패 5번이면 10분 잠근다. key 는 "owner:<아이디>", "pw:<email>" 처럼 쓴다. */
 @Injectable()
 export class ThrottleService {
   constructor(private readonly prisma: PrismaService) {}

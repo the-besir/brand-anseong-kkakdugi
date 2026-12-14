@@ -823,9 +823,9 @@ function PortalTab({ canWrite }: { canWrite: boolean }) {
           </button>
         )}
       </Card>
-      <Card title="점주 PIN">
+      <Card title="점주 계정">
         <div className="sm mut">
-          점주 계정과 PIN 발급은 <b>설정 → 점주 계정</b>에서 합니다. 점주는 매장을 고르고 PIN을 넣으면 자기 매장 발주와 마감 전 취소만 할 수 있어요.
+          점주 아이디 · 비밀번호는 <b>설정 → 점주 계정</b>에서 만듭니다. 점주는 아이디 · 비밀번호로 들어와 자기 매장 발주와 마감 전 취소만 할 수 있어요.
         </div>
       </Card>
     </div>

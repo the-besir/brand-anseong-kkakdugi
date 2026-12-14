@@ -3,9 +3,9 @@ import type { Request } from 'express';
 import { AnyUser, CurrentUser, Public } from './auth.decorators';
 import {
   ChangePasswordDto,
+  AccountRequestDto,
+  OwnerLoginDto,
   PasswordLoginDto,
-  PinLoginDto,
-  PinRequestDto,
   RefreshDto,
 } from './auth.dto';
 import { AuthService } from './auth.service';
@@ -32,8 +32,8 @@ export class AuthController {
   @Public()
   @Post('owner/login')
   @HttpCode(200)
-  ownerLogin(@Body() b: PinLoginDto, @Req() req: Request) {
-    return this.auth.loginWithPin(b.storeId, b.pin, req.ip, device(req));
+  ownerLogin(@Body() b: OwnerLoginDto, @Req() req: Request) {
+    return this.auth.loginOwner(b.username, b.password, req.ip, device(req));
   }
 
   @Public()
@@ -43,10 +43,10 @@ export class AuthController {
   }
 
   @Public()
-  @Post('owner/pin-request')
+  @Post('owner/account-request')
   @HttpCode(204)
-  pinRequest(@Body() b: PinRequestDto) {
-    return this.auth.requestPin(b.storeId, b.name, b.phone);
+  accountRequest(@Body() b: AccountRequestDto) {
+    return this.auth.requestAccount(b.storeId, b.name, b.phone);
   }
 
   @Public()
@@ -69,6 +69,7 @@ export class AuthController {
     return this.auth.me(user);
   }
 
+  @AnyUser()
   @Post('password')
   @HttpCode(204)
   changePassword(@CurrentUser() user: AuthUser, @Body() b: ChangePasswordDto) {

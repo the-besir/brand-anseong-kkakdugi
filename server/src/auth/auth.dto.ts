@@ -1,20 +1,20 @@
-import { IsEmail, IsString, Length, Matches, MinLength } from 'class-validator';
+import { IsEmail, IsString, Length, MinLength } from 'class-validator';
 
 export class PasswordLoginDto {
   @IsEmail() email!: string;
   @IsString() @MinLength(1) password!: string;
 }
 
-export class PinLoginDto {
-  @IsString() storeId!: string;
-  @Matches(/^\d{6}$/, { message: 'PIN은 숫자 6자리예요.' }) pin!: string;
+export class OwnerLoginDto {
+  @IsString() @MinLength(1) username!: string;
+  @IsString() @MinLength(1) password!: string;
 }
 
 export class RefreshDto {
   @IsString() refreshToken!: string;
 }
 
-export class PinRequestDto {
+export class AccountRequestDto {
   @IsString() storeId!: string;
   @IsString() @Length(1, 30) name!: string;
   @IsString() @Length(9, 20) phone!: string;

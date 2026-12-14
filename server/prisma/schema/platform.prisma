@@ -22,10 +22,10 @@ model User {
   kind        UserKind
   name        String
   email       String?   @unique // HQ·OPERATOR 로그인
-  password    String? // argon2 해시
+  username    String?   @unique // 점주 로그인 아이디 (영문 소문자·숫자)
+  password    String? // scrypt 해시
   phone       String? // 암호화(enc:v1:...). baby-rang 과 같은 방식
   phoneHash   String?   @unique // 번호로 찾을 때 쓰는 HMAC
-  pinHash     String? // 점주 로그인 PIN 6자리 (scrypt). 매장 선택 + PIN 으로 들어온다
   hqRole      HqRole?
   canApprove  Boolean   @default(false)
   active      Boolean   @default(true)
@@ -186,8 +186,8 @@ model LoginThrottle {
   updatedAt   DateTime  @updatedAt
 }
 
-/// 점주 PIN 발급 요청 (로그인 화면에서 이름·휴대폰 번호를 남긴다)
-model PinRequest {
+/// 점주 계정 요청 (로그인 화면에서 계정이 없거나 비밀번호를 잊은 점주가 이름·휴대폰 번호를 남긴다)
+model AccountRequest {
   id        String    @id @default(uuid(7))
   storeId   String
   name      String
