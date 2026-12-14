@@ -88,6 +88,21 @@ export function decryptField(value: string | null | undefined): string | null {
   ]).toString('utf8');
 }
 
+/**
+ * 화면용 복호화: 키가 바뀌었거나 값이 깨져 풀 수 없으면 목록 전체가 멈추지 않게 표시용 문구를 돌려준다.
+ * (서버 로그에는 남겨 키 불일치를 알아차리게 한다)
+ */
+export function decryptForView(
+  value: string | null | undefined,
+): string | null {
+  try {
+    return decryptField(value);
+  } catch (e) {
+    console.warn(`[crypto] 복호화 실패: ${(e as Error).message}`);
+    return '(확인 불가: 암호화 키 확인 필요)';
+  }
+}
+
 /** 전화번호 검색값. 암호문은 매번 달라서 번호로 찾을 때는 이 값을 쓴다 */
 export function phoneHash(phone: string): string {
   const secret = process.env.PHONE_HASH_SECRET;

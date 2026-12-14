@@ -10,7 +10,7 @@ import { HQ_MENUS } from '@the-besir/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import {
-  decryptField,
+  decryptForView,
   encryptField,
   hashSecret,
   maskPhone,
@@ -42,7 +42,7 @@ function view(u: UserRow) {
     kind: u.kind,
     name: u.name,
     email: u.email,
-    phone: maskPhone(decryptField(u.phone)),
+    phone: maskPhone(decryptForView(u.phone)),
     hqRole: u.hqRole,
     canApprove: u.canApprove,
     active: u.active,
@@ -275,7 +275,7 @@ export class UsersService {
       id: r.id,
       store: stores.find((s) => s.id === r.storeId) ?? null,
       name: r.name,
-      phone: decryptField(r.phone),
+      phone: decryptForView(r.phone),
       status: r.status,
       handledAt: r.handledAt,
       createdAt: r.createdAt,

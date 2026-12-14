@@ -2,6 +2,7 @@
  * 아이콘 path. 기존 본사앱 IC 세트 + 새 메뉴용 몇 개. 모두 24px viewBox, stroke 1.8.
  */
 export const ICONS = {
+  stores: "<path d=\"M4 10h16l-1.5-5h-13z\"/><path d=\"M5 10v9h14v-9\"/><path d=\"M10 19v-5h4v5\"/>",
   dash: "<path d=\"M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z\"/>",
   ai: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3\"/>",
   sales: "<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>",

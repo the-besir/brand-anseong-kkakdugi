@@ -1,0 +1,44 @@
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  Min,
+} from 'class-validator';
+
+export class StoreDto {
+  @IsOptional() @IsString() @Length(1, 50) name?: string;
+  @IsOptional() @IsIn(['DIRECT', 'FRANCHISE', 'PARTNER']) type?:
+    'DIRECT' | 'FRANCHISE' | 'PARTNER';
+  @IsOptional() @IsIn(['PREPARING', 'OPEN', 'CHECK', 'CLOSED']) status?:
+    'PREPARING' | 'OPEN' | 'CHECK' | 'CLOSED';
+  @IsOptional() @IsString() closeNote?: string;
+  @IsOptional() @IsString() address?: string;
+  @IsOptional() @IsString() phone?: string;
+  @IsOptional() @IsString() hours?: string;
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  closedDays?: number[];
+  @IsOptional() @IsObject() links?: Record<string, string>;
+  @IsOptional() @IsString() ownerName?: string;
+  @IsOptional() @IsString() ownerPhone?: string;
+  @IsOptional() @IsString() ownerEmail?: string;
+  @IsOptional() @IsDateString() contractStart?: string | null;
+  @IsOptional() @IsDateString() contractEnd?: string | null;
+  @IsOptional() @IsIn(['RATE', 'FIXED', 'NONE']) royaltyType?:
+    'RATE' | 'FIXED' | 'NONE';
+  @IsOptional() @Type(() => Number) @IsNumber() royaltyValue?: number | null;
+  @IsOptional() @IsString() posVendor?: string;
+  @IsOptional() @IsString() posStoreId?: string;
+  @IsOptional() @IsString() note?: string;
+}

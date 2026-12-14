@@ -1,17 +1,38 @@
-import { Controller, Get } from '@nestjs/common';
-import { byStoreCode } from '../common/sort';
-import { PrismaService } from '../prisma/prisma.service';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { CurrentUser, Menu } from '../auth/auth.decorators';
+import type { AuthUser } from '../auth/auth.types';
+import { StoreDto } from './stores.dto';
+import { StoresService } from './stores.service';
 
-/** 매장 목록(본사). 매장 관리 화면은 2단계에서 이 모듈을 키운다 */
+/** 매장. 목록은 다른 화면(계정·발주 등)도 쓰므로 본사면 누구나 본다. 수정은 매장 메뉴 수정 권한 */
 @Controller('api/v1/stores')
 export class StoresController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly stores: StoresService) {}
 
   @Get()
-  async list() {
-    const rows = await this.prisma.store.findMany({
-      select: { id: true, code: true, name: true, type: true, status: true },
-    });
-    return rows.sort(byStoreCode);
+  list() {
+    return this.stores.list();
+  }
+
+  @Get(':id')
+  @Menu('stores', 'READ')
+  get(@Param('id') id: string) {
+    return this.stores.get(id);
+  }
+
+  @Post()
+  @Menu('stores', 'WRITE')
+  create(@CurrentUser() actor: AuthUser, @Body() d: StoreDto) {
+    return this.stores.create(actor, d);
+  }
+
+  @Patch(':id')
+  @Menu('stores', 'WRITE')
+  update(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() d: StoreDto,
+  ) {
+    return this.stores.update(actor, id, d);
   }
 }

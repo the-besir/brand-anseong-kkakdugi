@@ -6,6 +6,7 @@ export const HQ_MENUS = {
   dash: { label: '대시보드', title: '브랜드 대시보드', sub: '직영 · 가맹 현황, 매출, 물류 발주를 한눈에' },
   brief: { label: '오늘의 브리핑', title: '오늘의 브리핑', sub: '매출 · 리뷰 · 발주를 한 번에' },
   cal: { label: '캘린더', title: '캘린더', sub: '구글 캘린더 + 계약 만료 · 로열티 납부일' },
+  stores: { label: '매장', title: '매장', sub: '직영 · 가맹 매장 정보, 점주, 계약, 폐업 매장 · 거래처' },
   sales: { label: '매출', title: '매출', sub: '일매출 · 월매출 · 연매출 · 매출 순위 · 메뉴 판매 · POS 연동' },
   logi: { label: '발주', title: '물류 · 발주', sub: '오후 3시 마감 · 취소도 3시 전 점주가 직접' },
   mkt: { label: '마케팅', title: '마케팅', sub: '네이버 플레이스 리뷰 · 인스타 · 스레드 · 댓글 관리 · 카카오톡' },
@@ -27,7 +28,7 @@ export type HqMenuKey = keyof typeof HQ_MENUS;
 /** 사이드바 묶음. 기존 GROUPS 에 승인함·루틴·설정을 더했다. */
 export const HQ_MENU_GROUPS: { label: string; keys: HqMenuKey[] }[] = [
   { label: '', keys: ['dash', 'brief', 'cal'] },
-  { label: '운영', keys: ['sales', 'logi', 'mkt', 'sv', 'notice'] },
+  { label: '운영', keys: ['stores', 'sales', 'logi', 'mkt', 'sv', 'notice'] },
   { label: '성장', keys: ['open', 'contract', 'area', 'comp'] },
   { label: '관리', keys: ['acct', 'approvals', 'routines', 'conn', 'settings'] },
 ];
