@@ -11,6 +11,7 @@ import { SalesModule } from './sales/sales.module';
 import { OrdersModule } from './orders/orders.module';
 import { NoticesModule } from './notices/notices.module';
 import { BillingModule } from './billing/billing.module';
+import { InspectionsModule } from './inspections/inspections.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -30,6 +31,7 @@ import { AiModule } from './ai/ai.module';
     OrdersModule,
     NoticesModule,
     BillingModule,
+    InspectionsModule,
     DashboardModule,
     ApprovalsModule,
     JobsModule,

@@ -397,18 +397,53 @@ model InspectionTemplate {
   active Boolean @default(true)
 }
 
-/// 매장 점검(SV · QSC)
+/// 매장 점검(QSC). 항목별 점수 2 좋음 · 1 보통 · 0 미흡, 매기지 않은 항목은 해당 없음. 점수 = 합계 ÷ (항목 수 × 2) × 100
 model Inspection {
   id         String    @id @default(uuid(7))
   storeId    String
   templateId String?
-  visitedAt  DateTime
+  visitedAt  DateTime  @db.Date
   inspector  String
   score      Int?
-  results    Json // [{item, ok, note, photoIds[]}]
+  scores     Json // { q1: 2, s3: 0, ... }
+  memos      Json // { s3: "미흡한 내용" }
   summary    String?
-  sharedAt   DateTime? // 점주에게 공개한 시각
+  sharedAt   DateTime? // 점주에게 결과를 보낸 시각
+  createdBy  String?
   createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  actions InspectionAction[]
+  photos  InspectionPhoto[]
 
   @@index([storeId, visitedAt])
+}
+
+/// 개선 요청: 미흡 항목마다 하나, 기한은 점검일 + 7일
+model InspectionAction {
+  id           String     @id @default(uuid(7))
+  inspectionId String
+  storeId      String
+  itemKey      String
+  text         String
+  dueAt        DateTime   @db.Date
+  doneAt       DateTime?
+  doneBy       String?
+  createdAt    DateTime   @default(now())
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, doneAt])
+}
+
+/// 점검 사진. S3 를 붙이기 전까지 줄인 JPEG 를 DB 에 둔다(장당 수백 KB)
+model InspectionPhoto {
+  id           String     @id @default(uuid(7))
+  inspectionId String
+  itemKey      String
+  mime         String
+  data         Bytes
+  createdAt    DateTime   @default(now())
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@index([inspectionId])
 }
