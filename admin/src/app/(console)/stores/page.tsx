@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Modal, toast } from '@the-besir/ui';
+import { Card, Empty, Modal, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type StoreType = 'DIRECT' | 'FRANCHISE' | 'PARTNER';
@@ -41,6 +41,7 @@ interface Store {
 
 const TYPE_LABEL: Record<StoreType, string> = { DIRECT: '직영', FRANCHISE: '가맹', PARTNER: '거래처' };
 const STATUS_LABEL: Record<StoreStatus, string> = { PREPARING: '오픈준비', OPEN: '운영', CHECK: '확인필요', CLOSED: '폐업' };
+const opts = <T extends string>(m: Record<T, string>) => (Object.keys(m) as T[]).map((value) => ({ value, label: m[value] }));
 const TABS = [
   { key: 'open', label: '운영', match: (s: Store) => s.type !== 'PARTNER' && s.status !== 'CLOSED' },
   { key: 'closed', label: '폐업', match: (s: Store) => s.type !== 'PARTNER' && s.status === 'CLOSED' },
@@ -230,15 +231,11 @@ function StoreForm({
             {input('name', '매장명')}
             <div>
               <label>구분</label>
-              <select value={f.type} disabled={!canWrite} onChange={(e) => set('type', e.target.value)}>
-                {(Object.keys(TYPE_LABEL) as StoreType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
-              </select>
+              <Select value={f.type} disabled={!canWrite} onChange={(v) => set('type', v)} options={opts(TYPE_LABEL)} />
             </div>
             <div>
               <label>상태</label>
-              <select value={f.status} disabled={!canWrite} onChange={(e) => set('status', e.target.value)}>
-                {(Object.keys(STATUS_LABEL) as StoreStatus[]).map((t) => <option key={t} value={t}>{STATUS_LABEL[t]}</option>)}
-              </select>
+              <Select value={f.status} disabled={!canWrite} onChange={(v) => set('status', v)} options={opts(STATUS_LABEL)} />
             </div>
           </div>
           {input('address', '주소')}
@@ -255,11 +252,16 @@ function StoreForm({
           <div className="grid g3">
             <div>
               <label>로열티</label>
-              <select value={f.royaltyType} disabled={!canWrite} onChange={(e) => set('royaltyType', e.target.value)}>
-                <option value="RATE">정률 (%)</option>
-                <option value="FIXED">정액 (원)</option>
-                <option value="NONE">없음</option>
-              </select>
+              <Select
+                value={f.royaltyType}
+                disabled={!canWrite}
+                onChange={(v) => set('royaltyType', v)}
+                options={[
+                  { value: 'RATE', label: '정률 (%)' },
+                  { value: 'FIXED', label: '정액 (원)' },
+                  { value: 'NONE', label: '없음' },
+                ]}
+              />
             </div>
             {input('royaltyValue', f.royaltyType === 'FIXED' ? '금액 (원)' : '비율 (%)', 'number')}
             {input('hours', '영업시간')}
@@ -275,11 +277,16 @@ function StoreForm({
           <div className="grid g3">
             <div>
               <label>POS</label>
-              <select value={f.posVendor ?? ''} disabled={!canWrite} onChange={(e) => set('posVendor', e.target.value)}>
-                <option value="">미연동</option>
-                <option value="kiwoom">키움POS</option>
-                <option value="okpos">오케이포스</option>
-              </select>
+              <Select
+                value={f.posVendor ?? ''}
+                disabled={!canWrite}
+                onChange={(v) => set('posVendor', v)}
+                options={[
+                  { value: '', label: '미연동' },
+                  { value: 'kiwoom', label: '키움POS' },
+                  { value: 'okpos', label: '오케이포스' },
+                ]}
+              />
             </div>
             {input('posStoreId', 'POS 매장 ID')}
             {input('closeNote', '폐업 · 상태 메모')}

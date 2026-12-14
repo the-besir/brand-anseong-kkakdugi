@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Kpi, Modal, toast } from '@the-besir/ui';
+import { Card, Empty, Kpi, Modal, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type NType = 'GENERAL' | 'NEGOTIATION' | 'CONSENT';
@@ -546,23 +546,17 @@ function NoticeEditor({
           {f.type === 'CONSENT' && !f.id && (
             <div>
               <label>동의서 종류</label>
-              <select
+              <Select
                 value={f.consentKind ?? 'PROMO'}
-                onChange={(e) => {
-                  const k = e.target.value as CKind;
+                onChange={(k) =>
                   setF((x) => ({
                     ...x,
                     consentKind: k,
                     ...(k === 'ACCOUNT' ? { title: '매장 계정 사용 동의서', body: ACCOUNT_BODY } : {}),
-                  }));
-                }}
-              >
-                {(Object.keys(CKIND) as CKind[]).map((k) => (
-                  <option key={k} value={k}>
-                    {CKIND[k]}
-                  </option>
-                ))}
-              </select>
+                  }))
+                }
+                options={(Object.keys(CKIND) as CKind[]).map((k) => ({ value: k, label: CKIND[k] }))}
+              />
             </div>
           )}
           {promo && (

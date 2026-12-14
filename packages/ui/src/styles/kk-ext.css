@@ -72,10 +72,15 @@ a.nav,
   z-index: 70;
   width: 240px;
   padding: 6px;
-  background: var(--bg2);
+  /* 다크 테마의 --bg2 는 거의 투명(흰색 3.5%)이라 뒤 내용이 비친다. 레이어는 불투명하게 */
+  background: #17171c;
   border: 1px solid var(--line2);
   border-radius: 14px;
   box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.45);
+}
+html[data-theme='light'] .profile-pop {
+  background: #fff;
+  box-shadow: 0 16px 40px -12px rgba(16, 24, 40, 0.22);
 }
 .profile-who {
   display: flex;
@@ -215,10 +220,46 @@ html[data-theme='light'] .btn.acc {
 .hq-shell .nav {
   white-space: nowrap;
 }
+/* 접기 버튼: 사이드바 오른쪽 가장자리 가운데. 사이드바는 top 64px, 높이 100vh - 76px */
 .side-toggle {
-  margin-bottom: 6px;
-  color: var(--mut) !important;
-  font-weight: 500 !important;
+  display: none;
+}
+@media (min-width: 861px) {
+  .side-toggle {
+    position: fixed;
+    z-index: 50;
+    left: 250px;
+    top: calc(50vh + 26px);
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--line2);
+    background: var(--bg2, #fff);
+    color: var(--mut);
+    box-shadow: var(--sh1);
+    cursor: pointer;
+    transition: left 0.2s var(--ease, ease), color 0.15s;
+  }
+  .side-toggle:hover {
+    color: var(--tx);
+  }
+  .side-toggle:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+  .side-toggle svg {
+    transition: transform 0.2s var(--ease, ease);
+  }
+  .side-collapsed .side-toggle {
+    left: 76px;
+  }
+  .side-collapsed .side-toggle svg {
+    transform: rotate(180deg);
+  }
 }
 @media (min-width: 861px) {
   .hq-shell.app {
@@ -292,4 +333,180 @@ html[data-theme='light'] .btn.acc {
     max-height: 92dvh;
     border-radius: 20px 20px 0 0 !important;
   }
+}
+/* 본사 어드민 제목 영역: 스크롤 전에는 투명하게 둬서 사이드바 쪽 바탕과 이어지게 한다 */
+@media (min-width: 861px) {
+  html[data-theme] .hq-shell .main > .top {
+    transition: background-color 0.2s, box-shadow 0.2s;
+  }
+  html[data-theme] .hq-shell .main:not(.scrolled) > .top {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+/* 본사 어드민 사이드바는 화면 모드와 상관없이 항상 흰 패널. 기존 테마 규칙이 !important 라 같은 방식으로 덮는다 */
+html[data-theme] .hq-shell .side {
+  background: #fff !important;
+  border: 1px solid #eceef1 !important;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 30px -14px rgba(16, 24, 40, 0.14);
+}
+html[data-theme='dark'] .hq-shell .side .navlab {
+  color: #aab1bc !important;
+}
+html[data-theme='dark'] .hq-shell .side .nav {
+  color: #3b4250 !important;
+}
+html[data-theme='dark'] .hq-shell .side .nav:hover {
+  background: rgba(16, 24, 40, 0.05) !important;
+}
+html[data-theme='dark'] .hq-shell .side .nav.on {
+  background: #15171c !important;
+  color: #fff !important;
+  box-shadow: 0 8px 20px -10px rgba(16, 24, 40, 0.55) !important;
+}
+html[data-theme='dark'] .hq-shell .side .nav.on svg {
+  opacity: 1;
+  color: #fff;
+}
+html[data-theme='dark'] .hq-shell .side-toggle {
+  background: #fff;
+  border-color: #e3e6ea;
+  color: #7d8593;
+}
+/* 마지막 메뉴(설정) 아래 구분선은 뺀다 */
+.hq-shell .sidefoot {
+  border-top: 0;
+}
+/* 상단 헤더 배경: 테마의 --bg2 가 다크에서 거의 투명이라, 스크롤한 본문이 비치지 않게 헤더 바탕을 따로 깐다 */
+html[data-theme='light'] .tophdr {
+  background: rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+html[data-theme='dark'] .tophdr {
+  background: rgba(12, 11, 20, 0.94);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+/* 제목 영역은 헤더 밑에 붙는다 (헤더 뒤로 숨지 않게) */
+@media (min-width: 861px) {
+  .with-top .main > .top {
+    top: 52px !important;
+  }
+}
+
+/* 드롭다운(Select). 버튼은 입력칸과 같은 모양, 목록은 body 에 띄운 테마 색 레이어 */
+.sel {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.sel > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sel svg {
+  flex: none;
+  color: var(--mut);
+  transition: transform 0.2s var(--ease, ease);
+}
+.sel.open svg {
+  transform: rotate(180deg);
+}
+.sel:focus-visible,
+.sel.open {
+  outline: 0;
+  border-color: rgba(255, 122, 61, 0.55);
+  box-shadow: 0 0 0 4px rgba(255, 75, 43, 0.12);
+}
+.sel:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.sel:disabled svg {
+  visibility: hidden;
+}
+html[data-theme='light'] .sel {
+  background: #fff;
+  border-radius: 14px;
+  color: #141417;
+}
+html[data-theme='light'] .sel:focus-visible,
+html[data-theme='light'] .sel.open {
+  border-color: #ff9a7a;
+  box-shadow: 0 0 0 4px rgba(239, 74, 47, 0.12);
+}
+.sel-pop {
+  position: fixed;
+  z-index: 200; /* 모달(z 100) 위로 */
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #17171c;
+  color: var(--tx);
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.55);
+  animation: selIn 0.12s ease-out;
+}
+.sel-pop li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  font-size: 14.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sel-pop li.on {
+  background: rgba(255, 255, 255, 0.07);
+}
+.sel-pop li[aria-selected='true'] {
+  font-weight: 700;
+}
+.sel-pop li svg {
+  flex: none;
+  color: var(--acc);
+}
+html[data-theme='light'] .sel-pop {
+  background: #fff;
+  color: #141417;
+  box-shadow: 0 16px 40px -12px rgba(16, 24, 40, 0.22);
+}
+html[data-theme='light'] .sel-pop li.on {
+  background: rgba(16, 24, 40, 0.05);
+}
+@keyframes selIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sel-pop {
+    animation: none;
+  }
+}
+/* 남아 있는 네이티브 select(점주 포털 등)는 OS 팝업도 테마 색을 따르게 */
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+html[data-theme='light'] {
+  color-scheme: light;
 }

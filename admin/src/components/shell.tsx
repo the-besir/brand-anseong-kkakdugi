@@ -54,6 +54,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
       setCollapsed(localStorage.getItem(SIDE_COLLAPSED) === '1');
     } catch {}
   }, []);
+  // 제목 영역 배경은 본문이 그 아래로 스크롤될 때만 깐다. 평소에 깔면 사이드바 쪽 바탕과 경계가 보인다
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const toggleSide = () => {
     const next = !collapsed;
     setCollapsed(next);
@@ -64,18 +72,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`app with-top hq-shell ${collapsed ? 'side-collapsed' : ''}`}>
+      {/* 사이드바는 overflow 로 잘리므로 버튼은 밖에 두고 오른쪽 가장자리 가운데에 고정한다 */}
+      <button
+        type="button"
+        className="side-toggle"
+        onClick={toggleSide}
+        title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+        aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+        aria-expanded={!collapsed}
+      >
+        <Icon name="chevL" size={14} />
+      </button>
       <aside className="side">
-        <button
-          type="button"
-          className="nav side-toggle"
-          onClick={toggleSide}
-          title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
-          aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
-          aria-expanded={!collapsed}
-        >
-          <Icon name="panel" />
-          <span className="navtx">메뉴 접기</span>
-        </button>
         {HQ_MENU_GROUPS.filter((g) => g.keys.some(canSee)).map((g) => (
           <div key={g.label || 'top'}>
             {g.label && <div className="navlab">{g.label}</div>}
@@ -95,7 +103,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="sidefoot" />
       </aside>
 
-      <main className={`main ${isDash ? 'is-dash' : ''}`}>
+      <main className={`main ${isDash ? 'is-dash' : ''} ${scrolled ? 'scrolled' : ''}`}>
         <div className="top">
           <div>
             {isDash ? (

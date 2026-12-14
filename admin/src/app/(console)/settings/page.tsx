@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
-import { Card, Empty, toast } from '@the-besir/ui';
+import { Card, Empty, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type Access = 'NONE' | 'READ' | 'WRITE';
@@ -188,10 +188,14 @@ function NewHqForm({ onDone }: { onDone: () => void }) {
         </div>
         <div>
           <label>역할</label>
-          <select value={f.hqRole} onChange={(e) => setF({ ...f, hqRole: e.target.value as 'ADMIN' | 'STAFF' })}>
-            <option value="STAFF">직원 (메뉴별 권한)</option>
-            <option value="ADMIN">대표 (모든 권한)</option>
-          </select>
+          <Select
+            value={f.hqRole}
+            onChange={(v) => setF({ ...f, hqRole: v })}
+            options={[
+              { value: 'STAFF', label: '직원 (메뉴별 권한)' },
+              { value: 'ADMIN', label: '대표 (모든 권한)' },
+            ]}
+          />
         </div>
       </div>
       <div className="row" style={{ marginTop: 10, justifyContent: 'flex-end' }}>

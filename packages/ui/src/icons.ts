@@ -35,7 +35,9 @@ export const ICONS = {
   user: "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0116 0\"/>",
   lock: "<rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 018 0v4\"/>",
   logout: "<path d=\"M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l5-5-5-5M15 12H3\"/>",
-  panel: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M9 4v16\"/>",
+  chevL: "<path d=\"M15 6l-6 6 6 6\"/>",
+  chevD: "<path d=\"M6 9l6 6 6-6\"/>",
+  check: "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>",
   eyeOff: "<path d=\"M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-2.6 3.5M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 005.4-1.6\"/><path d=\"M9.9 9.9a3 3 0 004.2 4.2\"/><path d=\"M3 3l18 18\"/>",
 } as const;
 

@@ -5,3 +5,4 @@ export { ThemeToggle, themeInitScript } from './components/theme';
 export { toast } from './components/toast';
 export { PasswordInput } from './components/password-input';
 export { Modal } from './components/modal';
+export { Select, type SelectOption } from './components/select';
