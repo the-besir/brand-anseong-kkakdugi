@@ -205,3 +205,40 @@ html[data-theme='light'] .btn.acc {
   width: auto;
   margin: 0;
 }
+/* 본사 어드민 사이드바: 스크롤바 숨김 + 접기/펼치기 */
+.hq-shell .side {
+  scrollbar-width: none;
+}
+.hq-shell .side::-webkit-scrollbar {
+  display: none;
+}
+.hq-shell .nav {
+  white-space: nowrap;
+}
+.side-toggle {
+  margin-bottom: 6px;
+  color: var(--mut) !important;
+  font-weight: 500 !important;
+}
+@media (min-width: 861px) {
+  .hq-shell.app {
+    transition: grid-template-columns 0.2s var(--ease, ease);
+  }
+  .hq-shell.side-collapsed.app {
+    grid-template-columns: 88px 1fr !important;
+  }
+  .side-collapsed .side {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+  .side-collapsed .side .nav {
+    justify-content: center;
+    gap: 0;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  .side-collapsed .side .navtx,
+  .side-collapsed .side .navlab {
+    display: none;
+  }
+}

@@ -2,9 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
 import { Icon, type IconName } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
+
+const SIDE_COLLAPSED = 'hq.sideCollapsed';
 
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
@@ -44,24 +47,47 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { key: 'more', label: '더보기', icon: 'more' },
   ];
   const inBottom = bottom.some((b) => b.key === view);
+  // 사이드바 접힘 상태. 기본은 펼침이고, 접으면 브라우저에 기억해 둔다
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(SIDE_COLLAPSED) === '1');
+    } catch {}
+  }, []);
+  const toggleSide = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(SIDE_COLLAPSED, next ? '1' : '0');
+    } catch {}
+  };
 
   return (
-    <div className="app with-top">
+    <div className={`app with-top hq-shell ${collapsed ? 'side-collapsed' : ''}`}>
       <aside className="side">
-        <div className="brand">
-          <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
-          <div>
-            <b>깍두기 비서</b>
-            <small>안성깍두기 본사</small>
-          </div>
-        </div>
+        <button
+          type="button"
+          className="nav side-toggle"
+          onClick={toggleSide}
+          title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+          aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+          aria-expanded={!collapsed}
+        >
+          <Icon name="panel" />
+          <span className="navtx">메뉴 접기</span>
+        </button>
         {HQ_MENU_GROUPS.filter((g) => g.keys.some(canSee)).map((g) => (
           <div key={g.label || 'top'}>
             {g.label && <div className="navlab">{g.label}</div>}
             {g.keys.filter(canSee).map((k) => (
-              <Link key={k} href={href(k)} className={`nav ${view === k ? 'on' : ''}`}>
+              <Link
+                key={k}
+                href={href(k)}
+                className={`nav ${view === k ? 'on' : ''}`}
+                title={collapsed ? HQ_MENUS[k].label : undefined}
+              >
                 <Icon name={k as IconName} />
-                {HQ_MENUS[k].label}
+                <span className="navtx">{HQ_MENUS[k].label}</span>
               </Link>
             ))}
           </div>
