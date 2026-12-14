@@ -1,11 +1,8 @@
 /**
  * AI 실행 계약 (2차 기능. 1차에서는 정의만 쓴다).
  *
- * 루틴·화면은 AiRequest 를 만들어 server 의 AiService 에 넘긴다.
- * AiService 는 설정(AI_EXECUTOR)에 따라
- * - server : server 가 브랜드 Claude Console 인증으로 Claude API 를 직접 부른다(기본).
- * - agent  : 'ai.run' 작업을 만들어 맥미니가 처리하게 한다(예비).
- * 어느 쪽이든 같은 AiResult 를 돌려주므로, 부르는 쪽은 실행 위치를 모른다.
+ * 루틴·화면은 AiRequest 를 만들어 server 의 AiService 에 넘기고,
+ * AiService 가 브랜드 Claude Console 인증(API 키)으로 Claude API 를 직접 부른다.
  */
 export type AiTask =
   | 'review.reply-draft'
@@ -36,7 +33,6 @@ export interface AiUsage {
 
 export interface AiResult {
   text: string;
-  executor: 'agent' | 'server';
   model?: string;
   usage?: AiUsage;
 }

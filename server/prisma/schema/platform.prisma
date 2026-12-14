@@ -160,13 +160,13 @@ model Setting {
   updatedBy String?
 }
 
-/// 외부 계정 연결 정보. 비밀번호는 여기 없다(맥미니 키체인에만, DESIGN.md 7.4)
+/// 외부 계정 연결 정보. 비밀번호는 secret 에 서버 키로 암호화해 둔다(DESIGN.md 7.4)
 model ExternalAccount {
   id              String    @id @default(uuid(7))
   kind            String // naver_place, jette, kiwoom_pos, okpos, kakao_channel, instagram, threads, openub
   scope           String // "hq" 또는 storeId
   username        String? // 표시용(일부 가림)
-  vaultRef        String? // 맥미니 키체인 항목 ID
+  secret          String? // 비밀번호 (encryptField). 응답·로그에 내보내지 않는다
   status          String    @default("not_set") // connected, login_failed, expired, revoked, not_set
   message         String?
   checkedAt       DateTime?

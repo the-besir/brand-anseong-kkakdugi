@@ -9,7 +9,7 @@
 
 ```
 GitHub the-besir (Organization)
-├─ brand-anseong-kkakdugi   ← 이 레포. 안성깍두기 전용 server·admin·portal·agent·앱
+├─ brand-anseong-kkakdugi   ← 이 레포. 안성깍두기 전용 server·admin·portal·homepage·앱
 ├─ brand-<다음 브랜드>
 ├─ core                     (나중에) 두 번째 브랜드가 생기면 공통 코드를 여기로 분리
 └─ the-besir-landing        더비서 랜딩
@@ -26,11 +26,11 @@ GitHub the-besir (Organization)
 - 전자서명 페이지(기존 본사앱 `sign.html`)
 - 브랜드 홈페이지(anseongkkakdugi.com): 우리가 관리한다. 창업 문의 신청서를 server 로 연결
 - AI 오피스 화면(기존 office.anseongkkakdugi.com): 본사 콘솔 상단 `AI 본사` 탭(/office)으로 합친다. 기록은 server 실행 기록으로 바꾼다
-- 승인함, 루틴 관리, 맥미니 수집기, iOS·Android 앱
+- 승인함, 루틴 관리, 서버 수집(작업 처리기), iOS·Android 앱
 
 ### 2차로 미루는 것
 AI 대화, 음성(TTS/STT), 화면 지시(어사이드 ②), AI 답글 초안, AI 모드 브라우저, MCP, 크레딧.
-AI가 들어갈 자리(`server`의 ai 모듈, agent의 `ai.run` 처리기)만 만들어 둔다. AI는 Claude만 쓰고, 브랜드 대표 명의 구독으로 server가 직접 부른다. 맥미니 실행은 예비로 둔다(DESIGN.md 7.5).
+AI가 들어갈 자리(`server`의 ai 모듈)만 만들어 둔다. AI는 Claude만 쓰고 server가 브랜드 Claude Console API 키로 직접 부른다(DESIGN.md 7.5).
 
 ## 3. 레포 구조
 
@@ -41,10 +41,10 @@ brand-anseong-kkakdugi/
 ├─ server/          NestJS 11 + Prisma 7   API, 스케줄러(루틴), 수집기 작업 API
 ├─ admin/           Next.js 16             본사 콘솔 (대표·본사 직원, 더비서 운영자). 상단 탭: 관리자 · AI 본사(오피스 화면, public/office)
 ├─ portal/          Next.js 16             점주 포털 (모바일 우선, 앱에서 띄움)
-├─ agent/           Node + Playwright      맥미니 수집기
 ├─ homepage/        정적 사이트            브랜드 홈페이지 (기존 그대로, 빌드 없음)
 ├─ packages/
-│  ├─ shared/       타입, zod 스키마, 상수, 유틸 (server·admin·portal·agent 공용)
+│  ├─ shared/       타입, zod 스키마, 상수, 유틸 (server·admin·portal 공용)
+│  ├─ web/          admin·portal 공용 /api 중계(BFF)·로그인 사용자
 │  ├─ ui/           기존 본사앱 UI (CSS·아이콘·테마)를 React로 옮긴 것
 │  └─ config/       eslint, tsconfig, tailwind 프리셋
 ├─ ios/             WebView 셸 (baby-rang 구조)
@@ -60,7 +60,6 @@ brand-anseong-kkakdugi/
 | server | 14080 | Cloudtype | api.anseongkkakdugi.com |
 | admin | 14001 | Vercel | app.anseongkkakdugi.com (기존 본사앱 주소) |
 | portal | 14000 | Vercel | owner.anseongkkakdugi.com (기존 점주앱 주소) |
-| agent | - | 맥미니 (launchd) | - |
 | homepage | - | Vercel (정적) | anseongkkakdugi.com |
 
 - 포트는 baby-rang(18080·13000·13001)과 겹치지 않게 14000번대를 쓴다.
@@ -124,7 +123,7 @@ brand-anseong-kkakdugi/
 | 플랫폼 | auth, users(역할·메뉴 권한), audit(감사로그), approvals(승인함), notifications(푸시·문자·알림), files(S3), credentials(봉투 암호화), jobs(BullMQ) |
 | 프랜차이즈 | stores, products, orders, billing(로열티·청구·입금·원장), contracts(서명), notices, areas, openings(리드·상담·개설 단계), inspections, calendar, sales(일매출), competitors |
 | 마케팅 | posts, inbox(리뷰·댓글), publishing |
-| 자동화 | routines(엔진·실행 기록), agent(수집기 작업 배정·결과 수신·하트비트), dashboard, briefing |
+| 자동화 | routines(엔진·실행 기록), jobs(작업 대기열·처리기: 수집·입력), dashboard, briefing |
 | 연동 | connectors: 키움POS, 오케이포스, 제때, 네이버 플레이스, 카카오, Instagram Graph, Threads, Google Calendar, Solapi |
 | 더비서 연동 | ops(운영 API), control 상태 보고, 운영자 SSO. control이 생기기 전까지는 꺼 둔다. 더비서 어드민은 브랜드 DB에 직접 붙지 않고 이 경로만 쓴다 |
 | 2차 | ai (인터페이스만) |
@@ -148,17 +147,17 @@ brand-anseong-kkakdugi/
 
 기존 구글 시트 39개 탭 → 위 모델 매핑표는 이전 단계에서 작성한다.
 
-## 7. 수집기 (agent)와 루틴
+## 7. 수집과 루틴
 
-**agent**
-- 맥미니에서 launchd로 상시 실행. 서버에 outbound로 붙어 작업을 가져가고 결과를 올린다(맥미니 포트 개방 없음).
-- 사이트별 브라우저 프로필 분리. 자격증명은 작업마다 서버에서 받아 메모리에만 둔다.
-- 실패 시 스크린샷·로그 업로드, 본사·운영자 알림.
+**수집 (서버 작업 처리기)** — 2026-12-14 결정으로 맥미니 없이 server 가 처리한다(DESIGN.md 7장)
+- 로그인이 필요한 사이트는 Playwright 로 server 의 작업 처리기가 처리한다. 처음엔 API 서버 안에서 돌고, 브라우저 수집이 붙으면 같은 이미지로 worker 서비스를 따로 띄운다.
+- 외부 계정 비밀번호는 서버 DB 에 암호화해 둔다. 점주 계정을 쓰기 전에 점주 동의서 문구("본사 업무용 컴퓨터에서만")를 바꿔 다시 동의를 받는다.
+- 실패하면 스크린샷과 함께 본사에 알린다. 추가 인증(문자·캡차)을 요구하면 자동으로 넘기지 않는다.
 
 **루틴 (어사이드 대체, AI 없이)**
 | 기존 루틴 | 1차 구현 |
 |---|---|
-| ① 실시간 수집: 키움 4개점·오케이포스 3개점, 제때(8~18시 읽기), 네이버 리뷰·카카오, 팔로워 | agent 스크립트. 간격은 설정값 |
+| ① 실시간 수집: 키움 4개점·오케이포스 3개점, 제때(8~18시 읽기), 네이버 리뷰·카카오, 팔로워 | 서버 작업 처리기(브라우저). 간격은 설정값 |
 | ③ 마케팅 동기화 | 새 댓글·리뷰만 수신함에 적재, 중복 제거 |
 | ④ POS 일매출 06:00, 09:00 백업. 휴무일 건너뜀(일: 오창 / 월: 구리갈매·진사리) | 그대로 |
 | ⑧ 승인된 게시물 발행 10:25·10:55·17:55 | Meta 공식 API |
@@ -177,11 +176,11 @@ brand-anseong-kkakdugi/
 
 | 단계 | 내용 | 완료 기준 |
 |---|---|---|
-| 0. 골격 | Turborepo, server·admin·portal·agent·packages 뼈대, lint·tsconfig, Dockerfile, ios·aos 셸 | `pnpm dev`로 server·admin·portal이 뜬다 |
+| 0. 골격 | Turborepo, server·admin·portal·packages 뼈대, lint·tsconfig, Dockerfile, ios·aos 셸 | `pnpm dev`로 server·admin·portal이 뜬다 |
 | 1. 플랫폼 | 인증(본사·점주), 권한, 감사로그, 승인함, 알림, 파일, 자격증명 암호화 | 역할별 로그인 → 메뉴 권한 → 승인 흐름 |
 | 2. 기본 메뉴 | 매장·상품·공지·계약(서명)·상권·가맹 개설·점검·캘린더·설정 | 우리 DB 메뉴 전부 동작 |
 | 3. 발주·정산 | 발주(15시 마감), 로열티·청구·원장, 점주 포털 발주·정산 | 한 달치 정산이 기존 시트와 일치 |
-| 4. 수집기·연동 | agent, POS·제때·네이버·카카오·Meta·Google 커넥터 | 매출·발주·리뷰가 자동으로 들어온다 |
+| 4. 수집·연동 | 서버 작업 처리기(Playwright, 별도 worker 서비스), POS·제때·네이버·카카오·Meta·Google 커넥터 | 매출·발주·리뷰가 자동으로 들어온다 |
 | 5. 루틴·마케팅 | 루틴 엔진, 위 루틴 이식, 수신함, 예약 발행, 대시보드·브리핑 | 어사이드 없이 ①③④⑧⑨ 대체 |
 | 6. 앱 | iOS·Android, 푸시 | 내부 테스트 배포 |
 | 7. 이전 | 시트 데이터 이전, 병행 운영, 전환 | 실사용 전환 |

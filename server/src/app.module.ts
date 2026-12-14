@@ -8,7 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { StoresModule } from './stores/stores.module';
 import { ApprovalsModule } from './approvals/approvals.module';
-import { AgentModule } from './agent/agent.module';
+import { JobsModule } from './jobs/jobs.module';
 import { AiModule } from './ai/ai.module';
 
 @Module({
@@ -22,7 +22,7 @@ import { AiModule } from './ai/ai.module';
     UsersModule,
     StoresModule,
     ApprovalsModule,
-    AgentModule,
+    JobsModule,
     AiModule,
   ],
 })

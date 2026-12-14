@@ -6,7 +6,6 @@ import {
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
 import type { AiRequest, AiResult } from '@the-besir/shared';
-import type { AiExecutor } from './ai-executor';
 
 /**
  * 이 서버에서 Claude API 를 직접 부른다.
@@ -18,8 +17,7 @@ import type { AiExecutor } from './ai-executor';
  * 구독 로그인 토큰(claude setup-token)은 쓰지 않는다. 개발사가 만든 시스템에서는 허용되지 않는다.
  */
 @Injectable()
-export class ServerAiExecutor implements AiExecutor {
-  readonly name = 'server' as const;
+export class ClaudeClient {
   private client?: Anthropic;
 
   constructor(private readonly config: ConfigService) {}
@@ -52,7 +50,6 @@ export class ServerAiExecutor implements AiExecutor {
       .join('');
     return {
       text,
-      executor: 'server',
       model: res.model,
       usage: {
         inputTokens: res.usage.input_tokens,

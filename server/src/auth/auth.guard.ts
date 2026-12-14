@@ -16,7 +16,7 @@ import type { AuthUser, JwtPayload } from './auth.types';
 
 const RANK: Record<Access, number> = { NONE: 0, READ: 1, WRITE: 2 };
 
-/** 전역 가드. 컨트롤러별 규칙은 auth.decorators.ts 참고. 실행기(/agent)는 따로 토큰을 쓴다. */
+/** 전역 가드. 컨트롤러별 규칙은 auth.decorators.ts 참고. */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(

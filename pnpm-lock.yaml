@@ -55,25 +55,6 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
-  agent:
-    dependencies:
-      '@the-besir/shared':
-        specifier: workspace:*
-        version: link:../packages/shared
-    devDependencies:
-      '@the-besir/config':
-        specifier: workspace:*
-        version: link:../packages/config
-      '@types/node':
-        specifier: ^22.10.7
-        version: 22.20.8
-      ts-node:
-        specifier: ^10.9.2
-        version: 10.9.2(@types/node@22.20.8)(typescript@5.9.3)
-      typescript:
-        specifier: ^5.7.3
-        version: 5.9.3
-
   packages/config: {}
 
   packages/shared:

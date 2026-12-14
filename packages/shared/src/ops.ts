@@ -7,7 +7,7 @@ export interface OpsReport {
   at: string;
   db: 'ok' | 'down';
   redis: 'ok' | 'down';
-  agent: { name: string; lastSeenAt: string | null; status: string | null }[];
+  jobs: { queued: number; running: number; failed24h: number };
   routines: { key: string; lastRunAt: string | null; lastStatus: string | null }[];
   counts: { stores: number; pendingApprovals: number; failedJobs24h: number };
 }

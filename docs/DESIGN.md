@@ -19,10 +19,9 @@
            │  │  └─ S3 호환 스토리지 (사진·계약서 PDF·게시물 미디어)
            │  └──── 외부 API: Meta(IG·Threads), Google Calendar, Solapi, 카카오 로컬
            │
-           │ ← outbound 연결 (작업 가져가기·결과 올리기)
-       agent (맥미니) ── Playwright ── 키움POS·오케이포스·제때·네이버 스마트플레이스·카카오채널·오픈업
-           ├ AI 실행 (예비. 기본은 server 가 Claude 를 직접 호출, 7.5)
-           └ macOS 키체인: 외부 계정 비밀번호 (여기에만 저장)
+           └─ 작업 처리기(JobWorker): 로그인이 필요한 사이트 수집·입력 (Playwright, 4단계)
+                키움POS·오케이포스·제때·네이버 스마트플레이스·카카오채널·오픈업
+                외부 계정 비밀번호는 DB 에 암호화 저장(7.4)
 
   (나중) 더비서 control ←→ server /ops API, 상태 보고, 운영자 SSO
 ```
@@ -32,15 +31,15 @@
 | server | API, 권한, 스케줄(루틴), 수집기 작업 배정, 외부 API 호출 | NestJS 11, Prisma 7, BullMQ, socket.io |
 | admin | 본사 콘솔 | Next.js 16 (App Router), 기존 본사앱 UI (`packages/ui`) |
 | portal | 점주 포털 | Next.js 16, 기존 UI, 모바일 우선 |
-| agent | 로그인이 필요한 사이트 수집·입력 | Node 22, Playwright, launchd |
+| server 작업 처리기 | 로그인이 필요한 사이트 수집·입력, 오래 걸리는 일 | server 와 같은 코드. 처음엔 API 서버 안에서, 브라우저 수집이 붙으면 별도 worker 서비스로 |
 | ios / aos | WebView 셸, 푸시 | Swift / Kotlin (baby-rang 구조) |
 
 ### 원칙
 1. **외부로 나가는 행동은 전부 승인함을 거친다.** 게시물 발행, 리뷰·댓글 답글, 제때 발주 입력, 문자·알림톡 발송. 루틴 설정에서 "자동 승인"을 켠 종류만 예외.
-2. **외부 계정 비밀번호는 맥미니에만 둔다.** 점주 동의서에 "비밀번호는 암호화해 본사 업무용 컴퓨터에서만 쓰고, 서버나 문서에 그대로 남기지 않는다"고 약속했다. 서버는 비밀번호를 볼 수 없게 설계한다(7.4).
+2. **수집·입력은 server 가 한다 (2026-12-14 결정, 맥미니 없음).** 외부 계정 비밀번호는 서버 DB 에 암호화해 두고 작업 처리기만 푼다(7.4). 기존 점주 동의서는 "본사 업무용 컴퓨터에서만"이라고 약속했으므로 **점주 계정을 쓰기 전에 동의서 문구를 바꿔 다시 동의를 받는다.**
 3. **외부가 원본인 데이터는 집계만 저장한다.** POS는 일·시간대·메뉴별 집계, 리뷰·댓글은 본문과 답글 상태까지만.
-4. **AI는 Claude 하나만 쓰고, 실행 위치를 바꿀 수 있게 둔다.** 브랜드 대표 명의의 Claude 구독으로 server가 직접 부르고, 맥미니 실행은 예비로 둔다. 부르는 쪽은 `AiService` 하나만 쓰고 위치를 모른다(7.5). 1차에는 정의만 하고 쓰지 않는다.
-5. **서버와 DB는 외부 서비스를 쓴다.** server는 Cloudtype, DB는 Supabase, admin·portal은 Vercel. 맥미니에는 agent만 둔다.
+4. **AI는 Claude 하나만 쓰고 server 가 직접 부른다(7.5).** 부르는 쪽은 `AiService` 하나만 쓴다. 1차에는 정의만 하고 쓰지 않는다.
+5. **서버와 DB는 외부 서비스를 쓴다.** server(작업 처리기 포함)는 Cloudtype, DB는 Supabase, admin·portal·homepage는 Vercel.
 6. **화면은 기존 본사앱 UI를 그대로 쓴다.** 기존 CSS·아이콘·테마(밝게·어둡게·자동)를 `packages/ui`로 옮겨 admin·portal이 같이 쓴다. 새 디자인 시스템(shadcn 등)은 쓰지 않는다.
 
 ---
@@ -153,7 +152,7 @@ model ExternalAccount {       // 외부 계정 "연결 정보". 비밀번호 없
   kind     String             // naver_place, jette, kiwoom_pos, okpos, kakao_channel, instagram, threads, openub
   scope    String             // "hq" 또는 storeId
   username String?            // 화면 표시용 (일부 가림)
-  vaultRef String?            // 맥미니 키체인 항목 ID
+  secret   String?            // 비밀번호 (서버 키로 암호화, 응답·로그에 안 나감)
   status   String             // connected, login_failed, expired, revoked, not_set
   message  String?; checkedAt DateTime?
   consentNoticeId String?     // 동의서 공지 (점주 계정일 때 필수)
@@ -407,22 +406,15 @@ model RoutineRun {
   summary Json?; error String?
 }
 
-model AgentNode {                              // 맥미니
-  id String @id @default(uuid(7)); name String; tokenHash String @unique
-  publicKey String                             // 자격증명 전달용 (7.4)
-  version String?; lastSeenAt DateTime?; status String?; capabilities String[]
-}
-
-enum AgentJobStatus { QUEUED LEASED RUNNING DONE FAILED CANCELED }
-model AgentJob {
+model Job {                                    // 서버 작업 대기열 (7장)
   id String @id @default(uuid(7))
   kind String                                  // 7.2 표
   scope String?                                // storeId 또는 "hq"
   params Json
-  dedupeKey String? @unique                    // 같은 작업 중복 방지 (kind+scope+시간창)
+  dedupeKey String? @unique                    // 같은 작업 중복 방지
   priority Int @default(5)
-  status AgentJobStatus @default(QUEUED)
-  nodeId String?; leaseUntil DateTime?; attempts Int @default(0); maxAttempts Int @default(3)
+  status JobStatus @default(QUEUED)            // QUEUED LEASED RUNNING DONE FAILED CANCELED
+  worker String?; leaseUntil DateTime?; attempts Int @default(0); maxAttempts Int @default(3)
   runAfter DateTime @default(now())
   result Json?; error String?; artifacts String[]   // 실패 스크린샷 fileId
   routineRunId String?; approvalId String?
@@ -461,10 +453,9 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
 | files | `POST /files/presign` · `POST /files/complete` |
 | settings | `GET/PATCH /settings` |
 | notifications | `GET /notifications` · `POST /notifications/read` · `POST /push/devices` |
-| agent | 7.3 |
 | ops | 9장 |
 
-실시간: socket.io 네임스페이스 `/live` — `sales.live`, `approval.created`, `order.updated`, `agent.status`.
+실시간: socket.io 네임스페이스 `/live` — `sales.live`, `approval.created`, `order.updated`, `job.failed`.
 
 ---
 
@@ -505,7 +496,7 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
 
 ### 6.1 발주
 - 마감: 매일 `order.cutoffHour`(15시). 마감 전 주문은 다음 날 배송, 점주가 마감 전까지 수정·취소 가능.
-- 흐름: 점주 포털 작성(DRAFT) → 제출(SUBMITTED) → 마감 시각에 일괄 확정(CONFIRMED) → **제때 입력 승인 요청** → 승인되면 agent가 제때에 입력 → `jetteSyncedAt` 기록.
+- 흐름: 점주 포털 작성(DRAFT) → 제출(SUBMITTED) → 마감 시각에 일괄 확정(CONFIRMED) → **제때 입력 승인 요청** → 승인되면 작업 처리기가 제때에 입력 → `jetteSyncedAt` 기록.
 - 제때에서 직접 들어온 주문은 `JETTE_ORDERS` 수집으로 `source=JETTE`로 들어온다. DIRECT 주문과 같은 건은 주문번호로 연결.
 - 휴무일(`closedDays`) 매장은 마감 알림에서 제외.
 
@@ -519,78 +510,53 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
 - 서명 페이지: 휴대폰 인증 → 문서 보기 → 서명 그리기 → 서명본 PDF 생성(서명 이미지 + 일시·IP 페이지 추가) → SHA-256 저장 → 완료 알림톡.
 
 ### 6.4 동의서 공지
-- `CONSENT` 공지는 동의 기록(일시·서명)을 남긴다. 외부 계정 사용 동의는 이 공지와 연결해, **동의하지 않은 매장 계정은 agent가 쓰지 않는다.**
-- 점주가 요청으로 철회하면 연결 정보 삭제 + 맥미니 키체인 항목 삭제 작업 생성.
+- `CONSENT` 공지는 동의 기록(일시·서명)을 남긴다. 외부 계정 사용 동의는 이 공지와 연결해, **동의하지 않은 매장 계정은 작업 처리기가 쓰지 않는다.**
+- 점주가 요청으로 철회하면 그 매장의 연결 정보와 암호화된 비밀번호를 바로 지운다.
 
 ---
 
-## 7. 수집기 (agent)
+## 7. 작업 처리기 (수집·입력, server)
+
+2026-12-14 결정: 맥미니 없이 server 가 직접 처리한다.
 
 ### 7.1 동작
-- launchd로 상시 실행. 시작 시 서버에 하트비트, 이후 **작업을 롱폴링으로 가져간다**(최대 30초 대기).
-- 작업은 리스(5분) 방식. 실행 중 연장, 리스가 끝나면 서버가 다시 대기열로 돌린다. 최대 3회 재시도.
-- 사이트별·계정별 브라우저 프로필 분리(`~/the-besir-agent/profiles/<kind>-<scope>`). 로그인 세션 재사용, 만료되면 키체인 비밀번호로 재로그인.
-- 동시 실행 2개, 같은 사이트는 1개씩.
-- 실패 시 스크린샷과 HTML 일부를 올리고, 같은 작업이 3번 실패하면 루틴 실패 알림.
-- 사이트 화면이 바뀌어 스크립트가 깨지면 고쳐서 agent를 배포한다(AI 대체 실행은 2차).
+- 시간이 걸리거나 밖과 주고받는 일은 `Job` 으로 만들고, 작업 처리기(`server/src/jobs/job-worker.ts`)가 가져가 처리한다.
+- 작업은 리스(5분) 방식. 실행 중 1분마다 연장하고, 처리기가 죽어 리스가 끝나면 다시 대기열로 돌린다. 최대 3회, 1·4·9분 간격으로 재시도. 같은 작업은 `dedupeKey` 로 한 번만 만든다.
+- 처음에는 API 서버 안에서 같이 돈다(동시 2개, `JOB_CONCURRENCY`).
+- 브라우저 수집(Playwright, 4단계)이 붙으면 Chromium 때문에 메모리가 1GB 이상 필요하다. 그때 **같은 이미지로 Cloudtype 서비스를 하나 더 띄워 `node dist/worker` 로 실행**하고 API 서버에는 `JOB_WORKER=off` 를 넣는다. 코드는 그대로다.
+- 사이트·계정별 브라우저 세션(쿠키)은 DB 에 암호화해 두고 재사용한다. 만료되면 저장된 비밀번호로 다시 로그인한다.
+- 실패하면 스크린샷을 남기고, 같은 작업이 3번 실패하면 본사에 알림을 보낸다.
+- 클라우드 서버 IP 에서 로그인하면 사이트가 추가 인증(문자·캡차)을 요구할 수 있다. 이 경우 자동으로 넘기지 않고 실패로 남겨 본사가 확인하게 한다.
 
 ### 7.2 작업 종류
 | kind | 대상 | 방식 | 결과 저장 | 외부 쓰기 |
 |---|---|---|---|---|
-| `pos.live` | 키움POS·오케이포스 매장별 | 크롤 | LiveSales, HourlySales | - |
-| `pos.daily` | 매장별 전일 | 크롤 | DailySales, MenuSales, HourlySales | - |
-| `jette.orders` | 제때 (8~18시) | 크롤, 읽기 | Order(JETTE) | - |
-| `jette.submit` | 제때 | 크롤, 입력 | Order.jetteSyncedAt | 승인 필요 |
-| `naver.reviews` | 스마트플레이스 매장별 | 크롤 | Review (새 것만) | - |
-| `naver.review-reply` | 스마트플레이스 | 크롤, 입력 | Review.replyStatus | 승인 필요 |
-| `naver.place-stats` | 플레이스 지표 | 크롤 | SocialMetricDaily | - |
-| `kakao.channel-stats` | 카카오채널 관리자센터 | 크롤 | SocialMetricDaily | - |
-| `openub.area` | 오픈업 상권 매출 | 크롤 | Area.research | - |
+| `pos.live` | 키움POS·오케이포스 매장별 | 브라우저 | LiveSales, HourlySales | - |
+| `pos.daily` | 매장별 전일 | 브라우저 | DailySales, MenuSales, HourlySales | - |
+| `jette.orders` | 제때 (8~18시) | 브라우저, 읽기 | Order(JETTE) | - |
+| `jette.submit` | 제때 | 브라우저, 입력 | Order.jetteSyncedAt | 승인 필요 |
+| `naver.reviews` | 스마트플레이스 매장별 | 브라우저 | Review (새 것만) | - |
+| `naver.review-reply` | 스마트플레이스 | 브라우저, 입력 | Review.replyStatus | 승인 필요 |
+| `naver.place-stats` | 플레이스 지표 | 브라우저 | SocialMetricDaily | - |
+| `kakao.channel-stats` | 카카오채널 관리자센터 | 브라우저 | SocialMetricDaily | - |
+| `openub.area` | 오픈업 상권 매출 | 브라우저 | Area.research | - |
 | `account.check` | 모든 연결 계정 | 로그인 확인 | ExternalAccount.status | - |
-| `vault.put` / `vault.delete` | 맥미니 키체인 | 로컬 | ExternalAccount.vaultRef | - |
 
-공식 API로 되는 것은 agent를 쓰지 않고 server가 직접 호출한다: Instagram·Threads 게시·지표·댓글·답글(Meta Graph API), Google Calendar, 경쟁점 검색(카카오 로컬 API 반경 검색), Solapi.
+공식 API로 되는 것은 브라우저를 쓰지 않고 바로 호출한다: Instagram·Threads 게시·지표·댓글·답글(Meta Graph API), Google Calendar, 경쟁점 검색(카카오 로컬 API 반경 검색), Solapi.
 
-### 7.3 agent API (`/agent/v1`, 노드 토큰 인증)
-| | |
-|---|---|
-| `POST /heartbeat` | 버전, 실행 중 작업, 가능한 작업 종류 |
-| `GET /jobs/next?wait=30` | 작업 하나 리스 (없으면 204) |
-| `POST /jobs/:id/extend` | 리스 연장 |
-| `POST /jobs/:id/result` | 성공 결과 (kind별 zod 스키마) |
-| `POST /jobs/:id/fail` | 오류, 재시도 가능 여부, 스크린샷 fileId |
-| `POST /files/presign` | 스크린샷 업로드 |
-| `GET /vault/inbox` | 맥미니 공개키로 암호화된 새 비밀번호 받기 (7.4) |
+### 7.4 외부 계정 비밀번호
+- 본사가 admin `연동` 화면에서 입력하면 server 가 `encryptField`(AES-256-GCM, `DATA_ENCRYPTION_KEY`)로 암호화해 `ExternalAccount.secret` 에 둔다.
+- 비밀번호는 응답·로그·감사로그에 절대 내보내지 않는다. 화면에는 아이디(일부 가림)와 연결 상태만 보인다.
+- 작업 처리기만 로그인할 때 풀어서 쓴다.
+- 점주 계정은 바뀐 동의서에 동의한 매장만 쓴다. 동의를 철회하면 바로 지운다.
+- Meta OAuth 토큰처럼 공식 API 토큰은 `ExternalAccount.oauth` 에 같은 방식으로 암호화해 둔다.
 
-### 7.4 비밀번호 전달 (서버는 볼 수 없게)
-1. agent는 설치 시 키 쌍을 만들고 공개키를 서버에 등록한다(`AgentNode.publicKey`). 개인키는 맥미니 키체인에만 있다.
-2. 본사가 admin `연결` 화면에서 비밀번호를 입력하면 **브라우저에서** 맥미니 공개키로 암호화해 서버에 보낸다.
-3. 서버는 암호문을 `vault.put` 작업으로 전달만 한다. 전달 후 즉시 삭제.
-4. agent가 개인키로 풀어 키체인에 저장하고 `vaultRef`를 보고한다.
-5. 서버 DB·로그에는 아이디(일부 가림)와 상태만 남는다.
-
-Meta OAuth 토큰처럼 server가 직접 써야 하는 토큰은 서버 마스터 키로 봉투 암호화해 `ExternalAccount.oauth`에 둔다.
-
----
-
-### 7.5 AI 실행 (Claude, 브랜드 구독)
-
-**결정 (2026-12-13)**: AI는 Claude만 쓴다. 시스템과 AI 계정 모두 브랜드 소유이고, 우리는 개발·유지보수만 한다. 모델 비용은 브랜드 대표 명의의 Claude 구독(Max)으로 낸다.
-
-```
-루틴·화면 ──> AiService.run(AiRequest) ──┬─ AI_EXECUTOR=server (기본) → server 의 Claude Agent SDK → 결과
-                                          └─ AI_EXECUTOR=agent        → AgentJob 'ai.run' → 맥미니 Claude Code → 결과
-                                  둘 다 같은 AiResult, AiUsage 에 같은 형식으로 기록
-```
-- 요청·결과 타입: `packages/shared/src/ai.ts` (`AiRequest`, `AiResult`).
-- server: `src/ai/ai.service.ts`가 환경변수 `AI_EXECUTOR`로 고른다. 기본값 `server`.
-  - `ServerAiExecutor`: `@anthropic-ai/claude-agent-sdk`로 호출한다. 서버 이미지에 Claude Code CLI를 설치하고(`npm i -g @anthropic-ai/claude-code`), 인증은 환경변수 `CLAUDE_CODE_OAUTH_TOKEN` 하나로 한다.
-  - `AgentAiExecutor`: `ai.run` 작업을 만들고 최대 120초 기다린다. 맥미니에 대표 계정으로 로그인한 Claude Code가 처리한다. server 쪽에 문제가 있을 때 쓰는 예비 경로.
-- 토큰 발급: 대표가 자기 PC에서 `claude setup-token`을 실행해 받은 토큰(유효 1년)을 Cloudtype 환경변수에 직접 넣는다. 만료 한 달 전에 운영 알림을 보낸다.
-- 동시 실행: 구독 사용량 한도가 있으므로 BullMQ `ai` 큐의 동시 실행을 2로 제한한다. 한도 초과 응답은 재시도하지 않고 실패 알림을 보낸다.
-- 용도: 호출마다 CLI 프로세스가 떠서 수 초가 걸린다. 브리핑 문장·답글 초안처럼 기다려도 되는 작업에 쓴다.
-- 대화형 비서(`ai` 메뉴): 대표가 자기 Claude 앱에 우리 원격 MCP 서버를 커넥터로 붙여 쓰는 방식도 함께 둔다(2차).
-- 전환할 때 바꿀 것은 server 환경변수 하나뿐이다. 루틴·화면 코드는 그대로다. 나중에 API 키로 바꿀 때도 `ServerAiExecutor`의 인증만 바꾼다.
+### 7.5 AI 실행 (Claude)
+- server 의 `AiService` → `ClaudeClient` 가 Claude API 를 직접 부르고 사용량을 `AiUsage` 에 남긴다. 요청·결과 타입은 `packages/shared/src/ai.ts`.
+- 인증은 브랜드 Claude Console 조직의 API 키(`ANTHROPIC_API_KEY`). 브랜드 구독(Max·Team)을 그 Console 조직에 연결하면 구독에 포함된 월 API 크레딧이 먼저 쓰인다.
+- 구독 로그인 토큰(`claude setup-token`, `CLAUDE_CODE_OAUTH_TOKEN`)이나 Claude Code CLI 를 서버에서 돌리는 방식은 쓰지 않는다. 개발사가 만든 시스템을 구독 로그인으로 돌리는 것은 Anthropic 이 허용하지 않는다.
+- 모델은 `AI_MODEL`(기본 claude-opus-5-5). 답글 초안처럼 가벼운 일은 더 작은 모델로 낮출 수 있다.
+- 대화형 비서(`ai` 메뉴)는 대표가 자기 Claude 앱에 우리 원격 MCP 서버를 커넥터로 붙여 쓰는 방식도 함께 둔다(2차).
 
 ## 8. 루틴
 
@@ -602,7 +568,7 @@ defineRoutine({
   schedule: '0 6 * * *',
   steps: [
     forEachStore({ where: { status: 'OPEN' }, skipClosedDay: true }),
-    agentJob('pos.daily', ({ store, date }) => ({ storeId: store.id, date: yesterday(date) })),
+    job('pos.daily', ({ store, date }) => ({ storeId: store.id, date: yesterday(date) })),
     notifyOnFailure('hq'),
   ],
 })
@@ -638,8 +604,8 @@ defineRoutine({
 
 | | 내용 |
 |---|---|
-| 상태 보고 | `CONTROL_URL`이 있으면 5분마다 `POST {control}/v1/reports`: 버전, DB·Redis 상태, 루틴 최근 결과, agent 상태, 매장 수, 사용량(문자·알림톡·AI). 없으면 꺼짐 |
-| 운영 API | `/ops/v1/health`, `/ops/v1/summary`, `POST /ops/v1/routines/:key/(enable|disable|run)`, `POST /ops/v1/agent/jobs/:id/retry`. control 서비스 토큰으로 인증 |
+| 상태 보고 | `CONTROL_URL`이 있으면 5분마다 `POST {control}/v1/reports`: 버전, DB·Redis 상태, 루틴 최근 결과, 작업 대기열 상태, 매장 수, 사용량(문자·알림톡·AI). 없으면 꺼짐 |
+| 운영 API | `/ops/v1/health`, `/ops/v1/summary`, `POST /ops/v1/routines/:key/(enable|disable|run)`, `POST /ops/v1/jobs/:id/retry`. control 서비스 토큰으로 인증 |
 | 운영자 SSO | control이 서명한 1분짜리 티켓 → `POST /auth/sso` → OPERATOR 세션. 모든 행동은 감사로그에 운영자로 남는다 |
 
 요청·응답 타입은 `packages/shared/ops`에 정의해 다른 브랜드가 그대로 쓴다.
@@ -649,7 +615,7 @@ defineRoutine({
 ## 10. 보안
 
 - 개인정보: 휴대폰 번호는 암호화 + 조회용 해시(baby-rang과 같은 방식). 화면에서는 가운데 가림.
-- 외부 계정 비밀번호: 맥미니 키체인에만(7.4).
+- 외부 계정 비밀번호: 서버 DB 에 암호화, 응답·로그에 안 나감(7.4).
 - 서버 비밀 값(JWT 키, 마스터 키, Meta 앱 시크릿 등)은 환경변수. 코드·로그에 남기지 않는다.
 - 감사로그: 로그인, 권한 변경, 승인·반려, 청구 발행, 계약 발송, 연결 변경, 운영자 행동.
 - 점주 데이터 범위 가드: 모든 점주 API에 `storeId ∈ 내 매장` 검사. e2e 테스트로 고정.
@@ -664,10 +630,9 @@ defineRoutine({
 | 앱 | 키 |
 |---|---|
 | server (1단계부터 필수) | `DATABASE_URL` `DIRECT_URL` `JWT_SECRET` `DATA_ENCRYPTION_KEY`(32바이트 base64) `PHONE_HASH_SECRET` `ADMIN_URL` `PORTAL_URL`. 필수 값이 없으면 서버가 뜨지 않는다(`src/common/env.ts`) |
-| server (단계별 추가) | `REDIS_URL` `S3_ENDPOINT` `S3_BUCKET` `S3_ACCESS_KEY` `S3_SECRET_KEY` `SOLAPI_API_KEY` `SOLAPI_API_SECRET` `META_APP_ID` `META_APP_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `KAKAO_REST_API_KEY` `FCM_SERVICE_ACCOUNT` `APNS_KEY` `AI_EXECUTOR` `AI_MODEL` `ANTHROPIC_API_KEY` `CONTROL_URL`(선택) `CONTROL_PUBLIC_KEY`(선택) |
+| server (단계별 추가) | `REDIS_URL` `S3_ENDPOINT` `S3_BUCKET` `S3_ACCESS_KEY` `S3_SECRET_KEY` `SOLAPI_API_KEY` `SOLAPI_API_SECRET` `META_APP_ID` `META_APP_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `KAKAO_REST_API_KEY` `FCM_SERVICE_ACCOUNT` `APNS_KEY` `JOB_WORKER` `JOB_CONCURRENCY` `AI_MODEL` `ANTHROPIC_API_KEY` `CONTROL_URL`(선택) `CONTROL_PUBLIC_KEY`(선택) |
 | admin | `API_URL` (server 주소. 브라우저가 아니라 admin 의 /api 중계가 쓴다) |
 | portal | `API_URL` |
-| agent (맥미니 로컬) | `SERVER_URL` `AGENT_TOKEN` |
 
 ---
 
@@ -704,7 +669,7 @@ defineRoutine({
 | 항목 | 기본안 |
 |---|---|
 | 도메인 | 기존 anseongkkakdugi.com 하위 (app., owner., api.) |
-| 점주 발주를 제때에 넣는 방식 | 마감 후 일괄 승인 → agent 입력 (동의서 내용과 일치) |
+| 점주 발주를 제때에 넣는 방식 | 마감 후 일괄 승인 → 작업 처리기가 제때에 입력 (동의서 문구 갱신 필요) |
 | 앱 | 더비서 앱 하나, 역할별로 admin·portal |
 | 지도 | Leaflet + OSM 타일 (기존과 동일). 네이버 지도 필요하면 키 발급 |
 | 문자·알림톡 | Solapi (기존 설정 항목과 동일) |

@@ -1,39 +1,24 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { AiRequest, AiResult } from '@the-besir/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { AgentAiExecutor } from './agent-ai.executor';
-import type { AiExecutor } from './ai-executor';
-import { ServerAiExecutor } from './server-ai.executor';
+import { ClaudeClient } from './claude.client';
 
-/**
- * AI 호출 창구. 부르는 쪽은 실행 위치를 모른다.
- * 기본은 이 서버가 Claude API 를 직접 부른다(server). AI_EXECUTOR=agent 면 맥미니가 예비로 처리한다.
- */
+/** AI 호출 창구(2차 기능). server 가 Claude API 를 직접 부르고 사용량을 AiUsage 에 남긴다 */
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
 
   constructor(
-    private readonly config: ConfigService,
     private readonly prisma: PrismaService,
-    private readonly agent: AgentAiExecutor,
-    private readonly server: ServerAiExecutor,
+    private readonly claude: ClaudeClient,
   ) {}
 
-  private executor(): AiExecutor {
-    return this.config.get('AI_EXECUTOR') === 'agent'
-      ? this.agent
-      : this.server;
-  }
-
   async run(req: AiRequest): Promise<AiResult> {
-    const result = await this.executor().run(req);
+    const result = await this.claude.run(req);
     await this.prisma.aiUsage
       .create({
         data: {
           task: req.task,
-          executor: result.executor,
           model: result.model,
           inputTokens: result.usage?.inputTokens ?? 0,
           outputTokens: result.usage?.outputTokens ?? 0,

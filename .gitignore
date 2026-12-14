@@ -26,9 +26,6 @@ next-env.d.ts
 # Server
 server/generated/
 
-# Agent (맥미니 로컬 상태: 브라우저 프로필, 스크린샷)
-agent/.data/
-
 # iOS / Android
 ios/build/
 ios/**/xcuserdata/

@@ -1,12 +1,6 @@
 import { Module } from '@nestjs/common';
-import { AgentModule } from '../agent/agent.module';
-import { AgentAiExecutor } from './agent-ai.executor';
 import { AiService } from './ai.service';
-import { ServerAiExecutor } from './server-ai.executor';
+import { ClaudeClient } from './claude.client';
 
-@Module({
-  imports: [AgentModule],
-  providers: [AiService, AgentAiExecutor, ServerAiExecutor],
-  exports: [AiService],
-})
+@Module({ providers: [AiService, ClaudeClient], exports: [AiService] })
 export class AiModule {}

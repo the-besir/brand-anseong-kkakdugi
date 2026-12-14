@@ -8,6 +8,7 @@ enum StoreType {
 enum StoreStatus {
   PREPARING // 오픈 준비
   OPEN // 운영
+  CHECK // 확인필요 (기존 본사앱 상태)
   CLOSED // 폐업
 }
 

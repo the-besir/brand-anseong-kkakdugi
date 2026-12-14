@@ -2,7 +2,6 @@ packages:
   - server
   - admin
   - portal
-  - agent
   - packages/*
 
 onlyBuiltDependencies:

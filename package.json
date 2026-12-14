@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@10.33.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "turbo run dev --filter=server --filter=admin --filter=portal",
     "dev:server": "turbo run dev --filter=server",
     "dev:admin": "turbo run dev --filter=admin",
     "dev:portal": "turbo run dev --filter=portal",
-    "dev:agent": "turbo run dev --filter=agent",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

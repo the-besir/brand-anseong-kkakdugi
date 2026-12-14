@@ -8,9 +8,9 @@
 | `server` | NestJS + Prisma API | 14080 | Cloudtype (`server/Dockerfile`, 빌드 컨텍스트는 레포 루트) |
 | `admin` | 본사 콘솔 (Next.js) | 14001 | Vercel |
 | `portal` | 점주 포털 (Next.js) | 14000 | Vercel |
-| `agent` | 맥미니 실행기 (수집·입력·AI) | - | 맥미니 launchd |
 | `packages/shared` | 공용 타입·상수 | | |
-| `packages/ui` | 기존 본사앱 UI (CSS·아이콘·테마) | | |
+| `packages/ui` | 기존 본사앱·점주앱 UI (CSS·아이콘·테마) | | |
+| `packages/web` | admin·portal 공용 /api 중계(BFF)·로그인 사용자 | | |
 | `ios`, `aos` | WebView 앱 (6단계) | | |
 
 DB는 Supabase(Postgres)를 쓴다.
@@ -27,9 +27,5 @@ pnpm --filter server user:create-admin   # 대표 계정 (비밀번호는 화면
 pnpm dev           # server + admin + portal (admin·portal 은 API_URL 로 server 를 찾는다, 기본 localhost:14080)
 ```
 
-맥미니 실행기:
-```bash
-pnpm --filter server agent:create -- mac-mini   # 토큰 발급 (한 번만 보임)
-cp agent/.env.example agent/.env                 # AGENT_TOKEN 넣기
-pnpm dev:agent
-```
+수집·입력 작업은 server 안의 작업 처리기가 처리한다(`server/src/jobs`). 브라우저 수집이 붙으면
+같은 이미지로 Cloudtype 서비스를 하나 더 만들어 `node dist/worker` 로 실행하고, API 서버에는 `JOB_WORKER=off` 를 넣는다.
