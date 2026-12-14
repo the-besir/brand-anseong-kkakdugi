@@ -492,6 +492,8 @@ function OwnerUsers() {
 
 function PinRequests({ onGoOwner }: { onGoOwner: () => void }) {
   const [rows, setRows] = useState<PinRequestRow[] | null>(null);
+  const [issued, setIssued] = useState<{ pin: string; name: string; storeName: string; created: boolean } | null>(null);
+  const [busy, setBusy] = useState('');
   const reload = useCallback(() => {
     api<PinRequestRow[]>('pin-requests')
       .then(setRows)
@@ -499,6 +501,7 @@ function PinRequests({ onGoOwner }: { onGoOwner: () => void }) {
   }, []);
   useEffect(reload, [reload]);
   const setStatus = async (id: string, status: 'done' | 'rejected') => {
+    if (status === 'done' && !confirm('PIN을 발급하지 않고 처리 완료로만 바꿀까요? (점주 계정 탭에서 이미 발급한 경우)')) return;
     try {
       await api(`pin-requests/${id}`, { method: 'PATCH', body: { status } });
       reload();
@@ -506,60 +509,104 @@ function PinRequests({ onGoOwner }: { onGoOwner: () => void }) {
       toast((e as Error).message);
     }
   };
+  const issue = async (r: PinRequestRow) => {
+    if (!confirm(`${r.store?.name ?? ''} ${r.name} 점주님께 PIN을 발급할까요? 이미 PIN이 있으면 새 번호로 바뀌고 기존 로그인은 풀려요.`)) return;
+    setBusy(r.id);
+    try {
+      setIssued(await api(`pin-requests/${r.id}/issue`, { method: 'POST' }));
+      reload();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
 
   return (
-    <Card title="PIN 발급 요청">
-      <div className="note" style={{ marginBottom: 12 }}>
-        점주가 로그인 화면에서 남긴 요청이에요. 확인 후{' '}
-        <a href="#" onClick={(e) => { e.preventDefault(); onGoOwner(); }}>
-          점주 계정
-        </a>
-        에서 계정을 만들거나 PIN을 재발급하고, 여기서 처리 완료로 바꿔 주세요.
-      </div>
-      {!rows ? (
-        <Empty>불러오는 중…</Empty>
-      ) : rows.length === 0 ? (
-        <Empty>요청이 없어요.</Empty>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th align="left">매장</th>
-              <th align="left">이름</th>
-              <th align="left">휴대폰</th>
-              <th align="left">요청 시각</th>
-              <th align="left">상태</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td>{r.store?.name ?? '–'}</td>
-                <td>{r.name}</td>
-                <td>{r.phone}</td>
-                <td className="mut">{dt(r.createdAt)}</td>
-                <td className={r.status === 'open' ? 'yel' : 'mut'}>
-                  {r.status === 'open' ? '대기' : r.status === 'done' ? '처리 완료' : '반려'}
-                </td>
-                <td align="right">
-                  {r.status === 'open' && (
-                    <div className="row" style={{ justifyContent: 'flex-end' }}>
-                      <button className="btn sm pri" onClick={() => setStatus(r.id, 'done')}>
-                        처리 완료
-                      </button>
-                      <button className="btn sm ghost" onClick={() => setStatus(r.id, 'rejected')}>
-                        반려
-                      </button>
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <>
+      {issued && (
+        <Card
+          title={`${issued.storeName} · ${issued.name} 점주님 PIN`}
+          right={
+            <button className="btn sm ghost" onClick={() => setIssued(null)}>
+              닫기
+            </button>
+          }
+        >
+          <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: 8 }}>{issued.pin}</div>
+          <div className="note" style={{ marginTop: 8 }}>
+            {issued.created ? '점주 계정을 새로 만들었어요. ' : '기존 점주 계정에 발급했어요. '}이 번호는 지금 한 번만 보여요. 점주님께 직접 전달해
+            주세요. 점주는 포털에서 매장을 고르고 이 PIN을 넣으면 들어올 수 있어요.
+          </div>
+        </Card>
       )}
-    </Card>
+      <Card title="PIN 발급 요청">
+        <div className="note" style={{ marginBottom: 12 }}>
+          점주가 로그인 화면에서 남긴 요청이에요. <b>PIN 발급</b>을 누르면 요청한 이름 · 번호로 점주 계정을 만들고(이미 있으면 그 계정에) PIN을
+          발급한 뒤 처리 완료로 바꿔요. 계정을 직접 손보려면{' '}
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              onGoOwner();
+            }}
+          >
+            점주 계정
+          </a>
+          에서 하면 돼요.
+        </div>
+        {!rows ? (
+          <Empty>불러오는 중…</Empty>
+        ) : rows.length === 0 ? (
+          <Empty>요청이 없어요.</Empty>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th align="left">매장</th>
+                <th align="left">이름</th>
+                <th align="left">휴대폰</th>
+                <th align="left">요청 시각</th>
+                <th align="left">상태</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.store?.name ?? '–'}</td>
+                  <td>{r.name}</td>
+                  <td>{r.phone}</td>
+                  <td className="mut">{dt(r.createdAt)}</td>
+                  <td className={r.status === 'open' ? 'yel' : 'mut'}>
+                    {r.status === 'open' ? '대기' : r.status === 'done' ? '처리 완료' : '반려'}
+                  </td>
+                  <td align="right">
+                    {r.status !== 'rejected' && (
+                      <div className="row" style={{ justifyContent: 'flex-end' }}>
+                        <button className={`btn sm ${r.status === 'open' ? 'pri' : ''}`} onClick={() => issue(r)} disabled={busy === r.id}>
+                          {r.status === 'open' ? 'PIN 발급' : '다시 발급'}
+                        </button>
+                        {r.status === 'open' && (
+                          <>
+                            <button className="btn sm ghost" onClick={() => setStatus(r.id, 'done')}>
+                              처리만 완료
+                            </button>
+                            <button className="btn sm ghost" onClick={() => setStatus(r.id, 'rejected')}>
+                              반려
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+    </>
   );
 }
 

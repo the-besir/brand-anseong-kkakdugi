@@ -91,6 +91,13 @@ export class UsersController {
     return this.users.pinRequests();
   }
 
+  /** 요청한 점주 계정을 만들거나 찾아 PIN 을 발급하고 처리 완료로 바꾼다 */
+  @Post('pin-requests/:id/issue')
+  @HttpCode(200)
+  issueFromRequest(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.users.issueFromRequest(actor, id);
+  }
+
   @Patch('pin-requests/:id')
   @HttpCode(204)
   pinRequestStatus(

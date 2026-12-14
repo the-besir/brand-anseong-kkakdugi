@@ -10,6 +10,7 @@ import { HQ_MENUS } from '@the-besir/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import {
+  decryptField,
   decryptForView,
   encryptField,
   hashSecret,
@@ -294,6 +295,51 @@ export class UsersService {
       targetId: id,
       diff: { status },
     });
+  }
+
+  /**
+   * PIN 요청 한 번에 처리: 요청한 번호의 점주 계정이 있으면 그 매장을 붙이고, 없으면 만든 뒤
+   * PIN 을 발급하고 요청을 처리 완료로 바꾼다. PIN 은 이 응답에서 한 번만 보인다.
+   */
+  async issueFromRequest(actor: AuthUser, id: string) {
+    const r = await this.prisma.pinRequest.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('요청을 찾을 수 없어요.');
+    const digits = decryptField(r.phone);
+    if (!digits)
+      throw new BadRequestException('요청의 휴대폰 번호를 읽지 못했어요.');
+    const store = await this.prisma.store.findUniqueOrThrow({
+      where: { id: r.storeId },
+      select: { name: true },
+    });
+
+    let user = await this.prisma.user.findUnique({
+      where: { phoneHash: phoneHash(digits) },
+      include: { stores: true },
+    });
+    const created = !user;
+    if (user && user.kind !== 'OWNER')
+      throw new ConflictException(
+        '이 번호는 본사 계정에 등록돼 있어요. 점주 계정 탭에서 직접 만들어 주세요.',
+      );
+    if (!user) {
+      const u = await this.createOwner(actor, {
+        name: r.name,
+        phone: digits,
+        storeIds: [r.storeId],
+      });
+      user = await this.prisma.user.findUniqueOrThrow({
+        where: { id: u.id },
+        include: { stores: true },
+      });
+    } else if (!user.stores.some((s) => s.storeId === r.storeId)) {
+      await this.prisma.storeMember.create({
+        data: { userId: user.id, storeId: r.storeId },
+      });
+    }
+
+    const { pin } = await this.issuePin(actor, user.id);
+    await this.setPinRequestStatus(actor, id, 'done');
+    return { pin, name: user.name, storeName: store.name, created };
   }
 
   private async get(id: string) {
