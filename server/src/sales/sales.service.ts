@@ -1,12 +1,21 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
+import type { AuthUser } from '../auth/auth.types';
 import { byStoreCode } from '../common/sort';
 import { dbDate, ymdOf } from '../common/kst';
 import { PrismaService } from '../prisma/prisma.service';
+import type { DailyInputDto } from './sales.dto';
+
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const YM = /^\d{4}-\d{2}$/;
 
 /** 매출 조회. 원본은 POS(지금은 기존 시트에서 옮긴 값). 금액은 모두 원 */
 @Injectable()
 export class SalesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   /** 브랜드 매장(거래처 제외)만 */
   private brandStores() {
@@ -143,5 +152,140 @@ export class SalesService {
         }))
         .sort((a, b) => b.total - a.total),
     };
+  }
+
+  /** from·to(YYYY-MM-DD, 둘 다 포함)를 DB 범위로. 너무 긴 기간은 막는다 */
+  private range(from: string, to: string, maxDays = 400) {
+    if (!YMD.test(from ?? '') || !YMD.test(to ?? ''))
+      throw new BadRequestException('기간을 확인해 주세요 (YYYY-MM-DD).');
+    const a = dbDate(from);
+    const b = new Date(dbDate(to).getTime() + 86_400_000);
+    const days = (b.getTime() - a.getTime()) / 86_400_000;
+    if (days < 1 || days > maxDays)
+      throw new BadRequestException(`기간은 1~${maxDays}일로 골라 주세요.`);
+    return { gte: a, lt: b };
+  }
+
+  async days(from: string, to: string) {
+    const rows = await this.prisma.dailySales.findMany({
+      where: { date: this.range(from, to) },
+      orderBy: [{ date: 'asc' }],
+    });
+    return rows.map((r) => ({
+      storeId: r.storeId,
+      date: ymdOf(r.date),
+      total: r.total,
+      hall: r.hall,
+      delivery: r.delivery,
+      takeout: r.takeout,
+      lunch: r.lunch,
+      orders: r.orders,
+      guests: r.guests,
+      source: r.source,
+    }));
+  }
+
+  async hourly(from: string, to: string) {
+    const rows = await this.prisma.hourlySales.findMany({
+      where: { date: this.range(from, to) },
+      orderBy: [{ date: 'asc' }, { hour: 'asc' }],
+    });
+    return rows.map((r) => ({
+      storeId: r.storeId,
+      date: ymdOf(r.date),
+      hour: r.hour,
+      amount: r.amount,
+      orders: r.orders,
+    }));
+  }
+
+  /** 메뉴 판매는 매장 · 월 단위로 쌓인다(date 는 그달 1일) */
+  async menu(from: string, to: string) {
+    if (!YM.test(from ?? '') || !YM.test(to ?? ''))
+      throw new BadRequestException('기간을 확인해 주세요 (YYYY-MM).');
+    const [y, m] = to.split('-').map(Number);
+    const [items, rows] = await Promise.all([
+      this.prisma.menuItem.findMany({
+        select: { id: true, name: true, group: true },
+      }),
+      this.prisma.menuSales.findMany({
+        where: {
+          date: { gte: dbDate(`${from}-01`), lt: new Date(Date.UTC(y, m, 1)) },
+        },
+      }),
+    ]);
+    return {
+      items,
+      rows: rows.map((r) => ({
+        storeId: r.storeId,
+        month: ymdOf(r.date).slice(0, 7),
+        menuId: r.menuId,
+        channel: r.channel,
+        taste: r.taste,
+        qty: r.qty,
+        amount: r.amount,
+      })),
+    };
+  }
+
+  async live() {
+    const [stores, rows] = await Promise.all([
+      this.brandStores(),
+      this.prisma.liveSales.findMany(),
+    ]);
+    const name = new Map(stores.map((s) => [s.id, s.name]));
+    return rows
+      .filter((r) => name.has(r.storeId))
+      .map((r) => ({
+        storeId: r.storeId,
+        name: name.get(r.storeId)!,
+        date: ymdOf(r.date),
+        at: r.at,
+        total: r.total,
+        orders: r.orders,
+        guests: r.guests,
+        hall: r.hall,
+        delivery: r.delivery,
+        takeout: r.takeout,
+        lunch: r.lunch,
+        openAmount: r.openAmount,
+        openOrders: r.openOrders,
+        tables: r.tables,
+        topMenus: r.topMenus,
+      }))
+      .sort((a, b) => b.total - a.total);
+  }
+
+  async saveDaily(actor: AuthUser, d: DailyInputDto) {
+    const store = await this.prisma.store.findUnique({
+      where: { id: d.storeId },
+      select: { id: true },
+    });
+    if (!store) throw new BadRequestException('매장을 골라 주세요.');
+    const data = {
+      total: d.total,
+      hall: d.hall ?? null,
+      delivery: d.delivery ?? null,
+      takeout: d.takeout ?? null,
+      lunch: d.lunch ?? null,
+      orders: d.orders ?? null,
+      guests: d.guests ?? null,
+      source: 'manual',
+      collectedAt: new Date(),
+    };
+    const date = dbDate(d.date);
+    await this.prisma.dailySales.upsert({
+      where: { storeId_date: { storeId: d.storeId, date } },
+      create: { storeId: d.storeId, date, ...data },
+      update: data,
+    });
+    await this.audit.log({
+      actor,
+      action: 'sales.daily-input',
+      target: 'DailySales',
+      targetId: `${d.storeId}|${d.date}`,
+      diff: { ...d },
+    });
+    return { ok: true };
   }
 }
