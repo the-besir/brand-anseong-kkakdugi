@@ -7,6 +7,7 @@ import { useMe } from '@the-besir/web/client';
 import { addDays, addYm, DOW, greeting, kstHour, man, sum, today, ymNow } from '../_dash/kk';
 import { brandSales, dailySum, heroSales, okOrder, openStores, salesOf, useKkData, type KkData, type OrderRow } from '../_dash/data';
 import { goHref, Pc, Svg } from '../_dash/ui';
+import { speakText, speakingTitle, stopSpeak, useVoice } from '../_dash/voice';
 import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing } from './build';
 
 type Tab = 'd' | 'p' | 'm';
@@ -87,6 +88,7 @@ function BriefView() {
   const { me } = useMe();
   const k = useKkData();
   const ceo = me?.user.name ?? '대표';
+  useVoice();
 
   const texts = useMemo(() => {
     if (k.loading || k.error) return null;
@@ -111,6 +113,8 @@ function BriefView() {
   const d = new Date(td + 'T12:00:00+09:00');
   const secs = bfSections(txt);
   const mins = Math.max(1, Math.round(String(txt || '').length / 330));
+  const title = tab === 'm' ? '이번 달 브리핑' : tab === 'p' ? '저번 달 브리핑' : '오늘의 브랜드 브리핑';
+  const playing = speakingTitle() === title;
 
   // 첫 줄 (매출 요약)
   let head: React.ReactNode = null;
@@ -206,15 +210,36 @@ function BriefView() {
           {greeting(hr)}, {ceo} 대표님
         </div>
         <div className="s">{head}</div>
-        <div className="bf-play" onClick={() => toast('준비 중이에요')}>
+        <div className="bf-play" onClick={() => (playing ? stopSpeak() : void speakText(txt, title))}>
           <span className="pb">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
-            </svg>
+            {playing ? (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+            ) : (
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+              </svg>
+            )}
           </span>
           <span>
-            <b>{tab === 'm' ? '이번 달 브리핑 듣기' : tab === 'p' ? '저번 달 브리핑 듣기' : '오늘 브리핑 듣기'}</b>
-            <small>약 {mins}분 · 밝은 여성 목소리</small>
+            <b>{playing ? '읽어 드리는 중' : tab === 'm' ? '이번 달 브리핑 듣기' : tab === 'p' ? '저번 달 브리핑 듣기' : '오늘 브리핑 듣기'}</b>
+            <small>
+              {playing ? (
+                <>
+                  <span className="bf-eq">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>{' '}
+                  누르면 멈춰요
+                </>
+              ) : (
+                <>약 {mins}분 · 밝은 여성 목소리</>
+              )}
+            </small>
           </span>
         </div>
       </div>
