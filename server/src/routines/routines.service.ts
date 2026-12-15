@@ -34,6 +34,8 @@ export interface RoutineDef {
   schedule: string;
   /** 처음 만들 때 켤지 (기본 켬) */
   enabledByDefault?: boolean;
+  /** 2차 기능(발주 · 물류 · 회계 · 정산 · 전자계약) 루틴. 환경 변수 PHASE2=on 일 때만 돈다 */
+  phase2?: boolean;
   /** 결과 요약(JSON). status 에 'partial' · 'skipped' 를 넣을 수 있다 (없으면 ok) */
   run: (ctx: RoutineCtx) => Promise<Record<string, unknown>>;
 }
@@ -95,6 +97,7 @@ export class RoutinesService
   }
 
   private enabled(def: RoutineDef, st?: Routine) {
+    if (def.phase2 && process.env.PHASE2 !== 'on') return false;
     return st ? st.enabled : def.enabledByDefault !== false;
   }
 
@@ -205,6 +208,7 @@ export class RoutinesService
         defaultSchedule: d.schedule,
         scheduleText: describeCron(schedule),
         enabled: this.enabled(d, s),
+        phase2: !!d.phase2 && process.env.PHASE2 !== 'on',
         running: this.running.has(d.key),
         last: lastBy.get(d.key) ?? null,
         next: this.nextRun(this.cronOf(d, s), now),
@@ -285,6 +289,10 @@ export class RoutinesService
       target: 'Routine',
       targetId: key,
     });
+    if (def.phase2 && process.env.PHASE2 !== 'on')
+      throw new BadRequestException(
+        '2차 기능 루틴이에요. 서버 환경 변수 PHASE2=on 으로 켠 뒤 실행할 수 있어요.',
+      );
     const r = await this.run(def, 'manual', kstParts(new Date()).slot);
     if (!r) throw new BadRequestException('이미 실행 중이에요.');
     return r;

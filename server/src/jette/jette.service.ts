@@ -53,6 +53,7 @@ export class JetteService {
     worker.register('jette.orders', (job) => this.run(job));
     routines.define({
       key: 'jette.orders',
+      phase2: true,
       label: '제때 발주 수집',
       desc: '제때 발주 기록(배송일 3일 전 ~ 3일 뒤)을 읽어 온다. 로그인에 실패한 계정으로는 다시 시도하지 않는다(계정 잠김 방지)',
       schedule: '*/30 8-18 * * *',

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PasswordInput } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
+import { homeTab } from '@/lib/phase';
 
 interface StoreOption {
   id: string;
@@ -56,7 +57,7 @@ export default function OwnerLoginPage() {
       try {
         localStorage.setItem(LAST_ID, remember ? id : '-');
       } catch {}
-      window.location.href = '/order';
+      window.location.href = `/${homeTab}`;
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

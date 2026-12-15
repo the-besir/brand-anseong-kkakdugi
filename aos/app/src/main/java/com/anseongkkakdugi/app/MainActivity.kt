@@ -18,6 +18,8 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -26,12 +28,14 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
@@ -207,7 +211,8 @@ class MainActivity : AppCompatActivity() {
                 if (isInternal(uri)) return false
                 openTab(uri)
                 // 빈 미리보기 창이 바깥 주소로 가려던 것이면 창을 닫는다
-                if (view === popupWebView && (view.url.isNullOrEmpty() || view.url == "about:blank")) root.post { closePopup() }
+                // (getUrl 은 이미 가려던 주소를 돌려주므로 방문 기록으로 판단한다)
+                if (view === popupWebView && view.copyBackForwardList().size == 0) root.post { closePopup() }
                 return true
             }
             "about", "blob", "data", "javascript" -> return false
@@ -250,13 +255,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private inner class Client : WebViewClient() {
+        // 오류가 난 로드에도 기본 오류 페이지가 그려져 onPageCommitVisible 이 불린다. 그때 오류 화면을 숨기지 않게 한다
+        private var failed = false
+
+        override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+            if (view === webView) failed = false
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (!request.isForMainFrame) return false
             return route(view, request.url)
         }
 
         override fun onPageCommitVisible(view: WebView, url: String?) {
-            if (view === webView) errorView.visibility = android.view.View.GONE
+            if (view === webView && !failed) errorView.visibility = android.view.View.GONE
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
@@ -266,7 +278,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame && view === webView) errorView.visibility = android.view.View.VISIBLE
+            if (request.isForMainFrame && view === webView) {
+                failed = true
+                errorView.visibility = android.view.View.VISIBLE
+            }
         }
 
         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
@@ -288,6 +303,38 @@ class MainActivity : AppCompatActivity() {
 
         override fun onCloseWindow(window: WebView) {
             if (window === popupWebView) root.post { closePopup() }
+        }
+
+        // 기본 대화상자는 제목에 'The page at "주소" says:' 가 붙는다
+        override fun onJsAlert(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
+            AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setPositiveButton(R.string.ok) { _, _ -> result.confirm() }
+                .setOnCancelListener { result.confirm() }
+                .show()
+            return true
+        }
+
+        override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
+            AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setNegativeButton(R.string.cancel) { _, _ -> result.cancel() }
+                .setPositiveButton(R.string.ok) { _, _ -> result.confirm() }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
+        }
+
+        override fun onJsPrompt(view: WebView, url: String?, message: String?, defaultValue: String?, result: JsPromptResult): Boolean {
+            val input = EditText(this@MainActivity).apply { setText(defaultValue) }
+            AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setView(input)
+                .setNegativeButton(R.string.cancel) { _, _ -> result.cancel() }
+                .setPositiveButton(R.string.ok) { _, _ -> result.confirm(input.text.toString()) }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
         }
 
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {

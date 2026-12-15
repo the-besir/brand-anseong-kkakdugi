@@ -22,6 +22,8 @@ interface RoutineRow {
   defaultSchedule: string;
   scheduleText: string;
   enabled: boolean;
+  /** 2차 기능이라 꺼져 있음 (서버 PHASE2=on 으로 켬) */
+  phase2?: boolean;
   running: boolean;
   last: Run | null;
   next: string | null;
@@ -132,6 +134,7 @@ export default function RoutinesPage() {
                   <tr key={r.key} style={{ opacity: r.enabled ? 1 : 0.55 }}>
                     <td style={{ minWidth: 220 }}>
                       <b>{r.label}</b>
+                      {r.phase2 && <span className="tag" style={{ marginLeft: 6 }}>2차 기능</span>}
                       <div className="xs mut">{r.desc}</div>
                     </td>
                     <td className="sm" style={{ whiteSpace: 'nowrap' }}>
@@ -160,7 +163,7 @@ export default function RoutinesPage() {
                       {r.enabled ? slotLabel(r.next) : '꺼짐'}
                     </td>
                     <td className="n">
-                      <input type="checkbox" style={{ width: 'auto' }} checked={r.enabled} onChange={(e) => void patch(r, { enabled: e.target.checked })} />
+                      <input type="checkbox" style={{ width: 'auto' }} checked={r.enabled} disabled={r.phase2} onChange={(e) => void patch(r, { enabled: e.target.checked })} />
                     </td>
                     <td className="n">
                       <button className="btn sm" disabled={busy === r.key || r.running} onClick={() => runNow(r)}>

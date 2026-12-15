@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
+import { PHASE2, menuOn } from '@/lib/phase';
 import { Icon, type IconName } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
 
@@ -36,14 +37,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { me } = useMe();
   const view = currentMenu(pathname);
   // 권한이 없는 메뉴는 숨긴다. 서버도 같은 규칙으로 막는다
-  const canSee = (k: HqMenuKey) => !!me && (me.access[k] ?? 'NONE') !== 'NONE';
+  // 2차 기능 메뉴(발주 · 계약서 · 회계)는 NEXT_PUBLIC_PHASE2=on 일 때만
+  const canSee = (k: HqMenuKey) => menuOn(k) && !!me && (me.access[k] ?? 'NONE') !== 'NONE';
   const isDash = view === 'dash';
   const menu = view === 'more' ? null : HQ_MENUS[view];
   const bottom: { key: HqMenuKey | 'more'; label: string; icon: IconName }[] = [
     { key: 'dash', label: '홈', icon: 'dash' },
     { key: 'sales', label: '매출', icon: 'sales' },
     { key: 'approvals', label: '승인함', icon: 'approvals' },
-    { key: 'logi', label: '발주', icon: 'logi' },
+    PHASE2 ? { key: 'logi', label: '발주', icon: 'logi' } : { key: 'mkt', label: '마케팅', icon: 'mkt' },
     { key: 'more', label: '더보기', icon: 'more' },
   ];
   const inBottom = bottom.some((b) => b.key === view);
@@ -123,7 +125,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="grow" />
         </div>
-        {children}
+        {menuOn(view) ? (
+          children
+        ) : (
+          <div className="card empty" style={{ padding: 40 }}>
+            {menu?.label ?? '이 메뉴'}는 2차 기능이에요. 쓰기 시작할 때 켤게요.
+          </div>
+        )}
       </main>
 
       <nav className="bnav2">

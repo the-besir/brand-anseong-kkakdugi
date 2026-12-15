@@ -40,6 +40,7 @@ import {
   type StoreRow,
 } from './data';
 import { Delta, goHref, Html, Pc, soon, Svg } from './ui';
+import { PHASE2, menuOn } from '@/lib/phase';
 
 const typeTag = (t: StoreRow['type']) => (t === 'DIRECT' ? <span className="tag blu">직영</span> : <span className="tag">가맹</span>);
 const statusTag = (s: StoreRow['status']) =>
@@ -69,10 +70,10 @@ const QUICK: [string, string, string, string][] = [
   ['일매출', goHref('sales', 'daily'), 'sales', 'c1'],
   ['매출 순위', goHref('sales', 'rank'), 'trophy', 'c2'],
   ['메뉴 판매', goHref('sales', 'menu'), 'menu', 'c3'],
-  ['물류 발주', goHref('logi'), 'logi', 'c4'],
+  PHASE2 ? ['물류 발주', goHref('logi'), 'logi', 'c4'] : ['매장 점검', goHref('sv'), 'sv', 'c4'],
   ['네이버 리뷰', goHref('mkt', 'naver'), 'star', 'c5'],
   ['인스타', goHref('mkt', 'insta'), 'insta', 'c6'],
-  ['계약서', goHref('contract'), 'contract', 'c7'],
+  PHASE2 ? ['계약서', goHref('contract'), 'contract', 'c7'] : ['상권 분석', goHref('area'), 'area', 'c7'],
   ['AI 비서', goHref('ai'), 'ai', 'c8'],
 ];
 
@@ -301,17 +302,19 @@ export function alertsList(k: KkData): Alert[] {
     }
     if (s.contractEnd) {
       const d = daysBetween(td, s.contractEnd);
-      if (d <= 90) A.push({ c: d < 0 ? 'red' : 'yel', t: `${s.name} 가맹계약 ${d < 0 ? '만료됨' : '만료 D-' + d}`, s: s.contractEnd, go: goHref('contract') });
+      if (d <= 90) A.push({ c: d < 0 ? 'red' : 'yel', t: `${s.name} 가맹계약 ${d < 0 ? '만료됨' : '만료 D-' + d}`, s: s.contractEnd, go: menuOn('contract') ? goHref('contract') : goHref('stores') });
     }
   });
   const noRoy = openStores(k).filter((s) => s.type === 'FRANCHISE' && (!s.royaltyType || s.royaltyType === 'NONE')).length;
-  if (noRoy) A.push({ c: 'yel', t: `가맹점 ${noRoy}곳 로열티 조건 미입력`, s: '회계 › 로열티에서 입력하면 매월 청구액이 계산됩니다', go: goHref('acct', 'royset') });
+  if (noRoy && PHASE2) A.push({ c: 'yel', t: `가맹점 ${noRoy}곳 로열티 조건 미입력`, s: '회계 › 로열티에서 입력하면 매월 청구액이 계산됩니다', go: goHref('acct', 'royset') });
   return A;
 }
 
 // ───────────────────────── 4. 요약 · KPI · 추이 · 발주 · 매장별 (viewDashBase)
 
-const CHIPS = ['오늘 브리핑 해줘', '어제 리뷰 몇 개 달렸어?', '오늘 발주 안 한 매장 어디야?', '이번 달 미수금 얼마야?', '요즘 프랜차이즈 뉴스 있어?'];
+const CHIPS = PHASE2
+  ? ['오늘 브리핑 해줘', '어제 리뷰 몇 개 달렸어?', '오늘 발주 안 한 매장 어디야?', '이번 달 미수금 얼마야?', '요즘 프랜차이즈 뉴스 있어?']
+  : ['오늘 브리핑 해줘', '어제 리뷰 몇 개 달렸어?', '이번 달 매출 어때?', '요즘 프랜차이즈 뉴스 있어?'];
 
 export function DashBase({ k }: { k: KkData }) {
   const router = useRouter();
@@ -518,7 +521,7 @@ export function DashBase({ k }: { k: KkData }) {
           </div>
         ) : null}
         <div className="sum">
-          {open ? `오늘 발주 ${nOrders}건 · 미발주 ${notOrd}곳 · 마감까지 ${remain()}` : `오늘 발주 마감 · ${nOrders}건 접수`} · 최근 7일 리뷰 {R7}건 · 챙길 일 {A.length}건
+          {PHASE2 ? (open ? `오늘 발주 ${nOrders}건 · 미발주 ${notOrd}곳 · 마감까지 ${remain()} · ` : `오늘 발주 마감 · ${nOrders}건 접수 · `) : ''}최근 7일 리뷰 {R7}건 · 챙길 일 {A.length}건
         </div>
         <div className="cmd">
           <input
@@ -582,6 +585,7 @@ export function DashBase({ k }: { k: KkData }) {
             직영 {dir} · 가맹 {op.length - dir} · 폐업 {k.stores.length - op.length}
           </div>
         </div>
+        {PHASE2 && (<>
         <div className="card kpi" style={{ cursor: 'pointer' }} onClick={() => router.push(goHref('logi', 'today'))}>
           <div className="l">
             {ic('logi')}오늘 물류 발주
@@ -612,9 +616,10 @@ export function DashBase({ k }: { k: KkData }) {
           </div>
           <div className="s mut">계약서 연동 전</div>
         </div>
+        </>)}
       </div>
 
-      <div className="grid g2" style={{ marginTop: 16, gridTemplateColumns: '1.6fr 1fr' }}>
+      <div className="grid g2" style={{ marginTop: 16, gridTemplateColumns: PHASE2 ? '1.6fr 1fr' : '1fr' }}>
         <div className="card">
           <h3>
             월 브랜드 매출 추이<span className="r mut sm">단위 만원 · 구글 시트 &apos;매장 월 매출 현황&apos;</span>
@@ -627,7 +632,7 @@ export function DashBase({ k }: { k: KkData }) {
             </div>
           ) : null}
         </div>
-        <div className="card">
+        {PHASE2 && (<div className="card">
           <h3>
             오늘 발주 현황{' '}
             <span className="r">
@@ -657,7 +662,7 @@ export function DashBase({ k }: { k: KkData }) {
           <div className="sm mut" style={{ marginTop: 8 }}>
             미발주 {notOrd}곳 · 배송일 내일
           </div>
-        </div>
+        </div>)}
       </div>
 
       <div className="grid g2" style={{ marginTop: 16, gridTemplateColumns: '1.6fr 1fr' }}>
@@ -783,10 +788,12 @@ export function DashExtra({ k }: { k: KkData }) {
             </span>
           </h3>
           <Html className="dxw" html={donutSVG(p2, 150, 20, '<b>' + (tot ? Math.round((fv / tot) * 100) : 0) + '%</b><span>가맹 비중</span>') + dxLegend(p2, (v) => man(v))} />
-          <div className="dxs">
-            <span className="sm mut">{m}월분 로열티</span>
-            <b>—</b>
-          </div>
+          {PHASE2 && (
+            <div className="dxs">
+              <span className="sm mut">{m}월분 로열티</span>
+              <b>—</b>
+            </div>
+          )}
         </div>
         <div className="card" style={{ cursor: 'pointer' }} onClick={() => router.push(goHref('mkt', 'reply'))}>
           <h3>리뷰 감성 · 최근 30일</h3>

@@ -11,8 +11,8 @@ WebView 셸 하나로 앱 두 개를 만든다 (docs/PLAN.md 8장, 2026-12-15 �
 AGP 8.13 · Gradle 8.14.3 · compileSdk/targetSdk 36 · minSdk 26.
 
 ## 열기
-Android Studio 에서 `aos` 폴더를 연다. 처음 열 때 Gradle 과 SDK 36 을 받는다.
-명령줄로 빌드하려면 한 번 `gradle wrapper --gradle-version 8.14.3` 로 gradlew 를 만들고 레포에 넣는다.
+Android Studio 에서 `aos` 폴더를 연다. 명령줄은 `./gradlew` (JDK 는 Android Studio 내장 것을 쓰면 된다:
+`export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`). SDK 위치는 `local.properties` 의 `sdk.dir`.
 
 ## 서명 · 빌드
 ```bash

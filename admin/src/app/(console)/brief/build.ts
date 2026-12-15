@@ -120,7 +120,7 @@ function bfPct(a: number | null, b: number | null) {
 }
 const bfMan = (v: number) => speakMan(Math.round(v * 10) / 10 >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
 function bfOrd(k: KkData, ym: string) {
-  if (!k.orders) return '물류 발주는 아직 볼 수 없어요.';
+  if (!k.orders) return '';
   const os = k.orders.filter((o) => o.orderDate.slice(0, 7) === ym && okOrder(o));
   if (!os.length) return '물류 발주는 아직 없어요.';
   const none = openStores(k)
@@ -175,7 +175,7 @@ export function buildMonthBriefing(k: KkData) {
       out.push(s2);
     }
   }
-  out.push('물류: 이번 달 ' + bfOrd(k, mo));
+  if (k.orders) out.push('물류: 이번 달 ' + bfOrd(k, mo));
   out.push('리뷰: 리뷰 수집 연동 전이라 아직 집계하지 못해요.');
   out.push('오늘 추가 업무가 있다면 음성으로 말해주세요.');
   return out.join('\n');
@@ -229,7 +229,7 @@ export function buildPrevMonthBriefing(k: KkData) {
       out.push(s2);
     }
   }
-  out.push('물류: ' + m + '월 ' + bfOrd(k, pm));
+  if (k.orders) out.push('물류: ' + m + '월 ' + bfOrd(k, pm));
   out.push('리뷰: 리뷰 수집 연동 전이라 아직 집계하지 못해요.');
   out.push('이번 달 브리핑도 이어서 들으시려면 말씀해 주세요.');
   return out.join('\n');

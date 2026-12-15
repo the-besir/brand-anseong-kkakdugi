@@ -16,6 +16,7 @@ export class OrderRoutines {
   ) {
     routines.define({
       key: 'order.cutoff',
+      phase2: true,
       label: '발주 마감 임박 알림',
       desc: '마감 1시간 전(기본 14:00)에 최근 14일 안에 발주한 적 있는 매장 중 오늘 발주가 없는 매장 점주에게 알림. 휴무일 매장은 뺀다. 마감 시각을 바꾸면 일정도 같이 바꾸세요',
       schedule: '0 14 * * *',

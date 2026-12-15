@@ -1,5 +1,7 @@
 'use client';
 
+import { PHASE2 } from '@/lib/phase';
+
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { Modal, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
@@ -68,9 +70,10 @@ export default function CalPage() {
       .then(setStores)
       .catch((e: Error) => toast(e.message));
     // 로열티 납부일은 정산 설정에서 (정산 권한이 없으면 기본 10일)
-    api<{ royaltyDueDay?: number }>('billing/settings')
-      .then((s) => s?.royaltyDueDay && setDueDay(s.royaltyDueDay))
-      .catch(() => {});
+    if (PHASE2)
+      api<{ royaltyDueDay?: number }>('billing/settings')
+        .then((s) => s?.royaltyDueDay && setDueDay(s.royaltyDueDay))
+        .catch(() => {});
   }, []);
 
   const td = today();
@@ -94,7 +97,7 @@ export default function CalPage() {
   const evCache = useMemo(() => new Map<string, ReturnType<typeof appEvents>>(), [stores, dueDay]);
   const calEvents = (ds: string): CalItem[] => {
     const ym = ds.slice(0, 7);
-    if (!evCache.has(ym)) evCache.set(ym, appEvents(ym, stores, dueDay));
+    if (!evCache.has(ym)) evCache.set(ym, appEvents(ym, stores, PHASE2 ? dueDay : null));
     const app: CalItem[] = evCache
       .get(ym)!
       .filter((x) => x.date === ds)

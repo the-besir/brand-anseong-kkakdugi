@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
+import { menuOn } from '@/lib/phase';
 import { Card, Empty, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
@@ -265,7 +266,7 @@ function HqUserEditor({ user, self, onSaved }: { user: UserRow; self: boolean; o
           <label>메뉴 권한</label>
           <table>
             <tbody>
-              {HQ_MENU_GROUPS.flatMap((g) => g.keys).map((k: HqMenuKey) => (
+              {HQ_MENU_GROUPS.flatMap((g) => g.keys).filter(menuOn).map((k: HqMenuKey) => (
                 <tr key={k}>
                   <td>{HQ_MENUS[k].label}</td>
                   <td align="right">

@@ -32,6 +32,14 @@ GitHub the-besir (Organization)
 AI 대화, 음성(TTS/STT), 화면 지시(어사이드 ②), AI 답글 초안, AI 모드 브라우저, MCP, 크레딧.
 AI가 들어갈 자리(`server`의 ai 모듈)만 만들어 둔다. AI는 Claude만 쓰고 server가 브랜드 Claude Console API 키로 직접 부른다(DESIGN.md 7.5).
 
+**2차로 분리한 업무 기능 (2026-12-15 결정)**: 만들어 두었지만 본사가 아직 쓰지 않는 기능. 코드 · 데이터 · API 는 그대로 두고 화면과 루틴만 끈다.
+- 본사 콘솔: 발주 · 물류(`logi`), 계약서 · 전자서명(`contract`), 회계 · 정산(`acct`: 손익 · 로열티 · 청구 · 입금)
+- 점주 포털: 발주 · 현황(발주 기록) · 정산 탭. 포털 첫 화면은 공지 탭
+- 루틴: 제때 주문 수집(`jette.orders`), 발주 마감 알림(`order.cutoff`), 로열티 청구 준비(`royalty.ready`), 미납 알림(`billing.overdue`)
+- 대시보드 · 브리핑 · 캘린더의 발주 · 로열티 · 계약서 칸
+- 알림톡 · 문자(솔라피): 아직 붙이지 않았다. 2차 기능을 켤 때 같이 붙인다
+- 켜는 법: Vercel(admin · portal) `NEXT_PUBLIC_PHASE2=on`, Cloudtype(server) `PHASE2=on`. 목록은 `packages/shared/src/menus.ts` 의 `HQ_PHASE2` · `OWNER_PHASE2`
+
 ## 3. 레포 구조
 
 baby-rang처럼 앱을 루트에 둔다. 다만 Turborepo를 쓴다.

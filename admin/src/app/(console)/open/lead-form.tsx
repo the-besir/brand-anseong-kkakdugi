@@ -1,5 +1,7 @@
 'use client';
 
+import { PHASE2 } from '@/lib/phase';
+
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Modal, Select, toast } from '@the-besir/ui';
@@ -173,9 +175,11 @@ export function LeadForm({
               <button className="btn" onClick={area}>
                 상권 매출 보기
               </button>
-              <button className="btn" onClick={() => router.push(`/contract?lead=${encodeURIComponent(id)}`)}>
-                가맹계약서 만들기
-              </button>
+              {PHASE2 && (
+                <button className="btn" onClick={() => router.push(`/contract?lead=${encodeURIComponent(id)}`)}>
+                  가맹계약서 만들기
+                </button>
+              )}
               <button className="btn" onClick={call}>
                 연락하기
               </button>

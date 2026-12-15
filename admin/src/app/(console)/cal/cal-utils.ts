@@ -96,13 +96,14 @@ export function lawEvents(from: string, to: string, stores: CalStore[]) {
 }
 
 /** 앱 일정: 계약 만료 · 로열티 납부일 · 법정/세무 일정 (한 달치) */
-export function appEvents(ym: string, stores: CalStore[], royaltyDueDay: number) {
+export function appEvents(ym: string, stores: CalStore[], royaltyDueDay: number | null) {
   const E: AppEvent[] = [];
   stores.forEach((s) => {
     if (s.type !== 'PARTNER' && s.contractEnd && s.contractEnd.slice(0, 7) === ym)
       E.push({ date: s.contractEnd, title: `${s.name} 가맹계약 만료`, c: 'yel' });
   });
-  E.push({ date: `${ym}-${String(royaltyDueDay || 10).padStart(2, '0')}`, title: '로열티 납부일', c: 'blu' });
+  // 로열티 납부일은 회계(2차 기능)를 켰을 때만
+  if (royaltyDueDay != null) E.push({ date: `${ym}-${String(royaltyDueDay || 10).padStart(2, '0')}`, title: '로열티 납부일', c: 'blu' });
   lawEvents(`${ym}-01`, `${ym}-31`, stores)
     .filter((e) => !/가맹계약 만료$/.test(e.title))
     .forEach((e) => E.push({ date: e.date, title: e.title, c: e.c === 'blu' ? 'blu' : 'yel' }));

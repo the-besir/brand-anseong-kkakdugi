@@ -9,6 +9,7 @@ import { brandSales, dailySum, heroSales, okOrder, openStores, salesOf, useKkDat
 import { goHref, Pc, Svg } from '../_dash/ui';
 import { speakText, speakingTitle, stopSpeak, useVoice } from '../_dash/voice';
 import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing } from './build';
+import { PHASE2 } from '@/lib/phase';
 
 type Tab = 'd' | 'p' | 'm';
 
@@ -102,7 +103,7 @@ function BriefView() {
       <div className="bf-hero">
         <div className="d">{dLabelLong(td)}</div>
         <div className="t">{k.error ? '브리핑을 만들지 못했어요' : '오늘의 브리핑을 만드는 중…'}</div>
-        <div className="s">{k.error || '매출 · 리뷰 · 발주 · 계약 · 뉴스를 모으고 있어요'}</div>
+        <div className="s">{k.error || PHASE2 ? '매출 · 리뷰 · 발주 · 계약 · 뉴스를 모으고 있어요' : '매출 · 리뷰 · 뉴스를 모으고 있어요'}</div>
       </div>
     );
   }
@@ -267,7 +268,7 @@ function BriefView() {
             ),
           )}
           {kp('오늘 매출', '—', '10시부터 집계')}
-          {kp('어제 발주', ordY.length ? man(Math.round(sum(ordY.map((o) => o.total || 0)) / 1e4)) : '0', ordY.length + '건')}
+          {PHASE2 && kp('어제 발주', ordY.length ? man(Math.round(sum(ordY.map((o) => o.total || 0)) / 1e4)) : '0', ordY.length + '건')}
           {kp('어제 새 리뷰', '—', '네이버 플레이스')}
           {kp('챙길 매장', '—', '매장 진단 준비 중')}
         </div>
@@ -294,7 +295,7 @@ function BriefView() {
       <TodoCard k={k} />
 
       <div className="row" style={{ marginTop: 12 }}>
-        <span className="xs mut grow">{dtLabel(k.at)} 기준 · 시트 매출 · POS · 리뷰 · 발주 · 계약 · 뉴스</span>
+        <span className="xs mut grow">{dtLabel(k.at)} 기준 · 시트 매출 · POS · 리뷰 · {PHASE2 ? '발주 · 계약 · ' : ''}뉴스</span>
         <button
           className="btn sm ghost"
           onClick={() => {

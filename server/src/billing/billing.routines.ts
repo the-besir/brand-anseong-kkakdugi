@@ -24,6 +24,7 @@ export class BillingRoutines {
   ) {
     routines.define({
       key: 'royalty.ready',
+      phase2: true,
       label: '로열티 청구 준비 알림',
       desc: '매월 1일, 전월 매출이 확정되면(09:30) 아직 청구하지 않은 가맹점 로열티 합계를 본사 관리자에게 알린다. 발행은 회계 › 로열티 청구에서 본사가 한다',
       schedule: '30 9 1 * *',
@@ -31,6 +32,7 @@ export class BillingRoutines {
     });
     routines.define({
       key: 'billing.overdue',
+      phase2: true,
       label: '미납 알림',
       desc: '매일 09:00, 어제 납부 기한이 지난 청구서를 본사 관리자에게 알린다 (점주에게는 보내지 않는다)',
       schedule: '0 9 * * *',
