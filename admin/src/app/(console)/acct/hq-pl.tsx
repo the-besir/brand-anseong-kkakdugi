@@ -10,6 +10,9 @@ import {
   fmt,
   KpiC,
   kstToday,
+  LOGI_FEE0,
+  logiProfit,
+  type LogiResp,
   type RoyRowLite,
   sumOf,
   type SupRowLite,
@@ -21,7 +24,7 @@ import {
 
 /**
  * 회계 › 본사 손익 (기존 plView + hqSimCard + cashFlowCard). 단위 만원.
- * 로열티 · 오픈비 · 직영 매출은 서버 값으로 계산하고, 물류 원가 · 본사 비용은 아직 입력 API 가 없어 비워 둔다.
+ * 로열티 · 오픈비 · 직영 매출 · 물류 수익(원가를 아는 품목) · 본사 비용은 서버 값으로 계산한다.
  */
 
 interface SalesMonthly {
@@ -34,6 +37,8 @@ interface Pl {
   dEst: boolean;
   roy: number;
   lS: number | null;
+  lP: number | null; // 물류 수익 (원가를 아는 품목만)
+  lMiss: number; // 원가 미입력 공급가
   nOrders: number;
   open: number;
   exp: number;
@@ -53,6 +58,19 @@ export function HqPlTab() {
   const [bills, setBills] = useState<BillLite[]>([]);
   const [loading, setLoading] = useState(true);
   const [ctl, setCtl] = useLocal('pl', { margin: 15, cost: {} as Record<string, number> });
+  const [fee] = useLocal('logiFee', LOGI_FEE0);
+  const [logi, setLogi] = useState<Record<string, LogiResp['months'][number]>>({});
+  const [expT, setExpT] = useState<Record<string, number>>({});
+  useEffect(() => {
+    api<LogiResp>(`acct/logi?from=${months[0]}&to=${months[11]}${fee.est ? `&est=${fee.est}` : ''}`)
+      .then((r) => setLogi(Object.fromEntries(r.months.map((m) => [m.ym, m]))))
+      .catch(() => setLogi({}));
+  }, [months, fee.est]);
+  useEffect(() => {
+    api<Record<string, number>>(`acct/expenses/totals?from=${addYm(ymNow(), -23)}&to=${addYm(ymNow(), 1)}`)
+      .then(setExpT)
+      .catch(() => setExpT({}));
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -89,9 +107,13 @@ export function HqPlTab() {
           .filter((b) => b.kind === 'OPEN' && b.status === 'PAID' && (b.payments.at(-1)?.paidAt ?? '').slice(0, 7) === m)
           .map((b) => sumOf(b.items.filter((i) => i.taxable).map((i) => i.amount))),
       ) / 1e4;
-    const exp = 0;
-    const rev = dProfit + r + open;
-    return { ym: m, dSales, dProfit, dEst: dc == null, roy: r, lS, nOrders, open, exp, rev, net: rev - exp };
+    const lg = logi[m];
+    const lp = logiProfit(lg, fee.rate);
+    const lP = lp == null ? null : lp / 1e4;
+    const lMiss = (lg?.missingSupply ?? 0) / 1e4;
+    const exp = (expT[m] ?? 0) / 1e4;
+    const rev = dProfit + r + (lP ?? 0) + open;
+    return { ym: m, dSales, dProfit, dEst: dc == null, roy: r, lS, lP, lMiss, nOrders, open, exp, rev, net: rev - exp };
   };
   const P = pl(ym);
   const PS = months.map(pl);
@@ -107,7 +129,7 @@ export function HqPlTab() {
         r('직영점 매출', fmt(Math.round(P.dSales))) +
         r(`① 직영점 이익${P.dEst ? ` (이익률 ${ctl.margin}% 추정)` : ''}`, fmt(Math.round(P.dProfit)), true) +
         r('② 로열티 수익', fmt(P.roy, 1), true) +
-        r('③ 물류 수익 (품목 원가 미입력)', '—', true) +
+        r(`③ 물류 수익${P.lMiss ? ` (원가 미입력 ${fmt(Math.round(P.lMiss))} 제외)` : ''}`, P.lP == null ? '—' : fmt(Math.round(P.lP)), true) +
         r('④ 오픈비 수익', fmt(Math.round(P.open)), true) +
         r('본사 수익 합계', fmt(Math.round(P.rev)), true) +
         r('본사 비용', `−${fmt(Math.round(P.exp))}`) +
@@ -120,7 +142,7 @@ export function HqPlTab() {
     setTimeout(() => w.print(), 400);
   };
 
-  const cols = PS.map((p) => ({ label: `${Number(p.ym.slice(5))}월`, v: [p.dProfit, p.roy, 0, p.open] }));
+  const cols = PS.map((p) => ({ label: `${Number(p.ym.slice(5))}월`, v: [p.dProfit, p.roy, p.lP ?? 0, p.open] }));
   const tot = cols.map((c) => sumOf(c.v.map((x) => Math.max(0, x))));
   const mx = Math.max(1, ...tot);
 
@@ -155,7 +177,11 @@ export function HqPlTab() {
           <div className="grid g4" style={{ marginTop: 14 }}>
             <KpiC l="직영점 손익" v={eok(Math.round(P.dProfit))} s={P.dEst ? '추정 · 실제 원가를 넣으면 정확해져요' : '실제 원가 기준'} />
             <KpiC l="로열티 수익" v={eok(Math.round(P.roy * 10) / 10)} s="가맹점 매출 × 계약 요율" />
-            <KpiC l="물류 수익" v="—" s={`발주 ${P.nOrders}건 · 공급가 ${P.lS == null ? '—' : eok(Math.round(P.lS))} − 원가 미입력`} />
+            <KpiC
+              l="물류 수익"
+              v={P.lP == null ? '—' : eok(Math.round(P.lP))}
+              s={`발주 ${P.nOrders}건 · 공급가 ${P.lS == null ? '—' : eok(Math.round(P.lS))}${P.lMiss ? ` · 원가 미입력 ${eok(Math.round(P.lMiss))}` : ''}`}
+            />
             <KpiC l="가맹점 오픈비" v={eok(Math.round(P.open))} s="가입비 · 교육비 입금분 (보증금 제외)" />
           </div>
           <div className="grid g2" style={{ marginTop: 14, gridTemplateColumns: '1.5fr 1fr' }}>
@@ -219,7 +245,7 @@ export function HqPlTab() {
                     <td>
                       <b>③ 물류 수익</b>
                     </td>
-                    <td className="n b mut">—</td>
+                    <td className={`n b ${P.lP == null ? 'mut' : ''}`}>{P.lP == null ? '—' : fmt(Math.round(P.lP))}</td>
                   </tr>
                   <tr>
                     <td>
@@ -273,10 +299,10 @@ export function HqPlTab() {
           </div>
           <div className="note" style={{ marginTop: 12 }}>
             직영점 매출과 가맹점 매출은 매출 기록, 오픈비는 회계에서 입금 처리한 청구서, 비용은 회계 › 비용 입력값입니다. 직영점 원가를 모르면 이익률로 추정해서
-            &apos;추정&apos;으로 표시합니다. 물류 수익은 품목 원가 연결이 준비되면 들어가요. 이익률 · 실제 원가 입력은 이 브라우저에만 저장돼요.
+            &apos;추정&apos;으로 표시합니다. 물류 수익은 매입단가를 넣은 품목만 계산해요(회계 › 물류 수익). 이익률 · 실제 원가 입력은 서버에 저장돼 다른 기기에서도 보여요.
           </div>
           <HqSimCard roy={roy} sup={sup} months={months} ym={ym} pl={PS} />
-          <CashFlowCard bills={bills} />
+          <CashFlowCard bills={bills} expT={expT} />
         </>
       )}
     </div>
@@ -377,13 +403,13 @@ function HqSimCard({
   );
 }
 
-function CashFlowCard({ bills }: { bills: BillLite[] }) {
+function CashFlowCard({ bills, expT }: { bills: BillLite[]; expT: Record<string, number> }) {
   const ms = Array.from({ length: 12 }, (_, i) => addYm(ymNow(), i - 11));
   let acc = 0;
   const pays = bills.filter((b) => b.status !== 'CANCELED').flatMap((b) => b.payments);
   const R = ms.map((m) => {
     const inn = sumOf(pays.filter((p) => p.paidAt.slice(0, 7) === m).map((p) => p.amount)) / 1e4;
-    const out = 0;
+    const out = (expT[m] ?? 0) / 1e4;
     acc += inn - out;
     return { m, inn, out, net: inn - out, acc };
   });

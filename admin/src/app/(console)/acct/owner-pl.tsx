@@ -8,7 +8,7 @@ import { addYm, fmt, KpiC, type RoyRowLite, sumOf, type SupRowLite, useLocal, Ym
 /**
  * 회계 › 점주 손익 (기존 acctOpl + oplCalc). 단위 만원.
  * 매출 · 로열티는 billing/royalty, 재료비(발주)는 billing/supply 의 앱 + 제때 발주 합계.
- * 인건비 · 임대료 · 관리비와 창업 계산기 입력은 서버 저장 API 가 없어 이 브라우저에만 기억한다.
+ * 인건비 · 임대료 · 관리비와 창업 계산기 입력은 서버(acct/inputs)에 기억한다.
  */
 
 type Fix = { labor?: number; rent?: number; util?: number };
@@ -145,7 +145,7 @@ export function OwnerPlTab() {
         )}
         <div className="xs mut" style={{ marginTop: 8 }}>
           재료비 = 제때 발주 + 제때 밖 재료(주류 · 채소 등, 매출의 {ST0.other}%) · 로열티 = 계약 요율 · 수수료 = 카드 1.5% + 배달 매출 × 25% · 관리비 등은 비우면 매출의
-          5%로 계산해요. 점주가 알려준 인건비 · 임대료를 넣으면 손익분기 매출(이만큼 팔아야 본전)까지 나와요. 입력값은 이 브라우저에만 저장돼요.
+          5%로 계산해요. 점주가 알려준 인건비 · 임대료를 넣으면 손익분기 매출(이만큼 팔아야 본전)까지 나와요. 입력값은 서버에 저장돼 다른 기기에서도 보여요.
         </div>
       </div>
       <div className="card" style={{ marginTop: 14 }}>

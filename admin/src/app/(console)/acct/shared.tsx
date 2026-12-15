@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
 
 /** 회계 탭들이 같이 쓰는 날짜 · 숫자 도우미 (기존 본사앱의 fmt · eok · addYm) */
 
@@ -47,30 +49,70 @@ export function YmNav({ ym, setYm, title }: { ym: string; setYm: (v: string) => 
 }
 
 /**
- * 서버 저장 API 가 아직 없는 입력값(시뮬레이션 · 점주 손익 입력)을 이 브라우저에만 기억한다.
- * 저장소가 막혀 있어도 화면은 기본값으로 동작한다.
+ * 회계 화면에서 넣는 값(직영 이익률 · 시뮬레이션 · 점주 손익 · 물류 수수료)을 서버(acct/inputs)에 기억한다.
+ * 전에 이 브라우저(localStorage kk.acct.*)에만 저장한 값이 있고 서버에 없으면 한 번 서버로 옮긴다.
  */
+let inputsP: Promise<Record<string, unknown>> | null = null;
+const loadInputs = (): Promise<Record<string, unknown>> =>
+  (inputsP ??= api<Record<string, unknown>>('acct/inputs').catch((): Record<string, unknown> => ((inputsP = null), {})));
+const timers: Record<string, ReturnType<typeof setTimeout>> = {};
+
 export function useLocal<T>(key: string, init: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(init);
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(`kk.acct.${key}`);
-      if (raw) setV({ ...init, ...(JSON.parse(raw) as T) });
-    } catch {
-      /* 저장소를 못 쓰면 기본값 */
-    }
+    let dead = false;
+    void loadInputs().then((all) => {
+      if (dead) return;
+      if (all[key] != null) return setV({ ...init, ...(all[key] as T) });
+      try {
+        const raw = localStorage.getItem(`kk.acct.${key}`);
+        if (!raw) return;
+        const old = { ...init, ...(JSON.parse(raw) as T) };
+        setV(old);
+        api(`acct/inputs/${key}`, { method: 'PUT', body: { value: old } })
+          .then(() => {
+            all[key] = old;
+            localStorage.removeItem(`kk.acct.${key}`);
+          })
+          .catch(() => {});
+      } catch {
+        /* 저장소를 못 쓰면 기본값 */
+      }
+    });
+    return () => {
+      dead = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const set = (x: T) => {
     setV(x);
-    try {
-      localStorage.setItem(`kk.acct.${key}`, JSON.stringify(x));
-    } catch {
-      /* 무시 */
-    }
+    void loadInputs().then((all) => (all[key] = x));
+    clearTimeout(timers[key]);
+    timers[key] = setTimeout(() => {
+      api(`acct/inputs/${key}`, { method: 'PUT', body: { value: x } }).catch((e: Error) => toast(e.message));
+    }, 600);
   };
   return [v, set];
 }
+
+/** 물류 수익 (server acct/logi) */
+export interface LogiAgg {
+  orders: number;
+  supply: number;
+  knownSupply: number;
+  cost: number;
+  missingSupply: number;
+  estimated: number;
+}
+export interface LogiResp {
+  months: ({ ym: string } & Partial<LogiAgg>)[];
+  stores: ({ storeId: string; name: string } & LogiAgg)[];
+  items: Record<string, { qty: number; supply: number }>;
+}
+/** 원가를 아는 품목 기준 수익 = 공급가 − 원가 − 수수료 */
+export const logiProfit = (a: Partial<LogiAgg> | undefined, rate: number) =>
+  a?.knownSupply ? Math.round(a.knownSupply - (a.cost ?? 0) - (a.knownSupply * rate) / 100) : a?.supply ? null : 0;
+export const LOGI_FEE0 = { rate: 8, est: null as number | null };
 
 /** 서버 응답 타입 (billing) */
 export interface RoyRowLite {

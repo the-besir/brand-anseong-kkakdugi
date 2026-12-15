@@ -485,3 +485,17 @@ model InspectionPhoto {
 
   @@index([inspectionId])
 }
+
+/// 본사 비용 (기존 본사앱 acctExp). 본사 손익의 순이익 · 현금 흐름의 나간 돈에 들어간다
+model Expense {
+  id        String   @id @default(uuid(7))
+  period    String // "2026-12"
+  category  String // 인건비 · 임대료 · 마케팅 · 광고 …
+  amount    Int
+  memo      String?
+  fixed     Boolean  @default(false) // 고정비: 다음 달에 "지난달 고정비 불러오기"로 옮긴다
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  @@index([period])
+}
