@@ -4,8 +4,8 @@ WebView 셸 하나로 앱 두 개를 만든다 (docs/PLAN.md 8장, 2026-12-15 �
 
 | flavor | 앱 이름 | applicationId | 여는 주소 |
 |---|---|---|---|
-| hq | 안성깍두기 본사 | com.anseongkkakdugi.hq | https://hq.anseong-kkakdugi.com |
-| owner | 안성깍두기 점주 | com.anseongkkakdugi.owner | https://owner.anseong-kkakdugi.com |
+| hq | 안성깍두기 본사 | com.anseongkkakdugi.hq | https://hq.anseongkkakdugi.com |
+| owner | 안성깍두기 점주 | com.anseongkkakdugi.owner | https://ow.anseongkkakdugi.com |
 
 이름 · ID · 주소 · 버전(versionCode, versionName)은 `app/build.gradle.kts` 에서 바꾼다. versionCode 는 올릴 때마다 +1.
 AGP 8.13 · Gradle 8.14.3 · compileSdk/targetSdk 36 · minSdk 26.

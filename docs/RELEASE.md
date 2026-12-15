@@ -9,7 +9,7 @@
 |---|---|---|
 | 번들 ID · 패키지명 | 본사 `com.anseongkkakdugi.hq`, 점주 `com.anseongkkakdugi.owner` | 스토어에 올린 뒤에는 바꿀 수 없다 |
 | 스토어 앱 이름 | 안성깍두기 본사 / 안성깍두기 점주 | App Store 30자, Play 30자 |
-| 여는 주소 | https://hq.anseong-kkakdugi.com / https://owner.anseong-kkakdugi.com | 새 admin · portal (2026-12-15 전환). 앱은 이 호스트만 앱 안에서 열고 나머지는 외부 브라우저로 연다 |
+| 여는 주소 | https://hq.anseongkkakdugi.com / https://ow.anseongkkakdugi.com | 새 admin · portal (2026-12-15 전환). 앱은 이 호스트만 앱 안에서 열고 나머지는 외부 브라우저로 연다 |
 | 배포 방식 | 미정 | 아래 |
 | 아이콘 | 문어 + 아래 띠 "본사"(검정) · "점주"(빨강), 1024px (2026-12-15) | 원본 문어가 512px 라 늘려 그렸다. 더 선명한 원본이 생기면 같은 모양으로 다시 만든다 |
 
@@ -20,9 +20,9 @@
 
 ## 2. 앱보다 먼저 되어 있어야 하는 것
 
-- [x] **도메인**: 본사 `hq.anseong-kkakdugi.com`, 점주 `owner.anseong-kkakdugi.com`, 랜딩 `landing.anseong-kkakdugi.com` (2026-12-15). 앱 빌드 2부터 새 주소를 연다. 랜딩은 2026-12-15 기준 SSL 접속이 안 돼 인증서 발급을 확인해야 한다.
-- [x] **개인정보처리방침 페이지**: `homepage/privacy.html` → https://landing.anseong-kkakdugi.com/privacy.html (보호책임자 대표 김영진). 홈페이지 배포 후 열리는지 확인. 대표 검토 필요: 상담 신청 보관 1년, 접속 기록 1년, Supabase 데이터 지역
-- [x] **계정 삭제 경로**: 프로필 메뉴 → "계정 삭제 요청" → 승인함(`account.delete`) → 승인하면 개인정보를 지우고 로그인을 막는다 (`server/src/account`). 웹 안내: https://landing.anseong-kkakdugi.com/account-delete.html
+- [x] **도메인**: 본사 `hq.anseongkkakdugi.com`, 점주 `ow.anseongkkakdugi.com`, 랜딩 `landing.anseongkkakdugi.com` (2026-12-15 확정). 앱 빌드 3부터 이 주소를 연다. 빌드 2는 잠깐 쓴 anseong-kkakdugi.com 주소였다.
+- [x] **개인정보처리방침 페이지**: `homepage/privacy.html` → https://landing.anseongkkakdugi.com/privacy.html (보호책임자 대표 김영진). 홈페이지 배포 후 열리는지 확인. 대표 검토 필요: 상담 신청 보관 1년, 접속 기록 1년, Supabase 데이터 지역
+- [x] **계정 삭제 경로**: 프로필 메뉴 → "계정 삭제 요청" → 승인함(`account.delete`) → 승인하면 개인정보를 지우고 로그인을 막는다 (`server/src/account`). 웹 안내: https://landing.anseongkkakdugi.com/account-delete.html
 - [ ] **심사용 계정**: 본사 계정 1개, 점주 계정 1개. 실제 매장 데이터가 안 보이는 시험 매장에 묶는다. 심사 메모에 아이디 · 비밀번호를 적는다.
 
 ## 3. 개발자 계정

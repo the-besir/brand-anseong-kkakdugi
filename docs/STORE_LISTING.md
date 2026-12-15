@@ -9,9 +9,9 @@ App Store Connect · Play Console 에 그대로 붙여 넣는 값. 1차(2차 기
 | 판매자 · 개발자 이름 | 주식회사 푸름에프엔비 |
 | 카테고리 | 비즈니스 |
 | 연령 등급 | 4+ (App Store) / 전체이용가 (Play, 설문에서 해당 없음만 고르면 나온다) |
-| 개인정보처리방침 URL | https://landing.anseong-kkakdugi.com/privacy.html |
-| 계정 삭제 URL (Play) | https://landing.anseong-kkakdugi.com/account-delete.html |
-| 지원 URL | https://landing.anseong-kkakdugi.com |
+| 개인정보처리방침 URL | https://landing.anseongkkakdugi.com/privacy.html |
+| 계정 삭제 URL (Play) | https://landing.anseongkkakdugi.com/account-delete.html |
+| 지원 URL | https://landing.anseongkkakdugi.com |
 | 연락처 | 1566-5875, anseongkkakdugi@gmail.com |
 | 가격 | 무료, 앱 내 구입 없음, 광고 없음 |
 | 저작권 (App Store) | 2026 주식회사 푸름에프엔비 |
@@ -89,7 +89,7 @@ Accounts are issued by the headquarters; there is no public sign-up.
 Demo account (HQ app): email ____ / password ____
 Demo account (Owner app): ID ____ / password ____
 Account deletion: tap the profile button (top right) → "계정 삭제 요청" (Request account deletion).
-The headquarters confirms the request and deletes the account. Web: https://landing.anseong-kkakdugi.com/account-delete.html
+The headquarters confirms the request and deletes the account. Web: https://landing.anseongkkakdugi.com/account-delete.html
 ```
 
 ## 스크린샷 (앱마다)
