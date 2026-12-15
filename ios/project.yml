@@ -42,7 +42,7 @@ targets:
       base:
         PRODUCT_NAME: AnseongHQ
         PRODUCT_BUNDLE_IDENTIFIER: com.anseongkkakdugi.hq
-        KK_DISPLAY_NAME: 안성깍두기 본사
+        KK_DISPLAY_NAME: 깍두기 본사   # 홈 화면 이름. 스토어 이름(안성깍두기 본사)은 App Store Connect 에서 정한다
         KK_FLAVOR: hq
         KK_START_URL: https://app.anseongkkakdugi.com
         KK_HOSTS: app.anseongkkakdugi.com
@@ -55,7 +55,7 @@ targets:
       base:
         PRODUCT_NAME: AnseongOwner
         PRODUCT_BUNDLE_IDENTIFIER: com.anseongkkakdugi.owner
-        KK_DISPLAY_NAME: 안성깍두기 점주
+        KK_DISPLAY_NAME: 깍두기 점주
         KK_FLAVOR: owner
         KK_START_URL: https://owner.anseongkkakdugi.com
         KK_HOSTS: owner.anseongkkakdugi.com
