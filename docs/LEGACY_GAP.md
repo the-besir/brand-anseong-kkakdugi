@@ -55,23 +55,29 @@
 | cust | `salesCust` | 재방문율, 단골, 방문 횟수 분포, 동행, 방문 목적, 영수증 단가, 카드 유형 (v12.26~27) |
 | pos | `salesPos` | 키움 · 오케이포스 상태, 매장 등록 · POS 매장코드 |
 
-## 2. 메뉴별 재구축 상태 (2026-12-14 기준)
+## 2. 메뉴별 재구축 상태 (2026-12-15 기준)
 
 | 기존 | 상태 | 우리 쪽 | 빠진 것 |
 |---|---|---|---|
-| logi | 대부분 | `admin/(console)/logi`, `server/src/orders` | 제때 연동 탭, 엑셀. 점주 PIN 대신 아이디 계정 |
-| notice | 대부분 | `admin/(console)/notice`, `server/src/notices` | 협의 기록 인쇄 · PDF, 링크 공유 |
-| dash | 일부 | `admin/(console)/page.tsx`, `server/src/dashboard` | KPI 4개와 매장별 표만 있다. 나머지는 1장 dash 행 참고 |
-| sales | 일부 | `admin/(console)/sales` | 월 · 일 표만 있다. year · rank · health · menu · cust · pos 없음 |
-| acct | 일부 | `admin/(console)/acct`, `server/src/billing` | pl · opl · royset · logiprof · exp 탭이 없다. 청구서 인쇄 · 발송도 없다 |
+| logi | 대부분 | `admin/(console)/logi`, `server/src/orders` | 제때 연동 탭. 점주 PIN 대신 아이디 계정 |
+| notice | 대부분 | `admin/(console)/notice`, `server/src/notices` | 협의 기록 인쇄 · PDF |
+| contract · sign | 대부분 | `admin/(console)/contract`, `server/src/contracts`, `portal/sign/[token]` | 카카오톡 · 문자 발송(솔라피), 보관 계약서 저장 |
+| open | 대부분 | `admin/(console)/open`, `server/src/leads` | |
+| sv | 대부분 | `admin/(console)/sv`, `server/src/inspections` | |
+| acct | 대부분 | `admin/(console)/acct`, `server/src/billing`, `server/src/acct` | 청구서 인쇄 · 발송 |
+| cal | 대부분 | `admin/(console)/cal`, `server/src/calendar` | 구글 연동은 서버에 서비스 계정을 넣어야 켜진다 |
+| area | 대부분 | `admin/(console)/area`, `server/src/areas` | 주소 검색 · 오픈업 매출 조회 |
+| sales | 일부 | `admin/(console)/sales`, `server/src/sales` | 고객 분석(원천 데이터 확인 전), POS 연동 탭 일부 |
+| dash · brief | 일부 | `admin/(console)/page.tsx`, `brief`, `server/src/dashboard` | 리뷰 감성 · 히트맵 · 챙길 일 일부, 뉴스 · 축제 |
+| mkt | 일부 | `admin/(console)/mkt`, `server/src/mkt` | 네이버 리뷰 · 댓글 관리 탭은 연결. 게시물 예약 · 발행, 인스타 · 스레드 분석, 카카오, 계정 탭은 화면만. 네이버 자동 수집은 브라우저 처리기 필요 |
 | conn | 다름 | `admin/(console)/conn`, `server/src/connections` | 솔라피, 시트 재동기화, 바로가기 |
-| brief, cal, mkt, sv, open, contract, area, comp | 없음 | 자리 표시(`[menu]/page.tsx`)뿐 | 서버 모듈도 없다. 모델만 일부 있다 |
+| comp | 없음 | 화면만 | 서버 없음 (카카오 로컬 API 반경 검색 예정) |
 
 **우리에만 있는 것**
 - 매장 메뉴(기존엔 sales/pos 탭 안의 매장 등록)
 - 승인함
 - 설정(여러 본사 계정, 메뉴별 권한, 점주 계정, 계정 요청)
-- 루틴
+- 루틴 (`server/src/routines`: POS 일매출 · 실시간, 제때 수집, 계약 만료 알림, 기록 정리. 켜고 끄기 · 일정 · 지금 실행)
 - 감사 기록
 
 **공통 차이**
@@ -138,9 +144,11 @@
 9. 경쟁 · 배달
 10. 배지 · 엑셀 · 인쇄 · 알림톡
 
-**정해야 할 것**
-- 본사 로그인을 기존(대표 한 명 + 연결 코드)처럼 할지, 지금처럼 여러 계정으로 둘지
-- 계약서 저장 구조(양식형으로 바꿀지)
+**정한 것 (2026-12-15)**
+- 본사 로그인은 지금처럼 여러 계정으로 둔다.
+- 앱은 "안성깍두기 본사" · "안성깍두기 점주" 두 개로 낸다.
+- 점주 외부 계정(네이버 · 인스타 · 제때)은 동의를 받은 것으로 본다.
+- 계약서는 양식형(본문 + 항목 + 서명)으로 바꿨다.
 
 **확인 안 한 것**
 - 고객 분석의 원천 데이터

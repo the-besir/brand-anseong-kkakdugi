@@ -564,7 +564,11 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
 
 ## 8. 루틴
 
-루틴 정의는 `server/src/routines/*.ts` 코드. DB의 `Routine`은 켜기·끄기, 일정 덮어쓰기, 옵션만 가진다. BullMQ 반복 작업으로 돌리고, 같은 루틴이 겹쳐 실행되지 않게 잠금을 건다.
+루틴 정의는 각 기능 모듈이 `RoutinesService.define({ key, label, desc, schedule, run })` 으로 붙인다(`server/src/routines`). DB의 `Routine`은 켜기·끄기, 일정 덮어쓰기만 가진다.
+- 1분마다 cron 식(한국 시간)을 확인한다. 실행 기록 id 를 `키@예정 시각`으로 써서 서버가 여러 대여도 한 번만 돈다. 30분 안에 놓친 실행은 한 번 따라잡는다.
+- 작업 처리기가 도는 프로세스에서만 돈다(`JOB_WORKER` 가 off 가 아닌 곳). `ROUTINES=off` 로 모두 끈다.
+- 실패로 바뀌면 본사 관리자에게 알림(계속 실패해도 한 번). 본사 콘솔 › 루틴에서 켜고 끄기 · 일정 · 지금 실행 · 실행 기록.
+- 2026-12-15 구현: `pos.daily`, `pos.live`, `jette.orders`, `contract.expiry`, `housekeeping.cleanup`. 아래 표의 나머지는 기능이 붙을 때 더한다.
 
 ```ts
 defineRoutine({
