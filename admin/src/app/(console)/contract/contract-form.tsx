@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Modal, Select, toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
 import {
   TEMPLATES,
   addDays,
@@ -11,8 +12,9 @@ import {
   previewDoc,
   roleFields,
   kstToday,
-  type CKind,
+  toDto,
   type Contract,
+  type SrvContract,
   type TplKey,
 } from './doc';
 
@@ -79,8 +81,19 @@ function DisclosureWarn({ c }: { c: Contract }) {
 }
 
 /** 전자계약 작성 팝업: 기존 renderCForm (양식 · 매장 자동 채움 · 항목 · 서명자 · 본문 · 미리보기) */
-export function ContractForm({ init, stores, onClose }: { init: Contract; stores: CStore[]; onClose: () => void }) {
+export function ContractForm({
+  init,
+  stores,
+  onClose,
+  onSaved,
+}: {
+  init: Contract;
+  stores: CStore[];
+  onClose: () => void;
+  onSaved: (c: SrvContract) => void;
+}) {
   const [c, setC] = useState<Contract>(init);
+  const [busy, setBusy] = useState(false);
   const [storeSel, setStoreSel] = useState(init.storeId);
   const fl = fieldsIn(c.body);
   const rf = roleFields(c.body);
@@ -108,8 +121,10 @@ export function ContractForm({ init, stores, onClose }: { init: Contract; stores
     });
   };
 
-  const save = () => {
-    if (!c.title) return toast('제목을 입력하세요');
+  const save = async () => {
+    if (!c.title.trim()) return toast('제목을 입력하세요');
+    const noName = c.signers.filter((s) => !s.role.trim() || !s.name.trim());
+    if (noName.length) return toast(`서명자 ${noName.map((s) => s.role || '?').join(', ')}의 구분 · 이름을 넣어 주세요`);
     const a = c.fields['정보공개서 제공일'];
     const b = c.fields['계약체결일'];
     if (c.tpl === 'franchise' && a && b && daysBetween(a, b) < 14 && !confirm(`정보공개서 제공 후 ${daysBetween(a, b)}일밖에 안 됐습니다 (법정 숙고기간 14일). 그래도 저장할까요?`)) return;
@@ -119,7 +134,16 @@ export function ContractForm({ init, stores, onClose }: { init: Contract; stores
       !confirm(`${noPhone.map((s) => `${s.role} ${s.name || ''}`).join(', ')} 휴대폰 번호가 없어 카카오톡·문자 발송과 본인 확인을 할 수 없습니다. 그래도 저장할까요?`)
     )
       return;
-    toast('준비 중이에요');
+    setBusy(true);
+    try {
+      const r = await api<SrvContract>(c.id ? `contracts/${c.id}` : 'contracts', { method: c.id ? 'PATCH' : 'POST', body: toDto(c) });
+      toast('저장했어요');
+      onSaved(r);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const endDefault = c.endDate || (c.tpl === 'franchise' && c.fields['계약체결일'] ? addDays(c.fields['계약체결일'], 365 * 3 - 1) : '');
@@ -131,8 +155,8 @@ export function ContractForm({ init, stores, onClose }: { init: Contract; stores
       title={c.id ? '계약서 수정' : '새 전자계약'}
       footer={
         <>
-          <button className="btn pri" onClick={save}>
-            저장
+          <button className="btn pri" onClick={save} disabled={busy}>
+            {busy ? '저장 중…' : '저장'}
           </button>
           <button className="btn ghost" onClick={onClose}>
             닫기
@@ -164,11 +188,7 @@ export function ContractForm({ init, stores, onClose }: { init: Contract; stores
           </div>
           <div>
             <label>구분</label>
-            <Select<CKind>
-              value={c.kind === '보관' ? (c.category ?? '가맹') : c.kind}
-              options={(['가맹', '본사', '기타'] as CKind[]).map((k) => ({ value: k, label: k }))}
-              onChange={(v) => setC((x) => ({ ...x, kind: v }))}
-            />
+            <input value={c.kind} readOnly title="양식에 따라 정해져요" />
           </div>
           <div>
             <label>매장 (선택하면 자동 채움)</label>
@@ -219,14 +239,12 @@ export function ContractForm({ init, stores, onClose }: { init: Contract; stores
         </div>
         <details>
           <summary className="sm mut" style={{ cursor: 'pointer' }}>
-            본문 보기 · 고치기 ({c.body.length.toLocaleString('ko-KR')}자)
+            본문 보기 ({c.body.length.toLocaleString('ko-KR')}자)
           </summary>
-          <textarea
-            style={{ minHeight: 260, fontSize: 12, marginTop: 8 }}
-            value={c.body}
-            onChange={(e) => setC((x) => ({ ...x, body: e.target.value }))}
-          />
-          <div className="xs mut">{'{{항목}} = 본사가 채움 · {{을:항목}} = 을이 서명 때 입력 · [[서명:을]] = 을 서명란'}</div>
+          <textarea style={{ minHeight: 260, fontSize: 12, marginTop: 8 }} value={c.body} readOnly />
+          <div className="xs mut">
+            {'본문은 회사 원본 양식 그대로 쓰고, 바꿀 내용은 위 항목(특약사항 등)에 넣어요. {{항목}} = 본사가 채움 · {{을:항목}} = 을이 서명 때 입력 · [[서명:을]] = 을 서명란'}
+          </div>
         </details>
         <div className="fg fg3">
           <div>
@@ -240,10 +258,6 @@ export function ContractForm({ init, stores, onClose }: { init: Contract; stores
           <div>
             <label>계약 종료일 (만료 알림)</label>
             <input type="date" value={endDefault} onChange={(e) => setC((x) => ({ ...x, endDate: e.target.value }))} />
-          </div>
-          <div>
-            <label>메모</label>
-            <input value={c.memo ?? ''} onChange={(e) => setC((x) => ({ ...x, memo: e.target.value }))} />
           </div>
         </div>
       </div>

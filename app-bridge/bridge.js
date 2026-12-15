@@ -1,0 +1,107 @@
+/*
+ * 앱(WebView)에서 admin · portal 페이지에 넣는 스크립트. iOS · Android 가 같이 쓴다.
+ * 웹뷰에서 그대로는 안 되는 세 가지를 앱으로 넘긴다.
+ *  1. 파일 받기: <a download href="blob:..."> → 앱이 파일로 저장하고 공유 시트를 연다 (CSV · GeoJSON)
+ *  2. 인쇄: window.print() → 앱의 인쇄 화면 (계약서 · 공지 미리보기의 "PDF로 저장 / 인쇄")
+ *  3. window.open('', '_blank') 로 연 미리보기 창의 print() 도 같은 길로 보낸다
+ *  4. 화면 테마가 바뀌면 알려서 앱이 상태바 글자색을 맞춘다
+ * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' }
+ */
+(function () {
+  if (window.__kkApp) return;
+  window.__kkApp = true;
+
+  function post(m) {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.kk) {
+        window.webkit.messageHandlers.kk.postMessage(m);
+      } else if (window.KKAndroid) {
+        window.KKAndroid.postMessage(JSON.stringify(m));
+      }
+    } catch (e) {}
+  }
+
+  // createObjectURL 로 만든 Blob 을 기억해 둔다. 페이지가 click() 직후 revoke 해도 읽을 수 있게 한다.
+  var blobs = {};
+  var create = URL.createObjectURL;
+  var revoke = URL.revokeObjectURL;
+  URL.createObjectURL = function (o) {
+    var u = create.call(URL, o);
+    if (o instanceof Blob) blobs[u] = o;
+    return u;
+  };
+  URL.revokeObjectURL = function (u) {
+    setTimeout(function () {
+      delete blobs[u];
+      revoke.call(URL, u);
+    }, 60000);
+  };
+
+  function save(name, blob) {
+    var r = new FileReader();
+    r.onload = function () {
+      var s = String(r.result);
+      post({ type: 'download', name: name, mime: blob.type || 'application/octet-stream', data: s.slice(s.indexOf(',') + 1) });
+    };
+    r.readAsDataURL(blob);
+  }
+
+  function download(a) {
+    if (!a || !a.hasAttribute('download')) return false;
+    var href = a.href || '';
+    var name = a.getAttribute('download') || 'download';
+    if (blobs[href]) {
+      save(name, blobs[href]);
+      return true;
+    }
+    if (href.indexOf('data:') === 0 || href.indexOf('blob:') === 0) {
+      fetch(href)
+        .then(function (r) {
+          return r.blob();
+        })
+        .then(function (b) {
+          save(name, b);
+        });
+      return true;
+    }
+    return false;
+  }
+
+  var click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (!download(this)) click.call(this);
+  };
+  document.addEventListener(
+    'click',
+    function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
+      if (a && download(a)) e.preventDefault();
+    },
+    true,
+  );
+
+  function print() {
+    post({ type: 'print' });
+  }
+  window.print = print;
+
+  // 화면 테마(밝게 · 어둡게)를 앱에 알려 상태바 글자색을 맞춘다
+  var theme = '';
+  function sendTheme() {
+    var t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    if (t !== theme) post({ type: 'theme', value: (theme = t) });
+  }
+  sendTheme();
+  new MutationObserver(sendTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  var open = window.open;
+  window.open = function (url) {
+    var w = open.apply(window, arguments);
+    if (w && (!url || url === 'about:blank')) {
+      try {
+        w.print = print;
+      } catch (e) {}
+    }
+    return w;
+  };
+})();

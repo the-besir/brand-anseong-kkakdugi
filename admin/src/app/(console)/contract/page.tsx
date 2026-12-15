@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from '@the-besir/ui';
@@ -8,7 +8,7 @@ import { api } from '@the-besir/web/client';
 import { ArchiveForm } from './archive-form';
 import { ContractDetail } from './contract-detail';
 import { ContractForm, newDraft, type CStore } from './contract-form';
-import { CST, daysBetween, dtLabel, kstToday, type CKind, type Contract, type TplKey } from './doc';
+import { CST, daysBetween, dtLabel, fromServer, kstToday, type CKind, type Contract, type SrvContract, type TplKey } from './doc';
 
 type Tab = CKind | 'expiry';
 const TABS: [Tab, string][] = [
@@ -29,14 +29,21 @@ interface LeadPrefill {
 const tabOf = (c: Contract) => (c.kind === '보관' ? c.category : c.kind);
 
 /** 계약서: 기존 본사앱 viewContract (전자계약 목록 · 가맹계약 만료 현황 · 작성 · 보관)
- *  계약서 API 가 아직 없어 목록은 비어 있다. 작성 · 미리보기는 화면 안에서 되고, 저장 · 발송은 '준비 중' 안내만 한다. */
+ *  전자계약은 api/v1/contracts. 카카오 알림톡 자동 발송은 알림톡 연결 후(그 전에는 문구 복사 · 문자 · 메일).
+ *  종이/PDF 보관은 아직 서버에 저장하지 않는다. */
 export default function ContractPage() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('가맹');
   const [stores, setStores] = useState<CStore[]>([]);
-  // 전자계약 목록 · 알림톡 설정: 서버 API 가 생기면 여기에 불러온다
-  const [contracts] = useState<Contract[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  // 카카오 알림톡(솔라피) 연결 전
   const kakaoReady = false;
+  const load = useCallback(() => {
+    api<SrvContract[]>('contracts')
+      .then((r) => setContracts(r.map(fromServer)))
+      .catch((e: Error) => toast(e.message));
+  }, []);
+  useEffect(load, [load]);
   const [form, setForm] = useState<Contract | null>(null);
   const [archive, setArchive] = useState<{ c?: Contract } | null>(null);
   const [detail, setDetail] = useState<Contract | null>(null);
@@ -64,14 +71,14 @@ export default function ContractPage() {
             const signers = c.signers.map((o) =>
               o.role === '을' ? { ...o, name: o.name || l.name || '', phone: o.phone || l.phone || '' } : o,
             );
-            setForm({ ...c, fields: f, signers, title: c.storeId ? c.title : `${c.title}${l.name ? ` - ${l.name}` : ''}` });
+            setForm({ ...c, leadId, fields: f, signers, title: c.storeId ? c.title : `${c.title}${l.name ? ` - ${l.name}` : ''}` });
           })
           .catch((e: Error) => toast(e.message));
       })
       .catch((e: Error) => toast(e.message));
   }, [router]);
 
-  const list = contracts.filter((c) => tabOf(c) === tab).reverse();
+  const list = contracts.filter((c) => tabOf(c) === tab);
   const cnt = (k: Tab) => contracts.filter((c) => tabOf(c) === k).length;
   const open = (tpl: TplKey, storeId?: string) => setForm(newDraft(tpl, stores.find((s) => s.id === storeId) ?? null));
   const storeName = (id: string) => stores.find((s) => s.id === id)?.name;
@@ -120,7 +127,7 @@ export default function ContractPage() {
         list.map((c, i) => {
           const signed = c.signers.filter((s) => s.status === '서명').length;
           const dd = c.endDate ? daysBetween(td, c.endDate) : null;
-          const nm = c.storeId ? storeName(c.storeId) : undefined;
+          const nm = c.storeName ?? (c.storeId ? storeName(c.storeId) : undefined);
           return (
             <div key={c.id ?? i} className="task" style={{ cursor: 'pointer' }} onClick={() => (c.kind === '보관' ? setArchive({ c }) : setDetail(c))}>
               <div className="row wrap">
@@ -170,16 +177,29 @@ export default function ContractPage() {
         완료본(문서 지문 포함)을 PDF로 저장.
       </div>
 
-      {form && <ContractForm init={form} stores={stores} onClose={() => setForm(null)} />}
+      {form && (
+        <ContractForm
+          init={form}
+          stores={stores}
+          onClose={() => setForm(null)}
+          onSaved={(r) => {
+            setForm(null);
+            load();
+            setDetail(fromServer(r));
+          }}
+        />
+      )}
       {archive && <ArchiveForm c={archive.c} category={tab === 'expiry' ? '본사' : tab} stores={stores} onClose={() => setArchive(null)} />}
       {detail && (
         <ContractDetail
+          key={detail.id}
           c={detail}
           kakaoReady={kakaoReady}
-          onEdit={() => {
-            setForm(detail);
+          onEdit={(full) => {
+            setForm(full);
             setDetail(null);
           }}
+          onChanged={load}
           onClose={() => setDetail(null)}
         />
       )}
@@ -218,7 +238,7 @@ function Expiry({
         <tbody>
           {fr.map((s) => {
             const d = s.contractEnd ? daysBetween(td, s.contractEnd) : null;
-            const c = contracts.filter((x) => x.storeId === s.id && x.kind !== '보관').pop();
+            const c = contracts.find((x) => x.storeId === s.id && x.kind !== '보관');
             return (
               <tr key={s.id}>
                 <td>{s.name}</td>

@@ -14,9 +14,12 @@ export interface Signer {
   email?: string;
   status?: '대기' | '열람' | '서명' | '거절';
   signedAt?: string;
-  token?: string;
+  /** 서명대기 중인 미서명자의 전용 서명 링크 (서버가 줄 때만) */
+  link?: string;
+  inputs?: Record<string, string> | null;
+  signature?: string | null;
 }
-export type CStatus = '작성중' | '서명대기' | '완료' | '거절' | '폐기';
+export type CStatus = '작성중' | '서명대기' | '완료' | '거절' | '폐기' | '만료';
 export interface Contract {
   id?: string;
   title: string;
@@ -37,6 +40,105 @@ export interface Contract {
   updatedAt?: string;
   audit?: { at: string; ev: string }[];
   msgs?: { at: string; via: string; to: string }[];
+  storeName?: string | null;
+  /** 창업 문의에서 만든 계약서 */
+  leadId?: string;
+  /** 서명자별로 서명 때 채우는 칸 (상세에서만) */
+  roles?: { role: string; fields: string[]; spots: number }[];
+  warnings?: string[];
+  voidReason?: string | null;
+  /** 완료본 지문 */
+  hash?: string | null;
+  /** 상세를 불러왔는지 (목록에는 본문이 없다) */
+  full?: boolean;
+}
+
+/** 서버(api/v1/contracts) 응답 */
+interface SrvSigner {
+  id: string;
+  role: string;
+  name: string;
+  status: '서명' | '열람' | '대기' | '작성중';
+  signedAt: string | null;
+  phone?: string | null;
+  email?: string | null;
+  link?: string | null;
+  inputs?: Record<string, string> | null;
+  signature?: string | null;
+}
+export interface SrvContract {
+  id: string;
+  tpl: string;
+  kind: string;
+  title: string;
+  status: 'DRAFT' | 'SENT' | 'SIGNED' | 'EXPIRED' | 'CANCELED';
+  storeId: string | null;
+  storeName: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  updatedAt: string;
+  signerStatus: SrvSigner[];
+  body?: string;
+  fields?: Record<string, string>;
+  roles?: { role: string; fields: string[]; spots: number }[];
+  docHash?: string | null;
+  hash?: string | null;
+  voidReason?: string | null;
+  events?: { at: string; ev: string }[];
+  warnings?: string[];
+  signers?: SrvSigner[];
+}
+const ST_KO: Record<SrvContract['status'], CStatus> = { DRAFT: '작성중', SENT: '서명대기', SIGNED: '완료', EXPIRED: '만료', CANCELED: '폐기' };
+
+/** 서버 응답 → 화면용 계약서 */
+export function fromServer(s: SrvContract): Contract {
+  const tpl = (['franchise', 'disclosure', 'nda', 'blank'] as TplKey[]).find((k) => k === s.tpl);
+  return {
+    id: s.id,
+    title: s.title,
+    kind: (['가맹', '본사', '기타'] as CKind[]).find((k) => k === s.kind) ?? '기타',
+    status: ST_KO[s.status],
+    body: s.body ?? '',
+    storeId: s.storeId ?? '',
+    storeName: s.storeName,
+    fields: s.fields ?? {},
+    tpl,
+    signers: (s.signers ?? s.signerStatus).map((x) => ({
+      role: x.role,
+      name: x.name,
+      phone: x.phone ?? undefined,
+      email: x.email ?? undefined,
+      status: x.status === '작성중' ? '대기' : x.status,
+      signedAt: x.signedAt ?? undefined,
+      link: x.link ?? undefined,
+      inputs: x.inputs,
+      signature: x.signature,
+    })),
+    startDate: s.startsAt ?? undefined,
+    endDate: s.endsAt ?? undefined,
+    docHash: s.docHash ?? undefined,
+    hash: s.hash,
+    updatedAt: s.updatedAt,
+    audit: s.events,
+    roles: s.roles,
+    warnings: s.warnings,
+    voidReason: s.voidReason,
+    full: s.body !== undefined,
+  };
+}
+
+/** 화면용 계약서 → 저장 요청 (본문은 서버가 회사 원본 양식으로 고정한다) */
+export function toDto(c: Contract) {
+  return {
+    ...(c.id ? {} : { tpl: c.tpl ?? 'blank' }),
+    title: c.title.trim(),
+    storeId: c.storeId || null,
+    ...(c.id || !c.leadId ? {} : { leadId: c.leadId }),
+    fields: c.fields,
+    signers: c.signers.map((s) => ({ role: s.role.trim(), name: s.name.trim(), phone: s.phone?.trim() || undefined, email: s.email?.trim() || undefined })),
+    startsAt: c.startDate || undefined,
+    endsAt: c.endDate || undefined,
+  };
 }
 
 export const TEMPLATES: Record<TplKey, { title: string; kind: CKind; body: string; defaults?: Record<string, string>; solo?: boolean }> = {
@@ -93,7 +195,7 @@ export const TEMPLATES: Record<TplKey, { title: string; kind: CKind; body: strin
   },
 };
 
-export const CST: Record<CStatus, string> = { 작성중: '', 서명대기: 'blu', 완료: 'grn', 거절: 'red', 폐기: '' };
+export const CST: Record<CStatus, string> = { 작성중: '', 서명대기: 'blu', 완료: 'grn', 거절: 'red', 폐기: '', 만료: 'yel' };
 export const fieldsIn = (body: string) => [...new Set([...String(body).matchAll(/\{\{\s*([^}:]+?)\s*\}\}/g)].map((m) => m[1]))];
 export const roleFields = (body: string) =>
   [...new Set([...String(body).matchAll(/\{\{\s*([^}:]+?)\s*:\s*([^}]+?)\s*\}\}/g)].map((m) => `${m[1]} · ${m[2]}`))];
