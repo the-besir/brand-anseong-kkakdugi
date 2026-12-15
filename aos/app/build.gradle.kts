@@ -18,7 +18,7 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
     }
 
@@ -31,8 +31,8 @@ android {
             resValue("string", "app_name", "안성깍두기 본사")
             // 홈 화면 아이콘 아래 이름 (길면 잘린다)
             resValue("string", "launcher_name", "깍두기 본사")
-            buildConfigField("String", "START_URL", "\"https://app.anseongkkakdugi.com\"")
-            buildConfigField("String", "HOSTS", "\"app.anseongkkakdugi.com\"")
+            buildConfigField("String", "START_URL", "\"https://hq.anseong-kkakdugi.com\"")
+            buildConfigField("String", "HOSTS", "\"hq.anseong-kkakdugi.com\"")
         }
         create("owner") {
             dimension = "app"
@@ -40,8 +40,8 @@ android {
             resValue("string", "app_name", "안성깍두기 점주")
             // 홈 화면 아이콘 아래 이름 (길면 잘린다)
             resValue("string", "launcher_name", "깍두기 점주")
-            buildConfigField("String", "START_URL", "\"https://owner.anseongkkakdugi.com\"")
-            buildConfigField("String", "HOSTS", "\"owner.anseongkkakdugi.com\"")
+            buildConfigField("String", "START_URL", "\"https://owner.anseong-kkakdugi.com\"")
+            buildConfigField("String", "HOSTS", "\"owner.anseong-kkakdugi.com\"")
         }
     }
 
