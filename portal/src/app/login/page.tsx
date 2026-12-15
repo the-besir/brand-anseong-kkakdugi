@@ -80,53 +80,67 @@ export default function OwnerLoginPage() {
 
   return (
     <div id="app" className="op-login">
-      <div className="login card">
-        <div className="brand">
-          <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
-          <div>
-            <b>안성깍두기 점주</b>
-            <small>발주 · 본사 공지 · 요청</small>
+      <main className="op-lwrap">
+        <form className="login card op-lcard" onSubmit={login}>
+          <header className="op-lhead">
+            <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
+            <h1>점주 로그인</h1>
+            <p>발주하고 본사 공지와 요청을 확인해요.</p>
+          </header>
+          <div className="op-field">
+            <label htmlFor="lu">아이디</label>
+            <input
+              id="lu"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+            />
           </div>
-        </div>
-        <form className="col" onSubmit={login}>
-          <label htmlFor="lu">아이디</label>
-          <input
-            id="lu"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-          <label htmlFor="lp">비밀번호</label>
-          <PasswordInput id="lp" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <div className="op-field">
+            <label htmlFor="lp">비밀번호</label>
+            <PasswordInput id="lp" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
           <label className="remember">
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            로그인 정보 저장 (이 기기에서 아이디 기억)
+            이 기기에 아이디 저장
           </label>
-          <button className="btn pri" type="submit" disabled={busy || !username.trim() || !password}>
+          {error && !reqOpen && (
+            <div className="op-err" role="alert">
+              {error}
+            </div>
+          )}
+          <button className="btn acc op-submit" type="submit" disabled={busy || !username.trim() || !password}>
             {busy ? '확인 중…' : '들어가기'}
           </button>
-          {error && <div className="red sm">{error}</div>}
-          <div className="xs mut">발주 · 취소는 매일 오후 3시까지.</div>
+          <p className="op-lnote">발주 · 취소는 매일 오후 3시에 마감돼요.</p>
         </form>
-      </div>
-      <div className="login card" style={{ marginTop: 12 }}>
-        <div className="row op-acct">
-          <b className="grow">계정이 없거나 비밀번호를 잊으셨나요?</b>
-          {!reqOpen && (
-            <button className="btn sm" onClick={() => setReqOpen(true)}>
+
+        {!reqOpen ? (
+          <div className="op-acct">
+            <span>계정이 없거나 비밀번호를 잊으셨나요?</span>
+            <button type="button" className="op-link" onClick={() => {
+                setError('');
+                setReqOpen(true);
+              }}>
               계정 요청
             </button>
-          )}
-        </div>
-        {reqOpen && (
-          <div>
-            <div className="xs mut" style={{ margin: '6px 0' }}>
-              매장을 고르고 이름과 휴대폰 번호를 남기면 본사가 확인 후 아이디와 임시 비밀번호를 보내 드려요.
+          </div>
+        ) : (
+          <div className="card op-lcard op-req">
+            <div className="row">
+              <b className="grow">계정 요청</b>
+              <button type="button" className="op-link" onClick={() => {
+                  setError('');
+                  setReqOpen(false);
+                }}>
+                닫기
+              </button>
             </div>
-            <div className="col">
+            <p className="op-lnote">매장을 고르고 이름과 휴대폰 번호를 남기면 본사가 확인한 뒤 아이디와 임시 비밀번호를 보내 드려요.</p>
+            <div className="op-field">
               <label htmlFor="ls">매장</label>
               <select id="ls" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
                 {!stores && <option>불러오는 중…</option>}
@@ -136,17 +150,26 @@ export default function OwnerLoginPage() {
                   </option>
                 ))}
               </select>
-              <label>점주 이름</label>
-              <input placeholder="예: 홍길동" value={req.name} onChange={(e) => setReq({ ...req, name: e.target.value })} />
-              <label>휴대폰 번호</label>
-              <input inputMode="tel" placeholder="010-0000-0000" value={req.phone} onChange={(e) => setReq({ ...req, phone: e.target.value })} />
-              <button className="btn pri" onClick={requestAccount} disabled={reqState !== 'idle'}>
-                {reqState === 'sent' ? '요청했어요 · 본사에서 연락드려요' : reqState === 'sending' ? '보내는 중…' : '발급 요청 보내기'}
-              </button>
             </div>
+            <div className="op-field">
+              <label htmlFor="ln">점주 이름</label>
+              <input id="ln" autoComplete="name" placeholder="예: 홍길동" value={req.name} onChange={(e) => setReq({ ...req, name: e.target.value })} />
+            </div>
+            <div className="op-field">
+              <label htmlFor="lt">휴대폰 번호</label>
+              <input id="lt" type="tel" inputMode="tel" autoComplete="tel" placeholder="010-0000-0000" value={req.phone} onChange={(e) => setReq({ ...req, phone: e.target.value })} />
+            </div>
+            {error && (
+              <div className="op-err" role="alert">
+                {error}
+              </div>
+            )}
+            <button type="button" className="btn pri op-submit" onClick={requestAccount} disabled={reqState !== 'idle'}>
+              {reqState === 'sent' ? '요청했어요 · 본사에서 연락드려요' : reqState === 'sending' ? '보내는 중…' : '발급 요청 보내기'}
+            </button>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

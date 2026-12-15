@@ -668,23 +668,125 @@ html[data-theme='dark'] #toast {
   .owner-pg .task {
     padding: 12px 14px;
   }
-  /* 로그인: 화면 가장자리에 붙지 않게 좌우 여백, 위 여백은 줄인다 */
-  .op-login {
-    padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
-  }
-  .op-login .login {
-    margin: 6vh auto 0;
-    padding: 22px 18px;
-  }
-  .op-login .op-acct {
-    flex-wrap: wrap;
-  }
-  .op-login .op-acct > .grow {
-    flex: 1 1 180px;
-    min-width: 0;
+  .op-lcard {
+    padding: 24px 20px;
   }
   .op-login .pw-eye {
     width: 40px;
     height: 40px;
   }
+}
+
+/* ===== 점주 로그인 (.op-login) ===== */
+/* 카드를 화면 가운데에 두고, 계정 요청은 카드 아래 한 줄로 가볍게 */
+.op-lwrap {
+  min-height: 100dvh;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+.op-lcard {
+  max-width: none;
+  margin: 0;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: fadeUp 0.35s var(--ease);
+}
+.op-lhead {
+  margin-bottom: 4px;
+}
+.op-lhead .blogo {
+  height: 36px;
+  margin-bottom: 18px;
+}
+.op-lhead h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+.op-lhead p {
+  margin: 4px 0 0;
+  color: var(--mut);
+  font-size: 13.5px;
+}
+/* 이름표는 입력칸에 붙이고, 칸끼리는 띄운다 */
+.op-field label {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tx);
+}
+.op-field input,
+.op-field select {
+  height: 48px;
+  padding: 0 14px;
+}
+.op-lcard .remember input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--acc);
+}
+.op-submit {
+  width: 100%;
+  height: 50px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 700;
+}
+/* 비활성일 때 회색 대신 브랜드 색을 옅게 */
+.op-submit:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+  filter: saturate(0.8);
+}
+.op-err {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(229, 72, 77, 0.1);
+  color: var(--red);
+  font-size: 13px;
+}
+.op-lnote {
+  margin: -4px 0 0;
+  color: var(--mut);
+  font-size: 12.5px;
+  text-align: center;
+}
+.op-req .op-lnote {
+  margin: -8px 0 0;
+  text-align: left;
+}
+.op-acct {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--mut);
+  font-size: 13.5px;
+  text-align: center;
+}
+.op-link {
+  border: 0;
+  background: none;
+  padding: 6px 4px;
+  color: var(--acc);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.op-link:hover {
+  text-decoration: underline;
+}
+.op-link:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
