@@ -4,8 +4,8 @@ WebView 셸 하나로 앱 두 개를 만든다 (docs/PLAN.md 8장, 2026-12-15 �
 
 | 타깃 · 스킴 | 앱 이름 | 번들 ID | 여는 주소 |
 |---|---|---|---|
-| Hq | 안성깍두기 본사 | com.anseongkkakdugi.hq | https://hq.anseongkkakdugi.com |
-| Owner | 안성깍두기 점주 | com.anseongkkakdugi.owner | https://ow.anseongkkakdugi.com |
+| Hq | 안성깍두기 본사 | kr.spectrify.anseongkkakdugi.hq | https://hq.anseongkkakdugi.com |
+| Owner | 안성깍두기 점주 | kr.spectrify.anseongkkakdugi.owner | https://ow.anseongkkakdugi.com |
 
 이름 · 번들 ID · 주소는 `project.yml` 의 `KK_*` · `PRODUCT_BUNDLE_IDENTIFIER` 에서 바꾼다.
 버전은 `MARKETING_VERSION`(1.0.0) · `CURRENT_PROJECT_VERSION`(빌드 번호, 올릴 때마다 +1).

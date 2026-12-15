@@ -16,7 +16,7 @@ App Store Connect · Play Console 에 그대로 붙여 넣는 값. 1차(2차 기
 | 가격 | 무료, 앱 내 구입 없음, 광고 없음 |
 | 저작권 (App Store) | 2026 주식회사 푸름에프엔비 |
 
-## 안성깍두기 본사 (com.anseongkkakdugi.hq)
+## 안성깍두기 본사 (iOS kr.spectrify.anseongkkakdugi.hq · Android com.anseongkkakdugi.hq)
 
 **앱 이름** 안성깍두기 본사
 **부제 (App Store, 30자)** 가맹 본사 운영을 한 곳에서
@@ -39,7 +39,7 @@ App Store Connect · Play Console 에 그대로 붙여 넣는 값. 1차(2차 기
 계정은 본사 관리자가 만들어 드립니다. 문의: 1566-5875
 ```
 
-## 안성깍두기 점주 (com.anseongkkakdugi.owner)
+## 안성깍두기 점주 (iOS kr.spectrify.anseongkkakdugi.owner · Android com.anseongkkakdugi.owner)
 
 **앱 이름** 안성깍두기 점주
 **부제 (App Store, 30자)** 본사 공지와 요청을 손안에

@@ -7,7 +7,7 @@
 
 | 항목 | 지금 값 | 비고 |
 |---|---|---|
-| 번들 ID · 패키지명 | 본사 `com.anseongkkakdugi.hq`, 점주 `com.anseongkkakdugi.owner` | 스토어에 올린 뒤에는 바꿀 수 없다 |
+| 번들 ID · 패키지명 | iOS 본사 `kr.spectrify.anseongkkakdugi.hq`, 점주 `kr.spectrify.anseongkkakdugi.owner` (App Store Connect 앱 기준) · Android 본사 `com.anseongkkakdugi.hq`, 점주 `com.anseongkkakdugi.owner` | 스토어에 올린 뒤에는 바꿀 수 없다 |
 | 스토어 앱 이름 | 안성깍두기 본사 / 안성깍두기 점주 | App Store 30자, Play 30자 |
 | 여는 주소 | https://hq.anseongkkakdugi.com / https://ow.anseongkkakdugi.com | 새 admin · portal (2026-12-15 전환). 앱은 이 호스트만 앱 안에서 열고 나머지는 외부 브라우저로 연다 |
 | 배포 방식 | 미정 | 아래 |

@@ -2,7 +2,7 @@
 # 앱 두 개 (2026-12-15 결정): Hq = 안성깍두기 본사(admin), Owner = 안성깍두기 점주(portal)
 name: AnseongKkakdugi
 options:
-  bundleIdPrefix: com.anseongkkakdugi
+  bundleIdPrefix: kr.spectrify.anseongkkakdugi
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
@@ -41,7 +41,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: AnseongHQ
-        PRODUCT_BUNDLE_IDENTIFIER: com.anseongkkakdugi.hq
+        PRODUCT_BUNDLE_IDENTIFIER: kr.spectrify.anseongkkakdugi.hq
         KK_DISPLAY_NAME: 깍두기 본사   # 홈 화면 이름. 스토어 이름(안성깍두기 본사)은 App Store Connect 에서 정한다
         KK_FLAVOR: hq
         KK_START_URL: https://hq.anseongkkakdugi.com
@@ -54,7 +54,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: AnseongOwner
-        PRODUCT_BUNDLE_IDENTIFIER: com.anseongkkakdugi.owner
+        PRODUCT_BUNDLE_IDENTIFIER: kr.spectrify.anseongkkakdugi.owner
         KK_DISPLAY_NAME: 깍두기 점주
         KK_FLAVOR: owner
         KK_START_URL: https://ow.anseongkkakdugi.com
