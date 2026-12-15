@@ -53,6 +53,77 @@ export class SnsService {
       schedule: '0 7,13,19 * * *',
       run: () => this.collect(),
     });
+    routines.define({
+      key: 'sns.followers',
+      label: '인스타 · 스레드 팔로워',
+      desc: '팔로워 · 팔로잉 · 게시물 수만 가볍게 가져온다 (30분마다, 기존 어사이드와 같은 주기)',
+      schedule: '*/30 * * * *',
+      run: () => this.collectFollowers(),
+    });
+  }
+
+  /** 30분마다: 팔로워 숫자만 (API 호출을 계정당 1번으로 줄인다) */
+  async collectFollowers() {
+    let ig = 0;
+    let th = 0;
+    const t = await this.token('instagram', 'hq');
+    if (t) {
+      type Ig = {
+        username: string;
+        followers_count?: number;
+        follows_count?: number;
+        media_count?: number;
+      };
+      let url: string | null =
+        `${FB}/me/accounts?fields=instagram_business_account{username,followers_count,follows_count,media_count}&limit=100&access_token=${encodeURIComponent(t)}`;
+      while (url) {
+        const j: {
+          data?: { instagram_business_account?: Ig }[];
+          paging?: { next?: string };
+        } = await get(url);
+        for (const p of j.data ?? []) {
+          const a = p.instagram_business_account;
+          if (!a) continue;
+          const acc = await this.account('instagram', a.username);
+          await this.snapshot(acc.id, {
+            followers: a.followers_count ?? null,
+            following: a.follows_count ?? null,
+            posts: a.media_count ?? null,
+          });
+          ig++;
+        }
+        url = j.paging?.next ?? null;
+      }
+    }
+    for (const a of await this.prisma.externalAccount.findMany({
+      where: { kind: 'threads' },
+    })) {
+      const tk = await this.token('threads', a.scope);
+      if (!tk) continue;
+      try {
+        const k = encodeURIComponent(tk);
+        const me = await get<{ username: string }>(
+          `${TH}/me?fields=username&access_token=${k}`,
+        );
+        const fol = await get<{
+          data?: { total_value?: { value?: number } }[];
+        }>(
+          `${TH}/me/threads_insights?metric=followers_count&access_token=${k}`,
+        );
+        const acc = await this.account(
+          'threads',
+          me.username,
+          a.scope === 'hq' ? [] : [a.scope],
+        );
+        await this.snapshot(acc.id, {
+          followers: fol.data?.[0]?.total_value?.value ?? null,
+        });
+        th++;
+      } catch (e) {
+        this.logger.warn(`스레드 팔로워 (${a.scope}): ${(e as Error).message}`);
+      }
+    }
+    return { status: ig || th ? 'ok' : 'skipped', instagram: ig, threads: th };
   }
 
   private async token(kind: 'instagram' | 'threads', scope: string) {
@@ -328,7 +399,8 @@ export class SnsService {
   private async snapshot(
     accountId: string,
     nums: Record<string, number | null>,
-    recent: RecentPost[],
+    /** 없으면 최근 게시물 목록은 그대로 둔다 */
+    recent?: RecentPost[],
   ) {
     const date = new Date(`${kstDate()}T00:00:00Z`);
     const metrics = Object.fromEntries(
@@ -348,6 +420,7 @@ export class SnsService {
       await this.prisma.socialMetricDaily.create({
         data: { accountId, storeId: null, date, metrics },
       });
+    if (!recent) return;
     const s = await this.prisma.setting.findUnique({
       where: { key: 'sns.recent' },
     });

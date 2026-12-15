@@ -16,6 +16,7 @@ export function ProfileMenu() {
       sub={[role, me.user.email].filter(Boolean).join(' · ')}
       onChangePassword={(current, next) => api('auth/password', { body: { current, next } }).then(() => undefined)}
       onLogout={() => void logout()}
+      onDeleteAccount={(reason) => api('account/delete-request', { body: { reason } }).then(() => undefined)}
     />
   );
 }

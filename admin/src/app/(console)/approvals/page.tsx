@@ -35,6 +35,7 @@ const KIND_LABEL: Record<string, string> = {
   'comment.reply': '댓글 답글',
   'jette.order': '제때 발주 입력',
   'message.send': '문자 · 알림톡',
+  'account.delete': '계정 삭제',
 };
 
 const STATUS_CLASS: Record<Status, string> = {

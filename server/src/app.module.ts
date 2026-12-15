@@ -27,6 +27,7 @@ import { AiModule } from './ai/ai.module';
 import { ConnectionsModule } from './connections/connections.module';
 import { PosModule } from './pos/pos.module';
 import { JetteModule } from './jette/jette.module';
+import { AccountModule } from './account/account.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { JetteModule } from './jette/jette.module';
     ConnectionsModule,
     PosModule,
     JetteModule,
+    AccountModule,
   ],
 })
 export class AppModule {}

@@ -42,6 +42,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
               items={[{ icon: 'refresh', label: '새로고침', onClick: () => location.reload() }]}
               onChangePassword={(current, next) => api('auth/password', { body: { current, next } }).then(() => undefined)}
               onLogout={() => confirm('로그아웃할까요?') && void logout()}
+              onDeleteAccount={(reason) => api('account/delete-request', { body: { reason } }).then(() => undefined)}
             />
           )}
         </div>

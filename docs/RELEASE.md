@@ -11,7 +11,7 @@
 | 스토어 앱 이름 | 안성깍두기 본사 / 안성깍두기 점주 | App Store 30자, Play 30자 |
 | 여는 주소 | https://app.anseongkkakdugi.com / https://owner.anseongkkakdugi.com | 새 admin · portal 이 이 주소에 붙어 있어야 한다 (2번) |
 | 배포 방식 | 미정 | 아래 |
-| 아이콘 | 두 앱이 같은 문어 아이콘 (512px 를 늘린 임시본) | 폰에서 두 앱을 구분할 수 없다. 1024px 원본, 본사 · 점주 구분(배지 · 배경색 등) 필요 |
+| 아이콘 | 문어 + 아래 띠 "본사"(검정) · "점주"(빨강), 1024px (2026-12-15) | 원본 문어가 512px 라 늘려 그렸다. 더 선명한 원본이 생기면 같은 모양으로 다시 만든다 |
 
 **배포 방식.** 두 앱 모두 본사 직원 · 가맹점주만 쓰고, 계정은 본사가 만들어 준다.
 - App Store 는 로그인만 있는 사내용 앱을 "특정 회사 전용"으로 보고 반려하는 일이 있다. **비공개(Unlisted) 배포**를 신청하면 검색에는 안 나오고 링크로만 설치된다. 본사 · 점주 앱 모두 이 방식을 권한다.
@@ -21,8 +21,8 @@
 ## 2. 앱보다 먼저 되어 있어야 하는 것
 
 - [ ] **도메인**: `app.anseongkkakdugi.com` → 새 admin, `owner.anseongkkakdugi.com` → 새 portal (Vercel). 지금은 기존 서비스가 붙어 있다. 전환 전에 앱을 시험하려면 Vercel 주소로 바꿔 빌드한다 (iOS `project.yml` 의 `KK_START_URL` · `KK_HOSTS`, Android `app/build.gradle.kts` 의 `START_URL` · `HOSTS`).
-- [ ] **개인정보처리방침 페이지**: 두 스토어 모두 URL 이 필수다. 지금 홈페이지에 없다. 예: `anseongkkakdugi.com/privacy` (수집 항목: 이름 · 휴대폰 번호 · 이메일 · 매장 정보 · 점검 사진 · 발주 · 정산 기록, 외부 계정 연결 정보)
-- [ ] **계정 삭제 경로**: 점주 포털에는 "계정 요청"(계정을 만드는 길)이 있어 Apple 5.1.1(v) · Google Play 계정 삭제 정책에 걸린다. 앱 안의 "계정 삭제 요청" 메뉴(본사가 처리)와, 같은 내용의 웹 주소(Play 데이터 보안 양식에 넣음)가 필요하다.
+- [x] **개인정보처리방침 페이지**: `homepage/privacy.html` → https://anseongkkakdugi.com/privacy.html (보호책임자 대표 김영진). 홈페이지 배포 후 열리는지 확인. 대표 검토 필요: 상담 신청 보관 1년, 접속 기록 1년, Supabase 데이터 지역
+- [x] **계정 삭제 경로**: 프로필 메뉴 → "계정 삭제 요청" → 승인함(`account.delete`) → 승인하면 개인정보를 지우고 로그인을 막는다 (`server/src/account`). 웹 안내: https://anseongkkakdugi.com/account-delete.html
 - [ ] **심사용 계정**: 본사 계정 1개, 점주 계정 1개. 실제 매장 데이터가 안 보이는 시험 매장에 묶는다. 심사 메모에 아이디 · 비밀번호를 적는다.
 
 ## 3. 개발자 계정
@@ -53,6 +53,8 @@ cd ios && xcodegen && open AnseongKkakdugi.xcodeproj
 버전을 올릴 때: iOS `MARKETING_VERSION` · `CURRENT_PROJECT_VERSION`, Android `versionName` · `versionCode`. 빌드 번호 · versionCode 는 매번 +1.
 
 ## 5. 스토어 등록 자료 (앱마다)
+
+붙여 넣을 문구 · 개인정보 라벨 · 데이터 보안 답변 · 심사 메모: `docs/STORE_LISTING.md`. Play 512px 아이콘: `docs/store/`.
 
 | 항목 | App Store | Google Play |
 |---|---|---|
