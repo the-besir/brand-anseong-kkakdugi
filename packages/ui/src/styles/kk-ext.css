@@ -536,6 +536,68 @@ html[data-theme='dark'] #toast {
   max-width: 100%;
   object-fit: contain;
 }
+/* 본사 로그인 휴대폰: 소개는 로고 · 한 줄 제목만 남겨 로그인 버튼이 첫 화면에 들어오게 */
+@media (max-width: 640px) {
+  .auth {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 18px;
+    padding: calc(20px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  }
+  /* 로고 · 제목은 가운데 */
+  .auth-hero {
+    padding: 0 4px;
+    gap: 10px;
+    align-items: center;
+    text-align: center;
+  }
+  .auth-hero .blogo {
+    height: 32px !important;
+    align-self: center;
+  }
+  .auth-hero h1 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: -0.8px;
+  }
+  .auth-hero p,
+  .auth-feat {
+    display: none;
+  }
+  .auth .login {
+    width: 100%;
+    margin: 0;
+    padding: 24px 20px;
+  }
+  .auth .login .col {
+    gap: 6px;
+  }
+  .auth .login label:not(.remember) {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  /* iOS 는 16px 보다 작은 입력칸에 포커스하면 화면을 확대한다 */
+  .auth .login input:not([type='checkbox']) {
+    height: 48px;
+    font-size: 16px;
+  }
+  .auth .login .remember {
+    margin-top: 4px;
+  }
+  .auth .login .remember input {
+    width: 18px;
+    height: 18px;
+  }
+  .auth .login .btn.pri {
+    height: 50px;
+    border-radius: 14px;
+    font-size: 15px;
+  }
+  .auth .login .pw-eye {
+    width: 40px;
+    height: 40px;
+  }
+}
 /* 점주 포털 상단: 로고 · 매장 이름, 오른쪽 프로필 */
 .owner-top {
   display: flex;
