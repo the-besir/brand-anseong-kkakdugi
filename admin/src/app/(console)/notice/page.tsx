@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Card, Empty, Kpi, Modal, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { PORTAL_URL, copyText } from '@/lib/urls';
 
 type NType = 'GENERAL' | 'NEGOTIATION' | 'CONSENT';
 type CKind = 'ACCOUNT' | 'AD' | 'PROMO' | 'ETC';
@@ -229,14 +230,14 @@ export default function NoticePage() {
         </h3>
         <div className="sm">점주는 이 앱 하나로 발주하고, 공지를 확인하고, 협의 의견과 요청을 보내요. 매장별 아이디 · 비밀번호로 들어가요.</div>
         <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
-          <span className="yel sm">페이지 주소가 아직 없어요</span>
+          <span className="sm b">{PORTAL_URL}</span>
           <span className="grow" />
-          <button className="btn sm" onClick={() => toast('준비 중이에요')}>
+          <button className="btn sm" onClick={() => copyText(PORTAL_URL, () => toast('링크를 복사했어요'))}>
             링크 복사
           </button>
-          <button className="btn sm" onClick={() => toast('준비 중이에요')}>
+          <a className="btn sm" href={PORTAL_URL} target="_blank" rel="noreferrer">
             열기
-          </button>
+          </a>
         </div>
         <div className="xs mut" style={{ marginTop: 6 }}>
           확인 안 한 공지가 있으면 발주 포털 위쪽 안내에도 &apos;본사 공지 N건 확인 대기&apos;가 떠요.
@@ -255,9 +256,9 @@ export default function NoticePage() {
         </div>
         <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
           <span className="sm grow">점주 네이버 · 인스타 · 제때 계정은 한 화면에서 넣어요</span>
-          <button className="btn acc" onClick={() => toast('준비 중이에요')}>
-            매장 계정 한번에 로그인
-          </button>
+          <Link className="btn acc" href="/conn">
+            매장 계정 연동 화면
+          </Link>
         </div>
         <div className="xs mut" style={{ marginTop: 8 }}>
           비밀번호는 서버에 암호화(해시)로만 저장돼요. 점주가 앱에서 계정 요청을 보내면 점주 요청에 떠요.

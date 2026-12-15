@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { Card, Empty, Kpi, Modal, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { dayLabel, man, won } from '@/lib/format';
+import { downloadCsv } from '@/lib/download';
+import { PORTAL_URL, copyText } from '@/lib/urls';
 
 type Status = 'SUBMITTED' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'REJECTED' | 'CANCELED' | 'DRAFT';
 interface Order {
@@ -148,6 +150,36 @@ export default function LogiPage() {
 
   const remain = useRemain(cutoff?.closeAt);
   const open = cutoff?.open ?? false;
+  const exportMonth = () => {
+    const ym = window.prompt('받을 달 (예: 2026-12)', kstNowYm());
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return;
+    api<{ orders: Order[] }>(`orders?from=${ym}-01&to=${ym}-${String(lastDay(ym)).padStart(2, '0')}`)
+      .then(({ orders }) => {
+        if (!orders.length) return toast('그 달 발주가 없어요');
+        const nm = (o: Order) => o.storeName ?? stores.find((x) => x.id === o.storeId)?.name ?? '';
+        downloadCsv(
+          `발주_${ym}`,
+          ['주문번호', '주문일', '배송일', '매장', '출처', '상태', '품목', '수량', '단위', '금액', '주문 합계', '메모'],
+          orders.flatMap((o) =>
+            (o.items.length ? o.items : [{ name: '', qty: o.qty, unit: null, amount: o.total }]).map((it) => [
+              o.no ?? '',
+              o.orderDate.slice(0, 10),
+              o.deliveryDate?.slice(0, 10) ?? '',
+              nm(o),
+              o.source === 'JETTE' ? '제때' : '앱',
+              o.status,
+              it.name,
+              it.qty,
+              it.unit ?? '',
+              it.amount,
+              o.total,
+              o.memo ?? '',
+            ]),
+          ),
+        );
+      })
+      .catch((e: Error) => toast(e.message));
+  };
 
   return (
     <div>
@@ -168,7 +200,7 @@ export default function LogiPage() {
         </button>
       </div>
       <div className="row xlsrow" style={{ justifyContent: 'flex-end', margin: '-4px 0 10px' }}>
-        <button className="btn sm" title="엑셀(.xlsx)로 받기" onClick={() => toast('준비 중이에요')}>
+        <button className="btn sm" title="한 달 발주를 엑셀(CSV)로 받기" onClick={exportMonth}>
           ⬇ 엑셀 다운로드
         </button>
       </div>
@@ -974,16 +1006,16 @@ function PortalTab({ canWrite }: { canWrite: boolean }) {
       <div className="col">
         <div className="card">
           <h3>점주 포털 주소</h3>
-          <div className="copybox sm mut" style={{ wordBreak: 'break-all' }}>
-            주소 준비 중
+          <div className="copybox sm" style={{ wordBreak: 'break-all' }}>
+            {PORTAL_URL}
           </div>
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn sm" onClick={() => toast('준비 중이에요')}>
+            <button className="btn sm" onClick={() => copyText(PORTAL_URL, () => toast('주소를 복사했어요'))}>
               주소 복사
             </button>
-            <button className="btn sm ghost" onClick={() => toast('준비 중이에요')}>
+            <a className="btn sm ghost" href={PORTAL_URL} target="_blank" rel="noreferrer">
               열어보기
-            </button>
+            </a>
           </div>
           <div className="xs mut" style={{ marginTop: 8 }}>
             폰에서 열고 &apos;홈 화면에 추가&apos;하면 앱처럼 씁니다.
