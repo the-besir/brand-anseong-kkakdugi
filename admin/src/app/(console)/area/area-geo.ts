@@ -13,6 +13,35 @@ export interface AreaStore {
 }
 
 export const AREA_ST = ['후보', '관심', '확정', '영업지역'] as const;
+export type AreaStKo = (typeof AREA_ST)[number];
+export type AreaStatus = 'CANDIDATE' | 'WATCH' | 'CONFIRMED' | 'TERRITORY';
+export const ST_KEY: Record<AreaStKo, AreaStatus> = { 후보: 'CANDIDATE', 관심: 'WATCH', 확정: 'CONFIRMED', 영업지역: 'TERRITORY' };
+export const ST_KO: Record<AreaStatus, AreaStKo> = { CANDIDATE: '후보', WATCH: '관심', CONFIRMED: '확정', TERRITORY: '영업지역' };
+/** 상태 기본 색 (지도 범례와 같다) */
+export const ST_COL: Record<AreaStatus, string> = { CANDIDATE: '#ff9a3c', WATCH: '#a855f7', CONFIRMED: '#3ecf8e', TERRITORY: '#5aa9ff' };
+
+export interface AreaShape {
+  type: 'poly' | 'free' | 'rect' | 'circle';
+  pts: LL[];
+  c?: LL;
+  r?: number;
+}
+/** 저장한 상권 (server areas API) */
+export interface Area {
+  id: string;
+  name: string;
+  status: AreaStatus;
+  shape: AreaShape;
+  center: LL | null;
+  storeId: string | null;
+  hidden: boolean;
+  color: string | null;
+  tags: string[];
+  memo: string | null;
+  address: string | null;
+  updatedAt: string;
+}
+export const areaColor = (a: Pick<Area, 'color' | 'status'>) => a.color || ST_COL[a.status];
 export const AREA_COL = ['#ff9a3c', '#a855f7', '#3ecf8e', '#5aa9ff', '#e5432f', '#f43f5e', '#14b8a6', '#64748b'];
 export const RADII = [50, 100, 300, 500, 1000, 3000];
 
@@ -60,6 +89,37 @@ export function perim(pts: LL[]) {
   });
   return s;
 }
+/** 점이 다각형 안에 있는지 (위경도를 평면으로 보고 계산. 상권 크기에서는 충분하다) */
+export function inPoly(p: LL, poly: LL[]) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i],
+      b = poly[j];
+    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+function segCross(p1: LL, p2: LL, p3: LL, p4: LL) {
+  const d = (a: LL, b: LL, c: LL) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const d1 = d(p3, p4, p1),
+    d2 = d(p3, p4, p2),
+    d3 = d(p1, p2, p3),
+    d4 = d(p1, p2, p4);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+/** 두 상권이 겹치는지: 변이 교차하거나 한쪽이 다른 쪽 안에 있으면 겹친다 */
+export function polysOverlap(a: LL[], b: LL[]) {
+  if (a.length < 3 || b.length < 3) return false;
+  const box = (P: LL[]) => [Math.min(...P.map((p) => p[0])), Math.max(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[1]))];
+  const A = box(a),
+    B = box(b);
+  if (A[1] < B[0] || B[1] < A[0] || A[3] < B[2] || B[3] < A[2]) return false;
+  for (let i = 0; i < a.length; i++)
+    for (let j = 0; j < b.length; j++) if (segCross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true;
+  return inPoly(a[0], b) || inPoly(b[0], a);
+}
+export const centroid = (P: LL[]): LL => [P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) => s + p[1], 0) / P.length];
+
 export const areaFmt = (m2: number) =>
   `${m2 / 1e6 >= 0.1 ? `${(m2 / 1e6).toFixed(2)}㎢` : `${fmt(Math.round(m2))}㎡`} · 약 ${fmt(Math.round(m2 / 3.3058))}평`;
 

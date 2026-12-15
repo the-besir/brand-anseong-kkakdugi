@@ -349,15 +349,20 @@ model OwnerRequest {
 
 enum AreaStatus {
   TERRITORY // 영업지역
+  CONFIRMED // 확정
   CANDIDATE // 후보
   WATCH // 관심
 }
 
+/// 상권 (기존 본사앱 상권 분석 · 저장한 상권). 겹침 · 면적은 화면에서 계산한다
 model Area {
   id        String     @id @default(uuid(7))
   name      String
   status    AreaStatus
-  shape     Json // {type: "rect"|"polygon", pts: [[lat,lng]…]}
+  shape     Json // {type: "poly"|"free"|"rect"|"circle", pts: [[lat,lng]…], c?: [lat,lng], r?: 미터}. 원도 pts(48점)를 같이 둔다
+  storeId   String? // 이 상권을 영업지역으로 쓰는 매장
+  hidden    Boolean    @default(false) // 지도에서 숨김
+  createdBy String?
   centerLat Float?
   centerLng Float?
   address   String?

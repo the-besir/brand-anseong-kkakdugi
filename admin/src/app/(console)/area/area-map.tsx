@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, toast } from '@the-besir/ui';
+import { toast } from '@the-besir/ui';
+import { AreaEdit } from './area-edit';
 import {
-  AREA_COL,
-  AREA_ST,
   RADII,
+  ST_KO,
+  areaColor,
   areaFmt,
   circlePts,
   loadLeaflet,
@@ -13,6 +14,8 @@ import {
   polyArea,
   rLabel,
   rectPts,
+  type Area,
+  type AreaShape,
   type AreaStore,
   type LL,
   type Leaflet,
@@ -65,7 +68,21 @@ function dpSimplify(P: [number, number][], tol: number) {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** 지도 · 상권 그리기 (기존 본사앱 viewArea 지도 탭) */
-export function AreaMap({ stores, drawReq, onManage }: { stores: AreaStore[]; drawReq: number; onManage: () => void }) {
+export function AreaMap({
+  stores,
+  areas,
+  showId,
+  drawReq,
+  onUpsert,
+  onManage,
+}: {
+  stores: AreaStore[];
+  areas: Area[];
+  showId: string | null;
+  drawReq: number;
+  onUpsert: (a: Area) => void;
+  onManage: () => void;
+}) {
   const [radius, setRadius] = useState(500);
   const [labels, setLabels] = useState(true);
   const [rings, setRings] = useState(true);
@@ -75,7 +92,8 @@ export function AreaMap({ stores, drawReq, onManage }: { stores: AreaStore[]; dr
   const [cc, setCc] = useState<LL | null>(null);
   const [cr, setCr] = useState(500);
   const [freePan, setFreePan] = useState(false);
-  const [pending, setPending] = useState<LL[] | null>(null);
+  const [pending, setPending] = useState<AreaShape | null>(null);
+  const [editing, setEditing] = useState<Area | null>(null);
   const [q, setQ] = useState('');
   // 가맹 개설의 '상권 매출 보기'는 /area?q=주소 로 온다. 검색칸을 채워 둔다
   useEffect(() => {
@@ -176,10 +194,27 @@ export function AreaMap({ stores, drawReq, onManage }: { stores: AreaStore[]; dr
         );
       (tool === 'circle' ? (cc ? [cc] : []) : tool === 'free' ? [] : pts).forEach((p) => marker(p[0], p[1], '<span class="vtx"></span>'));
     }
-    // labels: 저장한 상권 이름표 (상권이 생기면 함께 그린다)
-    void labels;
+    // 저장한 상권 (숨긴 것은 빼고). 누르면 고치기
+    areas.forEach((a) => {
+      if (a.hidden || a.shape.pts.length < 3) return;
+      const c = areaColor(a);
+      const pg = add(Lf.polygon(a.shape.pts, { color: c, weight: 2, fillOpacity: 0.12 }));
+      pg.bindTooltip(`${esc(a.name)} · ${ST_KO[a.status]}`, { sticky: true });
+      pg.on('click', () => !st.current.drawing && setEditing(a));
+      if (labels && a.center)
+        marker(a.center[0], a.center[1], `<span class="pin" style="background:${c};color:#fff;border-color:${c}">${esc(a.name)}</span>`, () => !st.current.drawing && setEditing(a));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapOk, stores, radius, rings, labels, drawing, tool, pts, cc, cr, drawPts]);
+  }, [mapOk, stores, areas, radius, rings, labels, drawing, tool, pts, cc, cr, drawPts]);
+
+  // 관리 탭에서 고른 상권을 화면에 맞춰 보여 준다
+  useEffect(() => {
+    const a = areas.find((x) => x.id === showId);
+    if (!mapOk || !a || !map.current) return;
+    map.current.fitBounds(a.shape.pts, { padding: [30, 30], maxZoom: 17 });
+  }, [mapOk, showId, areas]);
+
+  const flyArea = (a: Area) => map.current?.fitBounds(a.shape.pts, { padding: [30, 30], maxZoom: 17 });
 
   // 자유 그리기: 지도 위에 투명한 판을 깔고 끈 선을 상권 경계로 바꾼다
   useEffect(() => {
@@ -392,7 +427,7 @@ export function AreaMap({ stores, drawReq, onManage }: { stores: AreaStore[]; dr
           그만
         </button>
         <span className="grow" />
-        <button className="btn sm pri" id="drawsave" disabled={!drawReady} onClick={() => drawReady && setPending(P)}>
+        <button className="btn sm pri" id="drawsave" disabled={!drawReady} onClick={() => drawReady && setPending({ type: tool, pts: P, ...(tool === 'circle' && cc ? { c: cc, r: cr } : {}) })}>
           완료 · 저장
         </button>
       </div>
@@ -457,7 +492,22 @@ export function AreaMap({ stores, drawReq, onManage }: { stores: AreaStore[]; dr
               </button>
             </span>
           </h3>
-          <div className="empty">아직 없음</div>
+          {areas.length ? (
+            <div className="col" style={{ gap: 4 }}>
+              {areas.slice(0, 8).map((a) => (
+                <div key={a.id} className="row sm" style={{ gap: 6, cursor: 'pointer', opacity: a.hidden ? 0.5 : 1 }} onClick={() => flyArea(a)}>
+                  <i style={{ width: 10, height: 10, borderRadius: 3, background: areaColor(a), flex: 'none' }} />
+                  <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {a.name}
+                  </span>
+                  <span className="tag">{ST_KO[a.status]}</span>
+                </div>
+              ))}
+              {areas.length > 8 && <div className="xs mut">외 {areas.length - 8}개 · 관리에서 모두 보기</div>}
+            </div>
+          ) : (
+            <div className="empty">아직 없음</div>
+          )}
         </div>
       </div>
       <div className="col">
@@ -513,81 +563,31 @@ export function AreaMap({ stores, drawReq, onManage }: { stores: AreaStore[]; dr
           </div>
         </div>
       </div>
-      {pending && <AreaSave pts={pending} onClose={() => setPending(null)} stores={stores} />}
+      {pending && (
+        <AreaEdit
+          shape={pending}
+          stores={stores}
+          nextNo={areas.length + 1}
+          onClose={() => setPending(null)}
+          onSaved={(a) => {
+            onUpsert(a);
+            setPending(null);
+            stopDraw();
+          }}
+        />
+      )}
+      {editing && (
+        <AreaEdit
+          shape={editing.shape}
+          area={editing}
+          stores={stores}
+          onClose={() => setEditing(null)}
+          onSaved={(a) => {
+            onUpsert(a);
+            setEditing(null);
+          }}
+        />
+      )}
     </div>
-  );
-}
-
-/** 상권 저장 (기존 본사앱 areaEdit 새 상권). 상권 API 가 생기면 실제로 저장한다 */
-function AreaSave({ pts, stores, onClose }: { pts: LL[]; stores: AreaStore[]; onClose: () => void }) {
-  const [name, setName] = useState('새 상권 1');
-  const [status, setStatus] = useState<string>('후보');
-  const [owner, setOwner] = useState('');
-  const [col, setCol] = useState(AREA_COL[0]);
-  const [tags, setTags] = useState('');
-  const [memo, setMemo] = useState('');
-  return (
-    <Modal onClose={onClose}>
-      <h2>상권 저장</h2>
-      <div className="xs mut" style={{ margin: '-8px 0 14px' }}>
-        {areaFmt(polyArea(pts))}
-      </div>
-      <div className="fg">
-        <div>
-          <label>상권 이름</label>
-          <input id="ae_n" value={name} autoFocus onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="fg fg2">
-          <div>
-            <label>상태</label>
-            <select id="ae_s" value={status} onChange={(e) => setStatus(e.target.value)}>
-              {AREA_ST.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label>영업지역으로 지정할 매장</label>
-            <select id="ae_o" value={owner} onChange={(e) => setOwner(e.target.value)}>
-              <option value="">없음</option>
-              {stores
-                .filter((s) => s.status !== 'CLOSED')
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-            </select>
-          </div>
-        </div>
-        <div>
-          <label>색상</label>
-          <div className="row" id="ae_c" style={{ gap: 8 }}>
-            {AREA_COL.map((c) => (
-              <button key={c} type="button" className={`swatch ${c === col ? 'on' : ''}`} style={{ background: c }} onClick={() => setCol(c)} />
-            ))}
-          </div>
-        </div>
-        <div>
-          <label>
-            태그 <span className="xs mut">(쉼표로 구분)</span>
-          </label>
-          <input id="ae_t" value={tags} placeholder="예: 대학가, 신도시, 경쟁점 많음" onChange={(e) => setTags(e.target.value)} />
-        </div>
-        <div>
-          <label>메모</label>
-          <textarea id="ae_m" rows={3} placeholder="유동인구, 경쟁점, 임대료, 상권 특징 등" value={memo} onChange={(e) => setMemo(e.target.value)} />
-        </div>
-      </div>
-      <div className="row" style={{ marginTop: 16 }}>
-        <button className="btn ghost" onClick={onClose}>
-          취소
-        </button>
-        <span className="grow" />
-        <button className="btn pri" onClick={ready}>
-          상권 저장
-        </button>
-      </div>
-    </Modal>
   );
 }
