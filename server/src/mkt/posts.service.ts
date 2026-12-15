@@ -1,0 +1,462 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Post, PostMedia, PostTarget, Prisma } from '@prisma/client';
+import { AiService } from '../ai/ai.service';
+import { AuditService } from '../audit/audit.service';
+import type { AuthUser } from '../auth/auth.types';
+import { FilesService } from '../files/files.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { RoutinesService } from '../routines/routines.service';
+import { MetaClient, type PubMedia } from './meta.client';
+import {
+  SLOT_OF,
+  mediaProblem,
+  postStatusOf,
+  type PostChannel,
+} from './post-rules';
+import type { CaptionsDto, PostDto } from './posts.dto';
+
+type Full = Post & { media: PostMedia[]; targets: PostTarget[] };
+const FULL = {
+  media: { orderBy: { sort: 'asc' } },
+  targets: { orderBy: { id: 'asc' } },
+} satisfies Prisma.PostInclude;
+const PLATFORM = (ch: string) => (ch === 'th' ? 'threads' : 'instagram');
+/** 한 번 돌 때 올리는 곳 수. 같은 시각에 몰리지 않게 나눠 올린다(루틴이 5분마다) */
+const PER_RUN = 4;
+
+/** 전 매장 게시물: 작성 · 임시 저장 · 승인(예약) · 인스타 / 스레드 올리기 · 다시 올리기 */
+@Injectable()
+export class PostsService {
+  private readonly logger = new Logger(PostsService.name);
+
+  constructor(
+    routines: RoutinesService,
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly files: FilesService,
+    private readonly meta: MetaClient,
+    private readonly ai: AiService,
+  ) {
+    routines.define({
+      key: 'posts.publish',
+      label: '게시물 올리기',
+      desc: `승인된 게시물을 예약 시각이 되면 인스타 · 스레드에 올린다. 5분마다 계정 ${PER_RUN}곳씩 나눠 올린다`,
+      schedule: '*/5 7-23 * * *',
+      run: () => this.publishDue(),
+    });
+  }
+
+  // ───────── 조회
+
+  async list(limit = 50) {
+    const rows = await this.prisma.post.findMany({
+      include: FULL,
+      orderBy: { createdAt: 'desc' },
+      take: Math.min(limit, 200),
+    });
+    return this.view(rows);
+  }
+
+  async get(id: string) {
+    return (await this.view([await this.find(id)]))[0];
+  }
+
+  private async find(id: string): Promise<Full> {
+    const p = await this.prisma.post.findUnique({
+      where: { id },
+      include: FULL,
+    });
+    if (!p) throw new NotFoundException('게시물을 찾을 수 없어요.');
+    return p;
+  }
+
+  private async view(rows: Full[]) {
+    const fileIds = [
+      ...new Set(rows.flatMap((p) => p.media.map((m) => m.fileId))),
+    ];
+    const accIds = [
+      ...new Set(rows.flatMap((p) => p.targets.map((t) => t.accountId))),
+    ];
+    const [files, accs] = await Promise.all([
+      this.prisma.fileObject.findMany({ where: { id: { in: fileIds } } }),
+      this.prisma.socialAccount.findMany({ where: { id: { in: accIds } } }),
+    ]);
+    const fm = new Map(files.map((f) => [f.id, f]));
+    const am = new Map(accs.map((a) => [a.id, a]));
+    return rows.map((p) => ({
+      id: p.id,
+      title: p.title,
+      body: p.body,
+      tags: p.tags,
+      channels: p.channels,
+      status: p.status,
+      scheduledAt: p.scheduledAt,
+      createdAt: p.createdAt,
+      updatedAt: p.updatedAt,
+      media: p.media.map((m) => {
+        const f = fm.get(m.fileId);
+        return {
+          fileId: m.fileId,
+          slot: m.slot,
+          sort: m.sort,
+          url: f ? this.files.url(f.key) : null,
+          type: f?.mime.startsWith('video') ? 'video' : 'image',
+        };
+      }),
+      targets: p.targets.map((t) => {
+        const a = am.get(t.accountId);
+        return {
+          id: t.id,
+          handle: a?.handle ?? '',
+          name: a?.name ?? '',
+          storeIds: a?.storeIds ?? [],
+          channel: t.channel,
+          caption: t.caption,
+          status: t.status,
+          url: t.url,
+          error: t.error,
+          publishedAt: t.publishedAt,
+        };
+      }),
+    }));
+  }
+
+  // ───────── 작성 · 저장
+
+  async save(actor: AuthUser, d: PostDto, id?: string) {
+    if (id) {
+      const p = await this.find(id);
+      if (
+        p.targets.some(
+          (t) => t.status === 'posted' || t.status === 'publishing',
+        )
+      )
+        throw new BadRequestException(
+          '이미 올라가기 시작한 게시물은 고칠 수 없어요. 새로 만들어 주세요.',
+        );
+    }
+    const fileIds = [...new Set(d.media.map((m) => m.fileId))];
+    const found = await this.prisma.fileObject.count({
+      where: { id: { in: fileIds } },
+    });
+    if (found !== fileIds.length)
+      throw new BadRequestException(
+        '사진 · 영상 일부를 찾을 수 없어요. 다시 넣어 주세요.',
+      );
+
+    // 계정(인스타 · 스레드 아이디)은 SocialAccount 로 모은다
+    const accId = new Map<string, string>();
+    for (const t of d.targets) {
+      const platform = PLATFORM(t.channel);
+      const handle = t.handle.trim().replace(/^@/, '');
+      const k = `${platform}:${handle}`;
+      if (accId.has(k)) continue;
+      const a = await this.prisma.socialAccount.upsert({
+        where: { platform_handle: { platform, handle } },
+        create: {
+          platform,
+          handle,
+          name: t.name.trim(),
+          storeIds: t.storeIds ?? [],
+        },
+        update: { name: t.name.trim(), storeIds: t.storeIds ?? [] },
+      });
+      accId.set(k, a.id);
+    }
+    const channels = [...new Set(d.targets.map((t) => t.channel))];
+    const data = {
+      title: d.title.trim(),
+      body: d.body,
+      tags: d.tags?.trim() || null,
+      channels,
+      scheduledAt: d.scheduledAt ? new Date(d.scheduledAt) : null,
+      status: 'DRAFT' as const,
+    };
+    const media = d.media.map((m) => ({
+      fileId: m.fileId,
+      slot: m.slot,
+      sort: m.sort,
+    }));
+    const targets = d.targets.map((t) => ({
+      accountId: accId.get(
+        `${PLATFORM(t.channel)}:${t.handle.trim().replace(/^@/, '')}`,
+      )!,
+      channel: t.channel,
+      caption: t.caption,
+    }));
+    const post = await this.prisma.$transaction(async (tx) => {
+      if (id) {
+        await tx.postMedia.deleteMany({ where: { postId: id } });
+        await tx.postTarget.deleteMany({ where: { postId: id } });
+        return tx.post.update({
+          where: { id },
+          data: {
+            ...data,
+            media: { create: media },
+            targets: { create: targets },
+          },
+        });
+      }
+      return tx.post.create({
+        data: {
+          ...data,
+          createdBy: actor.id,
+          media: { create: media },
+          targets: { create: targets },
+        },
+      });
+    });
+    await this.audit.log({
+      actor,
+      action: id ? 'post.update' : 'post.create',
+      target: 'Post',
+      targetId: post.id,
+      diff: { targets: targets.length, media: media.length },
+    });
+    return this.get(post.id);
+  }
+
+  /** 승인하고 올리기: 예약 시각(비우면 지금)에 루틴이 올린다 */
+  async schedule(actor: AuthUser, id: string, at?: string) {
+    const p = await this.find(id);
+    if (p.status !== 'DRAFT')
+      throw new BadRequestException(
+        '임시 저장 상태의 게시물만 승인할 수 있어요.',
+      );
+    if (!p.targets.length)
+      throw new BadRequestException('올릴 매장 계정을 골라 주세요.');
+    const files = await this.prisma.fileObject.findMany({
+      where: { id: { in: p.media.map((m) => m.fileId) } },
+    });
+    const media = p.media.map((m) => ({
+      slot: m.slot,
+      video: !!files.find((f) => f.id === m.fileId)?.mime.startsWith('video'),
+    }));
+    for (const ch of new Set(p.targets.map((t) => t.channel))) {
+      const why = mediaProblem(ch as PostChannel, media);
+      if (why) throw new BadRequestException(why);
+    }
+    const when = at ? new Date(at) : (p.scheduledAt ?? new Date());
+    await this.prisma.$transaction([
+      this.prisma.postTarget.updateMany({
+        where: { postId: id },
+        data: { status: 'pending', error: null },
+      }),
+      this.prisma.post.update({
+        where: { id },
+        data: { status: 'SCHEDULED', scheduledAt: when },
+      }),
+    ]);
+    await this.audit.log({
+      actor,
+      action: 'post.schedule',
+      target: 'Post',
+      targetId: id,
+      diff: { at: when.toISOString(), targets: p.targets.length },
+    });
+    return this.get(id);
+  }
+
+  /** 예약 취소: 아직 안 올라간 곳만 멈춘다. 다시 고쳐 쓸 수 있게 임시 저장으로 돌린다(올라간 곳이 없으면) */
+  async cancel(actor: AuthUser, id: string) {
+    const p = await this.find(id);
+    if (p.status !== 'SCHEDULED' && p.status !== 'PUBLISHING')
+      throw new BadRequestException('예약 중인 게시물만 취소할 수 있어요.');
+    const anyPosted = p.targets.some((t) => t.status === 'posted');
+    await this.prisma.$transaction([
+      this.prisma.postTarget.updateMany({
+        where: { postId: id, status: 'pending' },
+        data: { status: anyPosted ? 'canceled' : 'pending' },
+      }),
+      this.prisma.post.update({
+        where: { id },
+        data: { status: anyPosted ? 'PARTIAL' : 'DRAFT' },
+      }),
+    ]);
+    await this.audit.log({
+      actor,
+      action: 'post.cancel',
+      target: 'Post',
+      targetId: id,
+    });
+    return this.get(id);
+  }
+
+  /** 실패한 곳(과 멈춘 곳) 다시 올리기 */
+  async retry(actor: AuthUser, id: string) {
+    const p = await this.find(id);
+    const again = p.targets.filter((t) =>
+      ['failed', 'publishing', 'canceled'].includes(t.status),
+    );
+    if (!again.length) throw new BadRequestException('다시 올릴 곳이 없어요.');
+    await this.prisma.$transaction([
+      this.prisma.postTarget.updateMany({
+        where: { id: { in: again.map((t) => t.id) } },
+        data: { status: 'pending', error: null },
+      }),
+      this.prisma.post.update({
+        where: { id },
+        data: { status: 'SCHEDULED', scheduledAt: new Date() },
+      }),
+    ]);
+    await this.audit.log({
+      actor,
+      action: 'post.retry',
+      target: 'Post',
+      targetId: id,
+      diff: { targets: again.length },
+    });
+    return this.get(id);
+  }
+
+  async remove(actor: AuthUser, id: string) {
+    const p = await this.find(id);
+    if (p.status === 'PUBLISHING')
+      throw new BadRequestException(
+        '올리는 중에는 지울 수 없어요. 취소한 뒤 지워 주세요.',
+      );
+    await this.prisma.post.delete({ where: { id } });
+    await this.audit.log({
+      actor,
+      action: 'post.delete',
+      target: 'Post',
+      targetId: id,
+      diff: { title: p.title },
+    });
+  }
+
+  // ───────── AI 글쓰기
+
+  /** 매장(계정)마다 동네에 맞춰 새로 쓴 글. 응답: { [key]: 글 } */
+  async captions(d: CaptionsDto): Promise<Record<string, string>> {
+    const r = await this.ai.run({
+      task: 'post.caption',
+      instructions: [
+        '너는 철판 쭈꾸미 프랜차이즈 "안성깍두기"의 인스타그램 담당자다.',
+        '기본 글의 내용과 말투를 살려, 매장(계정)마다 그 동네 사람에게 말하듯 서로 다른 인스타 글을 쓴다.',
+        '매장마다 첫 문장을 다르게 쓰고, 과장 광고 · 가격 · 사실이 아닌 이벤트는 쓰지 않는다. 이모지는 1~2개.',
+        '끝에 "📍 {매장}" 과 영업시간이 있으면 "⏰ {영업시간}" 줄을 넣고, 해시태그 줄은 넣지 않는다(따로 붙인다).',
+        '응답은 JSON 객체 하나만: {"<key>": "<글>", ...}',
+      ].join('\n'),
+      input: JSON.stringify({ base: d.base, targets: d.targets }),
+      maxOutputTokens: 6000,
+      refType: 'Post',
+    });
+    const m = /\{[\s\S]*\}/.exec(r.text);
+    let out: Record<string, unknown> = {};
+    try {
+      out = m ? (JSON.parse(m[0]) as Record<string, unknown>) : {};
+    } catch {
+      throw new BadRequestException(
+        'AI 응답을 읽지 못했어요. 다시 눌러 주세요.',
+      );
+    }
+    const res: Record<string, string> = {};
+    for (const t of d.targets) {
+      const v = out[t.key];
+      if (typeof v === 'string' && v.trim()) res[t.key] = v.trim();
+    }
+    return res;
+  }
+
+  // ───────── 올리기 (루틴)
+
+  async publishDue(max = PER_RUN) {
+    const posts = await this.prisma.post.findMany({
+      where: {
+        status: { in: ['SCHEDULED', 'PUBLISHING'] },
+        scheduledAt: { lte: new Date() },
+      },
+      include: FULL,
+      orderBy: { scheduledAt: 'asc' },
+      take: 10,
+    });
+    let tried = 0;
+    let posted = 0;
+    let failed = 0;
+    for (const p of posts) {
+      if (p.status === 'SCHEDULED')
+        await this.prisma.post.update({
+          where: { id: p.id },
+          data: { status: 'PUBLISHING' },
+        });
+      for (const t of p.targets.filter((x) => x.status === 'pending')) {
+        if (tried >= max) break;
+        const claim = await this.prisma.postTarget.updateMany({
+          where: { id: t.id, status: 'pending' },
+          data: { status: 'publishing' },
+        });
+        if (!claim.count) continue;
+        tried++;
+        try {
+          const r = await this.publishOne(p, t);
+          await this.prisma.postTarget.update({
+            where: { id: t.id },
+            data: {
+              status: 'posted',
+              externalId: r.id,
+              url: r.url,
+              error: null,
+              publishedAt: new Date(),
+            },
+          });
+          posted++;
+        } catch (e) {
+          const msg = (e as Error).message.slice(0, 500);
+          this.logger.warn(`게시물 ${p.id} · ${t.channel} 실패: ${msg}`);
+          await this.prisma.postTarget.update({
+            where: { id: t.id },
+            data: { status: 'failed', error: msg },
+          });
+          failed++;
+        }
+      }
+      await this.settle(p.id);
+    }
+    return { posts: posts.length, posted, failed };
+  }
+
+  private async settle(id: string) {
+    const ts = await this.prisma.postTarget.findMany({
+      where: { postId: id },
+      select: { status: true },
+    });
+    const st = postStatusOf(ts.map((t) => t.status));
+    if (st)
+      await this.prisma.post.update({ where: { id }, data: { status: st } });
+  }
+
+  private async publishOne(p: Full, t: PostTarget) {
+    const acc = await this.prisma.socialAccount.findUnique({
+      where: { id: t.accountId },
+    });
+    if (!acc) throw new Error('계정 정보가 없어요');
+    const slot = SLOT_OF[t.channel as PostChannel];
+    const ms = p.media.filter((m) => m.slot === slot);
+    const files = await this.prisma.fileObject.findMany({
+      where: { id: { in: ms.map((m) => m.fileId) } },
+    });
+    const media: PubMedia[] = ms.flatMap((m) => {
+      const f = files.find((x) => x.id === m.fileId);
+      return f
+        ? [{ url: this.files.url(f.key), video: f.mime.startsWith('video') }]
+        : [];
+    });
+    if (t.channel === 'th') {
+      // 스레드 토큰은 계정마다: 본사 계정이면 hq, 매장 계정이면 첫 매장
+      const scope =
+        acc.name.startsWith('본사') || !acc.storeIds.length
+          ? 'hq'
+          : acc.storeIds[0];
+      return this.meta.publishThreads(scope, media, t.caption);
+    }
+    const kind =
+      t.channel === 'reel' ? 'reel' : t.channel === 'story' ? 'story' : 'feed';
+    return this.meta.publishInstagram(acc.handle, kind, media, t.caption);
+  }
+}

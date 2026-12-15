@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_network">인터넷 연결을 확인한 뒤 다시 시도해 주세요.</string>
+    <string name="retry">다시 시도</string>
+    <string name="close">닫기</string>
+    <string name="print">인쇄</string>
+    <string name="choose_file">파일 선택</string>
+    <string name="share_file">파일 보내기</string>
+    <string name="no_app">이 링크를 열 수 있는 앱이 없습니다.</string>
+    <string name="download_started">파일을 받는 중입니다. 알림에서 확인하세요.</string>
+</resources>

@@ -1,10 +1,14 @@
 import { Module } from '@nestjs/common';
+import { AiModule } from '../ai/ai.module';
 import { MetaClient } from './meta.client';
 import { MktController } from './mkt.controller';
 import { MktService } from './mkt.service';
+import { PostsController } from './posts.controller';
+import { PostsService } from './posts.service';
 
 @Module({
-  controllers: [MktController],
-  providers: [MktService, MetaClient],
+  imports: [AiModule],
+  controllers: [MktController, PostsController],
+  providers: [MktService, MetaClient, PostsService],
 })
 export class MktModule {}

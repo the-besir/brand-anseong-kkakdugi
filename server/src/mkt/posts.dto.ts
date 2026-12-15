@@ -1,0 +1,71 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+export class PostMediaDto {
+  @IsString() fileId!: string;
+  @IsIn(['post', 'reel', 'story', 'th']) slot!: string;
+  @IsInt() @Min(0) sort!: number;
+}
+
+export class PostTargetDto {
+  /** 인스타 · 스레드 아이디 (@ 없이) */
+  @IsString() @Length(1, 60) handle!: string;
+  @IsString() @Length(1, 120) name!: string;
+  /** 본사 공식 계정이면 true (스레드 토큰을 본사 것으로 쓴다) */
+  @IsOptional() @IsBoolean() hq?: boolean;
+  @IsOptional() @IsArray() @IsString({ each: true }) storeIds?: string[];
+  @IsIn(['ig', 'reel', 'story', 'th']) channel!: string;
+  @IsString() @MaxLength(2200) caption!: string;
+}
+
+export class PostDto {
+  @IsString() @Length(1, 80) title!: string;
+  @IsString() @MaxLength(5000) body!: string;
+  @IsOptional() @IsString() @MaxLength(1000) tags?: string;
+  @IsOptional() @IsDateString() scheduledAt?: string | null;
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => PostMediaDto)
+  media!: PostMediaDto[];
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => PostTargetDto)
+  targets!: PostTargetDto[];
+}
+
+export class ScheduleDto {
+  /** 비우면 지금 */
+  @IsOptional() @IsDateString() scheduledAt?: string;
+}
+
+export class CaptionTargetDto {
+  @IsString() @Length(1, 60) key!: string;
+  /** {매장, 지역, 동네, 동네2, 영업시간} */
+  @IsObject() vars!: Record<string, string>;
+}
+
+export class CaptionsDto {
+  @IsString() @MaxLength(5000) base!: string;
+  @IsOptional() @IsString() @MaxLength(1000) tags?: string;
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => CaptionTargetDto)
+  targets!: CaptionTargetDto[];
+}

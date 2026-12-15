@@ -11,7 +11,8 @@
 | `packages/shared` | 공용 타입·상수 | | |
 | `packages/ui` | 기존 본사앱·점주앱 UI (CSS·아이콘·테마) | | |
 | `packages/web` | admin·portal 공용 /api 중계(BFF)·로그인 사용자 | | |
-| `ios`, `aos` | WebView 앱 (6단계) | | |
+| `ios`, `aos` | WebView 앱 두 개: 안성깍두기 본사(admin) · 점주(portal) | | App Store · Google Play (`docs/RELEASE.md`) |
+| `app-bridge` | iOS · Android 가 같이 쓰는 웹뷰 스크립트 (파일 받기 · 인쇄 · 테마) | | |
 
 DB는 Supabase(Postgres)를 쓴다.
 

@@ -1,0 +1,96 @@
+# 앱 출시 (iOS · Android)
+
+앱 두 개: **안성깍두기 본사**(admin)와 **안성깍두기 점주**(portal). 셸은 `ios/`, `aos/`, 두 플랫폼이 같이 쓰는 스크립트는 `app-bridge/bridge.js`.
+앱은 웹 주소를 띄우는 셸이라 화면 · 기능을 고치면 앱을 다시 내지 않아도 바로 반영된다. 앱을 다시 내는 것은 셸 · 아이콘 · 이름 · 권한을 바꿀 때뿐이다.
+
+## 1. 출시 전에 정할 것 (출시 후 바꾸기 어렵다)
+
+| 항목 | 지금 값 | 비고 |
+|---|---|---|
+| 번들 ID · 패키지명 | 본사 `com.anseongkkakdugi.hq`, 점주 `com.anseongkkakdugi.owner` | 스토어에 올린 뒤에는 바꿀 수 없다 |
+| 스토어 앱 이름 | 안성깍두기 본사 / 안성깍두기 점주 | App Store 30자, Play 30자 |
+| 여는 주소 | https://app.anseongkkakdugi.com / https://owner.anseongkkakdugi.com | 새 admin · portal 이 이 주소에 붙어 있어야 한다 (2번) |
+| 배포 방식 | 미정 | 아래 |
+| 아이콘 | 두 앱이 같은 문어 아이콘 (512px 를 늘린 임시본) | 폰에서 두 앱을 구분할 수 없다. 1024px 원본, 본사 · 점주 구분(배지 · 배경색 등) 필요 |
+
+**배포 방식.** 두 앱 모두 본사 직원 · 가맹점주만 쓰고, 계정은 본사가 만들어 준다.
+- App Store 는 로그인만 있는 사내용 앱을 "특정 회사 전용"으로 보고 반려하는 일이 있다. **비공개(Unlisted) 배포**를 신청하면 검색에는 안 나오고 링크로만 설치된다. 본사 · 점주 앱 모두 이 방식을 권한다.
+  (신청: developer.apple.com/contact/request/unlisted-app — 앱을 한 번 심사에 올린 뒤 신청)
+- Google Play 는 공개로 올려도 되고, 검색에 안 나오게 하려면 Play Console 의 비공개 테스트 트랙을 그대로 쓰거나 Managed Google Play 비공개 앱으로 낸다.
+
+## 2. 앱보다 먼저 되어 있어야 하는 것
+
+- [ ] **도메인**: `app.anseongkkakdugi.com` → 새 admin, `owner.anseongkkakdugi.com` → 새 portal (Vercel). 지금은 기존 서비스가 붙어 있다. 전환 전에 앱을 시험하려면 Vercel 주소로 바꿔 빌드한다 (iOS `project.yml` 의 `KK_START_URL` · `KK_HOSTS`, Android `app/build.gradle.kts` 의 `START_URL` · `HOSTS`).
+- [ ] **개인정보처리방침 페이지**: 두 스토어 모두 URL 이 필수다. 지금 홈페이지에 없다. 예: `anseongkkakdugi.com/privacy` (수집 항목: 이름 · 휴대폰 번호 · 이메일 · 매장 정보 · 점검 사진 · 발주 · 정산 기록, 외부 계정 연결 정보)
+- [ ] **계정 삭제 경로**: 점주 포털에는 "계정 요청"(계정을 만드는 길)이 있어 Apple 5.1.1(v) · Google Play 계정 삭제 정책에 걸린다. 앱 안의 "계정 삭제 요청" 메뉴(본사가 처리)와, 같은 내용의 웹 주소(Play 데이터 보안 양식에 넣음)가 필요하다.
+- [ ] **심사용 계정**: 본사 계정 1개, 점주 계정 1개. 실제 매장 데이터가 안 보이는 시험 매장에 묶는다. 심사 메모에 아이디 · 비밀번호를 적는다.
+
+## 3. 개발자 계정
+
+| | Apple Developer Program | Google Play Console |
+|---|---|---|
+| 비용 | 연 99달러 | 1회 25달러 |
+| 종류 | **조직**(회사 이름으로 표시). D-U-N-S 번호 필요 | **조직**. D-U-N-S 번호 필요 |
+| 주의 | 개인 계정이면 판매자 이름이 개인 이름으로 나온다 | 2023-11 이후 만든 **개인** 계정은 새 앱마다 테스터 12명이 14일 동안 비공개 테스트를 해야 공개할 수 있다 |
+
+## 4. 빌드
+
+**iOS** (Xcode 26 이상, 맥)
+```bash
+brew install xcodegen
+cd ios && xcodegen && open AnseongKkakdugi.xcodeproj
+```
+1. Xcode → Settings → Accounts 에 Apple ID 추가, 타깃 Hq · Owner 의 Signing 에서 팀 선택 (또는 `project.yml` 의 `DEVELOPMENT_TEAM`)
+2. App Store Connect 에서 앱 두 개 등록 (번들 ID 위와 같게)
+3. 스킴 Hq 선택 → 기기 "Any iOS Device" → Product → Archive → Distribute App → App Store Connect. Owner 도 같게
+4. TestFlight 로 내부 테스트 → 심사 제출
+
+**Android** (Android Studio)
+1. `aos` 폴더를 연다. 업로드 키를 만들고 `keystore.properties` 채우기 (aos/README.md)
+2. `./gradlew bundleHqRelease bundleOwnerRelease` → `.aab` 두 개
+3. Play Console 에서 앱 두 개 만들기 → 내부 테스트 트랙에 `.aab` 업로드 → 프로덕션(또는 비공개) 출시
+
+버전을 올릴 때: iOS `MARKETING_VERSION` · `CURRENT_PROJECT_VERSION`, Android `versionName` · `versionCode`. 빌드 번호 · versionCode 는 매번 +1.
+
+## 5. 스토어 등록 자료 (앱마다)
+
+| 항목 | App Store | Google Play |
+|---|---|---|
+| 아이콘 | 1024×1024 (앱 안에 들어감) | 512×512 |
+| 스크린샷 | iPhone 6.9형 1320×2868, 3장 이상 (iPhone 전용 앱이라 iPad 는 없음) | 휴대폰 2장 이상, 그래픽 이미지 1024×500 |
+| 설명 · 부제 · 키워드 | 필요 | 짧은 설명(80자) · 자세한 설명 |
+| 카테고리 | 비즈니스 | 비즈니스 |
+| 연령 등급 | 설문 (4+) | 콘텐츠 등급 설문 |
+| 개인정보 | 앱 개인정보(수집 항목, 추적 없음) | 데이터 보안 양식, 계정 삭제 URL |
+| 지원 URL · 개인정보처리방침 URL | 필요 | 필요 |
+| 심사 정보 | 데모 계정, 연락처 | 앱 액세스(로그인 정보) |
+
+수출 규정(암호화)은 HTTPS 만 써서 해당 없음으로 `Info.plist` 에 넣어 두었다 (`ITSAppUsesNonExemptEncryption = NO`).
+
+## 6. 셸이 하는 일
+
+| 기능 | iOS | Android |
+|---|---|---|
+| 앱 호스트 밖 링크 (네이버 플레이스, POS 관리자 등) | Safari 화면 | Custom Tab |
+| tel: · mailto: · 카카오 등 | 해당 앱 | 해당 앱 (intent: 포함) |
+| 사진 첨부 (점검 · 게시물) | 기본 (카메라 · 앨범) | 카메라 + 파일 선택 |
+| CSV · GeoJSON 받기 (blob) | 공유 시트 | 공유 시트 |
+| 계약서 · 공지 미리보기 (window.open) · 인쇄 | 시트 + 인쇄 | 덮는 화면 + 인쇄 |
+| alert · confirm · prompt | 앱 알림창 | 기본 |
+| 로그인 유지 | 쿠키 (WKWebsiteDataStore) | 쿠키 (CookieManager, 앱이 꺼질 때 저장) |
+| 연결 오류 | 다시 시도 화면 | 다시 시도 화면 |
+| 상태바 색 | 웹 테마(밝게 · 어둡게)를 따른다 | 같음 |
+
+## 7. 아직 없는 것
+
+- **푸시** (PLAN 8장: 본사 = 승인 요청 · 수집 실패 · 계약 만료, 점주 = 발주 마감 임박 · 공지 · 정산). Firebase 프로젝트, APNs 키, 기기 토큰 등록 API(`PushDevice` 테이블은 있다)와 발송이 필요하다. 첫 출시 뒤 업데이트로 붙여도 된다. 다만 App Store 심사는 웹을 그대로 띄운 앱을 반려(4.2 최소 기능)하기도 해서, 반려되면 푸시를 붙여 다시 낸다.
+- 실기기 확인: 이 셸은 Xcode · Android SDK 없는 맥에서 작성해 타입 검사까지만 했다. 첫 빌드 때 아래를 두 앱에서 직접 확인한다.
+  - [ ] 로그인 → 앱 껐다 켜도 로그인 유지
+  - [ ] 점검 사진 찍어 올리기 (카메라 · 앨범)
+  - [ ] 발주 현황 · 물류 엑셀(CSV) 받기 → 공유 시트
+  - [ ] 계약서 · 공지 미리보기 → 인쇄 / PDF 저장
+  - [ ] 네이버 플레이스 링크 → 앱 밖 브라우저 화면, 닫으면 앱으로
+  - [ ] 전화번호 링크 → 전화 앱
+  - [ ] 비행기 모드로 켜기 → 다시 시도 화면
+  - [ ] 테마를 어둡게 → 상태바 글자 흰색
+  - [ ] Android 뒤로 가기: 미리보기 닫기 → 이전 화면 → 앱 나가기

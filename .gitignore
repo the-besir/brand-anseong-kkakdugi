@@ -29,11 +29,15 @@ server/generated/
 # iOS / Android
 ios/build/
 ios/**/xcuserdata/
+ios/*.xcodeproj/
 aos/.gradle/
+aos/.kotlin/
 aos/build/
 aos/app/build/
 aos/local.properties
+aos/keystore.properties
 *.keystore
+*.jks
 *.aab
 *.apk
 

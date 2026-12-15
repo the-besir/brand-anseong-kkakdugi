@@ -1,14 +1,62 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { SyncBar, igHandle, openStores, soon, today, type Store } from './common';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
+import { SyncBar, igHandle, openStores, today, type Store } from './common';
 
-/* 전 매장 게시물 (기존 mktPost + pstSlotHtml + pstList). 매장별 글 만들기는 화면 안에서만 하고, 저장 · 올리기 API 는 아직 없다. */
+/* 전 매장 게시물 (기존 mktPost + pstSlotHtml + pstList).
+ * 사진 · 영상은 files/upload 로 받은 주소에 브라우저가 바로 올리고(Supabase Storage), 게시물은 api/v1/mkt/posts.
+ * 승인하면 서버 루틴(posts.publish)이 예약 시각에 인스타 · 스레드에 올린다. */
 
 type Slot = 'post' | 'reel' | 'story' | 'th';
 interface Md {
   url: string;
   type: 'image' | 'video';
+  /** 저장소에 올라간 파일 id (올리는 중이면 없음) */
+  fileId?: string;
+}
+type PStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'SCHEDULED' | 'PUBLISHING' | 'DONE' | 'PARTIAL' | 'FAILED' | 'CANCELED';
+interface PostRow {
+  id: string;
+  title: string;
+  body: string;
+  tags: string | null;
+  status: PStatus;
+  scheduledAt: string | null;
+  createdAt: string;
+  media: { fileId: string; slot: Slot; sort: number; url: string | null; type: 'image' | 'video' }[];
+  targets: { id: string; handle: string; name: string; channel: 'ig' | 'reel' | 'story' | 'th'; caption: string; status: string; url: string | null; error: string | null; publishedAt: string | null }[];
+}
+const P_ST: Record<PStatus, [string, string]> = {
+  DRAFT: ['임시 저장', ''],
+  PENDING_APPROVAL: ['승인 대기', 'yel'],
+  SCHEDULED: ['예약', 'blu'],
+  PUBLISHING: ['올리는 중', 'blu'],
+  DONE: ['완료', 'grn'],
+  PARTIAL: ['일부 실패', 'yel'],
+  FAILED: ['실패', 'red'],
+  CANCELED: ['취소', ''],
+};
+const T_ST: Record<string, [string, string]> = {
+  pending: ['대기', ''],
+  publishing: ['올리는 중', 'blu'],
+  posted: ['올라감', 'grn'],
+  failed: ['실패', 'red'],
+  canceled: ['취소', ''],
+};
+const CH_KO = { ig: '게시물', reel: '릴스', story: '스토리', th: '스레드' } as const;
+const dtKo = (iso: string | null) =>
+  iso ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '';
+/** 사진 · 영상 하나를 저장소에 올린다: 서버에서 올릴 주소를 받고 브라우저가 바로 올림 */
+async function uploadFile(f: File) {
+  const r = await api<{ id: string; uploadUrl: string; url: string }>('files/upload', { body: { name: f.name, mime: f.type, size: f.size } });
+  const fd = new FormData();
+  fd.append('cacheControl', '3600');
+  fd.append('', f);
+  const up = await fetch(r.uploadUrl, { method: 'PUT', body: fd });
+  if (!up.ok) throw new Error(`올리지 못했어요 (${up.status})`);
+  return r;
 }
 interface Target {
   key: string;
@@ -155,6 +203,22 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
   const [caps, setCaps] = useState<Record<string, string>>({});
   const [thCaps, setThCaps] = useState<Record<string, string>>({});
   const baseRef = useRef<HTMLTextAreaElement>(null);
+  const [pid, setPid] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [up, setUp] = useState(0);
+  const [posts, setPosts] = useState<PostRow[] | null>(null);
+  const [storage, setStorage] = useState<boolean | null>(null);
+  const load = useCallback(() => {
+    api<PostRow[]>('mkt/posts')
+      .then(setPosts)
+      .catch((e: Error) => toast(e.message));
+  }, []);
+  useEffect(() => {
+    load();
+    api<{ enabled: boolean }>('files/status')
+      .then((r) => setStorage(r.enabled))
+      .catch(() => setStorage(null));
+  }, [load]);
 
   const selT = T.filter((t) => sel[t.key]);
   const selN = selT.length;
@@ -165,11 +229,24 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
   const pick = (k: Slot, files: FileList | null) => {
     if (!files) return;
     const max = PST_SLOT[k][3];
-    const add = Array.from(files).map((f) => ({ url: URL.createObjectURL(f), type: f.type.startsWith('video') ? ('video' as const) : ('image' as const) }));
+    const list = Array.from(files);
+    const add = list.map((f) => ({ url: URL.createObjectURL(f), type: f.type.startsWith('video') ? ('video' as const) : ('image' as const) }));
     setMd((m) => {
       const cur = m[k].concat(add);
       const v = cur.find((x) => x.type === 'video');
       return { ...m, [k]: v ? [v] : cur.slice(0, max) };
+    });
+    // 저장소에 올리고 파일 id 를 붙인다. 실패하면 칸에서 뺀다
+    list.forEach((f, i) => {
+      const local = add[i].url;
+      setUp((n) => n + 1);
+      uploadFile(f)
+        .then((r) => setMd((m) => ({ ...m, [k]: m[k].map((x) => (x.url === local ? { ...x, fileId: r.id } : x)) })))
+        .catch((e: Error) => {
+          toast(`${f.name}: ${e.message}`);
+          setMd((m) => ({ ...m, [k]: m[k].filter((x) => x.url !== local) }));
+        })
+        .finally(() => setUp((n) => n - 1));
     });
   };
   const mv = (k: Slot, i: number, d: number) =>
@@ -203,6 +280,128 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
     });
     setCaps(c);
     setThCaps(tc);
+  };
+
+  /** AI 로 매장마다 새로 쓰기 (서버 mkt/posts/captions → Claude) */
+  const aiWrite = async () => {
+    if (!selT.length) return toast('먼저 올릴 매장 계정을 골라 주세요');
+    setBusy(true);
+    try {
+      const r = await api<Record<string, string>>('mkt/posts/captions', {
+        body: { base, tags, targets: selT.map((t) => ({ key: t.key, vars: pstVars(t) })) },
+      });
+      const c = { ...caps };
+      const tc = { ...thCaps };
+      selT.forEach((t) => {
+        if (!r[t.key]) return;
+        const v = pstVars(t);
+        c[t.key] = `${pstFill(r[t.key], v)}\n\n${pstFill(tags, v)}`;
+        tc[t.key] = pstThFrom(c[t.key], v);
+      });
+      setCaps(c);
+      setThCaps(tc);
+      toast(`${Object.keys(r).length}곳 글을 새로 썼어요`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = () => {
+    setPid(null);
+    setMd({ post: [], reel: [], story: [], th: [] });
+    setTitle('');
+    setBase(PST_BASE);
+    setTags(PST_TAGS);
+    setSel({});
+    setCaps({});
+    setThCaps({});
+    setWhen('next');
+    setWhenAt('');
+  };
+  /** 화면 → 저장 요청 */
+  const dto = () => {
+    const thMd = thOn && !md.th.length && thUseIg ? md.post : md.th;
+    const slots: [Slot, Md[]][] = [
+      ['post', md.post],
+      ['reel', md.reel],
+      ['story', md.story],
+      ['th', thOn ? thMd : []],
+    ];
+    const media = slots.flatMap(([slot, M]) => M.map((m, sort) => ({ fileId: m.fileId!, slot, sort })));
+    const targets = selT.flatMap((t) => {
+      const base = { handle: t.handle, name: t.name, hq: t.hq, storeIds: t.stores.map((x) => x.id) };
+      const L: { channel: 'ig' | 'reel' | 'story' | 'th'; caption: string }[] = [];
+      if (chs.ig) L.push({ channel: 'ig', caption: caps[t.key] ?? '' });
+      if (chs.reel) L.push({ channel: 'reel', caption: caps[t.key] ?? '' });
+      if (chs.story) L.push({ channel: 'story', caption: '' });
+      if (chs.th) L.push({ channel: 'th', caption: (thCaps[t.key] ?? '').slice(0, 500) });
+      return L.map((x) => ({ ...base, ...x }));
+    });
+    const at = when === 'at' && whenAt ? new Date(whenAt) : nx;
+    return { title: title.trim() || `${ymd(new Date())} 게시물`, body: base, tags, scheduledAt: at.toISOString(), media, targets };
+  };
+  const save = async (approve: boolean) => {
+    if (up > 0) return toast('사진 · 영상을 아직 올리는 중이에요. 잠시 뒤에 눌러 주세요');
+    if (!selN) return toast('올릴 매장 계정을 골라 주세요');
+    if (!chs.ig && !chs.reel && !chs.story && !chs.th) return toast('올릴 것을 하나 이상 넣어 주세요');
+    if ((chs.ig || chs.reel) && selT.some((t) => !(caps[t.key] ?? '').trim())) return toast("'매장별 글 만들기'를 먼저 눌러 주세요");
+    if (when === 'at' && !whenAt) return toast('올릴 날짜 · 시간을 정해 주세요');
+    const d = dto();
+    if (approve) {
+      const n = new Set(d.targets.map((x) => x.handle)).size;
+      if (!confirm(`${n}개 계정에 ${dtKo(d.scheduledAt)}부터 올릴까요?`)) return;
+    }
+    setBusy(true);
+    try {
+      const r = await api<PostRow>(pid ? `mkt/posts/${pid}` : 'mkt/posts', { method: pid ? 'PUT' : 'POST', body: d });
+      if (approve) {
+        await api(`mkt/posts/${r.id}/schedule`, { body: { scheduledAt: d.scheduledAt } });
+        toast('승인했어요. 예약 시각에 차례로 올라가요');
+        reset();
+      } else {
+        setPid(r.id);
+        toast('임시 저장했어요');
+      }
+      load();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** 목록의 게시물을 위 작성 칸으로 불러오기 (임시 저장 · 취소된 것) */
+  const edit = (p: PostRow) => {
+    const M = (slot: Slot) => p.media.filter((m) => m.slot === slot && m.url).map((m) => ({ url: m.url!, type: m.type, fileId: m.fileId }));
+    setPid(p.id);
+    setMd({ post: M('post'), reel: M('reel'), story: M('story'), th: M('th') });
+    setThOn(p.targets.some((t) => t.channel === 'th'));
+    setThUseIg(false);
+    setTitle(p.title);
+    setBase(p.body);
+    setTags(p.tags ?? '');
+    const keys = new Set(p.targets.map((t) => t.handle));
+    setSel(Object.fromEntries(T.filter((t) => keys.has(t.handle)).map((t) => [t.key, true])));
+    setCaps(Object.fromEntries(p.targets.filter((t) => t.channel === 'ig' || t.channel === 'reel').map((t) => [t.handle, t.caption])));
+    setThCaps(Object.fromEntries(p.targets.filter((t) => t.channel === 'th').map((t) => [t.handle, t.caption])));
+    if (p.scheduledAt) {
+      setWhen('at');
+      const d = new Date(new Date(p.scheduledAt).getTime() + 9 * 3600e3).toISOString().slice(0, 16);
+      setWhenAt(d);
+    }
+    window.scrollTo(0, 0);
+  };
+  const act = async (p: PostRow, a: 'cancel' | 'retry' | 'delete') => {
+    if (a === 'delete' && !confirm(`"${p.title}" 게시물을 지울까요? 이미 올라간 인스타 · 스레드 글은 지워지지 않아요.`)) return;
+    try {
+      await api(a === 'delete' ? `mkt/posts/${p.id}` : `mkt/posts/${p.id}/${a}`, { method: a === 'delete' ? 'DELETE' : 'POST', body: a === 'delete' ? undefined : {} });
+      toast(a === 'cancel' ? '예약을 취소했어요' : a === 'retry' ? '다시 올리도록 넣었어요' : '지웠어요');
+      if (a === 'delete' && pid === p.id) reset();
+      load();
+    } catch (e) {
+      toast((e as Error).message);
+    }
   };
 
   const step = (n: number, t: string, d?: string) => (
@@ -281,7 +480,21 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
         <h3 style={{ marginBottom: 4 }}>전 매장 게시물 </h3>
         <div className="xs mut" style={{ marginBottom: 14 }}>
           인스타 게시물 · 릴스 · 스토리와 스레드를 칸마다 따로 넣고, 매장 계정마다 동네에 맞춘 글로 한 번에 올려요.
+          {pid && (
+            <>
+              {' '}
+              <b>· 불러온 게시물을 고치는 중</b>{' '}
+              <a href="#" onClick={(e) => (e.preventDefault(), reset())}>
+                새로 쓰기
+              </a>
+            </>
+          )}
         </div>
+        {storage === false && (
+          <div className="banner no" style={{ marginBottom: 10 }}>
+            <div className="sm">사진 · 영상 저장소가 아직 설정되지 않았어요. 서버 환경 변수 SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 를 넣으면 올릴 수 있어요.</div>
+          </div>
+        )}
         {step(1, '올릴 것 넣기', '게시물 · 릴스 · 스토리 · 스레드 칸마다 따로 넣어요')}
         <div className="pst-slots">{(['post', 'reel', 'story', 'th'] as Slot[]).map(slot)}</div>
         <div className="xs mut" style={{ marginTop: 6 }}>
@@ -338,14 +551,14 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
           {when === 'at' && <input type="datetime-local" value={whenAt} onChange={(e) => setWhenAt(e.target.value)} />}
         </div>
         <div className="xs mut" style={{ marginTop: 6 }}>
-          Aside가 매일 <b>점심 전 10:30</b>, <b>저녁 전 16:50</b>에 올려요. 동네 사람들이 오늘 뭐 먹을지 고민하는 시간이에요
+          기본은 <b>점심 전 10:30</b>, <b>저녁 전 16:50</b> 중 다가오는 시각이에요. 동네 사람들이 오늘 뭐 먹을지 고민하는 시간이에요
         </div>
         {step(5, '매장별 미리보기', '글을 눌러 바로 고칠 수 있어요')}
         <div className="row wrap" style={{ gap: 8, marginBottom: 10 }}>
           <button className="btn pri" onClick={make}>
             매장별 글 만들기
           </button>
-          <button className="btn" onClick={soon}>
+          <button className="btn" onClick={aiWrite} disabled={busy}>
             AI로 매장마다 새로 쓰기
           </button>
         </div>
@@ -398,10 +611,11 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
         )}
         <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
           <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
-            <button className="btn" onClick={soon}>
+            {up > 0 && <span className="sm mut">사진 · 영상 {up}개 올리는 중…</span>}
+            <button className="btn" onClick={() => save(false)} disabled={busy}>
               임시 저장
             </button>
-            <button className="btn acc" style={{ padding: '11px 20px' }} onClick={soon}>
+            <button className="btn acc" style={{ padding: '11px 20px' }} onClick={() => save(true)} disabled={busy}>
               승인하고 올리기
             </button>
           </div>
@@ -411,16 +625,82 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
         <h3>
           게시물 목록{' '}
           <span className="r">
-            <button className="btn sm ghost" onClick={soon}>
+            <button className="btn sm ghost" onClick={load}>
               새로고침
             </button>
           </span>
         </h3>
-        <div className="empty">아직 만든 게시물이 없어요</div>
+        {posts == null ? (
+          <div className="empty">불러오는 중…</div>
+        ) : !posts.length ? (
+          <div className="empty">아직 만든 게시물이 없어요</div>
+        ) : (
+          posts.map((p) => {
+            const [stl, stc] = P_ST[p.status];
+            const failed = p.targets.filter((t) => t.status === 'failed' || t.status === 'canceled').length;
+            const done = p.targets.filter((t) => t.status === 'posted').length;
+            return (
+              <div key={p.id} className="task">
+                <div className="row wrap">
+                  <span className={`tag ${stc}`}>
+                    <span className="d" />
+                    {stl}
+                  </span>
+                  <span className="t">{p.title}</span>
+                  {p.media[0]?.url && <span className="xs mut">미디어 {p.media.length}</span>}
+                  <span className="grow" />
+                  <span className="xs mut">
+                    {p.scheduledAt ? `${dtKo(p.scheduledAt)} 예약` : ''} · {done}/{p.targets.length} 올라감
+                  </span>
+                  {(p.status === 'DRAFT' || p.status === 'CANCELED') && (
+                    <button className="btn sm" onClick={() => edit(p)}>
+                      불러오기
+                    </button>
+                  )}
+                  {(p.status === 'SCHEDULED' || p.status === 'PUBLISHING') && (
+                    <button className="btn sm ghost" onClick={() => act(p, 'cancel')}>
+                      취소
+                    </button>
+                  )}
+                  {failed > 0 && p.status !== 'PUBLISHING' && (
+                    <button className="btn sm acc" onClick={() => act(p, 'retry')}>
+                      실패한 곳 다시 올리기
+                    </button>
+                  )}
+                  {p.status !== 'PUBLISHING' && (
+                    <button className="btn sm ghost dan" onClick={() => act(p, 'delete')}>
+                      지우기
+                    </button>
+                  )}
+                </div>
+                <div className="meta">
+                  {p.targets.map((t) => {
+                    const [tl, tc] = T_ST[t.status] ?? [t.status, ''];
+                    const label = `@${t.handle} ${CH_KO[t.channel]} · ${tl}`;
+                    return t.url ? (
+                      <a key={t.id} className={`tag ${tc}`} href={t.url} target="_blank" rel="noreferrer">
+                        {label} ↗
+                      </a>
+                    ) : (
+                      <span key={t.id} className={`tag ${tc}`} title={t.error ?? undefined}>
+                        {label}
+                      </span>
+                    );
+                  })}
+                </div>
+                {p.targets.some((t) => t.error) && (
+                  <div className="xs red" style={{ marginTop: 4 }}>
+                    {[...new Set(p.targets.map((t) => t.error).filter(Boolean))].slice(0, 3).join(' · ')}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
       <div className="note" style={{ marginTop: 14 }}>
-        승인하면 Aside가 점심 전(10:30)이나 저녁 전(16:50)에 계정을 하나씩 바꿔 가며 올리고, 인스타에는 매장 위치도 태그해서 동네 사람들에게 더 잘 보이게 하고, 올라간 글 링크를
-        목록에 보여드려요. 같은 시간에 몰리지 않게 계정 사이에 몇 분씩 띄워요. 로그인이 안 된 계정은 <b>실패 · 로그인 필요</b>로 표시되니 계정 · 로그인에서 넣고{' '}
+        승인하면 서버가 예약 시각부터 5분마다 몇 계정씩 나눠 올리고, 올라간 글 링크를 목록에 보여드려요. 인스타는 본사 페이스북 페이지에 연결된 비즈니스 계정만, 스레드는
+        계정마다 연결한 토큰이 있어야 올라가요. 로그인이 안 된 계정은 <b>실패 · 로그인 필요</b>로 표시되니 계정 · 로그인에서 넣고{' '}
         <b>실패한 곳 다시 올리기</b>를 누르세요.
       </div>
     </>

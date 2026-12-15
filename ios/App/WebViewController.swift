@@ -1,0 +1,364 @@
+import SafariServices
+import UIKit
+import WebKit
+
+/// 앱 화면 전체. admin(본사) 또는 portal(점주)을 웹뷰로 띄운다.
+/// - 앱 호스트(AppConfig.hosts)는 앱 안에서, 다른 http(s) 주소는 Safari 화면으로, tel: · mailto: 등은 해당 앱으로 연다
+/// - window.open('', '_blank') 미리보기 창은 아래에서 올라오는 시트로 띄운다
+/// - 파일 받기 · 인쇄 · 테마는 app-bridge/bridge.js 가 보내는 메시지로 처리한다
+final class WebViewController: UIViewController {
+    private var webView: WKWebView!
+    private let errorView = ErrorView()
+    private var downloads: [ObjectIdentifier: URL] = [:]
+    private var theme: UIUserInterfaceStyle = .light
+
+    private static let lightBg = UIColor(red: 0xf6 / 255, green: 0xf5 / 255, blue: 0xf3 / 255, alpha: 1)
+    private static let darkBg = UIColor(red: 0x0a / 255, green: 0x0a / 255, blue: 0x0b / 255, alpha: 1)
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { theme == .dark ? .lightContent : .darkContent }
+
+    override func loadView() {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        config.allowsInlineMediaPlayback = true
+        config.applicationNameForUserAgent = "Mobile/15E148 \(AppConfig.userAgentSuffix)"
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
+
+        let controller = config.userContentController
+        if let path = Bundle.main.path(forResource: "bridge", ofType: "js"), let source = try? String(contentsOfFile: path, encoding: .utf8) {
+            controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        controller.add(WeakMessageHandler(self), name: "kk")
+
+        webView = makeWebView(config)
+        webView.allowsBackForwardNavigationGestures = true
+        // admin · portal 은 viewport-fit=cover 와 env(safe-area-inset-*) 로 노치 · 홈 바 여백을 직접 둔다
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+
+        let root = UIView()
+        root.backgroundColor = Self.lightBg
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        errorView.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(webView)
+        root.addSubview(errorView)
+        NSLayoutConstraint.activate([
+            webView.topAnchor.constraint(equalTo: root.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            webView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            errorView.topAnchor.constraint(equalTo: root.topAnchor),
+            errorView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            errorView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            errorView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+        ])
+        errorView.isHidden = true
+        errorView.onRetry = { [weak self] in self?.retry() }
+        view = root
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        webView.load(URLRequest(url: AppConfig.startURL))
+    }
+
+    fileprivate func makeWebView(_ config: WKWebViewConfiguration) -> WKWebView {
+        let w = WKWebView(frame: .zero, configuration: config)
+        w.navigationDelegate = self
+        w.uiDelegate = self
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        #if DEBUG
+            if #available(iOS 16.4, *) { w.isInspectable = true }
+        #endif
+        return w
+    }
+
+    private func retry() {
+        errorView.isHidden = true
+        if webView.url == nil || webView.url?.absoluteString == "about:blank" {
+            webView.load(URLRequest(url: AppConfig.startURL))
+        } else {
+            webView.reload()
+        }
+    }
+
+    /// 지금 가장 위에 떠 있는 화면 (알림창 · 공유 시트를 여기서 띄운다)
+    private var top: UIViewController {
+        var vc: UIViewController = self
+        while let p = vc.presentedViewController, !p.isBeingDismissed { vc = p }
+        return vc
+    }
+
+    private var popup: PopupViewController? {
+        var vc: UIViewController? = presentedViewController
+        var found: PopupViewController?
+        while let c = vc {
+            if let p = (c as? UINavigationController)?.viewControllers.first as? PopupViewController { found = p }
+            vc = c.presentedViewController
+        }
+        return found
+    }
+
+    private func openSafari(_ url: URL) {
+        let vc = SFSafariViewController(url: url)
+        vc.dismissButtonStyle = .close
+        top.present(vc, animated: true)
+    }
+
+    private func openExternal(_ url: URL) {
+        UIApplication.shared.open(url) { [weak self] ok in
+            guard !ok, let self else { return }
+            let a = UIAlertController(title: nil, message: "이 링크를 열 수 있는 앱이 없습니다.", preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "확인", style: .default))
+            self.top.present(a, animated: true)
+        }
+    }
+
+    private func share(_ file: URL) {
+        let vc = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        let host = top
+        vc.popoverPresentationController?.sourceView = host.view
+        vc.popoverPresentationController?.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 0, height: 0)
+        vc.popoverPresentationController?.permittedArrowDirections = []
+        host.present(vc, animated: true)
+    }
+
+    /// 임시 폴더에 원래 파일 이름 그대로 둘 자리를 만든다
+    private func tempFile(_ name: String) -> URL {
+        let safe = name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(safe.isEmpty ? "download" : safe)
+    }
+
+    private func printPage(_ target: WKWebView) {
+        let info = UIPrintInfo(dictionary: nil)
+        info.outputType = .general
+        info.jobName = target.title?.isEmpty == false ? target.title! : "안성깍두기"
+        let pc = UIPrintInteractionController.shared
+        pc.printInfo = info
+        pc.printFormatter = target.viewPrintFormatter()
+        pc.present(animated: true)
+    }
+
+    private func applyTheme(_ value: String) {
+        theme = value == "dark" ? .dark : .light
+        view.backgroundColor = theme == .dark ? Self.darkBg : Self.lightBg
+        setNeedsStatusBarAppearanceUpdate()
+    }
+}
+
+// MARK: - 이동 규칙 · 오류 · 파일 받기
+
+extension WebViewController: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return decisionHandler(.allow) }
+        if action.shouldPerformDownload { return decisionHandler(.download) }
+        switch scheme {
+        case "http", "https":
+            // 앱 호스트, 그리고 페이지 안의 iframe(지도 등)은 그대로 연다
+            if AppConfig.isInternal(url) || action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }
+            decisionHandler(.cancel)
+            openSafari(url)
+            // 빈 미리보기 창이 바깥 주소로 가려던 것이면 창을 닫는다
+            if webView !== self.webView, webView.url == nil || webView.url?.absoluteString == "about:blank" {
+                closePopup(webView)
+            }
+        case "about", "blob", "data":
+            decisionHandler(.allow)
+        default:
+            // tel: · sms: · mailto: · 카카오톡 등
+            decisionHandler(.cancel)
+            openExternal(url)
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        let attachment = (response.response as? HTTPURLResponse)?
+            .value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") ?? false
+        decisionHandler(attachment || !response.canShowMIMEType ? .download : .allow)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if webView === self.webView { errorView.isHidden = true }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        showError(webView, error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        showError(webView, error)
+    }
+
+    private func showError(_ webView: WKWebView, _ error: Error) {
+        let e = error as NSError
+        // 취소(-999)와 다운로드로 바뀐 이동(102)은 오류가 아니다
+        if e.code == NSURLErrorCancelled || (e.domain == "WebKitErrorDomain" && e.code == 102) { return }
+        guard webView === self.webView else { return }
+        errorView.message = e.domain == NSURLErrorDomain ? "인터넷 연결을 확인한 뒤 다시 시도해 주세요." : "화면을 불러오지 못했습니다."
+        errorView.isHidden = false
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.reload()
+    }
+}
+
+extension WebViewController: WKDownloadDelegate {
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        let dest = tempFile(suggestedFilename)
+        downloads[ObjectIdentifier(download)] = dest
+        completionHandler(dest)
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let file = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        share(file)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        downloads.removeValue(forKey: ObjectIdentifier(download))
+        let a = UIAlertController(title: nil, message: "파일을 받지 못했습니다.", preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "확인", style: .default))
+        top.present(a, animated: true)
+    }
+}
+
+// MARK: - 새 창 · 알림창
+
+extension WebViewController: WKUIDelegate {
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url, let scheme = url.scheme?.lowercased() {
+            if (scheme == "http" || scheme == "https") && !AppConfig.isInternal(url) {
+                openSafari(url)
+                return nil
+            }
+            if !["http", "https", "about", "blob", "data"].contains(scheme) {
+                openExternal(url)
+                return nil
+            }
+        }
+        // 빈 창(미리보기 · 인쇄용), blob · data 주소, 앱 호스트 주소는 시트로 띄운다
+        let child = makeWebView(configuration)
+        let nav = UINavigationController(rootViewController: PopupViewController(webView: child))
+        top.present(nav, animated: true)
+        return child
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        closePopup(webView)
+    }
+
+    fileprivate func closePopup(_ webView: WKWebView) {
+        guard webView !== self.webView else { return }
+        var vc: UIViewController? = presentedViewController
+        while let c = vc {
+            if let p = (c as? UINavigationController)?.viewControllers.first as? PopupViewController, p.webView === webView {
+                c.presentingViewController?.dismiss(animated: true)
+                return
+            }
+            vc = c.presentedViewController
+        }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "확인", style: .default) { _ in completionHandler() })
+        top.present(a, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "취소", style: .cancel) { _ in completionHandler(false) })
+        a.addAction(UIAlertAction(title: "확인", style: .default) { _ in completionHandler(true) })
+        top.present(a, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        let a = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+        a.addTextField { $0.text = defaultText }
+        a.addAction(UIAlertAction(title: "취소", style: .cancel) { _ in completionHandler(nil) })
+        a.addAction(UIAlertAction(title: "확인", style: .default) { [weak a] _ in completionHandler(a?.textFields?.first?.text) })
+        top.present(a, animated: true)
+    }
+}
+
+// MARK: - bridge.js 메시지
+
+extension WebViewController: WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        // 앱 호스트 페이지가 보낸 것만 받는다
+        let origin = message.frameInfo.securityOrigin
+        guard AppConfig.hosts.contains(origin.host.lowercased()) || origin.host.isEmpty else { return }
+        guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+        switch type {
+        case "download":
+            guard let b64 = body["data"] as? String, let data = Data(base64Encoded: b64) else { return }
+            let file = tempFile(body["name"] as? String ?? "download")
+            do {
+                try data.write(to: file)
+                share(file)
+            } catch {}
+        case "print":
+            printPage(popup?.webView ?? message.webView ?? webView)
+        case "theme":
+            if message.webView === webView { applyTheme(body["value"] as? String ?? "light") }
+        default:
+            break
+        }
+    }
+}
+
+/// WKUserContentController 가 핸들러를 강하게 잡아 화면이 안 풀리는 것을 막는다
+private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ target: WKScriptMessageHandler) { self.target = target }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(controller, didReceive: message)
+    }
+}
+
+/// 연결 오류 화면
+private final class ErrorView: UIView {
+    var onRetry: (() -> Void)?
+    private let label = UILabel()
+
+    var message: String {
+        get { label.text ?? "" }
+        set { label.text = newValue }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor(red: 0xf6 / 255, green: 0xf5 / 255, blue: 0xf3 / 255, alpha: 1)
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.textColor = UIColor(red: 0x6b / 255, green: 0x6b / 255, blue: 0x74 / 255, alpha: 1)
+        label.font = .systemFont(ofSize: 15)
+        let button = UIButton(type: .system)
+        button.setTitle("다시 시도", for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
+        button.addAction(UIAction { [weak self] _ in self?.onRetry?() }, for: .touchUpInside)
+        let stack = UIStackView(arrangedSubviews: [label, button])
+        stack.axis = .vertical
+        stack.spacing = 16
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+}

@@ -1,4 +1,38 @@
 # Android
 
-baby-rang 과 같은 네이티브 WebView 셸을 6단계에서 만든다(docs/PLAN.md 8장).
-브랜드 앱이 필요해지면 productFlavor 로 나눈다. 패키지명 임시: kr.spectrify.thebesir
+WebView 셸 하나로 앱 두 개를 만든다 (docs/PLAN.md 8장, 2026-12-15 결정). productFlavor 두 개.
+
+| flavor | 앱 이름 | applicationId | 여는 주소 |
+|---|---|---|---|
+| hq | 안성깍두기 본사 | com.anseongkkakdugi.hq | https://app.anseongkkakdugi.com |
+| owner | 안성깍두기 점주 | com.anseongkkakdugi.owner | https://owner.anseongkkakdugi.com |
+
+이름 · ID · 주소 · 버전(versionCode, versionName)은 `app/build.gradle.kts` 에서 바꾼다. versionCode 는 올릴 때마다 +1.
+AGP 8.13 · Gradle 8.14.3 · compileSdk/targetSdk 36 · minSdk 26.
+
+## 열기
+Android Studio 에서 `aos` 폴더를 연다. 처음 열 때 Gradle 과 SDK 36 을 받는다.
+명령줄로 빌드하려면 한 번 `gradle wrapper --gradle-version 8.14.3` 로 gradlew 를 만들고 레포에 넣는다.
+
+## 서명 · 빌드
+```bash
+cd aos
+keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+cp keystore.properties.example keystore.properties   # 비밀번호 채우기
+./gradlew bundleHqRelease bundleOwnerRelease
+# → app/build/outputs/bundle/hqRelease/app-hq-release.aab, ownerRelease/app-owner-release.aab
+```
+업로드 키(`upload.jks`)와 `keystore.properties` 는 레포에 넣지 않는다. 잃어버리면 Play Console 에서 업로드 키 재설정을 요청해야 하니 1Password 등에 같이 보관한다.
+앱 서명은 Play App Signing(Google 보관)을 쓴다.
+
+## 구성
+| 파일 | 내용 |
+|---|---|
+| `app/src/main/java/.../MainActivity.kt` | 웹뷰. 앱 호스트는 앱 안에서, 다른 주소는 Custom Tab, tel: · intent: 는 해당 앱. 사진 첨부(카메라 포함), 미리보기 창, 인쇄, 첨부파일 받기, 뒤로 가기, 연결 오류 화면 |
+| `../app-bridge/bridge.js` | iOS 와 같이 쓰는 스크립트 (assets 로 들어간다) |
+| `app/src/hq`, `app/src/owner` | flavor 별 아이콘 |
+
+웹에서 앱인지는 User-Agent 끝의 `AnseongKkakdugi/hq Android/1.0.0` 으로 알 수 있다.
+
+## 출시
+docs/RELEASE.md
