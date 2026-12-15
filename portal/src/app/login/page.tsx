@@ -81,9 +81,9 @@ export default function OwnerLoginPage() {
   return (
     <div id="app" className="op-login">
       <main className="op-lwrap">
+        <img className="blogo op-llogo" src="/logo-w.png" alt="안성깍두기" />
         <form className="login card op-lcard" onSubmit={login}>
           <header className="op-lhead">
-            <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
             <h1>점주 로그인</h1>
             <p>발주하고 본사 공지와 요청을 확인해요.</p>
           </header>
