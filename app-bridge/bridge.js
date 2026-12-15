@@ -100,6 +100,18 @@
     if (w && (!url || url === 'about:blank')) {
       try {
         w.print = print;
+        // 미리보기 HTML(계약서 · 공지 · 손익표)에 viewport 가 없어 iOS 가 PC 폭으로 작게 그린다. close() 때 넣어 준다
+        var d = w.document;
+        var close = d.close;
+        d.close = function () {
+          close.call(d);
+          if (d.head && !d.querySelector('meta[name="viewport"]')) {
+            var m = d.createElement('meta');
+            m.name = 'viewport';
+            m.content = 'width=device-width,initial-scale=1';
+            d.head.appendChild(m);
+          }
+        };
       } catch (e) {}
     }
     return w;
