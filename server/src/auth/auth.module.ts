@@ -22,6 +22,6 @@ import { ThrottleService } from './throttle.service';
     ThrottleService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [AuthService],
+  exports: [AuthService, ThrottleService],
 })
 export class AuthModule {}

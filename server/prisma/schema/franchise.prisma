@@ -213,6 +213,7 @@ model Payment {
   billing     Billing  @relation(fields: [billingId], references: [id], onDelete: Cascade)
 }
 
+/// 작성중 → 서명대기(본문 잠금) → 완료. 폐기는 서명 링크를 모두 막는다
 enum ContractStatus {
   DRAFT
   SENT
@@ -221,31 +222,46 @@ enum ContractStatus {
   CANCELED
 }
 
+/// 전자계약 (기존 본사앱 kkContract). 본문 문법은 @the-besir/shared contract-doc
 model Contract {
   id           String         @id @default(uuid(7))
   storeId      String?
   leadId       String?
-  kind         String // 가맹, 갱신, 부속합의 …
+  kind         String // 가맹 · 본사 · 기타
+  tpl          String? // franchise · disclosure · nda · blank
   title        String
+  body         String         @default("") // 양식 본문 (서명 요청 후에는 바꾸지 않는다)
+  fields       Json? // 본사가 채운 {{항목}} 값
   fileId       String? // 원본 PDF
   startsAt     DateTime?      @db.Date
   endsAt       DateTime?      @db.Date
   status       ContractStatus @default(DRAFT)
+  docHash      String? // 서명 요청 시점 본문 + 항목 SHA-256 (문서 지문)
   signedFileId String?
   signedAt     DateTime?
-  hash         String? // 서명본 SHA-256
+  hash         String? // 완료본(본문 + 항목 + 서명자 입력 · 서명) SHA-256
+  voidReason   String?
+  events       Json? // [{at, ev}] 작성 · 발송 · 열람 · 서명 기록
+  createdBy    String?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
   signers ContractSigner[]
 }
 
+/// 서명자. 링크 토큰은 해시로 찾고, 다시 보여 주려고 암호화본도 둔다. 입력값 · 연락처는 암호화
 model ContractSigner {
   id              String    @id @default(uuid(7))
   contractId      String
+  role            String    @default("을") // 갑 · 을
+  sortOrder       Int       @default(0)
   name            String
-  phone           String // 암호화
-  tokenHash       String    @unique
+  phone           String? // 암호화. 링크 본인 확인(뒤 4자리)에 쓴다
+  email           String?
+  tokenHash       String?   @unique
+  tokenEnc        String? // 암호화한 링크 토큰 (본사가 링크를 다시 복사할 때)
+  inputs          String? // 암호화한 JSON: 서명자가 채운 {{역할:항목}} (주민번호 앞자리 등)
+  signature       String? // 서명 PNG data URL
   sentAt          DateTime?
   viewedAt        DateTime?
   signedAt        DateTime?
@@ -253,6 +269,8 @@ model ContractSigner {
   ip              String?
   userAgent       String?
   contract        Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([contractId])
 }
 
 enum NoticeType {
