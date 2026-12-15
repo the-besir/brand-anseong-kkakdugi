@@ -16,6 +16,7 @@ import { LeadsModule } from './leads/leads.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { AreasModule } from './areas/areas.module';
 import { AcctModule } from './acct/acct.module';
+import { CalendarModule } from './calendar/calendar.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -43,6 +44,7 @@ import { JetteModule } from './jette/jette.module';
     ContractsModule,
     AreasModule,
     AcctModule,
+    CalendarModule,
     DashboardModule,
     ApprovalsModule,
     JobsModule,

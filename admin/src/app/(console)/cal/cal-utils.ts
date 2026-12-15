@@ -15,9 +15,24 @@ export interface AppEvent {
   c: 'yel' | 'blu' | 'red' | 'grn';
 }
 
-/** 하루 칸에 그리는 일정 한 줄 (지금은 앱 일정만. 구글 일정은 연동 후) */
+/** 본사 일정 (server calendar API). 종일이면 start · end 는 날짜(끝 포함), 아니면 'YYYY-MM-DDTHH:mm' */
+export interface CalEv {
+  id: string;
+  title: string;
+  allDay: boolean;
+  start: string;
+  end: string;
+  location: string | null;
+  description: string | null;
+  color: string | null;
+  google: boolean;
+  syncError: string | null;
+}
+
+/** 하루 칸에 그리는 일정 한 줄 (앱 일정 + 본사 일정) */
 export interface CalItem {
   app?: 1;
+  ev?: CalEv;
   g?: 1;
   i?: number;
   title: string;

@@ -499,3 +499,22 @@ model Expense {
 
   @@index([period])
 }
+
+/// 본사 일정 (기존 본사앱 캘린더 = 구글 캘린더). 구글 연동을 켜면 googleId 로 같은 일정을 맞춘다
+model CalendarEvent {
+  id          String   @id @default(uuid(7))
+  title       String
+  allDay      Boolean  @default(false)
+  startAt     DateTime // 종일이면 시작일 00:00 KST
+  endAt       DateTime // 종일이면 마지막 날 다음날 00:00 KST (구글과 같다)
+  location    String?
+  description String?
+  color       String? // 구글 colorId "1"~"11"
+  googleId    String?  @unique
+  syncError   String? // 구글에 반영하지 못한 이유
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([startAt])
+}

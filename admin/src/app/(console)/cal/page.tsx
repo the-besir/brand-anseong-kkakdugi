@@ -16,6 +16,7 @@ import {
   dow,
   lawEvents,
   today,
+  type CalEv,
   type CalItem,
   type CalStore,
 } from './cal-utils';
@@ -44,7 +45,9 @@ function useMobile() {
   return mob;
 }
 
-type EditInit = { ds: string; tm?: string };
+type EditInit = { ds: string; tm?: string; ev?: CalEv };
+const hm = (s: string) => s.slice(11, 16);
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 /** 캘린더: 기존 본사앱 viewCal (월 · 주 · 일 · 일정 보기 + 법정 · 세무 일정 카드) */
 export default function CalPage() {
@@ -56,6 +59,9 @@ export default function CalPage() {
   const [open, setOpen] = useState<string | null>(null); // 앱 일정 보기
   const [edit, setEdit] = useState<EditInit | null>(null);
   const mob = useMobile();
+  const [evs, setEvs] = useState<CalEv[]>([]);
+  const [gInfo, setGInfo] = useState<{ google: boolean; warning: string | null } | null>(null);
+  const [rev, setRev] = useState(0);
 
   useEffect(() => {
     api<CalStore[]>('stores')
@@ -70,16 +76,46 @@ export default function CalPage() {
   const td = today();
   const a = day || td;
 
+  // 보고 있는 달(앞뒤 2주 포함) 본사 일정
+  const vym = a.slice(0, 7);
+  useEffect(() => {
+    const from = addDays(`${vym}-01`, -14);
+    const to = addDays(`${addYm(vym, 1)}-01`, 14);
+    api<{ google: boolean; warning: string | null; events: CalEv[] }>(`calendar/events?from=${from}&to=${to}`)
+      .then((r) => {
+        setEvs(r.events);
+        setGInfo({ google: r.google, warning: r.warning });
+      })
+      .catch((e: Error) => toast(e.message));
+  }, [vym, rev]);
+  const reload = () => setRev((n) => n + 1);
+
   // 달마다 앱 일정을 한 번만 만든다
   const evCache = useMemo(() => new Map<string, ReturnType<typeof appEvents>>(), [stores, dueDay]);
   const calEvents = (ds: string): CalItem[] => {
     const ym = ds.slice(0, 7);
     if (!evCache.has(ym)) evCache.set(ym, appEvents(ym, stores, dueDay));
-    // 구글 캘린더 일정은 연동이 생기면 여기에 함께 넣는다
-    return evCache
+    const app: CalItem[] = evCache
       .get(ym)!
       .filter((x) => x.date === ds)
       .map((x) => ({ app: 1 as const, title: x.title, allDay: true, sort: '00', col: x.c === 'yel' ? '#f6bf26' : '#8e24aa' }));
+    const mine: CalItem[] = evs
+      .filter((e) => e.start.slice(0, 10) <= ds && e.end.slice(0, 10) >= ds)
+      // 자정에 끝나는 시간 일정은 다음 날에 그리지 않는다
+      .filter((e) => e.allDay || e.start.slice(0, 10) === ds || hm(e.end) !== '00:00' || e.end.slice(0, 10) !== ds)
+      .map((e) => {
+        const first = e.start.slice(0, 10) === ds;
+        return {
+          ev: e,
+          title: e.title,
+          allDay: e.allDay || !first,
+          time: e.allDay ? undefined : first ? hm(e.start) : undefined,
+          sort: e.allDay || !first ? '01' : hm(e.start),
+          col: GC_COL[e.color ?? ''] ?? GC_COL[''],
+          loc: e.location ?? undefined,
+        };
+      });
+    return [...app, ...mine].sort((x, y) => (x.sort < y.sort ? -1 : x.sort > y.sort ? 1 : 0));
   };
 
   const go = (ds: string, m?: Mode) => {
@@ -88,6 +124,7 @@ export default function CalPage() {
   };
   const openItem = (x: CalItem) => {
     if (x.app) setOpen(x.title);
+    else if (x.ev) setEdit({ ds: x.ev.start.slice(0, 10), ev: x.ev });
   };
 
   // ───────── 머리줄
@@ -265,6 +302,29 @@ export default function CalPage() {
               {HOURS.map((hh) => (
                 <div key={hh} className="gc-hr" />
               ))}
+              {calEvents(ds)
+                .filter((x) => !x.allDay && x.ev)
+                .map((x, i) => {
+                  const e = x.ev!;
+                  const s0 = Math.max(H0 * 60, toMin(hm(e.start)));
+                  const e0 = e.end.slice(0, 10) > ds ? H1 * 60 : Math.max(s0 + 20, toMin(hm(e.end)));
+                  return (
+                    <div
+                      key={i}
+                      className="gc-blk"
+                      style={{ top: ((s0 - H0 * 60) / 60) * PX, height: Math.max(18, ((e0 - s0) / 60) * PX - 2), background: x.col }}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        openItem(x);
+                      }}
+                    >
+                      <b>{e.title}</b>
+                      <span>
+                        {hm(e.start)} – {e.end.slice(0, 10) > ds ? '' : hm(e.end)}
+                      </span>
+                    </div>
+                  );
+                })}
               {ds === td && nowY > 0 && <div className="gc-now" style={{ top: nowY * PX }} />}
             </div>
           ))}
@@ -340,11 +400,17 @@ export default function CalPage() {
       </div>
       {body}
       <div style={{ marginTop: 14 }}>
-        <LawCard stores={stores} />
+        <LawCard
+          stores={stores}
+          onStore={(s) => setStores((L) => L.map((x) => (x.id === s.id ? { ...x, contractStart: s.contractStart, contractEnd: s.contractEnd } : x)))}
+        />
       </div>
+      {gInfo?.warning && <div className="note yel">구글 캘린더를 읽지 못해 저장해 둔 일정만 보여요 · {gInfo.warning}</div>}
       <div className="xs mut" style={{ marginTop: 8 }}>
-        본사 구글 캘린더와 바로 연결돼요. 여기서 만들거나 고친 일정은 구글 캘린더에도 똑같이 바뀌어요. 노란색 · 보라색은 앱 일정(계약 만료 · 로열티
-        납부일)이에요.{' '}
+        {gInfo?.google
+          ? '본사 구글 캘린더와 바로 연결돼요. 여기서 만들거나 고친 일정은 구글 캘린더에도 똑같이 바뀌어요.'
+          : '구글 캘린더 연동 전이라 일정은 본사 콘솔에만 저장돼요. 서버에 구글 서비스 계정을 넣으면 본사 구글 캘린더와 맞춰져요.'}{' '}
+        노란색 · 보라색은 앱 일정(계약 만료 · 로열티 납부일)이에요.{' '}
         <a className="blu" href="https://calendar.google.com" target="_blank" rel="noreferrer">
           구글 캘린더 열기 ↗
         </a>
@@ -368,28 +434,68 @@ export default function CalPage() {
           </div>
         </Modal>
       )}
-      {edit && <CalEdit init={edit} onClose={() => setEdit(null)} />}
+      {edit && (
+        <CalEdit
+          init={edit}
+          onClose={() => setEdit(null)}
+          onSaved={() => {
+            setEdit(null);
+            reload();
+          }}
+        />
+      )}
     </>
   );
 }
 
-/** 만들기 (구글 캘린더 일정 편집처럼: 제목, 종일, 날짜 · 시간, 장소, 설명, 색상). 저장은 구글 연동 후 */
-function CalEdit({ init, onClose }: { init: EditInit; onClose: () => void }) {
+/** 만들기 · 고치기 (구글 캘린더 일정 편집처럼: 제목, 종일, 날짜 · 시간, 장소, 설명, 색상) */
+function CalEdit({ init, onClose, onSaved }: { init: EditInit; onClose: () => void; onSaved: () => void }) {
+  const ev = init.ev;
   const t0init =
     init.tm ??
     (() => {
       const h = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hour12: false })) % 24;
       return `${String(Math.min(22, h + 1)).padStart(2, '0')}:00`;
     })();
-  const [title, setTitle] = useState('');
-  const [allDay, setAllDay] = useState(false);
-  const [d0, setD0] = useState(init.ds);
-  const [d1, setD1] = useState(init.ds);
-  const [t0, setT0] = useState(t0init);
-  const [t1, setT1] = useState(`${String(Math.min(23, Number(t0init.slice(0, 2)) + 1)).padStart(2, '0')}${t0init.slice(2)}`);
-  const [loc, setLoc] = useState('');
-  const [desc, setDesc] = useState('');
-  const [col, setCol] = useState('7');
+  const [title, setTitle] = useState(ev?.title ?? '');
+  const [allDay, setAllDay] = useState(ev?.allDay ?? false);
+  const [d0, setD0] = useState(ev ? ev.start.slice(0, 10) : init.ds);
+  const [d1, setD1] = useState(ev ? ev.end.slice(0, 10) : init.ds);
+  const [t0, setT0] = useState(ev && !ev.allDay ? hm(ev.start) : t0init);
+  const [t1, setT1] = useState(
+    ev && !ev.allDay ? hm(ev.end) : `${String(Math.min(23, Number(t0init.slice(0, 2)) + 1)).padStart(2, '0')}${t0init.slice(2)}`,
+  );
+  const [loc, setLoc] = useState(ev?.location ?? '');
+  const [desc, setDesc] = useState(ev?.description ?? '');
+  const [col, setCol] = useState(ev?.color ?? '7');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!title.trim()) return toast('제목을 넣어 주세요');
+    const start = allDay ? d0 : `${d0}T${t0}`;
+    const end = allDay ? d1 : `${d1}T${t1}`;
+    if (end < start) return toast('끝나는 시간이 시작보다 빨라요');
+    setBusy(true);
+    try {
+      const body = { title: title.trim(), allDay, start, end, location: loc, description: desc, color: col };
+      const r = await api<CalEv>(ev ? `calendar/events/${ev.id}` : 'calendar/events', { method: ev ? 'PATCH' : 'POST', body });
+      toast(r.syncError ? `저장했지만 구글 캘린더에는 못 넣었어요 · ${r.syncError}` : ev ? '일정을 고쳤어요' : '일정을 만들었어요');
+      onSaved();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const del = async () => {
+    if (!ev || !confirm(`'${ev.title}' 일정을 지울까요?`)) return;
+    try {
+      await api(`calendar/events/${ev.id}`, { method: 'DELETE' });
+      toast('일정을 지웠어요');
+      onSaved();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
   return (
     <Modal onClose={onClose}>
       <div className="gc-edit">
@@ -418,11 +524,18 @@ function CalEdit({ init, onClose }: { init: EditInit; onClose: () => void }) {
             <button key={k} title={GC_NAME[k]} className={col === k ? 'on' : ''} style={{ background: GC_COL[k] }} onClick={() => setCol(k)} />
           ))}
         </div>
+        {ev?.syncError && <div className="note yel xs">구글 캘린더에 반영하지 못했어요 · {ev.syncError}</div>}
         <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+          {ev && (
+            <button className="btn dan" onClick={del}>
+              삭제
+            </button>
+          )}
+          <span className="grow" />
           <button className="btn" onClick={onClose}>
             취소
           </button>
-          <button className="btn pri" onClick={() => toast('준비 중이에요')}>
+          <button className="btn pri" disabled={busy} onClick={save}>
             저장
           </button>
         </div>
@@ -432,8 +545,22 @@ function CalEdit({ init, onClose }: { init: EditInit; onClose: () => void }) {
 }
 
 /** 법정 · 세무 일정 (앞으로 75일) + 계약 기간이 비어 있는 가맹점 */
-function LawCard({ stores }: { stores: CalStore[] }) {
+function LawCard({ stores, onStore }: { stores: CalStore[]; onStore: (s: CalStore) => void }) {
   const td = today();
+  const [ds, setDs] = useState<Record<string, { s?: string; e?: string }>>({});
+  const saveDates = async (s: CalStore, start: string, end: string) => {
+    // 시작일만 넣으면 계약서 기준 3년으로 만료일을 채운다 (시작일 + 3년 − 1일)
+    const e = end || (start ? addDays(`${Number(start.slice(0, 4)) + 3}${start.slice(4)}`, -1) : '');
+    if (!e) return;
+    if (start && e < start) return toast('만료일이 시작일보다 빨라요');
+    try {
+      await api(`stores/${s.id}`, { method: 'PATCH', body: { contractStart: start || null, contractEnd: e } });
+      onStore({ ...s, contractStart: start || null, contractEnd: e });
+      toast(`${s.name} 계약 기간을 넣었어요 (만료 ${e})`);
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  };
   const E = lawEvents(td, addDays(td, 75), stores);
   const noEnd = stores.filter((s) => s.status !== 'CLOSED' && s.type === 'FRANCHISE' && !s.contractEnd);
   return (
@@ -466,9 +593,28 @@ function LawCard({ stores }: { stores: CalStore[] }) {
                 <span className="sm" style={{ width: 110 }}>
                   {s.name}
                 </span>
-                <input type="date" style={{ width: 150 }} defaultValue={s.contractStart ?? ''} onChange={() => toast('준비 중이에요')} title="계약 시작일" />
+                <input
+                  type="date"
+                  style={{ width: 150 }}
+                  value={ds[s.id]?.s ?? s.contractStart ?? ''}
+                  onChange={(e) => setDs((d) => ({ ...d, [s.id]: { ...d[s.id], s: e.target.value } }))}
+                  title="계약 시작일"
+                />
                 <span className="xs mut">시작 → 만료</span>
-                <input type="date" style={{ width: 150 }} defaultValue="" onChange={() => toast('준비 중이에요')} title="계약 만료일" />
+                <input
+                  type="date"
+                  style={{ width: 150 }}
+                  value={ds[s.id]?.e ?? ''}
+                  onChange={(e) => setDs((d) => ({ ...d, [s.id]: { ...d[s.id], e: e.target.value } }))}
+                  title="계약 만료일"
+                />
+                <button
+                  className="btn sm"
+                  disabled={!(ds[s.id]?.s ?? s.contractStart) && !ds[s.id]?.e}
+                  onClick={() => saveDates(s, ds[s.id]?.s ?? s.contractStart ?? '', ds[s.id]?.e ?? '')}
+                >
+                  저장
+                </button>
               </div>
             ))}
             <div className="xs mut">시작일만 넣으면 계약서 기준 3년으로 만료일을 채워요</div>
