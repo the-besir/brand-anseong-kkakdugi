@@ -88,7 +88,7 @@ export default function MktPage() {
         ))}
       </div>
       {tab === 'naver' && <NaverTab rows={rows} onTab={setTab} />}
-      {tab === 'insta' && <InstaTab rows={rows} />}
+      {tab === 'insta' && <InstaTab rows={rows} onTab={setTab} />}
       {tab === 'threads' && <ThreadsTab rows={rows} onTab={setTab} />}
       {tab === 'post' && <PostTab rows={rows} onTab={setTab} />}
       {tab === 'reply' && <ReplyTab rows={rows} onTab={setTab} />}

@@ -1,7 +1,7 @@
 /**
  * 외부 계정 연동 종류. 본사가 admin 연동 화면에서 아이디·비밀번호를 넣으면 server 가 암호화해 두고,
  * 작업 처리기(JobWorker)가 로그인할 때만 풀어 쓴다(docs/DESIGN.md 7.4).
- * scope: hq = 본사 계정 하나, store = 매장마다 따로.
+ * scope: hq = 본사 계정 하나, store = 매장마다 따로, any = 본사 계정도 매장 계정도 둘 수 있다(점주 외부 계정, 2026-12-15 동의 완료).
  */
 export interface ConnField {
   key: string;
@@ -31,16 +31,17 @@ export const CONN_KINDS = {
       },
     ],
   },
-  jette: { label: '제때 물류', scope: 'hq', hint: '본사 발주 계정', fields: [] },
-  naver_place: { label: '네이버 플레이스', scope: 'hq', hint: '스마트플레이스 리뷰 · 통계', fields: [] },
+  jette: { label: '제때 물류', scope: 'any', hint: '본사 발주 계정 · 매장 계정은 점주 앱 발주 자동 입력', fields: [] },
+  naver_place: { label: '네이버 플레이스', scope: 'any', hint: '스마트플레이스 리뷰 답글 · 통계', fields: [] },
   naver_place_admin: { label: '네이버 플레이스 관리자', scope: 'hq', hint: '스마트플레이스 관리자 계정', fields: [] },
   naver: { label: '네이버', scope: 'hq', hint: '네이버 계정', fields: [] },
   naver_blog: { label: '네이버 블로그', scope: 'hq', hint: '블로그 게시', fields: [] },
-  instagram: { label: '인스타그램', scope: 'hq', hint: '게시 · 댓글', fields: [] },
-  threads: { label: '쓰레드', scope: 'hq', hint: '게시 · 댓글', fields: [] },
+  instagram: { label: '인스타그램', scope: 'any', hint: '게시 · 댓글 (올리기는 본사 페이스북 토큰)', fields: [] },
+  threads: { label: '스레드', scope: 'any', hint: '게시 · 댓글 (계정마다 토큰)', fields: [] },
+  kakao_channel: { label: '카카오톡 채널', scope: 'any', hint: '채널 친구 수 · 관리자센터', fields: [] },
   google: { label: '구글', scope: 'hq', hint: '캘린더 · 시트', fields: [] },
   littly: { label: '리틀리', scope: 'hq', hint: '링크 페이지', fields: [] },
-} as const satisfies Record<string, { label: string; scope: 'hq' | 'store'; hint: string; fields: readonly ConnField[] }>;
+} as const satisfies Record<string, { label: string; scope: 'hq' | 'store' | 'any'; hint: string; fields: readonly ConnField[] }>;
 
 export type ConnKind = keyof typeof CONN_KINDS;
 

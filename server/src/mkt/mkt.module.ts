@@ -5,10 +5,11 @@ import { MktController } from './mkt.controller';
 import { MktService } from './mkt.service';
 import { PostsController } from './posts.controller';
 import { PostsService } from './posts.service';
+import { SnsService } from './sns.service';
 
 @Module({
   imports: [AiModule],
   controllers: [MktController, PostsController],
-  providers: [MktService, MetaClient, PostsService],
+  providers: [MktService, MetaClient, PostsService, SnsService],
 })
 export class MktModule {}

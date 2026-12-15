@@ -298,11 +298,12 @@ export function TrendCard<K extends string>({
   mode: K;
   modes: [K, string][];
   onMode: (k: K) => void;
-  series: { name: string; color: string }[];
+  /** at: 그 날짜의 값 (없으면 빈 그래프) */
+  series: { name: string; color: string; at?: (date: string) => number | null }[];
   unit?: string;
 }) {
   const dates = snsDates(mode);
-  const S: Series[] = series.map((s) => ({ ...s, data: dates.map(() => null) }));
+  const S: Series[] = series.map((s) => ({ name: s.name, color: s.color, data: dates.map((d) => (s.at ? s.at(d) : null)) }));
   return (
     <div className="card" style={{ marginTop: 14 }}>
       <h3>

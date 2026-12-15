@@ -252,7 +252,7 @@ function ConnForm({ form, stores, onClose, onSaved }: { form: Form; stores: Stor
                 disabled={!f.isNew}
                 placeholder="매장 선택"
                 onChange={(s) => setF({ ...f, scope: s })}
-                options={stores.map((s) => ({ value: s.id, label: s.name }))}
+                options={(def.scope === 'any' ? [{ value: 'hq', label: '본사' }] : []).concat(stores.map((s) => ({ value: s.id, label: s.name })))}
               />
             )}
           </div>

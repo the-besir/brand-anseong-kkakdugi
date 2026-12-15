@@ -69,7 +69,7 @@
 | area | 대부분 | `admin/(console)/area`, `server/src/areas` | 주소 검색 · 오픈업 매출 조회 |
 | sales | 일부 | `admin/(console)/sales`, `server/src/sales` | 고객 분석(원천 데이터 확인 전), POS 연동 탭 일부 |
 | dash · brief | 일부 | `admin/(console)/page.tsx`, `brief`, `server/src/dashboard` | 리뷰 감성 · 히트맵 · 챙길 일 일부, 뉴스 · 축제 |
-| mkt | 일부 | `admin/(console)/mkt`, `server/src/mkt` | 네이버 리뷰 · 댓글 관리 탭은 연결. 게시물 예약 · 발행, 인스타 · 스레드 분석, 카카오, 계정 탭은 화면만. 네이버 자동 수집은 브라우저 처리기 필요 |
+| mkt | 대부분 | `admin/(console)/mkt`, `server/src/mkt`, `server/src/files` | 연결: 네이버 리뷰 · 댓글 관리, 전 매장 게시물(미디어 저장소 · 임시 저장 · 승인 · 예약 · 인스타/스레드 올리기 · 다시 올리기 · AI 글), 인스타 · 스레드 분석(공식 API 수집, 댓글 → 수신함), 계정 · 로그인(아이디 · 비밀번호 · API 토큰), 매장 링크. 남음: 카카오톡 채널 친구 수 수집, 네이버 자동 수집(브라우저 처리기), 인스타 위치 태그 |
 | conn | 다름 | `admin/(console)/conn`, `server/src/connections` | 솔라피, 시트 재동기화, 바로가기 |
 | comp | 없음 | 화면만 | 서버 없음 (카카오 로컬 API 반경 검색 예정) |
 

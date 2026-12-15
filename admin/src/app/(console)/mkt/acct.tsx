@@ -1,51 +1,153 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { Modal } from '@the-besir/ui';
-import { StPill, SyncBar, igHandle, openStores, soon, type Store } from './common';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { CONN_STATUS_LABEL, type ConnStatus } from '@the-besir/shared';
+import { Modal, toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
+import { SyncBar, igHandle, openStores, type Store } from './common';
 
-/* 계정 · 로그인 (기존 mktAcct + acAllCard + 점주 미팅 모드 + acctBulk 동의서). 자격 증명 API 가 없어 저장된 계정은 없다. */
+/* 계정 · 로그인 (기존 mktAcct + acAllCard + acctBulk). 아이디 · 비밀번호와 공식 API 토큰은 api/v1/connections 에 암호화해 저장한다.
+ * 점주 외부 계정 사용은 2026-12-15 에 모두 동의 완료로 정했다(동의서 서명 요청 버튼은 뺐다). */
 
+type Kind = 'naver_place' | 'instagram' | 'threads' | 'kakao_channel' | 'jette';
+interface Conn {
+  id: string;
+  kind: string;
+  scope: string;
+  username: string | null;
+  hasPassword: boolean;
+  hasToken: boolean;
+  status: ConnStatus;
+  message: string | null;
+  checkedAt: string | null;
+}
 const HQ_IG = 'ggagdugi.official';
 const shared = (s?: Store) => !!s && igHandle(s.links?.insta) === HQ_IG;
+const k$ = (scope: string, kind: Kind) => `${scope}:${kind}`;
+const ST_CLS: Record<string, string> = { connected: 'grn', login_failed: 'red', expired: 'red', revoked: 'red', unchecked: '' };
 
-/** 기존 aaSt(): 저장된 계정 · 상태가 없을 때의 문구 */
-function AaSt({ kind, s }: { kind: 'naver' | 'ig'; s?: Store }) {
-  if (kind === 'ig' && s && shared(s))
-    return (
-      <>
-        <span className="tag">본사 인스타</span>
-        <span className="m">@ggagdugi.official로 같이 관리</span>
-      </>
-    );
-  return <span className="m">{kind === 'ig' && s && !s.links?.insta ? '매장 인스타 없음 · 새로 만들면 넣어 주세요' : '아직 안 넣었어요'}</span>;
+/** 저장된 계정 목록 + 칸 입력값 + 저장 */
+function useConns() {
+  const [list, setList] = useState<Conn[]>([]);
+  const [inp, setInp] = useState<Record<string, { u?: string; p?: string; t?: string }>>({});
+  const load = useCallback(() => {
+    api<Conn[]>('connections')
+      .then(setList)
+      .catch((e: Error) => toast(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const get = (scope: string, kind: Kind) => list.find((c) => c.scope === scope && c.kind === kind);
+  const val = (scope: string, kind: Kind) => inp[k$(scope, kind)] ?? {};
+  const set = (scope: string, kind: Kind, v: { u?: string; p?: string; t?: string }) =>
+    setInp((x) => ({ ...x, [k$(scope, kind)]: { ...x[k$(scope, kind)], ...v } }));
+  /** 바뀐 칸만 저장. 돌려주는 값: 저장한 수 (실패는 알림으로) */
+  const save = async (pairs: [string, Kind][]) => {
+    let n = 0;
+    for (const [scope, kind] of pairs) {
+      const v = val(scope, kind);
+      const c = get(scope, kind);
+      const u = (v.u ?? c?.username ?? '').trim();
+      if (!u || (v.u === undefined && !v.p)) continue;
+      if (!v.p && !c?.hasPassword) {
+        toast(`${kind === 'naver_place' ? '네이버' : kind === 'instagram' ? '인스타' : kind === 'jette' ? '제때' : '계정'} 비밀번호를 넣어 주세요`);
+        continue;
+      }
+      try {
+        await api('connections', { method: 'PUT', body: { kind, scope, username: u, password: v.p || undefined } });
+        n++;
+        setInp((x) => ({ ...x, [k$(scope, kind)]: {} }));
+      } catch (e) {
+        toast((e as Error).message);
+      }
+    }
+    load();
+    return n;
+  };
+  const saveToken = async (scope: string, kind: 'instagram' | 'threads') => {
+    const t = (val(scope, kind).t ?? '').trim();
+    if (!t) return toast('토큰을 붙여 넣어 주세요');
+    try {
+      const r = await api<Conn>('connections/token', { method: 'PUT', body: { kind, scope, accessToken: t } });
+      toast(r.status === 'connected' ? (r.message ?? '연결했어요') : (r.message ?? '토큰 확인에 실패했어요'));
+      set(scope, kind, { t: '' });
+      load();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  return { list, get, val, set, save, saveToken, load };
+}
+type Conns = ReturnType<typeof useConns>;
+
+function St({ c, empty = '아직 안 넣었어요' }: { c?: Conn; empty?: string }) {
+  if (!c) return <span className="m">{empty}</span>;
+  return (
+    <>
+      <span className={`tag ${ST_CLS[c.status] ?? ''}`}>{c.status === 'unchecked' ? '저장됨 · 확인 전' : (CONN_STATUS_LABEL[c.status] ?? c.status)}</span>
+      {c.message && <span className="m">{c.message}</span>}
+    </>
+  );
 }
 
 /** 가맹점 한번에 로그인 (네이버 플레이스 · 인스타) */
-function AllCard({ S }: { S: Store[] }) {
+function AllCard({ S, C }: { S: Store[]; C: Conns }) {
+  const [busy, setBusy] = useState(false);
   type Row = { id: string; name: string; sub?: string; s?: Store };
-  const rows: Row[] = [{ id: 'hq', name: '본사', sub: '먼저 넣어 주세요 · 매장 확인 뒤 돌아올 계정' } as Row].concat(S.map((s) => ({ id: s.id, name: s.name, s })));
-  const cell = (k: 'naver' | 'ig', r: Row) => {
+  const rows: Row[] = [{ id: 'hq', name: '본사', sub: '본사 통합 계정' } as Row].concat(S.map((s) => ({ id: s.id, name: s.name, s })));
+  const cell = (kind: 'naver_place' | 'instagram', r: Row) => {
+    const c = C.get(r.id, kind);
+    const v = C.val(r.id, kind);
     const hd = r.s ? igHandle(r.s.links?.insta) : '';
-    const def = k === 'ig' ? (r.id === 'hq' ? HQ_IG : hd && hd !== HQ_IG ? hd : '') : '';
-    const ph = k === 'naver' ? (r.id === 'hq' ? '본사 네이버 아이디' : '네이버 아이디') : shared(r.s) ? '본사 인스타 사용 중' : '인스타 아이디 (@ 없이)';
+    const def = kind === 'instagram' ? (r.id === 'hq' ? HQ_IG : hd && hd !== HQ_IG ? hd : '') : '';
+    const sharedIg = kind === 'instagram' && shared(r.s);
+    const ph = kind === 'naver_place' ? (r.id === 'hq' ? '본사 네이버 아이디' : '네이버 아이디') : '인스타 아이디 (@ 없이)';
     return (
       <div>
         <div className="aa-lb">
-          <span className={`aa-lg ${k === 'naver' ? 'nv' : 'ig'}`}>{k === 'naver' ? 'N' : 'IG'}</span>
-          {k === 'naver' ? '네이버 플레이스' : '인스타그램'}
+          <span className={`aa-lg ${kind === 'naver_place' ? 'nv' : 'ig'}`}>{kind === 'naver_place' ? 'N' : 'IG'}</span>
+          {kind === 'naver_place' ? '네이버 플레이스' : '인스타그램'}
         </div>
-        <div className="aa-in">
-          <input defaultValue={def} placeholder={ph} autoComplete="off" autoCapitalize="off" spellCheck={false} />
-          <input type="password" placeholder="비밀번호" autoComplete="new-password" onKeyDown={(e) => e.key === 'Enter' && soon()} />
-        </div>
-        <div className="aa-st">
-          <AaSt kind={k} s={r.s} />
-        </div>
+        {sharedIg ? (
+          <div className="aa-st">
+            <span className="tag">본사 인스타</span>
+            <span className="m">@{HQ_IG}로 같이 관리</span>
+          </div>
+        ) : (
+          <>
+            <div className="aa-in">
+              <input
+                value={v.u ?? c?.username ?? def}
+                onChange={(e) => C.set(r.id, kind, { u: e.target.value })}
+                placeholder={ph}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+              <input
+                type="password"
+                value={v.p ?? ''}
+                onChange={(e) => C.set(r.id, kind, { u: v.u ?? c?.username ?? def, p: e.target.value })}
+                placeholder={c?.hasPassword ? '저장됨 · 바꿀 때만' : '비밀번호'}
+                autoComplete="new-password"
+              />
+            </div>
+            <div className="aa-st">
+              <St c={c} empty={kind === 'instagram' && r.s && !r.s.links?.insta ? '매장 인스타 없음 · 새로 만들면 넣어 주세요' : undefined} />
+            </div>
+          </>
+        )}
       </div>
     );
   };
-  const nIg = S.filter((s) => s.links?.insta).length;
+  const nNv = rows.filter((r) => C.get(r.id, 'naver_place')).length;
+  const igRows = rows.filter((r) => !shared(r.s) && (r.id === 'hq' || r.s?.links?.insta));
+  const nIg = igRows.filter((r) => C.get(r.id, 'instagram')).length;
+  const saveAll = async () => {
+    setBusy(true);
+    const n = await C.save(rows.flatMap((r) => [[r.id, 'naver_place'] as [string, Kind], [r.id, 'instagram'] as [string, Kind]]));
+    setBusy(false);
+    toast(n ? `${n}개 계정을 저장했어요` : '바뀐 계정이 없어요');
+  };
   return (
     <div className="card aa" id="acAll">
       <h3>
@@ -55,7 +157,7 @@ function AllCard({ S }: { S: Store[] }) {
         </span>
       </h3>
       <div className="xs mut" style={{ margin: '-2px 0 12px' }}>
-        매장마다 아이디 · 비밀번호를 넣고 맨 아래 <b>모두 로그인</b>을 한 번만 누르세요. 저장된 비밀번호는 다시 안 넣어도 돼요.
+        매장마다 아이디 · 비밀번호를 넣고 맨 아래 <b>모두 저장</b>을 한 번만 누르세요. 저장된 비밀번호는 다시 안 넣어도 돼요.
       </div>
       <div className="aa-h">
         <span>매장</span>
@@ -72,75 +174,84 @@ function AllCard({ S }: { S: Store[] }) {
             <b>{r.name}</b>
             {r.sub && <div className="xs mut">{r.sub}</div>}
           </div>
-          {cell('naver', r)}
-          {cell('ig', r)}
+          {cell('naver_place', r)}
+          {cell('instagram', r)}
         </div>
       ))}
       <div className="aa-f">
-        <button className="btn acc" onClick={soon}>
-          모두 로그인
+        <button className="btn acc" onClick={saveAll} disabled={busy}>
+          {busy ? '저장 중…' : '모두 저장'}
         </button>
         <span className="aa-cnt">
-          네이버 <b>0</b>/{S.length} · 인스타 <b>0</b>/{nIg} 연결
+          네이버 <b>{nNv}</b>/{rows.length} · 인스타 <b>{nIg}</b>/{igRows.length} 저장
         </span>
       </div>
       <div className="xs mut" style={{ marginTop: 10, lineHeight: 1.5 }}>
-        🔒 비밀번호는 대표님 맥만 풀 수 있게 잠가서 저장해요. 네이버는 한 번에 한 계정만 로그인돼서, Aside가 매장마다 차례로 바꿔 확인하고 본사 계정으로 되돌려요. 처음엔 점주님
+        🔒 비밀번호는 서버 키로 암호화해 저장하고 화면 · 기록에는 내보내지 않아요. 로그인 확인 결과는 네이버 · 인스타 수집기가 로그인할 때 여기에 떠요. 처음엔 점주님
         휴대폰에 로그인 승인 알림이 갈 수 있어요.
       </div>
     </div>
   );
 }
 
-const KINDS = [
-  ['naver', '네이버', 'nv', 'N', '네이버 아이디', '스마트플레이스 리뷰 답글'],
-  ['ig', '인스타그램', 'ig', 'IG', '인스타 아이디', '댓글 · 답글 · 팔로워'],
-  ['th', '스레드', 'th', '@', '인스타 아이디', '인스타 계정으로 로그인돼요'],
-  ['kakao', '카카오톡 채널', 'kk', 'K', '카카오 아이디 (이메일/전화)', '채널 친구 수 · 관리자센터'],
-] as const;
-
-/** 매장 계정 로그인 창 (기존 acctBulk): 매장마다 네이버 · 인스타 · 제때 + 동의서 서명 상태 */
-function BulkModal({ S, onClose }: { S: Store[]; onClose: () => void }) {
-  const inp = (ph: string, pw?: boolean) =>
-    pw ? <input type="password" autoComplete="new-password" placeholder={ph} /> : <input autoComplete="off" autoCapitalize="off" placeholder={ph} />;
-  const box = (title: string, ph: string, off?: string) => (
-    <div className="bk-f">
-      <div className="xs b" style={{ marginBottom: 4 }}>
-        {title}
-      </div>
-      {off ? (
-        <div className="xs mut" style={{ padding: '10px 0' }}>
-          {off}
+/** 매장 계정 로그인 창 (기존 acctBulk): 매장마다 네이버 · 인스타 · 제때 */
+function BulkModal({ S, C, onClose }: { S: Store[]; C: Conns; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const box = (scope: string, kind: Kind, title: string, ph: string, off?: string) => {
+    const c = C.get(scope, kind);
+    const v = C.val(scope, kind);
+    return (
+      <div className="bk-f">
+        <div className="xs b" style={{ marginBottom: 4 }}>
+          {title}
         </div>
-      ) : (
-        <>
-          {inp(ph)}
-          {inp('비밀번호', true)}
-        </>
-      )}
-    </div>
-  );
-  const card = (sid: string, name: string, sub: string, fields: ReactNode, consent: boolean) => (
+        {off ? (
+          <div className="xs mut" style={{ padding: '10px 0' }}>
+            {off}
+          </div>
+        ) : (
+          <>
+            <input autoComplete="off" autoCapitalize="off" placeholder={ph} value={v.u ?? c?.username ?? ''} onChange={(e) => C.set(scope, kind, { u: e.target.value })} />
+            <input
+              type="password"
+              autoComplete="new-password"
+              placeholder={c?.hasPassword ? '저장됨 · 바꿀 때만' : '비밀번호'}
+              value={v.p ?? ''}
+              onChange={(e) => C.set(scope, kind, { u: v.u ?? c?.username ?? '', p: e.target.value })}
+            />
+            <div className="xs" style={{ marginTop: 4 }}>
+              <St c={c} empty="계정 없음" />
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
+  const kindsOf = (sid: string): Kind[] => (sid === 'hq' ? ['naver_place', 'instagram'] : ['naver_place', 'instagram', 'jette']);
+  const saveCard = async (sid: string) => {
+    setBusy(true);
+    const n = await C.save(kindsOf(sid).map((k) => [sid, k] as [string, Kind]));
+    setBusy(false);
+    toast(n ? `${n}개 계정을 저장했어요` : '바뀐 계정이 없어요');
+  };
+  const saveAll = async () => {
+    setBusy(true);
+    const n = await C.save(['hq', ...S.map((s) => s.id)].flatMap((sid) => kindsOf(sid).map((k) => [sid, k] as [string, Kind])));
+    setBusy(false);
+    toast(n ? `${n}개 계정을 저장했어요` : '바뀐 계정이 없어요');
+  };
+  const card = (sid: string, name: string, sub: string, fields: ReactNode) => (
     <div key={sid} className={`card bk-c${sid === 'hq' ? ' bk-hq' : ''}`}>
       <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
         <b style={{ fontSize: 15.5 }}>{name}</b>
         {sub && <span className="xs mut">{sub}</span>}
         <span className="grow" />
-        {consent && (
-          <span>
-            <button className="btn sm" onClick={soon}>
-              점주 앱으로 서명 받기
-            </button>
-          </span>
-        )}
-        <button className="btn sm acc" onClick={soon}>
-          저장 · 확인
+        {sid !== 'hq' && <span className="tag grn">계정 사용 동의 완료</span>}
+        <button className="btn sm acc" onClick={() => saveCard(sid)} disabled={busy}>
+          저장
         </button>
       </div>
       <div className="bk-g">{fields}</div>
-      <div className="bk-st">
-        <span className="xs mut">계정 없음</span>
-      </div>
     </div>
   );
   return (
@@ -150,25 +261,18 @@ function BulkModal({ S, onClose }: { S: Store[]; onClose: () => void }) {
       onClose={onClose}
       footer={
         <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
-          <button className="btn" onClick={soon}>
-            동의서 서명 전체 요청
-          </button>
-          <button className="btn" onClick={soon}>
-            저장된 계정 모두 다시 확인
-          </button>
           <button className="btn" onClick={onClose}>
             닫기
           </button>
-          <button className="btn acc" onClick={soon}>
-            입력한 것 모두 저장 · 확인
+          <button className="btn acc" onClick={saveAll} disabled={busy}>
+            입력한 것 모두 저장
           </button>
         </div>
       }
     >
       <div className="note" style={{ margin: '6px 0 12px' }}>
-        <b>점주와 통화하면서 한 곳씩:</b> 매장 카드에 아이디 · 비밀번호를 넣고 <b>저장 · 확인</b>을 누르세요. Aside가 다음 실시간 수집(10분마다, 08~23시) 때 바로 로그인해 보고, 결과가
-        카드 아래에 자동으로 떠요(창을 열어 두면 20초마다 새로 고침). <b>승인 대기</b>가 뜨면 점주에게 휴대폰 로그인 알림을 승인해 달라고 하세요(2분 기다려요). 더 빨리 보려면 Aside
-        채팅에 &quot;○○점 로그인 확인해줘&quot;라고 하셔도 돼요.
+        <b>점주와 통화하면서 한 곳씩:</b> 매장 카드에 아이디 · 비밀번호를 넣고 <b>저장</b>을 누르세요. 수집기가 로그인해 보면 결과가 카드에 떠요. <b>승인 대기</b>가 뜨면 점주에게
+        휴대폰 로그인 알림을 승인해 달라고 하세요.
       </div>
       <div style={{ padding: 2 }}>
         {card(
@@ -176,11 +280,10 @@ function BulkModal({ S, onClose }: { S: Store[]; onClose: () => void }) {
           '본사 (통합)',
           '매장 계정과 오갈 때 필요 · 먼저 넣어 주세요',
           <>
-            {box('네이버', '본사 네이버 (예: yj7098)')}
-            {box('인스타', '본사 인스타')}
-            {box('제때', '', '본사 제때는 맥에 저장돼 있어요')}
+            {box('hq', 'naver_place', '네이버', '본사 네이버 아이디')}
+            {box('hq', 'instagram', '인스타', '본사 인스타')}
+            {box('hq', 'jette', '제때', '', '본사 제때는 연동 메뉴에서 관리해요')}
           </>,
-          false,
         )}
         {S.map((s) =>
           card(
@@ -188,43 +291,48 @@ function BulkModal({ S, onClose }: { S: Store[]; onClose: () => void }) {
             s.name,
             '',
             <>
-              {box('네이버 스마트플레이스', '네이버 아이디')}
-              {box(`인스타${s.links?.insta ? ` @${igHandle(s.links.insta)}` : ''}`, '인스타 아이디', s.links?.insta ? '' : '매장 인스타 없음')}
-              {box('제때 (발주 자동 입력)', '제때 아이디')}
+              {box(s.id, 'naver_place', '네이버 스마트플레이스', '네이버 아이디')}
+              {box(
+                s.id,
+                'instagram',
+                `인스타${s.links?.insta ? ` @${igHandle(s.links.insta)}` : ''}`,
+                '인스타 아이디',
+                shared(s) ? '본사 인스타로 같이 관리' : s.links?.insta ? '' : '매장 인스타 없음',
+              )}
+              {box(s.id, 'jette', '제때 (발주 자동 입력)', '제때 아이디')}
             </>,
-            true,
           ),
         )}
       </div>
       <div className="xs mut" style={{ marginTop: 8 }}>
-        비밀번호는 바로 암호화되고 이 맥에서만 풀려요. 저장된 비밀번호는 다시 넣지 않아도 돼요. 네이버 = 리뷰 답글 · 인스타 = 댓글 · 제때 = 점주 앱 발주 자동 입력.
+        비밀번호는 서버 키로 암호화돼요. 저장된 비밀번호는 다시 넣지 않아도 돼요. 네이버 = 리뷰 답글 · 인스타 = 댓글 · 제때 = 점주 앱 발주 자동 입력.
       </div>
     </Modal>
   );
 }
 
+const KINDS = [
+  ['naver_place', '네이버', 'nv', 'N', '네이버 아이디', '스마트플레이스 리뷰 답글'],
+  ['instagram', '인스타그램', 'ig', 'IG', '인스타 아이디', '댓글 · 답글 · 팔로워'],
+  ['threads', '스레드', 'th', '@', '인스타 아이디', '인스타 계정으로 로그인돼요'],
+  ['kakao_channel', '카카오톡 채널', 'kk', 'K', '카카오 아이디 (이메일/전화)', '채널 친구 수 · 관리자센터'],
+] as const;
+
 export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: boolean; onBulk: (on: boolean) => void }) {
   const S = openStores(rows);
+  const C = useConns();
   const [sc, setSc] = useState('hq');
   const st = sc === 'hq' ? undefined : S.find((s) => s.id === sc);
+  const [busy, setBusy] = useState(false);
 
   return (
     <>
-      <SyncBar />
-      <AllCard S={S} />
-      <div className="card meetc">
-        <div className="row wrap" style={{ gap: 12 }}>
-          <div className="mi">🤝</div>
-          <div className="grow" style={{ minWidth: 200 }}>
-            <b>점주 미팅 모드</b> <span className="tag">꺼짐</span>
-            <div className="xs mut" style={{ marginTop: 3 }}>
-              켜 두면 점주와 미팅하며 넣은 계정을 몇 초 만에 바로 확인해요 (끄면 10분 간격) · 이 맥이 켜져 있어야 해요
-            </div>
-          </div>
-          <button className="btn acc" onClick={soon}>
-            미팅 모드 켜기 (2시간)
-          </button>
-        </div>
+      <SyncBar onReload={C.load} />
+      <AllCard S={S} C={C} />
+      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
+        <button className="btn sm" onClick={() => onBulk(true)}>
+          매장 카드로 넣기 (네이버 · 인스타 · 제때)
+        </button>
       </div>
       <div className="dxh" style={{ marginTop: 22 }}>
         계정 하나씩 · 스레드 · 카카오톡
@@ -241,8 +349,16 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
       </div>
       <div className="acg acg4">
         {KINDS.map(([kind, title, cls, lg, ph, desc]) => {
-          const real = kind === 'th' ? 'ig' : kind;
-          const nw = st && ((real === 'ig' && !st.links?.insta) || kind === 'kakao') ? (kind === 'kakao' ? '매장 카카오 채널을 새로 만들었다면 그 계정을 넣어 주세요' : '아직 매장 인스타가 없어요 · 새로 만든 계정을 넣고 로그인하면 연결돼요') : '';
+          const c = C.get(sc, kind);
+          const v = C.val(sc, kind);
+          const nw =
+            st && ((kind !== 'naver_place' && kind !== 'kakao_channel' && !st.links?.insta) || kind === 'kakao_channel')
+              ? kind === 'kakao_channel'
+                ? '매장 카카오 채널을 새로 만들었다면 그 계정을 넣어 주세요'
+                : '아직 매장 인스타가 없어요 · 새로 만든 계정을 넣으면 연결돼요'
+              : '';
+          // 공식 API 토큰: 인스타는 본사 페이스북 토큰 하나, 스레드는 계정마다
+          const tokenable = kind === 'threads' || (kind === 'instagram' && sc === 'hq');
           return (
             <div key={`${sc}-${kind}`} className={`card acc-card ${cls}C`}>
               <div className="pf">
@@ -257,34 +373,68 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
                   ✨ {nw}
                 </div>
               )}
-              <div className="row" style={{ gap: 8, marginBottom: 12, alignItems: 'flex-start' }}>
-                <StPill big />
-                <div className="grow">
-                  <div className="sm mut">아직 저장된 계정이 없어요</div>
-                </div>
+              <div className="row wrap" style={{ gap: 8, marginBottom: 12, alignItems: 'flex-start' }}>
+                <St c={c} empty="아직 저장된 계정이 없어요" />
+                {c?.hasToken && <span className="tag blu">API 토큰 있음</span>}
               </div>
               <label className="xs mut">아이디</label>
-              <input placeholder={ph} autoComplete="off" autoCapitalize="off" style={{ width: '100%', margin: '4px 0 10px' }} />
+              <input
+                placeholder={ph}
+                autoComplete="off"
+                autoCapitalize="off"
+                style={{ width: '100%', margin: '4px 0 10px' }}
+                value={v.u ?? c?.username ?? ''}
+                onChange={(e) => C.set(sc, kind, { u: e.target.value })}
+              />
               <label className="xs mut">비밀번호</label>
               <input
                 type="password"
-                placeholder="비밀번호"
+                placeholder={c?.hasPassword ? '저장됨 · 바꿀 때만' : '비밀번호'}
                 autoComplete="new-password"
                 style={{ width: '100%', margin: '4px 0 12px' }}
-                onKeyDown={(e) => e.key === 'Enter' && soon()}
+                value={v.p ?? ''}
+                onChange={(e) => C.set(sc, kind, { u: v.u ?? c?.username ?? '', p: e.target.value })}
               />
-              <button className="btn acc" style={{ width: '100%', justifyContent: 'center', padding: 12 }} onClick={soon}>
-                로그인
+              <button
+                className="btn acc"
+                style={{ width: '100%', justifyContent: 'center', padding: 12 }}
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  const n = await C.save([[sc, kind]]);
+                  setBusy(false);
+                  if (n) toast('저장했어요');
+                }}
+              >
+                저장
               </button>
+              {tokenable && (
+                <details style={{ marginTop: 10 }}>
+                  <summary className="xs mut" style={{ cursor: 'pointer' }}>
+                    공식 API 토큰 {c?.hasToken ? '바꾸기' : '넣기'} ({kind === 'instagram' ? '게시물 올리기 · 댓글 답글' : '스레드 올리기 · 답글'})
+                  </summary>
+                  <input
+                    type="password"
+                    placeholder={kind === 'instagram' ? '페이스북 장기 토큰 (페이지 · 인스타 권한)' : '스레드 장기 토큰'}
+                    autoComplete="off"
+                    style={{ width: '100%', margin: '6px 0' }}
+                    value={v.t ?? ''}
+                    onChange={(e) => C.set(sc, kind, { t: e.target.value })}
+                  />
+                  <button className="btn sm" onClick={() => C.saveToken(sc, kind)}>
+                    토큰 확인 · 저장
+                  </button>
+                </details>
+              )}
             </div>
           );
         })}
       </div>
       <div className="note" style={{ marginTop: 14 }}>
-        <span className="lock">🔒</span> 아이디 · 비밀번호를 넣고 <b>로그인</b>만 누르세요. 비밀번호는 대표님 맥만 풀 수 있게 잠가서 저장하고, Aside가 10분 안에 로그인해서 결과(
-        <b>로그인됨</b> / <b>실패</b> / <b>휴대폰 인증 필요</b>)를 여기에 보여드려요. 휴대폰 인증이 뜨면 승인하고 다시 <b>로그인</b>을 눌러 주세요.
+        <span className="lock">🔒</span> 아이디 · 비밀번호는 네이버 리뷰 답글 · 수집처럼 공식 API 가 없는 곳에 쓰고, 인스타 · 스레드 올리기는 <b>공식 API 토큰</b>으로 해요. 인스타는
+        본사 페이스북 페이지에 매장 인스타 비즈니스 계정을 연결해 두면 본사 토큰 하나로 모든 매장에 올라가요. 스레드는 계정마다 토큰이 따로 필요해요.
       </div>
-      {bulk && <BulkModal S={S} onClose={() => onBulk(false)} />}
+      {bulk && <BulkModal S={S} C={C} onClose={() => onBulk(false)} />}
     </>
   );
 }

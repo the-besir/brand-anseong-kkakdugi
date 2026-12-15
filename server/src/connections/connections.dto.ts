@@ -17,3 +17,9 @@ export class ConnectionDto {
   @IsOptional() @IsString() @MaxLength(200) password?: string;
   @IsOptional() @IsObject() config?: Record<string, string>;
 }
+
+export class TokenDto {
+  @IsIn(['instagram', 'threads']) kind!: 'instagram' | 'threads';
+  @IsString() @Length(1, 64) scope!: string;
+  @IsString() @Length(20, 1000) accessToken!: string;
+}

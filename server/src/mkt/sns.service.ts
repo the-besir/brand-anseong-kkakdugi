@@ -1,0 +1,449 @@
+import { Injectable, Logger } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import { decryptField } from '../common/crypto';
+import { kstDate } from '../common/kst';
+import { PrismaService } from '../prisma/prisma.service';
+import { RoutinesService } from '../routines/routines.service';
+import { asksHq } from './sns-rules';
+
+const FB = 'https://graph.facebook.com/v21.0';
+const TH = 'https://graph.threads.net/v1.0';
+const RECENT = 12;
+
+export interface RecentPost {
+  id: string;
+  at: string;
+  text: string;
+  url: string | null;
+  likes: number;
+  comments: number;
+  views?: number;
+  reposts?: number;
+  shares?: number;
+}
+
+async function get<T>(url: string): Promise<T> {
+  const r = await fetch(url);
+  const j = (await r.json().catch(() => ({}))) as T & {
+    error?: { message?: string };
+  };
+  if (!r.ok)
+    throw new Error(`Meta ${r.status}: ${j.error?.message ?? '응답 없음'}`);
+  return j;
+}
+
+/**
+ * 인스타 · 스레드 숫자와 댓글 수집 (공식 API).
+ * - 인스타: 본사 페이스북 토큰(ExternalAccount instagram/hq)으로 연결된 비즈니스 계정 전부
+ * - 스레드: 토큰이 있는 계정마다(ExternalAccount threads/hq · 매장)
+ * 숫자는 SocialMetricDaily(계정 × 날짜), 최근 게시물은 Setting 'sns.recent', 댓글은 Comment(답글 수신함)로 간다.
+ */
+@Injectable()
+export class SnsService {
+  private readonly logger = new Logger(SnsService.name);
+
+  constructor(
+    routines: RoutinesService,
+    private readonly prisma: PrismaService,
+  ) {
+    routines.define({
+      key: 'sns.collect',
+      label: '인스타 · 스레드 수집',
+      desc: '팔로워 · 게시물 반응 숫자와 새 댓글을 공식 API 로 가져온다 (07 · 13 · 19시)',
+      schedule: '0 7,13,19 * * *',
+      run: () => this.collect(),
+    });
+  }
+
+  private async token(kind: 'instagram' | 'threads', scope: string) {
+    const a = await this.prisma.externalAccount.findUnique({
+      where: { kind_scope: { kind, scope } },
+    });
+    const enc = (a?.oauth as { accessToken?: string } | null)?.accessToken;
+    return enc && a?.status !== 'revoked' ? decryptField(enc) : null;
+  }
+
+  private async mark(
+    kind: string,
+    scope: string,
+    ok: boolean,
+    message: string,
+  ) {
+    await this.prisma.externalAccount
+      .update({
+        where: { kind_scope: { kind, scope } },
+        data: {
+          status: ok ? 'connected' : 'login_failed',
+          message,
+          checkedAt: new Date(),
+        },
+      })
+      .catch(() => undefined);
+  }
+
+  async collect() {
+    const ig = await this.collectInstagram().catch((e: Error) => ({
+      error: e.message,
+    }));
+    const th = await this.collectThreads();
+    return { instagram: ig, threads: th };
+  }
+
+  // ───────── 인스타
+
+  private async collectInstagram() {
+    const t = await this.token('instagram', 'hq');
+    if (!t) return { skipped: '인스타 토큰 없음' };
+    const tk = encodeURIComponent(t);
+    type Ig = {
+      id: string;
+      username: string;
+      followers_count?: number;
+      follows_count?: number;
+      media_count?: number;
+    };
+    const igs: Ig[] = [];
+    let url: string | null =
+      `${FB}/me/accounts?fields=instagram_business_account{id,username,followers_count,follows_count,media_count}&limit=100&access_token=${tk}`;
+    try {
+      while (url) {
+        const j: {
+          data?: { instagram_business_account?: Ig }[];
+          paging?: { next?: string };
+        } = await get(url);
+        for (const p of j.data ?? [])
+          if (p.instagram_business_account)
+            igs.push(p.instagram_business_account);
+        url = j.paging?.next ?? null;
+      }
+    } catch (e) {
+      await this.mark(
+        'instagram',
+        'hq',
+        false,
+        (e as Error).message.slice(0, 300),
+      );
+      throw e;
+    }
+    let comments = 0;
+    const errors: string[] = [];
+    for (const ig of igs) {
+      try {
+        const acc = await this.account('instagram', ig.username);
+        const media = await get<{
+          data?: {
+            id: string;
+            caption?: string;
+            timestamp: string;
+            like_count?: number;
+            comments_count?: number;
+            permalink?: string;
+          }[];
+        }>(
+          `${FB}/${ig.id}/media?fields=id,caption,timestamp,like_count,comments_count,permalink&limit=${RECENT}&access_token=${tk}`,
+        );
+        const recent: RecentPost[] = (media.data ?? []).map((m) => ({
+          id: m.id,
+          at: m.timestamp,
+          text: (m.caption ?? '').slice(0, 200),
+          url: m.permalink ?? null,
+          likes: m.like_count ?? 0,
+          comments: m.comments_count ?? 0,
+        }));
+        await this.snapshot(
+          acc.id,
+          {
+            followers: ig.followers_count ?? null,
+            following: ig.follows_count ?? null,
+            posts: ig.media_count ?? null,
+            likes: recent.reduce((a, m) => a + m.likes, 0),
+            comments: recent.reduce((a, m) => a + m.comments, 0),
+            recentN: recent.length,
+          },
+          recent,
+        );
+        // 댓글 (답글 수신함)
+        for (const m of recent.filter((x) => x.comments > 0)) {
+          const cs = await get<{
+            data?: {
+              id: string;
+              text?: string;
+              username?: string;
+              timestamp: string;
+            }[];
+          }>(
+            `${FB}/${m.id}/comments?fields=id,text,username,timestamp&limit=50&access_token=${tk}`,
+          );
+          comments += await this.saveComments(
+            acc.id,
+            'ig',
+            m.id,
+            m.url,
+            (cs.data ?? []).filter(
+              (c) => c.username?.toLowerCase() !== ig.username.toLowerCase(),
+            ),
+          );
+        }
+      } catch (e) {
+        errors.push(`@${ig.username}: ${(e as Error).message}`);
+      }
+    }
+    await this.mark(
+      'instagram',
+      'hq',
+      true,
+      `인스타 ${igs.length}개 수집${errors.length ? ` · 실패 ${errors.length}` : ''}`,
+    );
+    return { accounts: igs.length, comments, errors };
+  }
+
+  // ───────── 스레드
+
+  private async collectThreads() {
+    const L = await this.prisma.externalAccount.findMany({
+      where: { kind: 'threads' },
+    });
+    const out: { scope: string; ok: boolean; message: string }[] = [];
+    for (const a of L) {
+      const t = await this.token('threads', a.scope);
+      if (!t) continue;
+      const tk = encodeURIComponent(t);
+      try {
+        const me = await get<{ id: string; username: string }>(
+          `${TH}/me?fields=id,username&access_token=${tk}`,
+        );
+        const acc = await this.account(
+          'threads',
+          me.username,
+          a.scope === 'hq' ? [] : [a.scope],
+        );
+        const fol = await get<{
+          data?: { total_value?: { value?: number } }[];
+        }>(
+          `${TH}/me/threads_insights?metric=followers_count&access_token=${tk}`,
+        ).catch(() => ({ data: [] }));
+        const th = await get<{
+          data?: {
+            id: string;
+            text?: string;
+            timestamp: string;
+            permalink?: string;
+          }[];
+        }>(
+          `${TH}/me/threads?fields=id,text,timestamp,permalink&limit=${RECENT}&access_token=${tk}`,
+        );
+        const recent: RecentPost[] = [];
+        let comments = 0;
+        for (const p of th.data ?? []) {
+          type Ins = {
+            data?: { name: string; values?: { value: number }[] }[];
+          };
+          const ins: Ins = await get<Ins>(
+            `${TH}/${p.id}/insights?metric=views,likes,replies,reposts,quotes,shares&access_token=${tk}`,
+          ).catch((): Ins => ({ data: [] }));
+          const v = (n: string) =>
+            ins.data?.find((x) => x.name === n)?.values?.[0]?.value ?? 0;
+          const r: RecentPost = {
+            id: p.id,
+            at: p.timestamp,
+            text: (p.text ?? '').slice(0, 200),
+            url: p.permalink ?? null,
+            views: v('views'),
+            likes: v('likes'),
+            comments: v('replies'),
+            reposts: v('reposts') + v('quotes'),
+            shares: v('shares'),
+          };
+          recent.push(r);
+          if (r.comments > 0) {
+            const rs = await get<{
+              data?: {
+                id: string;
+                text?: string;
+                username?: string;
+                timestamp: string;
+              }[];
+            }>(
+              `${TH}/${p.id}/replies?fields=id,text,username,timestamp&access_token=${tk}`,
+            ).catch(() => ({ data: [] }));
+            comments += await this.saveComments(
+              acc.id,
+              'th',
+              p.id,
+              r.url,
+              (rs.data ?? []).filter(
+                (c) => c.username?.toLowerCase() !== me.username.toLowerCase(),
+              ),
+            );
+          }
+        }
+        const sum = (
+          k: 'views' | 'likes' | 'comments' | 'reposts' | 'shares',
+        ) => recent.reduce((a, m) => a + (m[k] ?? 0), 0);
+        await this.snapshot(
+          acc.id,
+          {
+            followers: fol.data?.[0]?.total_value?.value ?? null,
+            posts: recent.length,
+            views: sum('views'),
+            likes: sum('likes'),
+            comments: sum('comments'),
+            reposts: sum('reposts'),
+            shares: sum('shares'),
+            recentN: recent.length,
+          },
+          recent,
+        );
+        await this.mark(
+          'threads',
+          a.scope,
+          true,
+          `@${me.username} 수집 · 새 댓글 ${comments}`,
+        );
+        out.push({ scope: a.scope, ok: true, message: `@${me.username}` });
+      } catch (e) {
+        const msg = (e as Error).message.slice(0, 300);
+        await this.mark('threads', a.scope, false, msg);
+        out.push({ scope: a.scope, ok: false, message: msg });
+      }
+    }
+    return out;
+  }
+
+  // ───────── 저장
+
+  private async account(
+    platform: 'instagram' | 'threads',
+    handle: string,
+    storeIds?: string[],
+  ) {
+    const h = handle.toLowerCase();
+    return this.prisma.socialAccount.upsert({
+      where: { platform_handle: { platform, handle: h } },
+      create: { platform, handle: h, name: `@${h}`, storeIds: storeIds ?? [] },
+      update: {},
+    });
+  }
+
+  private async snapshot(
+    accountId: string,
+    nums: Record<string, number | null>,
+    recent: RecentPost[],
+  ) {
+    const date = new Date(`${kstDate()}T00:00:00Z`);
+    const metrics = Object.fromEntries(
+      Object.entries(nums).filter(([, v]) => v != null),
+    );
+    const cur = await this.prisma.socialMetricDaily.findFirst({
+      where: { accountId, storeId: null, date },
+    });
+    if (cur)
+      await this.prisma.socialMetricDaily.update({
+        where: { id: cur.id },
+        data: {
+          metrics: { ...(cur.metrics as Record<string, number>), ...metrics },
+        },
+      });
+    else
+      await this.prisma.socialMetricDaily.create({
+        data: { accountId, storeId: null, date, metrics },
+      });
+    const s = await this.prisma.setting.findUnique({
+      where: { key: 'sns.recent' },
+    });
+    const all = {
+      ...((s?.value ?? {}) as unknown as Record<string, RecentPost[]>),
+      [accountId]: recent,
+    };
+    await this.prisma.setting.upsert({
+      where: { key: 'sns.recent' },
+      create: {
+        key: 'sns.recent',
+        value: all as unknown as Prisma.InputJsonValue,
+      },
+      update: { value: all as unknown as Prisma.InputJsonValue },
+    });
+  }
+
+  /** 새 댓글만 넣는다 (이미 있는 댓글의 답글 상태는 건드리지 않는다) */
+  private async saveComments(
+    accountId: string,
+    channel: 'ig' | 'th',
+    postExternalId: string,
+    url: string | null,
+    L: { id: string; text?: string; username?: string; timestamp: string }[],
+  ) {
+    if (!L.length) return 0;
+    const r = await this.prisma.comment.createMany({
+      data: L.filter((c) => c.text?.trim()).map((c) => ({
+        accountId,
+        channel,
+        postExternalId,
+        externalId: c.id,
+        author: c.username ?? null,
+        body: c.text!.trim(),
+        writtenAt: new Date(c.timestamp),
+        url,
+        needsHq: asksHq(c.text ?? ''),
+      })),
+      skipDuplicates: true,
+    });
+    return r.count;
+  }
+
+  // ───────── 화면
+
+  /** 인스타 · 스레드 탭: 계정별 최신 숫자 · 날짜별 스냅숏 · 최근 게시물 */
+  async view(platform: 'instagram' | 'threads') {
+    const accs = await this.prisma.socialAccount.findMany({
+      where: { platform },
+    });
+    const ids = accs.map((a) => a.id);
+    const since = new Date(Date.now() - 400 * 86_400_000);
+    const [rows, rec, tok] = await Promise.all([
+      this.prisma.socialMetricDaily.findMany({
+        where: { accountId: { in: ids }, date: { gte: since } },
+        orderBy: { date: 'asc' },
+      }),
+      this.prisma.setting.findUnique({ where: { key: 'sns.recent' } }),
+      this.prisma.externalAccount.findMany({
+        where: { kind: platform },
+        select: {
+          scope: true,
+          status: true,
+          message: true,
+          checkedAt: true,
+          oauth: true,
+        },
+      }),
+    ]);
+    const recent = (rec?.value ?? {}) as unknown as Record<
+      string,
+      RecentPost[]
+    >;
+    return {
+      connected: tok.some(
+        (t) => (t.oauth as { accessToken?: string } | null)?.accessToken,
+      ),
+      status: tok.map((t) => ({
+        scope: t.scope,
+        status: t.status,
+        message: t.message,
+        checkedAt: t.checkedAt,
+      })),
+      accounts: accs.map((a) => ({
+        id: a.id,
+        handle: a.handle,
+        name: a.name,
+        storeIds: a.storeIds,
+        snaps: rows
+          .filter((r) => r.accountId === a.id)
+          .map((r) => ({
+            date: r.date.toISOString().slice(0, 10),
+            ...(r.metrics as Record<string, number>),
+          })),
+        recent: recent[a.id] ?? [],
+      })),
+    };
+  }
+}

@@ -1,9 +1,12 @@
 'use client';
 
-import { useState } from 'react';
-import { IG_HQ, KpiBox, SNS_MODES, Stacking, StoreSeg, SyncBar, TrendCard, nUrl, openStores, type Store } from './common';
+import { useCallback, useEffect, useState } from 'react';
+import { toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
+import { Delta, IG_HQ, KpiBox, SNS_MODES, Stacking, StoreSeg, SyncBar, TrendCard, addDays, fmt, igHandle, nUrl, openStores, today, type Store } from './common';
 
-/* 인스타 · 스레드 · 카카오톡 분석 (기존 mktInsta2 · mktThreads · mktKakao2). 수집 API 가 없어 숫자는 비어 있다. */
+/* 인스타 · 스레드 · 카카오톡 분석 (기존 mktInsta2 · mktThreads · mktKakao2).
+ * 인스타 · 스레드 숫자는 서버 루틴 sns.collect 가 공식 API 로 모은다(api/v1/mkt/sns/:platform). 카카오톡은 아직 수집 전. */
 
 type Mode = 'day' | 'week' | 'year';
 interface Ent {
@@ -29,27 +32,211 @@ function igEntities(open: Store[]): Ent[] {
   return L;
 }
 
-export function InstaTab({ rows }: { rows: Store[] | null }) {
+
+interface Snap {
+  date: string;
+  followers?: number;
+  following?: number;
+  posts?: number;
+  likes?: number;
+  comments?: number;
+  views?: number;
+  reposts?: number;
+  shares?: number;
+  recentN?: number;
+}
+interface Recent {
+  id: string;
+  at: string;
+  text: string;
+  url: string | null;
+  likes: number;
+  comments: number;
+  views?: number;
+  reposts?: number;
+  shares?: number;
+}
+interface SAcc {
+  id: string;
+  handle: string;
+  name: string;
+  storeIds: string[];
+  snaps: Snap[];
+  recent: Recent[];
+}
+interface SnsView {
+  connected: boolean;
+  status: { scope: string; status: string; message: string | null; checkedAt: string | null }[];
+  accounts: SAcc[];
+}
+type Num = Exclude<keyof Snap, 'date'>;
+
+function useSns(platform: 'instagram' | 'threads') {
+  const [d, setD] = useState<SnsView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => {
+    api<SnsView>(`mkt/sns/${platform}`)
+      .then(setD)
+      .catch((e: Error) => toast(e.message));
+  }, [platform]);
+  useEffect(load, [load]);
+  const sync = async () => {
+    setBusy(true);
+    try {
+      await api('mkt/sns/sync', { body: {} });
+      toast('수집했어요');
+      load();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { d, busy, sync };
+}
+
+/** 그 날짜(포함) 이전 마지막 값 */
+const valAt = (a: SAcc | undefined, k: Num, date: string) => {
+  if (!a) return null;
+  const s = a.snaps.filter((x) => x.date <= date && x[k] != null).pop();
+  return s ? (s[k] as number) : null;
+};
+const sumAt = (L: (SAcc | undefined)[], k: Num, date: string) => {
+  const v = L.map((a) => valAt(a, k, date)).filter((x): x is number => x != null);
+  return v.length ? v.reduce((p, c) => p + c, 0) : null;
+};
+const diff = (a: number | null, b: number | null) => (a == null || b == null ? null : a - b);
+
+function SnsBar({ v, busy, onSync, onTab }: { v: SnsView | null; busy: boolean; onSync: () => void; onTab?: (t: string) => void }) {
+  const st = v?.status ?? [];
+  const bad = st.filter((x) => x.status === 'login_failed' || x.status === 'expired');
+  const last = st.map((x) => x.checkedAt).filter(Boolean).sort().pop();
+  return (
+    <div className="card" style={{ marginBottom: 14, padding: '12px 16px' }}>
+      <div className="row wrap" style={{ gap: 10 }}>
+        {!v ? (
+          <span className="tag">불러오는 중</span>
+        ) : !v.connected ? (
+          <span className="tag yel">토큰 없음</span>
+        ) : bad.length ? (
+          <span className="tag red">수집 실패 {bad.length}</span>
+        ) : (
+          <span className="tag grn">수집됨</span>
+        )}
+        <span className="sm mut grow">
+          {v && !v.connected ? (
+            <>
+              공식 API 토큰을 넣으면 하루 세 번(07 · 13 · 19시) 숫자와 댓글을 가져와요 ·{' '}
+              {onTab && (
+                <a href="#" className="blu" onClick={(e) => (e.preventDefault(), onTab('acct'))}>
+                  계정 · 로그인에서 넣기
+                </a>
+              )}
+            </>
+          ) : (
+            <>
+              마지막 수집 {last ? new Date(last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+              {bad.length ? ` · ${bad.map((x) => x.message).join(' · ')}` : ''}
+            </>
+          )}
+        </span>
+        <button className="btn sm" onClick={onSync} disabled={busy || !v?.connected}>
+          {busy ? '수집 중…' : '지금 수집'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RecentTable({ L, showViews, names }: { L: (Recent & { acc: string })[]; showViews?: boolean; names?: boolean }) {
+  return (
+    <div className="tw">
+      <table>
+        <tbody>
+          <tr>
+            <th>날짜</th>
+            {names && <th>계정</th>}
+            <th>내용</th>
+            {showViews && <th className="n">조회</th>}
+            <th className="n">{showViews ? '좋아요' : '하트'}</th>
+            <th className="n">댓글</th>
+            {showViews && <th className="n">리포스트</th>}
+            {showViews && <th className="n">공유</th>}
+            <th></th>
+          </tr>
+          {L.length ? (
+            L.map((m) => (
+              <tr key={m.id}>
+                <td className="xs">{m.at.slice(5, 10).replace('-', '/')}</td>
+                {names && <td className="xs">{m.acc}</td>}
+                <td className="sm" style={{ maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {m.text || <span className="mut">(글 없음)</span>}
+                </td>
+                {showViews && <td className="n">{fmt(m.views ?? 0)}</td>}
+                <td className="n">{fmt(m.likes)}</td>
+                <td className="n">{fmt(m.comments)}</td>
+                {showViews && <td className="n">{fmt(m.reposts ?? 0)}</td>}
+                {showViews && <td className="n">{fmt(m.shares ?? 0)}</td>}
+                <td>
+                  {m.url && (
+                    <a className="xs blu" href={m.url} target="_blank" rel="noreferrer">
+                      열기 ↗
+                    </a>
+                  )}
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={9} className="empty">
+                게시물 데이터가 아직 없어요. 지금 수집을 눌러 주세요.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function InstaTab({ rows, onTab }: { rows: Store[] | null; onTab?: (t: string) => void }) {
   const [sel, setSel] = useState('');
   const [mode, setMode] = useState<Mode>('day');
+  const { d, busy, sync } = useSns('instagram');
   const open = openStores(rows);
   const E = igEntities(open);
-  const dd = (
-    <>
-      <Stacking />
-    </>
-  );
+  const accOf = (e: Ent) => d?.accounts.find((a) => a.handle === igHandle(e.url));
+  const cur = sel ? E.filter((e) => e.sid === sel) : E;
+  const A = cur.map(accOf);
+  const td = today();
+  const y1 = addDays(td, -1);
+  const y7 = addDays(td, -7);
+  const fol = sumAt(A, 'followers', td);
+  const likes = sumAt(A, 'likes', td);
+  const nRecent = sumAt(A, 'recentN', td);
+  const recent = cur
+    .flatMap((e) => (accOf(e)?.recent ?? []).map((m) => ({ ...m, acc: short(e.name) })))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 20);
   return (
     <>
-      <SyncBar />
+      <SnsBar v={d} busy={busy} onSync={sync} onTab={onTab} />
       <div className="row wrap" style={{ marginBottom: 12 }}>
         <StoreSeg list={E.map((e) => [e.sid, short(e.name)])} cur={sel} onPick={setSel} />
       </div>
       <div className="grid g4">
-        <KpiBox l="팔로워" v="—" s={<>오늘 {dd} · 7일 {dd}</>} />
-        <KpiBox l="팔로잉 · 게시물" v="— · —" s="팔로잉 · 게시물 수" />
-        <KpiBox l="하트 (최근 게시물 0개)" v="0개" />
-        <KpiBox l="댓글 · 리포스트 · 공유" v="0 · — · —" s="리포스트 · 공유는 계정 주인 로그인 필요" />
+        <KpiBox
+          l="팔로워"
+          v={fol == null ? '—' : fmt(fol)}
+          s={
+            <>
+              오늘 <Delta v={diff(fol, sumAt(A, 'followers', y1))} /> · 7일 <Delta v={diff(fol, sumAt(A, 'followers', y7))} />
+            </>
+          }
+        />
+        <KpiBox l="팔로잉 · 게시물" v={`${fmt(sumAt(A, 'following', td)) || '—'} · ${fmt(sumAt(A, 'posts', td)) || '—'}`} s="팔로잉 · 게시물 수" />
+        <KpiBox l={`하트 (최근 게시물 ${nRecent ?? 0}개)`} v={`${fmt(likes ?? 0)}개`} />
+        <KpiBox l="댓글" v={fmt(sumAt(A, 'comments', td) ?? 0)} s="최근 게시물 합계 · 리포스트 · 공유는 인스타가 공개하지 않아요" />
       </div>
       <TrendCard
         title="팔로워 · 팔로잉 추이"
@@ -57,8 +244,8 @@ export function InstaTab({ rows }: { rows: Store[] | null }) {
         modes={SNS_MODES}
         onMode={setMode}
         series={[
-          { name: '팔로워', color: '#e5432f' },
-          { name: '팔로잉', color: '#5aa9ff' },
+          { name: '팔로워', color: '#e5432f', at: (dt) => sumAt(A, 'followers', dt) },
+          { name: '팔로잉', color: '#5aa9ff', at: (dt) => sumAt(A, 'following', dt) },
         ]}
         unit="명"
       />
@@ -78,93 +265,105 @@ export function InstaTab({ rows }: { rows: Store[] | null }) {
                 <th className="n">댓글</th>
                 <th className="n">평균 하트</th>
                 <th className="n">7일 팔로워</th>
-                <th>14일</th>
                 <th></th>
               </tr>
-              {E.map((e) => (
-                <tr key={e.sid}>
-                  <td>
-                    <a href="#" className="blu" onClick={(ev) => (ev.preventDefault(), setSel(e.sid))}>
-                      {e.name}
-                    </a>
-                    {e.shares.length > 0 && <div className="xs mut">같이 쓰는 매장: {e.shares.join(', ')}</div>}
-                  </td>
-                  <td className="n b">—</td>
-                  <td className="n">—</td>
-                  <td className="n">—</td>
-                  <td className="n">—</td>
-                  <td className="n">—</td>
-                  <td className="n">—</td>
-                  <td className="n">{dash}</td>
-                  <td></td>
-                  <td>
-                    <a className="xs blu" href={e.url} target="_blank" rel="noreferrer">
-                      열기 ↗
-                    </a>
-                  </td>
-                </tr>
-              ))}
+              {E.map((e) => {
+                const a = accOf(e);
+                const f = valAt(a, 'followers', td);
+                const lk = valAt(a, 'likes', td);
+                const n = valAt(a, 'recentN', td);
+                return (
+                  <tr key={e.sid}>
+                    <td>
+                      <a href="#" className="blu" onClick={(ev) => (ev.preventDefault(), setSel(e.sid))}>
+                        {e.name}
+                      </a>
+                      {e.shares.length > 0 && <div className="xs mut">같이 쓰는 매장: {e.shares.join(', ')}</div>}
+                      {d?.connected && !a && <div className="xs yel">본사 페이스북 페이지에 연결 안 됨</div>}
+                    </td>
+                    <td className="n b">{f == null ? '—' : fmt(f)}</td>
+                    <td className="n">{fmt(valAt(a, 'following', td)) || '—'}</td>
+                    <td className="n">{fmt(valAt(a, 'posts', td)) || '—'}</td>
+                    <td className="n">{lk == null ? '—' : fmt(lk)}</td>
+                    <td className="n">{fmt(valAt(a, 'comments', td)) || '—'}</td>
+                    <td className="n">{lk != null && n ? fmt(Math.round(lk / n)) : '—'}</td>
+                    <td className="n">
+                      <Delta v={diff(f, valAt(a, 'followers', y7))} />
+                    </td>
+                    <td>
+                      <a className="xs blu" href={e.url} target="_blank" rel="noreferrer">
+                        열기 ↗
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
         <div className="xs mut" style={{ marginTop: 8 }}>
-          인스타가 없는 매장: {open.filter((s) => !s.links?.insta).map((s) => s.name).join(', ') || '없음'} · 매장 링크 탭에서 추가하면 다음 동기화부터 들어와요.
+          인스타가 없는 매장: {open.filter((s) => !s.links?.insta).map((s) => s.name).join(', ') || '없음'} · 매장 링크 탭에서 추가하고, 그 계정을 비즈니스 계정으로 바꿔 본사
+          페이스북 페이지에 연결하면 다음 수집부터 들어와요.
         </div>
       </div>
       <div className="card" style={{ marginTop: 14 }}>
         <h3>최근 게시물 반응</h3>
-        <div className="tw">
-          <table>
-            <tbody>
-              <tr>
-                <th>날짜</th>
-                <th>계정</th>
-                <th>내용</th>
-                <th className="n">하트</th>
-                <th className="n">댓글</th>
-                <th className="n">리포스트</th>
-                <th className="n">공유</th>
-                <th></th>
-              </tr>
-              <tr>
-                <td colSpan={8} className="empty">
-                  게시물 데이터가 아직 없어요. 지금 동기화를 눌러 주세요.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <RecentTable L={recent} names={!sel} />
         <div className="note" style={{ marginTop: 10 }}>
-          팔로워 · 팔로잉 · 게시물 · 하트 · 댓글 수는 로그인 없이 공개 페이지에서 읽어요. <b>리포스트 · 공유 수와 댓글 본문(AI 답글용)</b>은 인스타그램이 계정 주인에게만
-          보여줘서, 이 컴퓨터 브라우저에서 각 계정에 한 번 로그인해 두면 다음 동기화부터 채워집니다.
+          숫자와 댓글은 인스타 공식 API 로 하루 세 번 가져와요. 새 댓글은 <b>AI 댓글 관리</b> 수신함에 들어가고, 영업시간 · 가격 · 예약처럼 사실을 묻는 댓글은 본사 확인으로
+          표시돼요.
         </div>
       </div>
     </>
   );
 }
 
-/** 스레드 분석: 본사 공식 계정 + 매장 스레드 (매장 스레드 주소는 아직 매장 정보에 없음) */
+const thHandle = (u?: string | null) => ((String(u || '').match(/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/) || [])[1] || '').toLowerCase();
+
+/** 스레드 분석: 본사 공식 계정 + 매장 스레드 (매장 링크의 threads 주소 · 토큰을 넣은 계정) */
 export function ThreadsTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: string) => void }) {
   const [sel, setSel] = useState('');
   const [mode, setMode] = useState<Mode>('day');
+  const { d, busy, sync } = useSns('threads');
   const E: Ent[] = [{ sid: 'hq', name: '본사 공식 (@ggagdugi.official)', url: 'https://www.threads.com/@ggagdugi.official', shares: [] }];
   openStores(rows).forEach((s) => {
     const u = s.links?.threads;
     if (u && !E.some((e) => nUrl(e.url) === nUrl(u))) E.push({ sid: s.id, name: s.name, url: u, shares: [] });
   });
+  // 토큰으로 수집했지만 매장 링크에 없는 계정도 보여 준다
+  (d?.accounts ?? []).forEach((a) => {
+    if (!E.some((e) => thHandle(e.url) === a.handle)) E.push({ sid: a.id, name: `@${a.handle}`, url: `https://www.threads.com/@${a.handle}`, shares: [] });
+  });
+  const accOf = (e: Ent) => d?.accounts.find((a) => a.handle === thHandle(e.url));
+  const cur = sel ? E.filter((e) => e.sid === sel) : E;
+  const A = cur.map(accOf);
+  const td = today();
+  const fol = sumAt(A, 'followers', td);
+  const recent = cur
+    .flatMap((e) => (accOf(e)?.recent ?? []).map((m) => ({ ...m, acc: short(e.name) })))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 20);
   return (
     <>
-      <SyncBar />
+      <SnsBar v={d} busy={busy} onSync={sync} onTab={onTab} />
       {E.length > 1 && (
         <div className="row wrap" style={{ marginBottom: 12 }}>
           <StoreSeg list={E.map((e) => [e.sid, short(e.name)])} cur={sel} onPick={setSel} />
         </div>
       )}
       <div className="grid g4">
-        <KpiBox l="팔로워" v="—" s={<>오늘 <Stacking /> · 7일 <Stacking /></>} />
-        <KpiBox l="스레드 · 조회수" v="— · 0" s="게시물 수 · 최근 게시물 조회 합계" />
-        <KpiBox l="좋아요 · 댓글" v="0 · 0" />
-        <KpiBox l="리포스트 · 공유" v="0 · 0" s="퍼진 정도" />
+        <KpiBox
+          l="팔로워"
+          v={fol == null ? '—' : fmt(fol)}
+          s={
+            <>
+              오늘 <Delta v={diff(fol, sumAt(A, 'followers', addDays(td, -1)))} /> · 7일 <Delta v={diff(fol, sumAt(A, 'followers', addDays(td, -7)))} />
+            </>
+          }
+        />
+        <KpiBox l="스레드 · 조회수" v={`${fmt(sumAt(A, 'posts', td)) || '—'} · ${fmt(sumAt(A, 'views', td) ?? 0)}`} s="최근 게시물 수 · 조회 합계" />
+        <KpiBox l="좋아요 · 댓글" v={`${fmt(sumAt(A, 'likes', td) ?? 0)} · ${fmt(sumAt(A, 'comments', td) ?? 0)}`} />
+        <KpiBox l="리포스트 · 공유" v={`${fmt(sumAt(A, 'reposts', td) ?? 0)} · ${fmt(sumAt(A, 'shares', td) ?? 0)}`} s="퍼진 정도" />
       </div>
       <TrendCard
         title="팔로워 · 반응 추이"
@@ -172,34 +371,14 @@ export function ThreadsTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: s
         modes={SNS_MODES}
         onMode={setMode}
         series={[
-          { name: '팔로워', color: '#e5432f' },
-          { name: '좋아요(최근 게시물)', color: '#5aa9ff' },
-          { name: '댓글', color: '#2fbf71' },
+          { name: '팔로워', color: '#e5432f', at: (dt) => sumAt(A, 'followers', dt) },
+          { name: '좋아요(최근 게시물)', color: '#5aa9ff', at: (dt) => sumAt(A, 'likes', dt) },
+          { name: '댓글', color: '#2fbf71', at: (dt) => sumAt(A, 'comments', dt) },
         ]}
       />
       <div className="card" style={{ marginTop: 14 }}>
         <h3>게시물별 반응</h3>
-        <div className="tw">
-          <table>
-            <tbody>
-              <tr>
-                <th>날짜</th>
-                <th>내용</th>
-                <th className="n">조회</th>
-                <th className="n">좋아요</th>
-                <th className="n">댓글</th>
-                <th className="n">리포스트</th>
-                <th className="n">공유</th>
-                <th></th>
-              </tr>
-              <tr>
-                <td colSpan={8} className="empty">
-                  게시물 데이터가 아직 없어요. 지금 동기화를 눌러 주세요.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <RecentTable L={recent} showViews names={!sel && E.length > 1} />
       </div>
       <div className="card" style={{ marginTop: 14 }}>
         <h3>
@@ -210,22 +389,8 @@ export function ThreadsTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: s
             </a>
           </span>
         </h3>
-        <div className="row wrap" style={{ gap: 18, marginBottom: 8 }}>
-          <span className="sm">
-            읽은 댓글 <b>0</b>
-          </span>
-          <span className="sm grn">
-            답글 단 댓글 <b>0</b>
-          </span>
-          <span className="sm ">
-            답글 필요 <b>0</b>
-          </span>
-          <span className="sm">
-            응답률 <b>—</b>
-          </span>
-        </div>
-        <div className="xs mut" style={{ marginTop: 8 }}>
-          로그아웃 상태에서는 스레드가 보여주는 댓글(게시물당 약 10개)만 읽어요. 계정에 로그인해 두면 전체 댓글을 읽고 승인한 답글을 자동 등록해요.
+        <div className="xs mut">
+          스레드 공식 API 로 최근 게시물의 답글을 가져와 AI 댓글 관리 수신함에 넣어요. 스레드는 계정마다 토큰이 따로 필요해요(계정 · 로그인 › 스레드 › 공식 API 토큰).
         </div>
       </div>
     </>

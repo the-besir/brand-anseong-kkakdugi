@@ -23,11 +23,29 @@ import {
   SocialAccountDto,
 } from './mkt.dto';
 import { MktService } from './mkt.service';
+import { SnsService } from './sns.service';
 
 /** 본사: 마케팅 메뉴 (리뷰 · 댓글 수신함, 답글 승인, 지표, SNS 계정) */
 @Controller('api/v1/mkt')
 export class MktController {
-  constructor(private readonly mkt: MktService) {}
+  constructor(
+    private readonly mkt: MktService,
+    private readonly sns: SnsService,
+  ) {}
+
+  /** 인스타 · 스레드 탭 */
+  @Get('sns/:platform')
+  @Menu('mkt', 'READ')
+  snsView(@Param('platform') platform: string) {
+    return this.sns.view(platform === 'threads' ? 'threads' : 'instagram');
+  }
+
+  /** 지금 수집 */
+  @Post('sns/sync')
+  @Menu('mkt', 'WRITE')
+  snsSync() {
+    return this.sns.collect();
+  }
 
   @Get('summary')
   @Menu('mkt', 'READ')
