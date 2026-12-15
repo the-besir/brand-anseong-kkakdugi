@@ -1,15 +1,11 @@
-import {
-  Injectable,
-  Logger,
-  OnApplicationBootstrap,
-  OnApplicationShutdown,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Job, OrderStatus } from '@prisma/client';
 import { decryptField } from '../common/crypto';
 import { dbDate, kstDate } from '../common/kst';
 import { FatalJobError, JobWorker } from '../jobs/job-worker';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RoutinesService } from '../routines/routines.service';
 import { JetteClient, JetteLoginError } from './jette.client';
 
 /** 제때 매장 표기 → 우리 매장 이름. scripts/import-legacy.ts 의 ALIAS 와 같다 */
@@ -45,62 +41,37 @@ const addDays = (ymd: string, n: number) => {
 
 /** 제때 발주 수집 (DESIGN.md 7.2 jette.orders). 읽기만 한다 */
 @Injectable()
-export class JetteService
-  implements OnApplicationBootstrap, OnApplicationShutdown
-{
+export class JetteService {
   private readonly logger = new Logger(JetteService.name);
-  private timer?: NodeJS.Timeout;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly jobs: JobsService,
     worker: JobWorker,
+    routines: RoutinesService,
   ) {
     worker.register('jette.orders', (job) => this.run(job));
-  }
-
-  /** 08 ~ 18시 30분마다. POS 일정과 같은 방식 (JETTE_SCHEDULE=off 로 끔) */
-  onApplicationBootstrap() {
-    if (
-      process.env.JOB_WORKER === 'off' ||
-      process.env.JETTE_SCHEDULE === 'off'
-    )
-      return;
-    this.timer = setInterval(() => {
-      const now = new Date();
-      const f = (o: Intl.DateTimeFormatOptions) =>
-        Number(
-          new Intl.DateTimeFormat('en-US', {
-            timeZone: 'Asia/Seoul',
-            hour12: false,
-            ...o,
-          }).format(now),
-        ) % 24;
-      const hour = f({ hour: 'numeric' });
-      const min = f({ minute: 'numeric' });
-      if (hour < 8 || hour > 18) return;
-      // 로그인에 실패한 계정으로 계속 시도하지 않는다 (계정 잠김 방지). 연동 화면에서 다시 저장하면 돈다
-      const slot = `${kstDate(now)}T${hour}:${min < 30 ? 0 : 1}`;
-      void this.prisma.externalAccount
-        .findUnique({
+    routines.define({
+      key: 'jette.orders',
+      label: '제때 발주 수집',
+      desc: '제때 발주 기록(배송일 3일 전 ~ 3일 뒤)을 읽어 온다. 로그인에 실패한 계정으로는 다시 시도하지 않는다(계정 잠김 방지)',
+      schedule: '*/30 8-18 * * *',
+      run: async (c) => {
+        const a = await this.prisma.externalAccount.findUnique({
           where: { kind_scope: { kind: 'jette', scope: 'hq' } },
           select: { status: true },
-        })
-        .then((a) =>
-          a && a.status !== 'login_failed'
-            ? this.jobs.enqueue(
-                'jette.orders',
-                {},
-                { dedupeKey: `jette.orders:${slot}` },
-              )
-            : undefined,
-        )
-        .catch((e: Error) => this.logger.warn(e.message));
-    }, 60_000);
-  }
-
-  onApplicationShutdown() {
-    clearInterval(this.timer);
+        });
+        if (!a) return { status: 'skipped', reason: '제때 계정이 없어요' };
+        if (a.status === 'login_failed')
+          return { status: 'skipped', reason: '로그인 실패 계정' };
+        await this.jobs.enqueue(
+          'jette.orders',
+          {},
+          { dedupeKey: `jette.orders:${c.slot}`, routineRunId: c.runId },
+        );
+        return { jobs: 1 };
+      },
+    });
   }
 
   /** 손으로 돌리기. from · to 는 배송일 */

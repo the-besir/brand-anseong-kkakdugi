@@ -1,16 +1,11 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  OnApplicationBootstrap,
-  OnApplicationShutdown,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { Job, Store } from '@prisma/client';
 import { decryptField } from '../common/crypto';
 import { dbDate, kstDate } from '../common/kst';
 import { FatalJobError, JobWorker } from '../jobs/job-worker';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RoutinesService } from '../routines/routines.service';
 import { KiwoomClient, KiwoomLoginError } from './kiwoom.client';
 import { OkposClient, OkposLoginError, type OkposSite } from './okpos.client';
 
@@ -71,78 +66,58 @@ const yesterday = (ymd: string) => {
 };
 
 /** KST 시 */
-const kstHour = () =>
-  Number(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Seoul',
-      hour: 'numeric',
-      hour12: false,
-    }).format(new Date()),
-  ) % 24;
-
 /**
  * POS 매출 수집 (DESIGN.md 7.2 pos.daily · pos.live).
  * - 오케이포스: 매장마다 계정 (연동 kind okpos, scope 매장)
  * - 키움: 본사 회사 계정 하나 (연동 kind kiwoom_pos, config.companyCode) + 매장 코드 Store.posStoreId
  */
 @Injectable()
-export class PosService
-  implements OnApplicationBootstrap, OnApplicationShutdown
-{
+export class PosService {
   private readonly logger = new Logger(PosService.name);
-  private timer?: NodeJS.Timeout;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly jobs: JobsService,
     worker: JobWorker,
+    routines: RoutinesService,
   ) {
     worker.register('pos.daily', (job) => this.runDaily(job));
     worker.register('pos.live', (job) => this.runLive(job));
-  }
-
-  /**
-   * 일정. 루틴 엔진(8장)이 생기기 전까지 여기서 작업을 만든다. 같은 시각 작업은 dedupeKey 로 한 번만 생긴다.
-   * - 06시 전일 확정, 09시 빠진 매장 재시도
-   * - 08~23시 20분 단위로 오늘 실시간
-   * 1분마다 확인하고, 같은 시간 칸의 작업은 dedupeKey 로 한 번만 생긴다
-   * 작업을 처리하는 프로세스(JOB_WORKER 가 off 가 아닌 곳)에서만 돈다. POS_SCHEDULE=off 로 끌 수 있다
-   */
-  onApplicationBootstrap() {
-    if (process.env.JOB_WORKER === 'off' || process.env.POS_SCHEDULE === 'off')
-      return;
-    this.timer = setInterval(
-      () => void this.tick().catch((e: Error) => this.logger.warn(e.message)),
-      60_000,
-    );
-  }
-
-  onApplicationShutdown() {
-    clearInterval(this.timer);
-  }
-
-  private async tick() {
-    const now = new Date();
-    const today = kstDate(now);
-    const hour = kstHour();
-    const min = Number(
-      new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Seoul',
-        minute: 'numeric',
-      }).format(now),
-    );
-    if (hour === 6) await this.enqueueDaily(yesterday(today), 'first');
-    if (hour === 9) await this.enqueueDaily(yesterday(today), 'retry');
-    if (hour >= 8) {
-      const slot = `${today}T${hour}:${Math.floor(min / 20)}`;
-      for (const s of await this.collectable(true)) {
-        await this.jobs.enqueue(
-          'pos.live',
-          { storeId: s.id },
-          { dedupeKey: `pos.live:${s.id}:${slot}` },
-        );
-      }
-    }
+    routines.define({
+      key: 'pos.daily',
+      label: 'POS 일매출 수집',
+      desc: '어제 매출을 오케이포스 · 키움에서 가져온다. 06시에 전 매장, 09시에 빠진 매장만 다시. 휴무일은 건너뛴다',
+      schedule: '0 6,9 * * *',
+      run: async (c) => {
+        const date = yesterday(kstDate());
+        const mode = c.trigger === 'cron' && c.hour === 6 ? 'first' : 'retry';
+        const jobs = await this.enqueueDaily(date, mode);
+        return {
+          date,
+          mode,
+          jobs: jobs.length,
+          status: jobs.length ? 'ok' : 'skipped',
+        };
+      },
+    });
+    routines.define({
+      key: 'pos.live',
+      label: 'POS 실시간 매출',
+      desc: '오늘 매출을 20분마다 가져온다 (대시보드 실시간 카드)',
+      schedule: '*/20 8-23 * * *',
+      run: async (c) => {
+        let n = 0;
+        for (const st of await this.collectable(true)) {
+          await this.jobs.enqueue(
+            'pos.live',
+            { storeId: st.id },
+            { dedupeKey: `pos.live:${st.id}:${c.slot}`, routineRunId: c.runId },
+          );
+          n++;
+        }
+        return { jobs: n, status: n ? 'ok' : 'skipped' };
+      },
+    });
   }
 
   /**
