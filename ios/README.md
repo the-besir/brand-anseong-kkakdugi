@@ -31,3 +31,11 @@ Xcode 26 이상이 필요하다 (App Store 는 iOS 26 SDK 로 만든 빌드만 �
 
 ## 출시
 docs/RELEASE.md
+
+## App Store Connect 에 바로 올리기
+
+```bash
+ios/scripts/upload.sh          # Hq | Owner | all(기본). CURRENT_PROJECT_VERSION 을 먼저 올린다
+```
+
+`ios/asc-api-key.p8`(App Store Connect API 키, 관리자 권한, 레포 제외)이 있으면 그 키로 서명하고 올린다. 없으면 Xcode → Settings → Accounts 에 로그인된 `DEVELOPMENT_TEAM` 팀 계정을 쓴다. 두 번들 ID 의 앱은 App Store Connect 에 먼저 만들어 둔다.

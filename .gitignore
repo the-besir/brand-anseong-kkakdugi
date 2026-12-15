@@ -36,6 +36,9 @@ aos/build/
 aos/app/build/
 aos/local.properties
 aos/keystore.properties
+aos/play-service-account.json
+ios/build/upload/
+*.p8
 *.keystore
 *.jks
 *.aab

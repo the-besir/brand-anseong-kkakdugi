@@ -36,3 +36,12 @@ cp keystore.properties.example keystore.properties   # 비밀번호 채우기
 
 ## 출시
 docs/RELEASE.md
+
+## Play 에 바로 올리기
+
+```bash
+./gradlew bundleHqRelease bundleOwnerRelease      # versionCode 를 먼저 올린다
+node scripts/play-upload.mjs all internal          # hq | owner | all, 트랙 기본 internal
+```
+
+`aos/play-service-account.json`(레포 제외)이 필요하다. Google Cloud 에서 서비스 계정 키(JSON)를 만들고, Play Console → 사용자 및 권한 에 그 이메일을 초대해 두 앱의 출시 권한을 준다. 앱이 아직 초안이면 `PLAY_STATUS=draft` 로 올린다.
