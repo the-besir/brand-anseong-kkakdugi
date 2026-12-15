@@ -1,0 +1,83 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+export class InboxQueryDto {
+  @IsOptional() @IsString() storeId?: string;
+  /** nv 네이버 리뷰 · ig 인스타 댓글 · th 스레드 댓글 */
+  @IsOptional() @IsIn(['all', 'nv', 'ig', 'th']) ch?: string;
+  /** todo 답글 필요 · ok 승인됨 · done 게시됨 · all */
+  @IsOptional() @IsIn(['todo', 'ok', 'done', 'all']) f?: string;
+  @IsOptional() @IsIn(['pos', 'neg', 'neu']) sent?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500) limit?: number;
+}
+
+export class ReplyDto {
+  @IsString() @MaxLength(2000) body!: string;
+}
+
+export class GrowthQueryDto {
+  @IsIn(['week', 'month', 'year']) unit!: 'week' | 'month' | 'year';
+  @IsOptional() @IsString() storeId?: string;
+}
+
+export class ImportReviewRow {
+  @IsOptional() @IsString() @MaxLength(100) externalId?: string;
+  @IsOptional() @IsString() @MaxLength(60) author?: string;
+  @IsString() @Length(1, 5000) body!: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(5) rating?: number;
+  @IsOptional() @IsDateString() writtenAt?: string;
+  @IsOptional() @IsDateString() visitedAt?: string;
+  @IsOptional() @IsString() @MaxLength(2000) replyBody?: string;
+}
+
+export class ImportReviewsDto {
+  @IsString() storeId!: string;
+  @IsArray()
+  @ArrayMaxSize(2000)
+  @ValidateNested({ each: true })
+  @Type(() => ImportReviewRow)
+  rows!: ImportReviewRow[];
+}
+
+export class MetricDto {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) date!: string;
+  @IsOptional() @IsString() storeId?: string;
+  @IsOptional() @IsString() accountId?: string;
+  /** {followers, visitorReviews, blogReviews, rating, kakaoFriends …} 숫자만 */
+  @IsObject() metrics!: Record<string, number>;
+}
+
+export class MetricQueryDto {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
+}
+
+export class MktSettingsDto {
+  @IsOptional() @IsString() @MaxLength(200) tone?: string;
+  @IsOptional() @IsBoolean() autoPost?: boolean;
+}
+
+export class SocialAccountDto {
+  @IsIn(['instagram', 'threads', 'naver_place', 'kakao_channel', 'blog'])
+  platform!: string;
+  @IsString() @Length(1, 100) handle!: string;
+  @IsString() @Length(1, 100) name!: string;
+  @IsOptional() @IsArray() @IsString({ each: true }) storeIds?: string[];
+  @IsOptional() @IsBoolean() active?: boolean;
+}

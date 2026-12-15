@@ -1,0 +1,134 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser, Menu } from '../auth/auth.decorators';
+import type { AuthUser } from '../auth/auth.types';
+import {
+  GrowthQueryDto,
+  ImportReviewsDto,
+  InboxQueryDto,
+  MetricDto,
+  MetricQueryDto,
+  MktSettingsDto,
+  ReplyDto,
+  SocialAccountDto,
+} from './mkt.dto';
+import { MktService } from './mkt.service';
+
+/** 본사: 마케팅 메뉴 (리뷰 · 댓글 수신함, 답글 승인, 지표, SNS 계정) */
+@Controller('api/v1/mkt')
+export class MktController {
+  constructor(private readonly mkt: MktService) {}
+
+  @Get('summary')
+  @Menu('mkt', 'READ')
+  summary() {
+    return this.mkt.summary();
+  }
+
+  @Get('growth')
+  @Menu('mkt', 'READ')
+  growth(@Query() q: GrowthQueryDto) {
+    return this.mkt.growth(q.unit, q.storeId);
+  }
+
+  @Get('inbox')
+  @Menu('mkt', 'READ')
+  inbox(@Query() q: InboxQueryDto) {
+    return this.mkt.inbox(q);
+  }
+
+  @Put('inbox/:id/reply')
+  @Menu('mkt', 'WRITE')
+  saveReply(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() d: ReplyDto,
+  ) {
+    return this.mkt.saveReply(actor, id, d.body);
+  }
+
+  @Post('inbox/:id/approve')
+  @Menu('mkt', 'WRITE')
+  approve(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() d: Partial<ReplyDto>,
+  ) {
+    return this.mkt.requestApproval(actor, id, d?.body);
+  }
+
+  @Post('inbox/:id/posted')
+  @Menu('mkt', 'WRITE')
+  posted(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.mkt.markPosted(actor, id);
+  }
+
+  @Post('reviews/import')
+  @Menu('mkt', 'WRITE')
+  importReviews(@CurrentUser() actor: AuthUser, @Body() d: ImportReviewsDto) {
+    return this.mkt.importReviews(actor, d);
+  }
+
+  @Get('metrics')
+  @Menu('mkt', 'READ')
+  metrics(@Query() q: MetricQueryDto) {
+    return this.mkt.metrics(q.from, q.to);
+  }
+
+  @Post('metrics')
+  @Menu('mkt', 'WRITE')
+  saveMetric(@CurrentUser() actor: AuthUser, @Body() d: MetricDto) {
+    return this.mkt.saveMetric(actor, d);
+  }
+
+  @Get('settings')
+  @Menu('mkt', 'READ')
+  settings() {
+    return this.mkt.settings();
+  }
+
+  @Put('settings')
+  @Menu('mkt', 'WRITE')
+  saveSettings(@CurrentUser() actor: AuthUser, @Body() d: MktSettingsDto) {
+    return this.mkt.saveSettings(actor, d);
+  }
+
+  @Get('accounts')
+  @Menu('mkt', 'READ')
+  accounts() {
+    return this.mkt.accounts();
+  }
+
+  @Post('accounts')
+  @Menu('mkt', 'WRITE')
+  addAccount(@CurrentUser() actor: AuthUser, @Body() d: SocialAccountDto) {
+    return this.mkt.saveAccount(actor, d);
+  }
+
+  @Patch('accounts/:id')
+  @Menu('mkt', 'WRITE')
+  editAccount(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() d: SocialAccountDto,
+  ) {
+    return this.mkt.saveAccount(actor, d, id);
+  }
+
+  @Delete('accounts/:id')
+  @Menu('mkt', 'WRITE')
+  @HttpCode(204)
+  removeAccount(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.mkt.removeAccount(actor, id);
+  }
+}

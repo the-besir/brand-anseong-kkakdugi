@@ -18,6 +18,7 @@ import { AreasModule } from './areas/areas.module';
 import { AcctModule } from './acct/acct.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { RoutinesModule } from './routines/routines.module';
+import { MktModule } from './mkt/mkt.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -46,6 +47,7 @@ import { JetteModule } from './jette/jette.module';
     AreasModule,
     AcctModule,
     CalendarModule,
+    MktModule,
     DashboardModule,
     ApprovalsModule,
     JobsModule,

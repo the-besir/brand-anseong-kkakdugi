@@ -1,0 +1,741 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  type OnModuleInit,
+} from '@nestjs/common';
+import type { Approval, Comment, Prisma, Review } from '@prisma/client';
+import { createHash } from 'node:crypto';
+import { ApprovalsService } from '../approvals/approvals.service';
+import { AuditService } from '../audit/audit.service';
+import type { AuthUser } from '../auth/auth.types';
+import { kstDate } from '../common/kst';
+import { byStoreCode } from '../common/sort';
+import { JobsService } from '../jobs/jobs.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { MetaClient } from './meta.client';
+import type {
+  ImportReviewsDto,
+  InboxQueryDto,
+  MetricDto,
+  MktSettingsDto,
+  SocialAccountDto,
+} from './mkt.dto';
+import { sentiment } from './sentiment';
+
+const DAY = 86_400_000;
+const TODO = ['none', 'drafting', 'failed'];
+const CH_KO: Record<string, string> = {
+  nv: '네이버 리뷰',
+  ig: '인스타 댓글',
+  th: '스레드 댓글',
+};
+export interface MktSettings {
+  tone: string;
+  autoPost: boolean;
+}
+const SETTINGS0: MktSettings = {
+  tone: '따뜻하고 짧게, 매장 이름을 넣어서',
+  autoPost: true,
+};
+
+const addDays = (ymd: string, n: number) =>
+  new Date(Date.parse(`${ymd}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+const kstYmd = (d: Date | null) => (d ? kstDate(d) : null);
+const weekStart = (ymd: string) => {
+  const wd = (new Date(`${ymd}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return addDays(ymd, -wd);
+};
+
+/** 수신함 한 줄: 네이버 리뷰 · 인스타 · 스레드 댓글을 같은 모양으로 */
+export interface InboxItem {
+  id: string; // r:<id> | c:<id>
+  ch: 'nv' | 'ig' | 'th';
+  storeId: string | null;
+  author: string | null;
+  rating: number | null;
+  body: string;
+  at: string | null;
+  url: string | null;
+  replyBody: string | null;
+  replyStatus: string;
+  repliedAt: string | null;
+  sent: 'pos' | 'neg' | 'neu';
+  pos: string[];
+  neg: string[];
+  needsHq: boolean;
+  note: string | null; // 반려 사유 등
+}
+
+/** 마케팅: 리뷰 · 댓글 수신함, 답글 승인, 지표, SNS 계정 (기존 본사앱 viewMkt) */
+@Injectable()
+export class MktService implements OnModuleInit {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly approvals: ApprovalsService,
+    private readonly jobs: JobsService,
+    private readonly meta: MetaClient,
+  ) {}
+
+  onModuleInit() {
+    this.approvals.registerHandler('review.reply', (a) =>
+      this.execReviewReply(a),
+    );
+    this.approvals.registerHandler('comment.reply', (a) =>
+      this.execCommentReply(a),
+    );
+  }
+
+  // ───────── 설정
+
+  async settings(): Promise<MktSettings> {
+    const s = await this.prisma.setting.findUnique({ where: { key: 'mkt' } });
+    return { ...SETTINGS0, ...((s?.value as Partial<MktSettings>) ?? {}) };
+  }
+
+  async saveSettings(actor: AuthUser, d: MktSettingsDto) {
+    const value = { ...(await this.settings()), ...d };
+    await this.prisma.setting.upsert({
+      where: { key: 'mkt' },
+      create: { key: 'mkt', value, updatedBy: actor.id },
+      update: { value, updatedBy: actor.id },
+    });
+    await this.audit.log({
+      actor,
+      action: 'mkt.settings',
+      diff: d as Prisma.InputJsonValue,
+    });
+    return value;
+  }
+
+  // ───────── 요약
+
+  private async storeOfAccount() {
+    const accts = await this.prisma.socialAccount.findMany();
+    return new Map(accts.map((a) => [a.id, a]));
+  }
+
+  private async stores() {
+    const L = await this.prisma.store.findMany({
+      where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
+      select: { id: true, name: true, code: true },
+    });
+    return L.sort(byStoreCode);
+  }
+
+  /** 네이버 탭 · 답글 탭 첫 화면 숫자 */
+  async summary() {
+    const today = kstDate();
+    const d7 = new Date(Date.now() - 7 * DAY);
+    const d30 = new Date(Date.now() - 30 * DAY);
+    const [stores, reviews, comments, metrics, lastJob, settings, accts] =
+      await Promise.all([
+        this.stores(),
+        this.prisma.review.findMany({
+          where: { source: 'naver_place' },
+          select: {
+            id: true,
+            storeId: true,
+            rating: true,
+            body: true,
+            writtenAt: true,
+            firstSeenAt: true,
+            replyStatus: true,
+            replyBody: true,
+          },
+        }),
+        this.prisma.comment.findMany({
+          where: { writtenAt: { gte: d30 } },
+          select: {
+            accountId: true,
+            channel: true,
+            writtenAt: true,
+            replyStatus: true,
+          },
+        }),
+        this.prisma.socialMetricDaily.findMany({
+          where: {
+            date: { gte: new Date(`${addDays(today, -400)}T00:00:00Z`) },
+          },
+          orderBy: { date: 'asc' },
+        }),
+        this.prisma.job.findFirst({
+          where: { kind: 'naver.reviews', status: { in: ['DONE', 'FAILED'] } },
+          orderBy: { finishedAt: 'desc' },
+        }),
+        this.settings(),
+        this.storeOfAccount(),
+      ]);
+    const at = (r: (typeof reviews)[number]) => r.writtenAt ?? r.firstSeenAt;
+    const per = stores.map((s) => {
+      const R = reviews.filter((r) => r.storeId === s.id);
+      const R30 = R.filter((r) => at(r) >= d30);
+      const S = R30.map((r) => sentiment(r.body, r.rating).s);
+      const M = metrics.filter((m) => m.storeId === s.id);
+      const last = M.at(-1);
+      const lastM = (last?.metrics ?? {}) as Record<string, number>;
+      const ago = (n: number) => {
+        const d = addDays(today, -n);
+        const m = [...M]
+          .reverse()
+          .find((x) => x.date.toISOString().slice(0, 10) <= d);
+        return (
+          (m?.metrics as Record<string, number> | undefined)?.visitorReviews ??
+          null
+        );
+      };
+      const posted30 = R30.filter((r) => r.replyStatus === 'posted').length;
+      const latest = R.reduce<Date | null>(
+        (a, r) => (!a || at(r) > a ? at(r) : a),
+        null,
+      );
+      const igUnanswered = comments.filter(
+        (c) =>
+          TODO.includes(c.replyStatus) &&
+          (accts.get(c.accountId)?.storeIds ?? []).includes(s.id),
+      ).length;
+      return {
+        storeId: s.id,
+        name: s.name,
+        visitorReviews: lastM.visitorReviews ?? null,
+        blogReviews: lastM.blogReviews ?? null,
+        rating: lastM.rating ?? null,
+        today:
+          lastM.visitorReviews != null && ago(1) != null
+            ? lastM.visitorReviews - ago(1)!
+            : null,
+        d7:
+          lastM.visitorReviews != null && ago(7) != null
+            ? lastM.visitorReviews - ago(7)!
+            : null,
+        new7: R.filter((r) => at(r) >= d7).length,
+        new30: R30.length,
+        pos: S.filter((x) => x === 'pos').length,
+        neg: S.filter((x) => x === 'neg').length,
+        todo: R30.filter((r) => TODO.includes(r.replyStatus)).length,
+        drafts: R.filter((r) => r.replyStatus === 'drafting' && r.replyBody)
+          .length,
+        approved: R.filter(
+          (r) => r.replyStatus === 'pending' || r.replyStatus === 'approved',
+        ).length,
+        posted: R.filter((r) => r.replyStatus === 'posted').length,
+        replyRate: R30.length
+          ? Math.round((posted30 / R30.length) * 100)
+          : null,
+        latest: kstYmd(latest),
+        total: R.length,
+        igUnanswered,
+        series: M.slice(-14).map((m) => ({
+          date: m.date.toISOString().slice(0, 10),
+          visitorReviews:
+            (m.metrics as Record<string, number>).visitorReviews ?? null,
+          blogReviews:
+            (m.metrics as Record<string, number>).blogReviews ?? null,
+        })),
+      };
+    });
+    const R7 = reviews.filter((r) => at(r) >= d7);
+    const C7 = comments.filter((c) => c.writtenAt >= d7);
+    const R30 = reviews.filter((r) => at(r) >= d30);
+    const S30 = R30.map((r) => sentiment(r.body, r.rating).s);
+    const hqAccts = [...accts.values()]
+      .filter((a) => !a.storeIds.length)
+      .map((a) => a.id);
+    return {
+      settings,
+      lastSync: lastJob
+        ? {
+            at: lastJob.finishedAt,
+            status: lastJob.status,
+            error: lastJob.error,
+          }
+        : null,
+      kpi: {
+        new7: {
+          nv: R7.length,
+          ig: C7.filter((c) => c.channel === 'ig').length,
+          th: C7.filter((c) => c.channel === 'th').length,
+        },
+        todo:
+          R30.filter((r) => TODO.includes(r.replyStatus)).length +
+          comments.filter((c) => TODO.includes(c.replyStatus)).length,
+        noDraft: R30.filter((r) => r.replyStatus === 'none').length,
+        drafts: reviews.filter(
+          (r) => r.replyStatus === 'drafting' && r.replyBody,
+        ).length,
+        waiting: reviews.filter((r) => r.replyStatus === 'pending').length,
+        queued: reviews.filter((r) => r.replyStatus === 'approved').length,
+        posted30: R30.filter((r) => r.replyStatus === 'posted').length,
+        total30: R30.length,
+        pos30: S30.filter((x) => x === 'pos').length,
+        neg30: S30.filter((x) => x === 'neg').length,
+        hqUnanswered: comments.filter(
+          (c) => TODO.includes(c.replyStatus) && hqAccts.includes(c.accountId),
+        ).length,
+      },
+      stores: per,
+    };
+  }
+
+  /** 새 리뷰 증가 추이: 주(월~일) · 월 · 해 단위 */
+  async growth(unit: 'week' | 'month' | 'year', storeId?: string) {
+    const rows = await this.prisma.review.findMany({
+      where: { source: 'naver_place', ...(storeId ? { storeId } : {}) },
+      select: { storeId: true, body: true, writtenAt: true, firstSeenAt: true },
+    });
+    const key = (ymd: string) =>
+      unit === 'week'
+        ? weekStart(ymd)
+        : unit === 'month'
+          ? ymd.slice(0, 7)
+          : ymd.slice(0, 4);
+    const out: Record<
+      string,
+      Record<string, { text: number; short: number }>
+    > = {};
+    for (const r of rows) {
+      const k = key(kstDate(r.writtenAt ?? r.firstSeenAt));
+      const o = ((out[r.storeId] ??= {})[k] ??= { text: 0, short: 0 });
+      // 글이 거의 없는 리뷰는 키워드 · 별점 리뷰로 센다
+      if (r.body.replace(/\s/g, '').length >= 10) o.text++;
+      else o.short++;
+    }
+    return { unit, byStore: out };
+  }
+
+  // ───────── 수신함
+
+  private async rejected(ids: string[]) {
+    if (!ids.length) return new Map<string, Approval>();
+    const L = await this.prisma.approval.findMany({
+      where: {
+        refId: { in: ids },
+        kind: { in: ['review.reply', 'comment.reply'] },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    const m = new Map<string, Approval>();
+    for (const a of L) if (a.refId && !m.has(a.refId)) m.set(a.refId, a);
+    return m;
+  }
+
+  private reviewItem(r: Review, note: string | null): InboxItem {
+    const s = sentiment(r.body, r.rating);
+    return {
+      id: `r:${r.id}`,
+      ch: 'nv',
+      storeId: r.storeId,
+      author: r.author,
+      rating: r.rating,
+      body: r.body,
+      at: (r.writtenAt ?? r.firstSeenAt).toISOString(),
+      url: null,
+      replyBody: r.replyBody,
+      replyStatus: r.replyStatus,
+      repliedAt: r.repliedAt?.toISOString() ?? null,
+      sent: s.s,
+      pos: s.pos,
+      neg: s.neg,
+      needsHq: false,
+      note,
+    };
+  }
+
+  private commentItem(
+    c: Comment,
+    storeId: string | null,
+    note: string | null,
+  ): InboxItem {
+    const s = sentiment(c.body);
+    return {
+      id: `c:${c.id}`,
+      ch: c.channel === 'th' ? 'th' : 'ig',
+      storeId,
+      author: c.author,
+      rating: null,
+      body: c.body,
+      at: c.writtenAt.toISOString(),
+      url: c.url,
+      replyBody: c.replyBody,
+      replyStatus: c.replyStatus,
+      repliedAt: c.repliedAt?.toISOString() ?? null,
+      sent: s.s,
+      pos: s.pos,
+      neg: s.neg,
+      needsHq: c.needsHq,
+      note,
+    };
+  }
+
+  async inbox(q: InboxQueryDto) {
+    const ch = q.ch ?? 'all';
+    const f = q.f ?? 'todo';
+    const limit = q.limit ?? 200;
+    const statusIn =
+      f === 'todo'
+        ? TODO
+        : f === 'ok'
+          ? ['pending', 'approved']
+          : f === 'done'
+            ? ['posted']
+            : undefined;
+    const accts = await this.storeOfAccount();
+    const [reviews, comments] = await Promise.all([
+      ch === 'all' || ch === 'nv'
+        ? this.prisma.review.findMany({
+            where: {
+              ...(q.storeId ? { storeId: q.storeId } : {}),
+              ...(statusIn ? { replyStatus: { in: statusIn } } : {}),
+            },
+            orderBy: [{ writtenAt: 'desc' }, { firstSeenAt: 'desc' }],
+            take: limit,
+          })
+        : [],
+      ch === 'all' || ch === 'ig' || ch === 'th'
+        ? this.prisma.comment.findMany({
+            where: {
+              ...(ch === 'all' ? {} : { channel: ch }),
+              ...(statusIn ? { replyStatus: { in: statusIn } } : {}),
+              ...(q.storeId
+                ? {
+                    accountId: {
+                      in: [...accts.values()]
+                        .filter((a) => a.storeIds.includes(q.storeId!))
+                        .map((a) => a.id),
+                    },
+                  }
+                : {}),
+            },
+            orderBy: { writtenAt: 'desc' },
+            take: limit,
+          })
+        : [],
+    ]);
+    const appr = await this.rejected([
+      ...reviews.map((r) => r.id),
+      ...comments.map((c) => c.id),
+    ]);
+    const note = (id: string) => {
+      const a = appr.get(id);
+      return a?.status === 'REJECTED'
+        ? `반려: ${a.reason ?? ''}`
+        : a?.status === 'FAILED'
+          ? `실패: ${a.error ?? ''}`
+          : null;
+    };
+    let items = [
+      ...reviews.map((r) => this.reviewItem(r, note(r.id))),
+      ...comments.map((c) =>
+        this.commentItem(
+          c,
+          accts.get(c.accountId)?.storeIds[0] ?? null,
+          note(c.id),
+        ),
+      ),
+    ];
+    if (q.sent) items = items.filter((x) => x.sent === q.sent);
+    return items
+      .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
+      .slice(0, limit);
+  }
+
+  private parseId(id: string) {
+    const [k, v] = [id.slice(0, 2), id.slice(2)];
+    if ((k !== 'r:' && k !== 'c:') || !v)
+      throw new BadRequestException('잘못된 항목이에요.');
+    return {
+      kind: k === 'r:' ? ('review' as const) : ('comment' as const),
+      id: v,
+    };
+  }
+
+  private async load(id: string) {
+    const p = this.parseId(id);
+    if (p.kind === 'review') {
+      const r = await this.prisma.review.findUnique({ where: { id: p.id } });
+      if (!r) throw new NotFoundException('리뷰를 찾을 수 없어요.');
+      return { ...p, row: r };
+    }
+    const c = await this.prisma.comment.findUnique({ where: { id: p.id } });
+    if (!c) throw new NotFoundException('댓글을 찾을 수 없어요.');
+    return { ...p, row: c };
+  }
+
+  private async setReply(
+    kind: 'review' | 'comment',
+    id: string,
+    data: Prisma.ReviewUpdateInput & Prisma.CommentUpdateInput,
+  ) {
+    return kind === 'review'
+      ? this.prisma.review.update({ where: { id }, data })
+      : this.prisma.comment.update({ where: { id }, data });
+  }
+
+  /** 답글 초안 저장 */
+  async saveReply(actor: AuthUser, id: string, body: string) {
+    const x = await this.load(id);
+    if (x.row.replyStatus === 'posted')
+      throw new BadRequestException('이미 게시된 답글이에요.');
+    if (x.row.replyStatus === 'pending')
+      throw new BadRequestException('승인 대기 중이에요. 승인함에서 고치세요.');
+    await this.setReply(x.kind, x.id, {
+      replyBody: body.trim() || null,
+      replyStatus: body.trim() ? 'drafting' : 'none',
+    });
+    await this.audit.log({
+      actor,
+      action: `${x.kind}.reply.draft`,
+      target: x.kind,
+      targetId: x.id,
+    });
+    return { ok: true };
+  }
+
+  /** 답글 승인 요청 → 승인함. 승인되면 네이버는 등록 작업, 인스타 · 스레드는 Meta API 로 바로 단다 */
+  async requestApproval(actor: AuthUser, id: string, body?: string) {
+    const x = await this.load(id);
+    const text = (body ?? x.row.replyBody ?? '').trim();
+    if (!text) throw new BadRequestException('답글을 먼저 써 주세요.');
+    if (x.row.replyStatus === 'posted')
+      throw new BadRequestException('이미 게시된 답글이에요.');
+    if (x.row.replyStatus === 'pending')
+      throw new BadRequestException('이미 승인 대기 중이에요.');
+    const isRev = x.kind === 'review';
+    const storeId = isRev ? (x.row as Review).storeId : undefined;
+    const store = storeId
+      ? await this.prisma.store.findUnique({
+          where: { id: storeId },
+          select: { name: true },
+        })
+      : null;
+    await this.setReply(x.kind, x.id, {
+      replyBody: text,
+      replyStatus: 'pending',
+    });
+    const ch = isRev ? 'nv' : (x.row as Comment).channel === 'th' ? 'th' : 'ig';
+    const a = await this.approvals.request({
+      kind: isRev ? 'review.reply' : 'comment.reply',
+      title: `${store?.name ? `${store.name} ` : ''}${CH_KO[ch]} 답글`,
+      payload: {
+        id: x.id,
+        body: text,
+        original: x.row.body.slice(0, 500),
+        author: x.row.author ?? '',
+      },
+      refType: isRev ? 'Review' : 'Comment',
+      refId: x.id,
+      storeId,
+      requestedBy: actor.id,
+    });
+    return { approvalId: a.id };
+  }
+
+  /** 본사가 네이버 · 인스타에 직접 붙여넣었을 때 */
+  async markPosted(actor: AuthUser, id: string) {
+    const x = await this.load(id);
+    await this.setReply(x.kind, x.id, {
+      replyStatus: 'posted',
+      repliedAt: new Date(),
+    });
+    await this.audit.log({
+      actor,
+      action: `${x.kind}.reply.posted`,
+      target: x.kind,
+      targetId: x.id,
+    });
+    return { ok: true };
+  }
+
+  private async execReviewReply(a: Approval) {
+    const p = a.payload as { id: string; body: string };
+    const r = await this.prisma.review.findUnique({ where: { id: p.id } });
+    if (!r) throw new Error('리뷰가 지워졌어요.');
+    const { autoPost } = await this.settings();
+    await this.prisma.review.update({
+      where: { id: r.id },
+      data: { replyBody: p.body, replyStatus: 'approved' },
+    });
+    // 스마트플레이스 등록은 브라우저 작업. 처리기가 붙기 전에는 대기열에 남고, 본사가 직접 붙여넣고 '게시됨'으로 바꿀 수 있다
+    if (autoPost) {
+      const j = await this.jobs.enqueue(
+        'naver.review-reply',
+        {
+          reviewId: r.id,
+          storeId: r.storeId,
+          externalId: r.externalId,
+          body: p.body,
+        },
+        { dedupeKey: `naver.review-reply:${r.id}:${a.id}`, approvalId: a.id },
+      );
+      return { queued: j.id };
+    }
+    return { queued: null };
+  }
+
+  private async execCommentReply(a: Approval) {
+    const p = a.payload as { id: string; body: string };
+    const c = await this.prisma.comment.findUnique({ where: { id: p.id } });
+    if (!c) throw new Error('댓글이 지워졌어요.');
+    const ext =
+      c.channel === 'th'
+        ? await this.meta.replyThreads(c.externalId, p.body)
+        : await this.meta.replyInstagram(c.externalId, p.body);
+    await this.prisma.comment.update({
+      where: { id: c.id },
+      data: ext
+        ? { replyBody: p.body, replyStatus: 'posted', repliedAt: new Date() }
+        : { replyBody: p.body, replyStatus: 'approved' },
+    });
+    return { posted: !!ext, externalId: ext };
+  }
+
+  // ───────── 가져오기 · 지표
+
+  /** 리뷰 붙여넣기 · 기존 시트에서 옮기기. 같은 리뷰(네이버 id, 없으면 작성자 + 날짜 + 본문)는 건너뛴다 */
+  async importReviews(actor: AuthUser, d: ImportReviewsDto) {
+    const s = await this.prisma.store.findUnique({
+      where: { id: d.storeId },
+      select: { id: true },
+    });
+    if (!s) throw new NotFoundException('매장을 찾을 수 없어요.');
+    let added = 0;
+    for (const r of d.rows) {
+      const externalId =
+        r.externalId?.trim() ||
+        `h:${createHash('sha256')
+          .update(
+            `${d.storeId}|${r.author ?? ''}|${(r.writtenAt ?? '').slice(0, 10)}|${r.body.trim()}`,
+          )
+          .digest('hex')
+          .slice(0, 24)}`;
+      const exists = await this.prisma.review.findUnique({
+        where: { source_externalId: { source: 'naver_place', externalId } },
+      });
+      if (exists) continue;
+      await this.prisma.review.create({
+        data: {
+          storeId: d.storeId,
+          source: 'naver_place',
+          externalId,
+          author: r.author?.trim() || null,
+          rating: r.rating ?? null,
+          body: r.body.trim(),
+          writtenAt: r.writtenAt ? new Date(r.writtenAt) : null,
+          visitedAt: r.visitedAt
+            ? new Date(`${r.visitedAt.slice(0, 10)}T00:00:00Z`)
+            : null,
+          replyBody: r.replyBody?.trim() || null,
+          replyStatus: r.replyBody?.trim() ? 'posted' : 'none',
+        },
+      });
+      added++;
+    }
+    await this.audit.log({
+      actor,
+      action: 'review.import',
+      diff: { storeId: d.storeId, added, total: d.rows.length },
+    });
+    return { added, skipped: d.rows.length - added };
+  }
+
+  async saveMetric(actor: AuthUser, d: MetricDto) {
+    if (!d.storeId && !d.accountId)
+      throw new BadRequestException('매장이나 계정을 골라 주세요.');
+    const nums = Object.fromEntries(
+      Object.entries(d.metrics).filter(
+        ([, v]) => typeof v === 'number' && Number.isFinite(v),
+      ),
+    );
+    const date = new Date(`${d.date}T00:00:00Z`);
+    const where = {
+      accountId: d.accountId ?? null,
+      storeId: d.storeId ?? null,
+      date,
+    };
+    const cur = await this.prisma.socialMetricDaily.findFirst({ where });
+    const metrics = {
+      ...((cur?.metrics as Record<string, number>) ?? {}),
+      ...nums,
+    };
+    if (cur)
+      await this.prisma.socialMetricDaily.update({
+        where: { id: cur.id },
+        data: { metrics },
+      });
+    else
+      await this.prisma.socialMetricDaily.create({
+        data: { ...where, metrics },
+      });
+    await this.audit.log({
+      actor,
+      action: 'metric.save',
+      diff: { ...d },
+    });
+    return { ok: true };
+  }
+
+  async metrics(from: string, to: string) {
+    const rows = await this.prisma.socialMetricDaily.findMany({
+      where: {
+        date: {
+          gte: new Date(`${from}T00:00:00Z`),
+          lte: new Date(`${to}T00:00:00Z`),
+        },
+      },
+      orderBy: { date: 'asc' },
+    });
+    return rows.map((r) => ({
+      date: r.date.toISOString().slice(0, 10),
+      storeId: r.storeId,
+      accountId: r.accountId,
+      metrics: r.metrics,
+    }));
+  }
+
+  // ───────── SNS 계정
+
+  accounts() {
+    return this.prisma.socialAccount.findMany({
+      orderBy: [{ platform: 'asc' }, { name: 'asc' }],
+    });
+  }
+
+  async saveAccount(actor: AuthUser, d: SocialAccountDto, id?: string) {
+    const data = {
+      platform: d.platform,
+      handle: d.handle.trim().replace(/^@/, ''),
+      name: d.name.trim(),
+      storeIds: d.storeIds ?? [],
+      active: d.active ?? true,
+    };
+    const a = id
+      ? await this.prisma.socialAccount.update({ where: { id }, data })
+      : await this.prisma.socialAccount.upsert({
+          where: {
+            platform_handle: { platform: data.platform, handle: data.handle },
+          },
+          create: data,
+          update: data,
+        });
+    await this.audit.log({
+      actor,
+      action: 'social.account.save',
+      target: 'SocialAccount',
+      targetId: a.id,
+    });
+    return a;
+  }
+
+  async removeAccount(actor: AuthUser, id: string) {
+    await this.prisma.socialAccount.delete({ where: { id } }).catch(() => {
+      throw new NotFoundException('계정을 찾을 수 없어요.');
+    });
+    await this.audit.log({
+      actor,
+      action: 'social.account.delete',
+      target: 'SocialAccount',
+      targetId: id,
+    });
+  }
+}

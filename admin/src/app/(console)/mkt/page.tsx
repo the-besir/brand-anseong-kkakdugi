@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
-import { soon, type Store } from './common';
+import { type InboxItem, type Store } from './common';
+import { downloadCsv } from '@/lib/download';
 import { NaverTab } from './naver';
 import { InstaTab, KakaoTab, ThreadsTab } from './sns';
 import { ReplyTab } from './reply';
@@ -11,7 +12,7 @@ import { AcctTab } from './acct';
 import { PostTab } from './post';
 import { LinksTab } from './links';
 
-/* 마케팅: 기존 본사앱 viewMkt 의 8개 탭. 마케팅 API 가 아직 없어 매장 목록만 실제 데이터이고 나머지는 빈 상태다. */
+/* 마케팅: 기존 본사앱 viewMkt 의 8개 탭. 네이버 리뷰 · 댓글 관리는 server mkt API, 게시물 · SNS 분석은 Meta 연동 후 */
 
 const TABS = [
   ['naver', '네이버 플레이스 리뷰'],
@@ -60,7 +61,22 @@ export default function MktPage() {
   return (
     <>
       <div className="row xlsrow" style={{ justifyContent: 'flex-end', margin: '-4px 0 10px' }}>
-        <button className="btn sm" onClick={soon} title="엑셀(.xlsx)로 받기">
+        <button
+          className="btn sm"
+          title="리뷰 · 댓글을 엑셀(CSV)로 받기"
+          onClick={() =>
+            api<InboxItem[]>('mkt/inbox?ch=all&f=all&limit=500')
+              .then((L) => {
+                const nm = (id: string | null) => rows?.find((s) => s.id === id)?.name ?? '';
+                downloadCsv(
+                  `리뷰_댓글_${new Date().toISOString().slice(0, 10)}`,
+                  ['채널', '매장', '작성일', '작성자', '별점', '본문', '긍정/부정', '답글 상태', '답글'],
+                  L.map((x) => [x.ch === 'nv' ? '네이버' : x.ch === 'ig' ? '인스타' : '스레드', nm(x.storeId), x.at?.slice(0, 10) ?? '', x.author ?? '', x.rating ?? '', x.body, x.sent === 'pos' ? '긍정' : x.sent === 'neg' ? '부정' : '중립', x.replyStatus, x.replyBody ?? '']),
+                );
+              })
+              .catch((e: Error) => toast(e.message))
+          }
+        >
           ⬇ 엑셀 다운로드
         </button>
       </div>

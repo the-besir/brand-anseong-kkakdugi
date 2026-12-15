@@ -1,7 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
 
 /* 마케팅 화면 공용: 기존 본사앱(viewMkt)의 마크업을 같은 클래스로 옮긴 것. 마케팅 API 가 아직 없어 숫자는 비어 있다. */
 
@@ -81,22 +82,102 @@ export function Delta({ v, unit = '' }: { v: number | null; unit?: string }) {
 /** 아직 쌓인 기록이 없을 때 */
 export const Stacking = () => <span className="mut">쌓이는 중</span>;
 
-/** 기존 mktSyncBar(): Aside 동기화 상태 줄 (아직 기록 없음) */
-export function SyncBar() {
+/* ---- 서버 (mkt API) ---- */
+export interface MktStoreRow {
+  storeId: string;
+  name: string;
+  visitorReviews: number | null;
+  blogReviews: number | null;
+  rating: number | null;
+  today: number | null;
+  d7: number | null;
+  new7: number;
+  new30: number;
+  pos: number;
+  neg: number;
+  todo: number;
+  drafts: number;
+  approved: number;
+  posted: number;
+  replyRate: number | null;
+  latest: string | null;
+  total: number;
+  igUnanswered: number;
+  series: { date: string; visitorReviews: number | null; blogReviews: number | null }[];
+}
+export interface MktSummary {
+  settings: { tone: string; autoPost: boolean };
+  lastSync: { at: string | null; status: string; error: string | null } | null;
+  kpi: {
+    new7: { nv: number; ig: number; th: number };
+    todo: number;
+    noDraft: number;
+    drafts: number;
+    waiting: number;
+    queued: number;
+    posted30: number;
+    total30: number;
+    pos30: number;
+    neg30: number;
+    hqUnanswered: number;
+  };
+  stores: MktStoreRow[];
+}
+export interface InboxItem {
+  id: string;
+  ch: 'nv' | 'ig' | 'th';
+  storeId: string | null;
+  author: string | null;
+  rating: number | null;
+  body: string;
+  at: string | null;
+  url: string | null;
+  replyBody: string | null;
+  replyStatus: string;
+  repliedAt: string | null;
+  sent: 'pos' | 'neg' | 'neu';
+  pos: string[];
+  neg: string[];
+  needsHq: boolean;
+  note: string | null;
+}
+
+/** 마케팅 첫 화면 숫자 (탭끼리 같이 쓴다) */
+export function useMktSummary() {
+  const [d, setD] = useState<MktSummary | null>(null);
+  const reload = useCallback(() => {
+    api<MktSummary>('mkt/summary')
+      .then(setD)
+      .catch((e: Error) => toast(e.message));
+  }, []);
+  useEffect(reload, [reload]);
+  return { d, reload };
+}
+
+const dtShort = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+
+/** 기존 mktSyncBar(): 수집 상태 줄. 네이버 리뷰 수집은 서버 작업 처리기(브라우저)가 붙으면 돈다 */
+export function SyncBar({ sync, onReload }: { sync?: MktSummary['lastSync']; onReload?: () => void }) {
   return (
     <div className="card" style={{ marginBottom: 14, padding: '12px 16px' }}>
       <div className="row wrap" style={{ gap: 10 }}>
-        <span className="tag">동기화 전</span>
+        {sync ? (
+          <span className={`tag ${sync.status === 'FAILED' ? 'red' : 'grn'}`}>{sync.status === 'FAILED' ? '수집 실패' : '수집됨'}</span>
+        ) : (
+          <span className="tag">수집 전</span>
+        )}
         <span className="sm">
-          마지막 동기화 <b>—</b>
+          마지막 수집 <b>{dtShort(sync?.at)}</b>
         </span>
-        <span className="xs mut">Aside가 오전 8시~밤 12시 10분마다 실시간 수집 (리뷰 수 · 새 리뷰 · 팔로워 · 친구 수), 답글 초안은 30분마다 · 이 컴퓨터가 켜져 있어야 해요</span>
+        <span className="xs mut">
+          {sync?.error
+            ? sync.error
+            : '네이버 리뷰 · 지표 수집은 서버 작업 처리기(브라우저)가 붙으면 2시간마다 돌아요. 그 전에는 리뷰 붙여넣기로 넣을 수 있어요.'}
+        </span>
         <span className="grow" />
-        <button className="btn sm ghost" onClick={soon}>
+        <button className="btn sm ghost" onClick={() => (onReload ? onReload() : soon())}>
           새로고침
-        </button>
-        <button className="btn sm pri" onClick={soon}>
-          지금 동기화
         </button>
       </div>
     </div>
