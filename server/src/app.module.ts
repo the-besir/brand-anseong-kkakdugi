@@ -20,6 +20,7 @@ import { CalendarModule } from './calendar/calendar.module';
 import { RoutinesModule } from './routines/routines.module';
 import { MktModule } from './mkt/mkt.module';
 import { FilesModule } from './files/files.module';
+import { CollectorModule } from './collector/collector.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -50,6 +51,7 @@ import { AccountModule } from './account/account.module';
     AcctModule,
     CalendarModule,
     FilesModule,
+    CollectorModule,
     MktModule,
     DashboardModule,
     ApprovalsModule,

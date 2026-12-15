@@ -1,0 +1,417 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { kakaoChannelIdOf, placeIdOf } from '@the-besir/shared';
+import { kstDate } from '../common/kst';
+import { JobsService } from '../jobs/jobs.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { RoutinesService } from '../routines/routines.service';
+import { minutesSince, numbersOnly } from './collector-rules';
+import { COLLECTOR_KINDS, type CollectorKind } from './collector.dto';
+
+type Workers = Record<
+  string,
+  { at: string; version?: string; profiles?: string[] }
+>;
+const WORKERS = 'collector.workers';
+const ALERTED = 'collector.alerted';
+/** 이만큼 연락이 없으면 본사에 알린다 */
+const DOWN_MIN = 60;
+
+interface ReviewIn {
+  externalId?: string;
+  author?: string | null;
+  rating?: number | null;
+  body?: string;
+  visitedAt?: string | null;
+  writtenAt?: string | null;
+  reply?: string | null;
+}
+
+/**
+ * 맥미니 수집기(the-besir-collector) 창구. 공식 API 가 없어 브라우저로 봐야 하는 일(네이버 플레이스 · 카카오 채널)을
+ * 루틴이 작업 대기열에 넣고, 수집기가 가져가 처리한 결과를 여기서 받아 저장한다. 규격: the-besir-collector/docs/CONTRACT.md
+ */
+@Injectable()
+export class CollectorService {
+  private readonly logger = new Logger(CollectorService.name);
+
+  constructor(
+    routines: RoutinesService,
+    private readonly prisma: PrismaService,
+    private readonly jobs: JobsService,
+    private readonly notifications: NotificationsService,
+  ) {
+    routines.define({
+      key: 'collector.stats',
+      label: '네이버 리뷰 수 · 카카오 친구 수 (맥미니)',
+      desc: '30분마다 매장별 네이버 플레이스 리뷰 수 · 평점과 카카오톡 채널 친구 수를 맥미니 수집기에 맡긴다',
+      schedule: '*/30 8-23 * * *',
+      run: (c) => this.enqueueStats(c.slot),
+    });
+    routines.define({
+      key: 'collector.reviews',
+      label: '네이버 리뷰 가져오기 (맥미니)',
+      desc: '하루 세 번 매장별 새 네이버 리뷰를 맥미니 수집기에 맡긴다. 새 리뷰는 AI 댓글 관리 수신함으로 간다',
+      schedule: '0 8,13,20 * * *',
+      run: (c) => this.enqueueReviews(c.slot),
+    });
+    routines.define({
+      key: 'collector.watch',
+      label: '맥미니 수집기 확인',
+      desc: `수집기가 ${DOWN_MIN}분 넘게 연락이 없으면 본사 관리자에게 알린다`,
+      schedule: '*/15 * * * *',
+      run: () => this.watch(),
+    });
+  }
+
+  private get on() {
+    return (process.env.COLLECTOR_TOKEN ?? '').length >= 24;
+  }
+
+  // ───────── 수집기가 부르는 곳
+
+  async lease(worker: string, kinds: CollectorKind[], max = 5) {
+    const out: {
+      id: string;
+      kind: string;
+      params: unknown;
+      attempts: number;
+    }[] = [];
+    for (let i = 0; i < max; i++) {
+      const j = await this.jobs.lease(worker, kinds);
+      if (!j) break;
+      out.push({
+        id: j.id,
+        kind: j.kind,
+        params: j.params,
+        attempts: j.attempts,
+      });
+    }
+    return out;
+  }
+
+  async done(worker: string, id: string, result: Record<string, unknown>) {
+    const j = await this.prisma.job.findUnique({ where: { id } });
+    if (!j || j.worker !== worker)
+      throw new NotFoundException('맡은 작업이 아니에요.');
+    try {
+      const saved = await this.apply(
+        j.kind as CollectorKind,
+        (j.params ?? {}) as Record<string, string | null | undefined>,
+        result,
+      );
+      await this.jobs.complete(worker, id, {
+        ...saved,
+      });
+      return { ok: true, ...saved };
+    } catch (e) {
+      await this.jobs.fail(
+        worker,
+        id,
+        `결과 저장 실패: ${(e as Error).message}`,
+        false,
+      );
+      throw e;
+    }
+  }
+
+  async fail(
+    worker: string,
+    id: string,
+    error: string,
+    retry: boolean,
+    needsLogin: boolean,
+  ) {
+    const j = await this.prisma.job.findUnique({ where: { id } });
+    if (!j || j.worker !== worker)
+      throw new NotFoundException('맡은 작업이 아니에요.');
+    await this.jobs.fail(
+      worker,
+      id,
+      error.slice(0, 1000),
+      retry && !needsLogin,
+    );
+    if (needsLogin)
+      await this.notifications.notifyHqAdmins({
+        kind: 'collector.login',
+        title: '맥미니 수집기: 다시 로그인이 필요해요',
+        body: `${j.kind} · ${error.slice(0, 200)}`,
+        link: '/mkt?tab=acct',
+      });
+    return { ok: true };
+  }
+
+  async heartbeat(worker: string, version?: string, profiles?: string[]) {
+    const s = await this.prisma.setting.findUnique({ where: { key: WORKERS } });
+    const all: Workers = {
+      ...((s?.value ?? {}) as unknown as Workers),
+      [worker]: { at: new Date().toISOString(), version, profiles },
+    };
+    await this.prisma.setting.upsert({
+      where: { key: WORKERS },
+      create: { key: WORKERS, value: all },
+      update: { value: all },
+    });
+    // 다시 살아나면 '끊김' 알림 상태를 푼다
+    await this.prisma.setting.deleteMany({ where: { key: ALERTED } });
+    return { ok: true, kinds: COLLECTOR_KINDS };
+  }
+
+  /** 본사 화면용: 수집기 상태 */
+  async status() {
+    const s = await this.prisma.setting.findUnique({ where: { key: WORKERS } });
+    const all = (s?.value ?? {}) as unknown as Workers;
+    const [queued, failed] = await Promise.all([
+      this.prisma.job.count({
+        where: { kind: { in: [...COLLECTOR_KINDS] }, status: 'QUEUED' },
+      }),
+      this.prisma.job.count({
+        where: {
+          kind: { in: [...COLLECTOR_KINDS] },
+          status: 'FAILED',
+          finishedAt: { gte: new Date(Date.now() - 86_400_000) },
+        },
+      }),
+    ]);
+    return {
+      configured: this.on,
+      workers: Object.entries(all).map(([name, w]) => ({
+        name,
+        ...w,
+        minutesAgo: minutesSince(w.at),
+      })),
+      queued,
+      failed24h: failed,
+    };
+  }
+
+  // ───────── 루틴
+
+  private async alive() {
+    const s = await this.prisma.setting.findUnique({ where: { key: WORKERS } });
+    const all = (s?.value ?? {}) as unknown as Workers;
+    return Object.values(all).some(
+      (w) => (minutesSince(w.at) ?? Infinity) < DOWN_MIN * 3,
+    );
+  }
+
+  private async openStores() {
+    const L = await this.prisma.store.findMany({
+      where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
+      select: { id: true, name: true, links: true },
+    });
+    return L.map((s) => ({
+      ...s,
+      links: (s.links ?? {}) as Record<string, string>,
+    }));
+  }
+
+  /** 수집기가 없거나 오래 끊겨 있으면 작업을 쌓지 않는다 (켜졌을 때 낡은 작업이 몰리지 않게) */
+  async enqueueStats(slot: string) {
+    if (!this.on) return { status: 'skipped', reason: 'COLLECTOR_TOKEN 없음' };
+    if (!(await this.alive()))
+      return { status: 'skipped', reason: '수집기 연락 없음' };
+    let n = 0;
+    const runAfter = new Date();
+    for (const s of await this.openStores()) {
+      const placeId = placeIdOf(s);
+      if (placeId) {
+        await this.jobs.enqueue(
+          'naver.place-stats',
+          { storeId: s.id, placeId },
+          {
+            dedupeKey: `naver.place-stats:${s.id}:${slot}`,
+            maxAttempts: 2,
+            runAfter,
+          },
+        );
+        n++;
+      }
+      const ch = kakaoChannelIdOf(s.links.kakao);
+      if (ch) {
+        await this.jobs.enqueue(
+          'kakao.channel-stats',
+          { storeId: s.id, channelId: ch },
+          {
+            dedupeKey: `kakao.channel-stats:${s.id}:${slot}`,
+            maxAttempts: 2,
+            runAfter,
+          },
+        );
+        n++;
+      }
+    }
+    const hq = await this.prisma.socialAccount.findFirst({
+      where: { platform: 'kakao_channel', storeIds: { isEmpty: true } },
+    });
+    if (hq) {
+      await this.jobs.enqueue(
+        'kakao.channel-stats',
+        { storeId: null, accountId: hq.id, channelId: hq.handle },
+        {
+          dedupeKey: `kakao.channel-stats:hq:${slot}`,
+          maxAttempts: 2,
+          runAfter,
+        },
+      );
+      n++;
+    }
+    return { queued: n };
+  }
+
+  async enqueueReviews(slot: string) {
+    if (!this.on) return { status: 'skipped', reason: 'COLLECTOR_TOKEN 없음' };
+    if (!(await this.alive()))
+      return { status: 'skipped', reason: '수집기 연락 없음' };
+    let n = 0;
+    for (const s of await this.openStores()) {
+      const placeId = placeIdOf(s);
+      if (!placeId) continue;
+      const last = await this.prisma.review.findFirst({
+        where: { storeId: s.id, source: 'naver_place' },
+        orderBy: { writtenAt: 'desc' },
+        select: { writtenAt: true },
+      });
+      await this.jobs.enqueue(
+        'naver.reviews',
+        {
+          storeId: s.id,
+          placeId,
+          since: last?.writtenAt?.toISOString().slice(0, 10) ?? null,
+        },
+        { dedupeKey: `naver.reviews:${s.id}:${slot}`, maxAttempts: 2 },
+      );
+      n++;
+    }
+    return { queued: n };
+  }
+
+  async watch() {
+    if (!this.on) return { status: 'skipped' };
+    const s = await this.prisma.setting.findUnique({ where: { key: WORKERS } });
+    const all = (s?.value ?? {}) as unknown as Workers;
+    const ages = Object.values(all).map((w) => minutesSince(w.at) ?? Infinity);
+    if (!ages.length)
+      return {
+        status: 'skipped',
+        reason: '수집기가 아직 한 번도 연결되지 않음',
+      };
+    const min = Math.min(...ages);
+    if (min < DOWN_MIN) return { ok: true, minutesAgo: min };
+    const alerted = await this.prisma.setting.findUnique({
+      where: { key: ALERTED },
+    });
+    if (!alerted) {
+      await this.notifications.notifyHqAdmins({
+        kind: 'collector.down',
+        title: '맥미니 수집기가 멈췄어요',
+        body: `${min}분째 연락이 없어요. 맥미니 전원 · 인터넷을 확인해 주세요. 그동안 네이버 리뷰 수 · 카카오 친구 수가 갱신되지 않아요.`,
+        link: '/routines',
+      });
+      await this.prisma.setting.create({
+        data: { key: ALERTED, value: { at: new Date().toISOString() } },
+      });
+    }
+    return { status: 'partial', minutesAgo: min };
+  }
+
+  // ───────── 결과 저장
+
+  private async apply(
+    kind: CollectorKind,
+    p: Record<string, string | null | undefined>,
+    r: Record<string, unknown>,
+  ) {
+    if (kind === 'naver.place-stats') {
+      const m = numbersOnly(r, ['visitorReviews', 'blogReviews', 'rating']);
+      await this.metric({ storeId: p.storeId! }, m);
+      return { saved: Object.keys(m) };
+    }
+    if (kind === 'kakao.channel-stats') {
+      const m = numbersOnly(r, ['friends']);
+      if (m.friends != null)
+        await this.metric(
+          p.storeId ? { storeId: p.storeId } : { accountId: p.accountId! },
+          { kakaoFriends: m.friends },
+        );
+      return { saved: Object.keys(m) };
+    }
+    if (kind === 'naver.reviews')
+      return this.saveReviews(p.storeId!, (r.reviews ?? []) as ReviewIn[]);
+    // naver.review-reply
+    const id = p.reviewId!;
+    await this.prisma.review.update({
+      where: { id },
+      data: {
+        replyStatus: 'posted',
+        repliedAt:
+          typeof r.postedAt === 'string' ? new Date(r.postedAt) : new Date(),
+      },
+    });
+    return { posted: id };
+  }
+
+  private async metric(
+    who: { storeId?: string; accountId?: string },
+    nums: Record<string, number>,
+  ) {
+    if (!Object.keys(nums).length) return;
+    const date = new Date(`${kstDate()}T00:00:00Z`);
+    const where = {
+      storeId: who.storeId ?? null,
+      accountId: who.accountId ?? null,
+      date,
+    };
+    const cur = await this.prisma.socialMetricDaily.findFirst({ where });
+    if (cur)
+      await this.prisma.socialMetricDaily.update({
+        where: { id: cur.id },
+        data: {
+          metrics: { ...(cur.metrics as Record<string, number>), ...nums },
+        },
+      });
+    else
+      await this.prisma.socialMetricDaily.create({
+        data: { ...where, metrics: nums },
+      });
+  }
+
+  /** 새 리뷰만 넣는다. 네이버에 사장님 답글이 이미 달려 있으면 '등록됨'으로 */
+  private async saveReviews(storeId: string, L: ReviewIn[]) {
+    const rows = L.filter((x) => x.externalId && x.body?.trim()).slice(0, 500);
+    const r = await this.prisma.review.createMany({
+      data: rows.map((x) => ({
+        storeId,
+        source: 'naver_place',
+        externalId: String(x.externalId),
+        author: x.author?.trim() || null,
+        rating: typeof x.rating === 'number' ? x.rating : null,
+        body: x.body!.trim(),
+        writtenAt: x.writtenAt ? new Date(x.writtenAt) : null,
+        visitedAt: x.visitedAt
+          ? new Date(`${x.visitedAt.slice(0, 10)}T00:00:00Z`)
+          : null,
+        replyBody: x.reply?.trim() || null,
+        replyStatus: x.reply?.trim() ? 'posted' : 'none',
+      })),
+      skipDuplicates: true,
+    });
+    // 우리가 직접 네이버에 답글을 단 리뷰는 상태를 맞춘다
+    for (const x of rows.filter((y) => y.reply?.trim()))
+      await this.prisma.review.updateMany({
+        where: {
+          source: 'naver_place',
+          externalId: String(x.externalId),
+          replyStatus: { not: 'posted' },
+        },
+        data: {
+          replyStatus: 'posted',
+          replyBody: x.reply!.trim(),
+          repliedAt: new Date(),
+        },
+      });
+    if (r.count)
+      this.logger.log(`네이버 리뷰 ${r.count}건 새로 저장 (${storeId})`);
+    return { added: r.count, seen: rows.length };
+  }
+}

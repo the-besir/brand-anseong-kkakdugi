@@ -1,5 +1,6 @@
 'use client';
 
+import { placeIdOf as sharedPlaceIdOf } from '@the-besir/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
@@ -25,12 +26,8 @@ export const IG_HQ = 'https://www.instagram.com/ggagdugi.official';
 export const nUrl = (u?: string | null) => String(u || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
 export const igHandle = (u?: string | null) => ((String(u || '').match(/instagram\.com\/([A-Za-z0-9._]+)/) || [])[1] || '').toLowerCase();
 
-const PLACE_IDS: Record<string, string> = { 본점: '36648763', 경기광주점: '38467138', 구리갈매점: '1240432288', 박달점: '1218493853', 오창점: '1300815086', 청주지웰시티점: '1140650777', 광혜원점: '1882285938' };
-export const placeIdOf = (s: Store) => {
-  const p = s.links?.place || '';
-  const m = p.match(/(?:place|restaurant)\/(\d{5,})/) || p.match(/(\d{6,})/);
-  return m ? m[1] : PLACE_IDS[s.name] || '';
-};
+/** 매장 → 네이버 플레이스 id (shared/places.ts, 서버 수집과 같은 규칙) */
+export const placeIdOf = (s: Store) => sharedPlaceIdOf(s);
 export const placeUrl = (s: Store) => s.links?.place || (placeIdOf(s) ? `https://m.place.naver.com/restaurant/${placeIdOf(s)}` : '');
 
 /* ---- 날짜 (한국 시간) ---- */

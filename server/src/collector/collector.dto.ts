@@ -1,0 +1,55 @@
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+
+/** 맥미니 수집기(the-besir-collector)가 맡는 작업 종류 */
+export const COLLECTOR_KINDS = [
+  'naver.place-stats',
+  'kakao.channel-stats',
+  'naver.reviews',
+  'naver.review-reply',
+] as const;
+export type CollectorKind = (typeof COLLECTOR_KINDS)[number];
+
+export class LeaseDto {
+  @IsString() @Length(1, 60) worker!: string;
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsIn(COLLECTOR_KINDS, { each: true })
+  kinds!: CollectorKind[];
+  @IsOptional() @IsInt() @Min(1) @Max(10) max?: number;
+}
+
+export class DoneDto {
+  @IsString() @Length(1, 60) worker!: string;
+  @IsObject() result!: Record<string, unknown>;
+}
+
+export class FailDto {
+  @IsString() @Length(1, 60) worker!: string;
+  @IsString() @MaxLength(1000) error!: string;
+  @IsOptional() @IsBoolean() retry?: boolean;
+  /** 로그인이 풀려서 실패했으면 true: 본사에 알린다 */
+  @IsOptional() @IsBoolean() needsLogin?: boolean;
+}
+
+export class HeartbeatDto {
+  @IsString() @Length(1, 60) worker!: string;
+  @IsOptional() @IsString() @MaxLength(30) version?: string;
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  profiles?: string[];
+}
