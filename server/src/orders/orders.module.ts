@@ -1,3 +1,4 @@
+import { OrderRoutines } from './orders.routines';
 import { Module } from '@nestjs/common';
 import {
   OrdersController,
@@ -8,6 +9,6 @@ import { OrdersService } from './orders.service';
 
 @Module({
   controllers: [OrdersController, ProductsController, OwnerOrdersController],
-  providers: [OrdersService],
+  providers: [OrdersService, OrderRoutines],
 })
 export class OrdersModule {}
