@@ -90,7 +90,7 @@ export default function SalesPage() {
           </button>
         ))}
       </div>
-      {body}
+      <div className="sales-v">{body}</div>
       {xls ? <ExportModal def="sales" stores={data.stores || []} onClose={closeXls} /> : null}
     </>
   );

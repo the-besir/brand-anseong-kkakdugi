@@ -93,9 +93,17 @@ function St({ c, empty = '아직 안 넣었어요' }: { c?: Conn; empty?: string
 /* 가맹점 한번에 로그인: 본사 + 매장 × 네이버 플레이스 · 인스타 · 스레드 · 카카오톡 채널.
  * '전체 현황'에서 매장 · 채널별 상태를 한눈에 보고, 채널 탭에서 아이디 · 비밀번호 · 공식 토큰 · 맥미니 로그인 · 위치 태그를 한 줄씩 다룬다. */
 type Ch = 'naver_place' | 'instagram' | 'threads' | 'kakao_channel';
-const CH: { k: Ch; name: string; lg: string; cls: string; use: string }[] = [
+/** 인스타그램 글리프 (둥근 사각 카메라) */
+const IgGlyph = () => (
+  <svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+    <rect x="3" y="3" width="18" height="18" rx="5.5" />
+    <circle cx="12" cy="12" r="4.2" />
+    <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none" />
+  </svg>
+);
+const CH: { k: Ch; name: string; lg: ReactNode; cls: string; use: string }[] = [
   { k: 'naver_place', name: '네이버 플레이스', lg: 'N', cls: 'nv', use: '스마트플레이스 통계 · 리뷰 수집 · 답글 (맥미니가 이 계정으로 로그인)' },
-  { k: 'instagram', name: '인스타그램', lg: 'IG', cls: 'ig', use: '게시물 올리기 · 댓글 수집 · 답글 · 팔로워 (공식 API 토큰)' },
+  { k: 'instagram', name: '인스타그램', lg: <IgGlyph />, cls: 'ig', use: '게시물 올리기 · 댓글 수집 · 답글 · 팔로워 (공식 API 토큰)' },
   { k: 'threads', name: '스레드', lg: '@', cls: 'th', use: '스레드 올리기 · 답글 · 팔로워 (계정마다 공식 토큰)' },
   { k: 'kakao_channel', name: '카카오톡 채널', lg: 'K', cls: 'kk', use: '채널 친구 수 (맥미니가 카카오 관리자센터에 로그인)' },
 ];
