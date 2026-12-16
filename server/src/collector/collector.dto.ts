@@ -19,6 +19,7 @@ export const COLLECTOR_KINDS = [
   'kakao.channel-stats',
   'naver.reviews',
   'naver.review-reply',
+  'naver.login',
 ] as const;
 export type CollectorKind = (typeof COLLECTOR_KINDS)[number];
 
@@ -52,4 +53,9 @@ export class HeartbeatDto {
   @ArrayMaxSize(200)
   @IsString({ each: true })
   profiles?: string[];
+}
+
+/** 본사 화면: 맥미니에서 이 계정으로 네이버 로그인 */
+export class MacLoginDto {
+  @IsString() @Length(2, 60) scope!: string;
 }

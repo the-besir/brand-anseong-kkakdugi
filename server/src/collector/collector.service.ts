@@ -1,5 +1,11 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { kakaoChannelIdOf, placeIdOf } from '@the-besir/shared';
+import { decryptField } from '../common/crypto';
 import { kstDate } from '../common/kst';
 import { JobsService } from '../jobs/jobs.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -92,6 +98,23 @@ export class CollectorService {
         }
         params = { ...(j.params as object), ...extra };
       }
+      if (j.kind === 'naver.login') {
+        // 비밀번호는 작업에 저장하지 않고, 넘겨줄 때만 붙인다
+        const cred = await this.loginCred(
+          String((j.params as { scope?: string })?.scope ?? ''),
+        );
+        if (!cred) {
+          await this.jobs.fail(
+            worker,
+            j.id,
+            '아이디 · 비밀번호가 저장돼 있지 않아요',
+            false,
+          );
+          i--;
+          continue;
+        }
+        params = { ...(j.params as object), ...cred };
+      }
       out.push({
         id: j.id,
         kind: j.kind,
@@ -144,6 +167,58 @@ export class CollectorService {
       select: { username: true },
     });
     return own?.username ? `naver/${storeId}` : 'naver/hq';
+  }
+
+  // ───────── 맥미니에서 네이버 로그인 (계정 화면 버튼)
+
+  private async loginCred(scope: string) {
+    const a = await this.prisma.externalAccount.findUnique({
+      where: { kind_scope: { kind: 'naver_place', scope } },
+    });
+    const password = decryptField(a?.secret);
+    if (!a?.username || !password) return null;
+    return { username: a.username, password };
+  }
+
+  /** 계정 화면 '맥미니에서 로그인': 저장된 네이버 계정으로 맥미니 브라우저에 로그인시킨다 */
+  async requestLogin(scope: string) {
+    if (!this.on)
+      throw new BadRequestException('맥미니 수집기가 아직 연결되지 않았어요.');
+    if (!(await this.alive()))
+      throw new BadRequestException(
+        '맥미니 수집기가 꺼져 있어요. 맥미니를 확인해 주세요.',
+      );
+    if (scope !== 'hq') {
+      const st = await this.prisma.store.findUnique({ where: { id: scope } });
+      if (!st) throw new BadRequestException('매장을 찾지 못했어요.');
+    }
+    if (!(await this.loginCred(scope)))
+      throw new BadRequestException(
+        '네이버 아이디와 비밀번호를 먼저 저장해 주세요.',
+      );
+    // 이미 진행 중인 로그인이 있으면 그걸 이어서 본다
+    const cur = await this.prisma.job.findFirst({
+      where: {
+        kind: 'naver.login',
+        status: { in: ['QUEUED', 'LEASED', 'RUNNING'] },
+        params: { path: ['scope'], equals: scope },
+      },
+    });
+    if (cur) return { jobId: cur.id };
+    const j = await this.jobs.enqueue(
+      'naver.login',
+      { scope, profile: `naver/${scope}` },
+      { maxAttempts: 1, priority: 0 },
+    );
+    return { jobId: j.id };
+  }
+
+  /** 로그인 진행 상황 (계정 화면이 몇 초마다 묻는다) */
+  async loginStatus(jobId: string) {
+    const j = await this.prisma.job.findUnique({ where: { id: jobId } });
+    if (!j || j.kind !== 'naver.login')
+      throw new NotFoundException('로그인 요청을 찾지 못했어요.');
+    return { status: j.status, error: j.error, result: j.result };
   }
 
   /** 본사 계정 화면: 맥미니에 로그인돼 있는 프로필 (살아 있는 수집기 기준) */
@@ -200,6 +275,34 @@ export class CollectorService {
       error.slice(0, 1000),
       retry && !needsLogin,
     );
+    // 답글 등록 중 로그인이 풀렸으면 그 계정을 '만료'로
+    // (작업에 저장된 params 에는 프로필이 없어 매장으로 다시 고른다)
+    const sid = (j.params as { storeId?: string })?.storeId;
+    const prof =
+      j.kind === 'naver.review-reply' && needsLogin && sid
+        ? /^naver\/(.+)$/.exec(await this.smartplaceProfile(sid))
+        : null;
+    if (prof)
+      await this.prisma.externalAccount.updateMany({
+        where: { kind: 'naver_place', scope: prof[1] },
+        data: {
+          status: 'expired',
+          message: '맥미니 로그인이 풀렸어요',
+          checkedAt: new Date(),
+        },
+      });
+    if (j.kind === 'naver.login' && (j.params as { scope?: string })?.scope)
+      await this.prisma.externalAccount.updateMany({
+        where: {
+          kind: 'naver_place',
+          scope: (j.params as { scope: string }).scope,
+        },
+        data: {
+          status: 'login_failed',
+          message: `맥미니 로그인 실패: ${error.slice(0, 150)}`,
+          checkedAt: new Date(),
+        },
+      });
     // 답글 등록을 더 이어 갈 수 없으면 리뷰를 '실패'로 두고 알린다 (본사가 직접 붙여넣을 수 있게)
     const p = (j.params ?? {}) as Record<string, string>;
     if (
@@ -426,6 +529,17 @@ export class CollectorService {
     }
     if (kind === 'naver.reviews')
       return this.saveReviews(p.storeId!, (r.reviews ?? []) as ReviewIn[]);
+    if (kind === 'naver.login') {
+      await this.prisma.externalAccount.updateMany({
+        where: { kind: 'naver_place', scope: p.scope! },
+        data: {
+          status: 'connected',
+          message: '맥미니 로그인됨',
+          checkedAt: new Date(),
+        },
+      });
+      return { loggedIn: p.scope };
+    }
     // naver.review-reply (already: 네이버에 이미 답글이 있어 새로 달지 않음)
     const id = p.reviewId!;
     await this.prisma.review.update({

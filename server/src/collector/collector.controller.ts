@@ -8,7 +8,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Menu, Public } from '../auth/auth.decorators';
-import { DoneDto, FailDto, HeartbeatDto, LeaseDto } from './collector.dto';
+import {
+  DoneDto,
+  FailDto,
+  HeartbeatDto,
+  LeaseDto,
+  MacLoginDto,
+} from './collector.dto';
 import { CollectorGuard } from './collector.guard';
 import { CollectorService } from './collector.service';
 
@@ -53,6 +59,20 @@ export class CollectorController {
   @HttpCode(200)
   heartbeat(@Body() d: HeartbeatDto) {
     return this.svc.heartbeat(d.worker, d.version, d.profiles);
+  }
+
+  /** 본사 계정 화면: 맥미니에서 이 계정으로 네이버 로그인 */
+  @Post('login')
+  @Menu('mkt', 'WRITE')
+  @HttpCode(200)
+  login(@Body() d: MacLoginDto) {
+    return this.svc.requestLogin(d.scope);
+  }
+
+  @Get('login/:jobId')
+  @Menu('mkt', 'READ')
+  loginStatus(@Param('jobId') id: string) {
+    return this.svc.loginStatus(id);
   }
 
   /** 본사 계정 화면: 맥미니에 로그인된 계정 */

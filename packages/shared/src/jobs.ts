@@ -10,6 +10,7 @@ export const JOB_KINDS = [
   'jette.submit',
   'naver.reviews',
   'naver.review-reply',
+  'naver.login',
   'naver.place-stats',
   'kakao.channel-stats',
   'openub.area',

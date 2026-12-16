@@ -312,23 +312,66 @@ function BulkModal({ S, C, onClose }: { S: Store[]; C: Conns; onClose: () => voi
 }
 
 /** 맥미니 수집기에 로그인돼 있는 프로필 (스마트플레이스 답글 등록에 쓴다) */
-function useMacProfiles() {
+function useMacProfiles(reload: number) {
   const [v, setV] = useState<{ alive: boolean; profiles: string[] } | null>(null);
   useEffect(() => {
     api<{ alive: boolean; profiles: string[] }>('collector/profiles')
       .then(setV)
       .catch(() => setV(null));
-  }, []);
+  }, [reload]);
   return v;
 }
 
+/** '맥미니에서 로그인': 저장된 네이버 계정으로 맥미니 브라우저에 로그인시키고 끝날 때까지 지켜본다 */
+function MacLoginButton({ scope, onDone }: { scope: string; onDone: () => void }) {
+  const [msg, setMsg] = useState('');
+  const [run, setRun] = useState(false);
+  const start = async () => {
+    setRun(true);
+    setMsg('맥미니에 요청했어요. 20초 안에 시작해요…');
+    try {
+      const { jobId } = await api<{ jobId: string }>('collector/login', { method: 'POST', body: { scope } });
+      for (let i = 0; i < 100; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const j = await api<{ status: string; error: string | null; result: { already?: boolean } | null }>(`collector/login/${jobId}`);
+        if (j.status === 'DONE') {
+          toast(j.result?.already ? '이미 로그인돼 있어요' : '맥미니 로그인 완료');
+          setMsg('');
+          break;
+        }
+        if (j.status === 'FAILED' || j.status === 'CANCELED') {
+          setMsg(j.error ?? '로그인하지 못했어요');
+          break;
+        }
+        if (j.status !== 'QUEUED') setMsg('로그인 중이에요. 휴대폰에 네이버 승인 요청이 오면 승인해 주세요 (3분 안에)');
+      }
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setRun(false);
+    onDone();
+  };
+  return (
+    <div style={{ marginTop: 10 }}>
+      <button className="btn sm" style={{ width: '100%', justifyContent: 'center' }} disabled={run} onClick={start}>
+        {run ? '맥미니 로그인 중…' : '맥미니에서 로그인'}
+      </button>
+      {msg && (
+        <div className="xs mut" style={{ marginTop: 6 }}>
+          {msg}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** 네이버 카드: 답글 등록에 어느 계정을 쓰는지, 맥미니에 로그인돼 있는지 */
-function MacLogin({ scope, own, mac }: { scope: string; own: boolean; mac: { alive: boolean; profiles: string[] } | null }) {
+function MacLogin({ scope, own, bad, mac }: { scope: string; own: boolean; bad: boolean; mac: { alive: boolean; profiles: string[] } | null }) {
   if (!mac) return null;
   if (scope !== 'hq' && !own) return <span className="tag">답글은 본사 네이버 계정으로 등록</span>;
   const prof = `naver/${scope}`;
   if (!mac.alive) return <span className="tag red">맥미니 수집기 꺼짐</span>;
-  return mac.profiles.includes(prof) ? (
+  return mac.profiles.includes(prof) && !bad ? (
     <span className="tag grn">맥미니 로그인됨</span>
   ) : (
     <span className="tag yel" title={`맥미니에서: npm run login -- <브랜드>/${prof} https://new.smartplace.naver.com`}>
@@ -347,7 +390,8 @@ const KINDS = [
 export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: boolean; onBulk: (on: boolean) => void }) {
   const S = openStores(rows);
   const C = useConns();
-  const mac = useMacProfiles();
+  const [macKey, setMacKey] = useState(0);
+  const mac = useMacProfiles(macKey);
   const [sc, setSc] = useState('hq');
   const st = sc === 'hq' ? undefined : S.find((s) => s.id === sc);
   const [busy, setBusy] = useState(false);
@@ -403,7 +447,7 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
               <div className="row wrap" style={{ gap: 8, marginBottom: 12, alignItems: 'flex-start' }}>
                 <St c={c} empty="아직 저장된 계정이 없어요" />
                 {c?.hasToken && <span className="tag blu">API 토큰 있음</span>}
-                {kind === 'naver_place' && <MacLogin scope={sc} own={!!c?.username} mac={mac} />}
+                {kind === 'naver_place' && <MacLogin scope={sc} own={!!c?.username} bad={c?.status === 'expired' || c?.status === 'login_failed'} mac={mac} />}
               </div>
               <label className="xs mut">아이디</label>
               <input
@@ -436,6 +480,15 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
               >
                 저장
               </button>
+              {kind === 'naver_place' && c?.hasPassword && mac?.alive && (
+                <MacLoginButton
+                  scope={sc}
+                  onDone={() => {
+                    C.load();
+                    setMacKey((x) => x + 1);
+                  }}
+                />
+              )}
               {tokenable && (
                 <details style={{ marginTop: 10 }}>
                   <summary className="xs mut" style={{ cursor: 'pointer' }}>
