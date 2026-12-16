@@ -49,6 +49,38 @@ const fieldLabel = (kind: string, key: string, value: string) => {
   return `${f?.label ?? key} ${opt?.label ?? value}`;
 };
 
+/** 바로가기: 자주 여는 외부 관리 사이트 (기존 본사앱 연동 화면의 바로가기) */
+const SHORTCUTS: { group: string; links: [string, string][] }[] = [
+  {
+    group: 'POS · 물류',
+    links: [
+      ['키움포스 관리자', 'https://m.kiwoompaypos.co.kr/login?ReturnUrl=%2fmain'],
+      ['오케이포스 (본점 · 동탄)', 'https://kis.okpos.co.kr'],
+      ['오케이포스 (오창)', 'https://nice.okpos.co.kr'],
+      ['제때 물류', 'https://ebiz.jette.co.kr'],
+    ],
+  },
+  {
+    group: '리뷰 · SNS',
+    links: [
+      ['네이버 스마트플레이스', 'https://new.smartplace.naver.com'],
+      ['카카오톡 채널 관리자센터', 'https://center-pf.kakao.com'],
+      ['인스타그램', 'https://www.instagram.com/ggagdugi.official'],
+      ['스레드', 'https://www.threads.com/@ggagdugi.official'],
+      ['Meta 비즈니스 스위트', 'https://business.facebook.com'],
+    ],
+  },
+  {
+    group: '구글 · 우리 사이트',
+    links: [
+      ['구글 캘린더', 'https://calendar.google.com'],
+      ['구글 드라이브', 'https://drive.google.com'],
+      ['브랜드 홈페이지', 'https://landing.anseongkkakdugi.com'],
+      ['점주 앱 (웹)', 'https://ow.anseongkkakdugi.com'],
+    ],
+  },
+];
+
 /** 연동: POS · 물류 등 외부 계정. 비밀번호는 서버에 암호화돼 저장되고 화면에는 저장 여부만 보인다 */
 export default function ConnPage() {
   const { me } = useMe();
@@ -178,6 +210,25 @@ export default function ConnPage() {
             </table>
           </div>
         )}
+      </Card>
+
+      <Card title="바로가기">
+        <div className="col" style={{ gap: 10 }}>
+          {SHORTCUTS.map((g) => (
+            <div key={g.group}>
+              <div className="xs mut" style={{ marginBottom: 6 }}>
+                {g.group}
+              </div>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {g.links.map(([label, href]) => (
+                  <a key={href} className="btn sm" href={href} target="_blank" rel="noreferrer">
+                    {label}
+                  </a>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       </Card>
 
       {edit && (
