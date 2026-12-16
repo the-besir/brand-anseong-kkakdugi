@@ -73,3 +73,102 @@ model AiUsage {
 
   @@index([createdAt])
 }
+
+// ── AI 연결 (MCP) ──────────────────────────────────────────────
+// 서버는 AI 를 부르지 않는다. 브랜드가 자기 Claude · ChatGPT 계정(구독)에 우리 MCP 서버를 커넥터로 붙이고,
+// AI 가 본사 계정으로 로그인(OAuth)해 도구로 데이터를 읽고 업무 지시를 처리한다 (DESIGN.md 7.6).
+
+/// MCP 커넥터 클라이언트 (Claude · ChatGPT 가 동적 등록으로 만든다)
+model McpClient {
+  id        String   @id // client_id
+  name      String?
+  info      Json // 등록 정보 전체 (redirect_uris 등)
+  createdAt DateTime @default(now())
+}
+
+/// 로그인 직후 한 번 쓰는 인가 코드 (5분)
+model McpCode {
+  codeHash    String    @id
+  clientId    String
+  userId      String
+  challenge   String
+  redirectUri String
+  resource    String?
+  scopes      String[]
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+/// 커넥터 연결(갱신 토큰). 설정 화면에서 끊을 수 있다
+model McpGrant {
+  id         String    @id @default(uuid(7))
+  clientId   String
+  userId     String
+  tokenHash  String    @unique
+  scopes     String[]
+  resource   String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+enum OfficeTaskStatus {
+  QUEUED // 지시 받음
+  RUNNING // AI 가 처리 중
+  REVIEW // 결과를 올렸고 본사 확인 대기
+  DONE
+  CANCELED
+}
+
+/// AI 본사(/office) 업무 지시. 본사가 화면에서 남기면 연결된 AI 가 가져가 처리하고 결과를 남긴다
+model OfficeTask {
+  id        String           @id @default(uuid(7))
+  text      String
+  team      String?
+  role      String?
+  status    OfficeTaskStatus @default(QUEUED)
+  result    String?
+  by        String // 지시한 사람 이름
+  byId      String?
+  worker    String? // 처리한 AI (커넥터 이름)
+  files     Json?
+  startedAt DateTime?
+  doneAt    DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// 오피스 화면 과제(루틴 실행 · 승인 · 업무 지시)에 남긴 코멘트. work=true 면 AI 가 처리할 일
+model OfficeComment {
+  id        String    @id @default(uuid(7))
+  ref       String // 과제 id
+  text      String
+  by        String
+  byId      String?
+  work      Boolean   @default(false)
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([ref])
+  @@index([work, doneAt])
+}
+
+/// AI 가 쓴 요약 (브리핑 · 리포트). 화면은 날짜 · 종류별 최신 것을 보여 준다
+model AiNote {
+  id        String   @id @default(uuid(7))
+  kind      String // brief.day, brief.month, report
+  date      String // YYYY-MM-DD (월 요약은 그 달 1일)
+  title     String?
+  body      String
+  by        String? // 쓴 AI (커넥터 이름)
+  userId    String? // 연결한 본사 계정
+  createdAt DateTime @default(now())
+
+  @@index([kind, date])
+}

@@ -8,5 +8,6 @@ import { DashboardService } from './dashboard.service';
   imports: [SalesModule],
   controllers: [DashboardController, BadgesController],
   providers: [DashboardService],
+  exports: [DashboardService],
 })
 export class DashboardModule {}

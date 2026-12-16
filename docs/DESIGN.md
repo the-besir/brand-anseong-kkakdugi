@@ -556,11 +556,28 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
 - 인증은 브랜드 Claude Console 조직의 API 키(`ANTHROPIC_API_KEY`). 브랜드 구독(Max·Team)을 그 Console 조직에 연결하면 구독에 포함된 월 API 크레딧이 먼저 쓰인다.
 - 구독 로그인 토큰(`claude setup-token`, `CLAUDE_CODE_OAUTH_TOKEN`)이나 Claude Code CLI 를 서버에서 돌리는 방식은 쓰지 않는다. 개발사가 만든 시스템을 구독 로그인으로 돌리는 것은 Anthropic 이 허용하지 않는다.
 - 모델은 `AI_MODEL`(기본 claude-opus-5-5). 답글 초안처럼 가벼운 일은 더 작은 모델로 낮출 수 있다.
-- 대화형 비서(`ai` 메뉴)는 대표가 자기 Claude 앱에 우리 원격 MCP 서버를 커넥터로 붙여 쓰는 방식도 함께 둔다(2차).
+- 대화 · 브리핑 요약 · AI 본사 업무 지시는 서버가 AI 를 부르지 않고, 브랜드 AI 계정(구독)에 우리 MCP 서버를 커넥터로 붙여 쓴다(7.6).
 - **목소리(읽어주기·받아쓰기)만 예외.** Claude 에는 음성 기능이 없어서 Gemini 또는 OpenAI 를 쓴다(기존 본사앱도 목소리는 Gemini).
   - 화면은 공급자를 모른다. 읽어주기 팝업(`admin/src/app/(console)/_dash/voice.tsx`)은 `POST /tts` 에서 WAV 만 받는다.
   - 서버 `TtsService` 가 `TTS_PROVIDER`(gemini | openai)로 공급자를 고른다. 비우면 키가 있는 쪽(Gemini 먼저). 공급자 코드는 `server/src/ai/tts.providers.ts`.
   - 목소리는 기존 본사앱 이름(Autonoe 등)으로 받고 공급자마다 가까운 목소리로 바꾼다. 키가 없거나 실패하면 기기 목소리로 읽는다.
+
+### 7.6 AI 연결 (MCP 커넥터, 2026-12-16)
+- 브랜드가 자기 Claude · ChatGPT 계정(구독)에 `안성깍두기 본사` 커넥터를 붙인다. 커넥터 주소는 `${MCP_URL}/mcp`. 대화는 그 AI 앱에서, 브랜드 구독으로 돈다. 서버는 AI 를 부르지 않는다.
+  - 서버에 구독 로그인 토큰을 넣어 대신 부르는 방식은 쓰지 않는다(7.5). 이 방식은 브랜드가 자기 AI 앱에서 직접 쓰는 것이다.
+- 서버가 OAuth 인가 서버를 겸한다(`server/src/mcp`, MCP SDK `mcpAuthRouter`): 동적 등록(`/register`) → `/authorize` 가 서버 로그인 화면 → 본사 계정(이메일 + 비밀번호, 점주 불가)으로 로그인(`/oauth/login`) → 코드(5분, 한 번) → `/token`(PKCE). 접근 토큰 1시간, 연결(갱신 토큰) 90일 · 쓸 때마다 바꿈.
+  - 토큰은 `JWT_SECRET + ':mcp'` 로 서명해 콘솔 API 에는 못 쓴다. 로그인 잠금은 콘솔과 같은 `ThrottleService`(`mcp:<이메일>`). 연결하면 감사 기록 `mcp.connect`.
+  - OAuth 오류 문구는 영어(헤더 `WWW-Authenticate` 에 한글 불가).
+- `/mcp` 는 상태 없는 Streamable HTTP(POST 만). 요청마다 로그인 계정으로 도구를 만들고, 도구마다 콘솔과 같은 메뉴 권한(READ · WRITE)을 확인한다.
+- 도구: `stores_list` · `dashboard_summary` · `briefing_data` · `sales_daily|monthly|days|hourly|menu|live` · `reviews_inbox` · `marketing_summary` · `approvals_list` · `office_feed` · `office_work` · `office_report` · `office_answer` · `note_save` · `notes_list`.
+  - 바깥으로 나가는 일(게시 · 답글 · 문자)은 도구로 열지 않는다. 지금처럼 승인함을 거친다.
+- 화면
+  - 대시보드 '깍두기에게 물어보세요' · 추천 질문 · 상담 버튼: Claude(`claude.ai/new?q=`) 또는 ChatGPT(`chatgpt.com/?q=`, admin `NEXT_PUBLIC_AI_APP=chatgpt`)를 질문과 함께 연다.
+  - AI 본사(/office) 업무 지시 · 코멘트 → `OfficeTask` · `OfficeComment`. AI 가 `office_work` 로 가져가 `office_report` 로 상태 · 결과를 남기면 오피스 화면에 보인다(QUEUED→queued, RUNNING→working, REVIEW→check, DONE→done). 첨부파일은 아직 없다.
+  - 오늘의 브리핑: AI 가 `note_save` 로 남긴 요약(`AiNote`, brief.day · brief.month)을 맨 위 카드로 보여 준다. 없으면 'AI에게 부탁하기'.
+  - 연동 화면 'AI 연결': 커넥터 주소 복사, 내 계정으로 연결된 AI 목록 · 끊기.
+- 한계: 아무도 AI 앱을 열지 않으면 아무 일도 일어나지 않는다. 매일 아침 자동 브리핑은 AI 앱의 예약 작업(예: Claude 예약 작업)으로 '브리핑 써서 남겨줘'를 돌린다.
+- 켜는 법: server 에 `MCP_URL`(이 서버의 바깥 https 주소)을 넣는다. 없으면 꺼진다.
 
 ## 8. 루틴
 

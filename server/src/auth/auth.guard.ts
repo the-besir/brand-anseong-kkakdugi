@@ -7,14 +7,11 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import type { Access } from '@prisma/client';
-import { HQ_MENUS } from '@the-besir/shared';
 import type { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { RULE_KEY, type Rule } from './auth.decorators';
 import type { AuthUser, JwtPayload } from './auth.types';
-
-const RANK: Record<Access, number> = { NONE: 0, READ: 1, WRITE: 2 };
+import { ACCESS_RANK as RANK, loadAuthUser } from './load-user';
 
 /** 전역 가드. 컨트롤러별 규칙은 auth.decorators.ts 참고. */
 @Injectable()
@@ -57,28 +54,9 @@ export class AuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('로그인이 만료됐어요.');
     }
-    const u = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      include: { permissions: true, stores: true },
-    });
-    if (!u || !u.active)
-      throw new UnauthorizedException('사용할 수 없는 계정이에요.');
-    const full = u.kind === 'OPERATOR' || u.hqRole === 'ADMIN';
-    const access: Record<string, Access> = {};
-    for (const k of Object.keys(HQ_MENUS)) {
-      access[k] = full
-        ? 'WRITE'
-        : (u.permissions.find((p) => p.menu === k)?.access ?? 'NONE');
-    }
-    return {
-      id: u.id,
-      kind: u.kind,
-      name: u.name,
-      hqRole: u.hqRole,
-      canApprove: full || u.canApprove,
-      access: u.kind === 'OWNER' ? {} : access,
-      storeIds: u.stores.map((s) => s.storeId),
-    };
+    const user = await loadAuthUser(this.prisma, payload.sub);
+    if (!user) throw new UnauthorizedException('사용할 수 없는 계정이에요.');
+    return user;
   }
 
   private allowed(u: AuthUser, rule: Rule | undefined): boolean {

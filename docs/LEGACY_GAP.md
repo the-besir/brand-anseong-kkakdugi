@@ -70,7 +70,7 @@
 | cal | 대부분 | `admin/(console)/cal`, `server/src/calendar` | 구글 연동은 서버에 서비스 계정을 넣어야 켜진다 |
 | area | 대부분 | `admin/(console)/area`, `server/src/areas`, `server/src/geo` (주소 · 장소 검색: 네이버 지오코딩 → 네이버 지역 검색 → 카카오 로컬 순, 키 있는 것만 · 오픈업 매출 바로 조회 `geo/openub`: 위 검색으로 위치 → 오픈업 공개 API(`/v2/bd/hash` · `/v2/gp` · `/v2/bd/sales`)로 건물 합계 추정 월매출 · 요일 · 성별 · 160m 안 옆 건물, 2026-12-16) | 조회 기록을 남기지 않음(기존은 AI 비서 완료함에 남김) |
 | sales | 일부 | `admin/(console)/sales`, `server/src/sales` | 고객 분석(원천 데이터 확인 전), POS 연동 탭 일부 |
-| dash · brief | 대부분 | `admin/(console)/page.tsx`, `brief`, `server/src/dashboard` (`dashboard/insights`: 최근 리뷰 · 감성 · 답글 필요, 네이버 리뷰 · 인스타 · 스레드 · 카카오 숫자, 메뉴 TOP 5, 오늘 실시간, 챙길 일 · 챙길 매장, 브리핑 리뷰 문장 — 2026-12-16) | 뉴스 · 축제, 브리핑 일정(캘린더), 깍두기 상담(AI) |
+| dash · brief | 대부분 | `admin/(console)/page.tsx`, `brief`, `server/src/dashboard` (`dashboard/insights`: 최근 리뷰 · 감성 · 답글 필요, 네이버 리뷰 · 인스타 · 스레드 · 카카오 숫자, 메뉴 TOP 5, 오늘 실시간, 챙길 일 · 챙길 매장, 브리핑 리뷰 문장 — 2026-12-16) | 뉴스 · 축제, 브리핑 일정(캘린더), 깍두기 상담은 AI 앱 연결로(2026-12-16, 입력창 → Claude · ChatGPT, 브리핑에 AI 요약 카드) |
 | mkt | 대부분 | `admin/(console)/mkt`, `server/src/mkt`, `server/src/files` | 연결: 네이버 리뷰 · 댓글 관리, 전 매장 게시물(미디어 저장소 · 임시 저장 · 승인 · 예약 · 인스타/스레드 올리기 · 다시 올리기 · AI 글), 인스타 · 스레드 분석(공식 API 수집, 댓글 → 수신함), 계정 · 로그인(아이디 · 비밀번호 · API 토큰), 매장 링크. 남음: 카카오톡 채널 친구 수 수집, 네이버 자동 수집(브라우저 처리기), 인스타 위치 태그 |
 | conn | 다름 | `admin/(console)/conn`, `server/src/connections` (바로가기: POS · 물류 · 리뷰 · SNS · 구글 관리 사이트, 2026-12-16) | 솔라피, 시트 재동기화 |
 | comp | 대부분 | `admin/(console)/comp`, `server/src/comp` (주변 경쟁점: 카카오 반경 800m 검색 → CompetitorScan, 배달 비중: DailySales 30일 · 이전 30일, 배달앱 평점: Store.profile.dlvRating — 2026-12-16) | 경쟁 브랜드 표는 정보공개서 값을 화면에 고정 (1년에 한 번 갱신) |
@@ -155,4 +155,4 @@
 **확인 안 한 것**
 - 고객 분석의 원천 데이터
 - 채널별 일매출(`L.dayx`)이 DailySales의 어느 필드에 들어갔는지
-- ~~`/office`가 실행 기록과 연결됐는지~~ → 2026-12-16 연결: 오늘의 루틴 실행 · 맥미니 답글 · 로그인 작업 · 승인함(`api/v1/office/feed`), 결재함 승인 · 수정 후 승인 · 반려는 승인함으로. 업무 지시 · 코멘트는 AI 작업 기능과 함께
+- ~~`/office`가 실행 기록과 연결됐는지~~ → 2026-12-16 연결: 오늘의 루틴 실행 · 맥미니 답글 · 로그인 작업 · 승인함(`api/v1/office/feed`), 결재함 승인 · 수정 후 승인 · 반려는 승인함으로. 업무 지시 · 코멘트는 AI 작업 기능과 함께 → 2026-12-16 업무 지시 · 코멘트도 서버에 남기고 연결된 AI(MCP)가 처리 (첨부파일은 아직)

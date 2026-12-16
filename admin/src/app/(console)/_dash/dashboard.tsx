@@ -39,7 +39,7 @@ import {
   type KkData,
   type StoreRow,
 } from './data';
-import { Delta, goHref, Html, Pc, soon, Svg } from './ui';
+import { askAi, Delta, goHref, Html, Pc, soon, Svg } from './ui';
 import { PHASE2, menuOn } from '@/lib/phase';
 
 const typeTag = (t: StoreRow['type']) => (t === 'DIRECT' ? <span className="tag blu">직영</span> : <span className="tag">가맹</span>);
@@ -135,7 +135,7 @@ export function DashTopM({ k }: { k: KkData }) {
             <Svg k="spk" s={17} />
           </button>
           <ThemeBtn />
-          <button className="themebtn" title="깍두기 상담" onClick={soon}>
+          <button className="themebtn" title="깍두기 상담" onClick={() => askAi()}>
             <Svg k="clip" s={17} />
           </button>
         </div>
@@ -145,7 +145,7 @@ export function DashTopM({ k }: { k: KkData }) {
           id="cmd_dash"
           placeholder="깍두기에게 물어보세요"
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) soon();
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) askAi(e.currentTarget.value);
           }}
         />
         <button title="말하기" onClick={soon}>
@@ -571,21 +571,26 @@ export function DashBase({ k }: { k: KkData }) {
         </div>
         <div className="cmd">
           <input
+            id="cmd_ask"
             placeholder="깍두기에게 물어보세요 · 예: 어제 리뷰 몇 개야?"
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) soon();
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) askAi(e.currentTarget.value);
             }}
           />
           <button className="ibtn" title="말하기" onClick={soon}>
             <Svg k="mic" s={18} />
           </button>
-          <button className="ibtn send" title="보내기" onClick={soon}>
+          <button
+            className="ibtn send"
+            title="보내기"
+            onClick={() => askAi((document.getElementById('cmd_ask') as HTMLInputElement | null)?.value ?? '')}
+          >
             <Svg k="up" s={18} />
           </button>
         </div>
         <div className="chips">
           {CHIPS.map((q) => (
-            <button key={q} className="chip" onClick={soon}>
+            <button key={q} className="chip" onClick={() => askAi(q)}>
               {q}
             </button>
           ))}

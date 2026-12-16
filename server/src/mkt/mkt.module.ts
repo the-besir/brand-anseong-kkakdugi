@@ -11,5 +11,6 @@ import { SnsService } from './sns.service';
   imports: [AiModule],
   controllers: [MktController, PostsController],
   providers: [MktService, MetaClient, PostsService, SnsService],
+  exports: [MktService],
 })
 export class MktModule {}

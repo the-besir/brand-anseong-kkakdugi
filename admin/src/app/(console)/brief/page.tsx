@@ -1,12 +1,12 @@
 'use client';
 
-import { Suspense, useMemo } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@the-besir/ui';
-import { useMe } from '@the-besir/web/client';
+import { api, useMe } from '@the-besir/web/client';
 import { addDays, addYm, DOW, greeting, kstHour, man, sum, today, ymNow } from '../_dash/kk';
 import { brandSales, dailySum, heroSales, okOrder, useKkData, type KkData, type OrderRow } from '../_dash/data';
-import { goHref, Pc, Svg } from '../_dash/ui';
+import { askAi, goHref, Pc, Svg } from '../_dash/ui';
 import { speakText, speakingTitle, stopSpeak, useVoice } from '../_dash/voice';
 import { alertsList } from '../_dash/dashboard';
 import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing } from './build';
@@ -282,6 +282,12 @@ function BriefView() {
         </div>
       ) : null}
 
+      <AiNoteCard
+        kind={tab === 'd' ? 'brief.day' : 'brief.month'}
+        date={tab === 'd' ? td : `${tab === 'p' ? addYm(ymNow(), -1) : ymNow()}-01`}
+        ask={tab === 'd' ? '오늘 브리핑 써서 본사 화면에 남겨줘' : tab === 'p' ? '저번 달 브리핑 써서 본사 화면에 남겨줘' : '이번 달 브리핑 써서 본사 화면에 남겨줘'}
+      />
+
       <div className="bf-grid">
         {secs.map((s, i) => {
           const big = bfBig(s.lines);
@@ -315,6 +321,60 @@ function BriefView() {
         </button>
       </div>
     </>
+  );
+}
+
+interface AiNote {
+  title: string | null;
+  body: string;
+  by: string | null;
+  createdAt: string;
+}
+
+/**
+ * 연결된 AI(Claude · ChatGPT 커넥터)가 note_save 로 남긴 요약. 없으면 AI 에게 부탁하는 버튼만 보여 준다.
+ */
+function AiNoteCard({ kind, date, ask }: { kind: string; date: string; ask: string }) {
+  const [note, setNote] = useState<AiNote | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    api<AiNote | null>(`ai/notes/latest?kind=${kind}&date=${date}`)
+      .then((n) => live && setNote(n))
+      .catch(() => live && setNote(null));
+    return () => {
+      live = false;
+    };
+  }, [kind, date]);
+  if (note === undefined) return null;
+  if (!note) {
+    return (
+      <div className="card row" style={{ marginBottom: 12, gap: 8 }}>
+        <span className="sm mut grow">AI 요약이 아직 없어요. 연결된 AI에게 부탁하면 여기에 남아요.</span>
+        <button className="btn sm" onClick={() => askAi(ask)}>
+          AI에게 부탁하기
+        </button>
+      </div>
+    );
+  }
+  const at = new Date(note.createdAt);
+  return (
+    <div className="card" style={{ marginBottom: 12 }}>
+      <h3>
+        {note.title || 'AI 요약'}{' '}
+        <span className="r xs mut">
+          {note.by ?? 'AI'} · {at.getMonth() + 1}/{at.getDate()} {String(at.getHours()).padStart(2, '0')}:{String(at.getMinutes()).padStart(2, '0')}
+        </span>
+      </h3>
+      {note.body
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l, i) => (
+          <p key={i} className="sm" style={{ margin: '6px 0' }}>
+            {l}
+          </p>
+        ))}
+    </div>
   );
 }
 

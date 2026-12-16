@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { assertEnv } from './common/env';
+import { McpHttp } from './mcp/mcp.http';
 
 async function bootstrap() {
   assertEnv();
@@ -18,6 +19,8 @@ async function bootstrap() {
     ),
     credentials: true,
   });
+  // AI 연결(MCP · OAuth). Nest 라우트보다 먼저 붙인다
+  app.get(McpHttp).mount(app);
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 14080);
 }

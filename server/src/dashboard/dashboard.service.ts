@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { dbDate, kstDate, ymdOf } from '../common/kst';
 import { sentiment } from '../mkt/sentiment';
 import { PrismaService } from '../prisma/prisma.service';
+import { SalesService } from '../sales/sales.service';
 import { addDays, snapshot, topMenus, type MetricRow } from './insights';
 
 /** 답글을 아직 안 단 상태 (mkt.service 와 같음) */
@@ -13,7 +14,10 @@ const TODO = ['none', 'drafting', 'failed'];
  */
 @Injectable()
 export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sales: SalesService,
+  ) {}
 
   async insights() {
     const today = kstDate();
@@ -281,5 +285,41 @@ export class DashboardService {
       open,
     };
     return Object.fromEntries(Object.entries(out).filter(([, n]) => n > 0));
+  }
+
+  /** 오늘 매장 수 · 최근 매출일 · 이번 달 누적 · 오늘 발주 · 승인 대기 */
+  async summary() {
+    const today = kstDate();
+    const monthStart = dbDate(`${today.slice(0, 7)}-01`);
+    const [stores, latest, mtd, ordersToday, pending] = await Promise.all([
+      this.prisma.store.groupBy({
+        by: ['type'],
+        where: { status: 'OPEN', type: { not: 'PARTNER' } },
+        _count: true,
+      }),
+      this.sales.latestDay(),
+      this.prisma.dailySales.aggregate({
+        where: { date: { gte: monthStart } },
+        _sum: { total: true },
+      }),
+      this.prisma.order.count({
+        where: {
+          orderDate: dbDate(today),
+          status: { notIn: ['CANCELED', 'REJECTED'] },
+        },
+      }),
+      this.prisma.approval.count({ where: { status: 'PENDING' } }),
+    ]);
+    return {
+      today,
+      stores: {
+        direct: stores.find((s) => s.type === 'DIRECT')?._count ?? 0,
+        franchise: stores.find((s) => s.type === 'FRANCHISE')?._count ?? 0,
+      },
+      latest,
+      monthToDate: mtd._sum.total ?? 0,
+      ordersToday,
+      pendingApprovals: pending,
+    };
   }
 }

@@ -30,6 +30,21 @@ async function decide(b: Record<string, unknown> | null) {
   }
 }
 
+/** 업무 지시 · 코멘트를 서버에 남긴다. 연결된 AI(Claude · ChatGPT 커넥터)가 office_work 로 가져가 처리한다 */
+async function post(action: 'order' | 'comment', b: Record<string, unknown> | null) {
+  if (Array.isArray(b?.files) && b.files.length) return { ok: false, error: '첨부파일은 아직 못 올려요. 글로 남겨 주세요' };
+  const body =
+    action === 'order'
+      ? { text: String(b?.text ?? ''), team: String(b?.team ?? '') || undefined, role: String(b?.role ?? '') || undefined }
+      : { ref: String(b?.ref ?? ''), text: String(b?.text ?? ''), work: !!b?.work };
+  try {
+    await api(action === 'order' ? 'office/orders' : 'office/comments', { method: 'POST', body });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 /** 오피스 화면(iframe)이 묻는 것을 서버에 대신 묻는다 (public/office/bridge.js) */
 function OfficeFrame() {
   const ref = useRef<HTMLIFrameElement>(null);
@@ -44,7 +59,8 @@ function OfficeFrame() {
       if (q.action === 'me') body = { name };
       else if (q.action === 'feed') body = await api('office/feed').catch((x: Error) => ({ error: x.message, tasks: [], approvals: [] }));
       else if (q.action === 'approve') body = await decide(q.body);
-      else body = { ok: false, error: '아직 준비 중이에요 (지시 · 코멘트는 AI 작업 기능과 함께 붙어요)' };
+      else if (q.action === 'order' || q.action === 'comment') body = await post(q.action, q.body);
+      else body = { ok: false, error: '첨부파일은 아직 못 올려요. 글로 남겨 주세요' };
       ref.current?.contentWindow?.postMessage({ office: 'reply', id: q.id, body }, window.location.origin);
     };
     window.addEventListener('message', on);
