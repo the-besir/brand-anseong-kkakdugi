@@ -45,3 +45,11 @@ node scripts/play-upload.mjs all internal          # hq | owner | all, 트랙 �
 ```
 
 `aos/play-service-account.json`(레포 제외)이 필요하다. Google Cloud 에서 서비스 계정 키(JSON)를 만들고, Play Console → 사용자 및 권한 에 그 이메일을 초대해 두 앱의 출시 권한을 준다. 앱이 아직 초안이면 `PLAY_STATUS=draft` 로 올린다.
+
+## 푸시 알림
+`PushService.kt` + `MainActivity.askPush()`. Firebase(FCM)를 쓴다. `app/google-services.json` 이 있을 때만 켜진다(없으면 푸시 없이 빌드된다, 레포 제외).
+1. Firebase 콘솔에서 프로젝트를 만들고 Android 앱 두 개(com.anseongkkakdugi.hq · com.anseongkkakdugi.owner)를 등록한다
+2. google-services.json 을 받아 `aos/app/google-services.json` 에 둔다 (두 앱이 한 파일에 들어 있다)
+3. 프로젝트 설정 → 서비스 계정 → 새 비공개 키(JSON) → 서버 `FCM_SERVICE_ACCOUNT` 에 넣는다
+
+서버는 데이터 메시지(title · body · link)로 보내고 앱이 알림을 그린다. 알림을 누르면 link(앱 안 주소)를 연다. Android 13+ 는 처음에 알림 권한을 묻는다.

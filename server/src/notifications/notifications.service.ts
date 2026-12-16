@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from './push.service';
 
 export interface NewNotification {
   kind: string;
@@ -8,16 +9,21 @@ export interface NewNotification {
   link?: string;
 }
 
-/** 앱 안 알림함. 푸시·문자 발송은 이후 단계에서 여기에 붙인다. */
+/** 앱 안 알림함 + 앱 푸시(같은 내용을 본사 · 점주 앱 기기로). 문자 발송은 이후 단계에서 붙인다. */
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+  ) {}
 
   async notifyUsers(userIds: string[], n: NewNotification) {
     if (!userIds.length) return;
     await this.prisma.notification.createMany({
       data: userIds.map((userId) => ({ userId, ...n })),
     });
+    // 푸시는 기다리지 않는다 (느린 APNs · FCM 이 화면 응답을 늦추지 않게, 실패해도 알림함에는 남아 있다)
+    void this.push.send(userIds, n).catch(() => undefined);
   }
 
   /** 대표(본사 ADMIN) 전원에게 */

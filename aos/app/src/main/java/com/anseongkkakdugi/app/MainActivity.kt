@@ -1,9 +1,11 @@
 package com.anseongkkakdugi.app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -38,12 +40,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
@@ -92,6 +97,11 @@ class MainActivity : AppCompatActivity() {
         cb.onReceiveValue(uris)
     }
 
+    /** 알림 권한(Android 13+)을 허용하면 기기 토큰을 웹에 넘긴다 */
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) sendPushToken()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -126,7 +136,54 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        webView.loadUrl(BuildConfig.START_URL)
+        // 알림을 눌러 앱이 켜졌으면 그 화면부터
+        webView.loadUrl(linkOf(intent) ?: BuildConfig.START_URL)
+    }
+
+    /** 앱이 켜져 있을 때 알림을 누르면 (singleTask) 그 화면으로 */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        linkOf(intent)?.let {
+            closePopup()
+            errorView.visibility = android.view.View.GONE
+            webView.loadUrl(it)
+        }
+    }
+
+    /** 알림의 link(앱 안 주소, "/..." ) → 전체 주소. 바깥 주소는 열지 않는다 */
+    private fun linkOf(intent: Intent?): String? {
+        val link = intent?.getStringExtra(PushService.EXTRA_LINK)?.takeIf { it.startsWith("/") } ?: return null
+        intent.removeExtra(PushService.EXTRA_LINK)
+        val start = Uri.parse(BuildConfig.START_URL)
+        return "${start.scheme}://${start.host}$link"
+    }
+
+    // ───────── 푸시 알림: 로그인한 웹이 window.kkPush() 를 부르면 권한을 묻고 FCM 토큰을 돌려준다
+
+    private fun askPush() {
+        // app/google-services.json 없이 만든 빌드는 푸시가 없다
+        if (FirebaseApp.getApps(this).isEmpty()) return
+        PushService.channel(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        sendPushToken()
+    }
+
+    private fun sendPushToken() {
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { t ->
+            if (t.isNullOrEmpty()) return@addOnSuccessListener
+            val json = JSONObject()
+                .put("platform", "android")
+                .put("token", t)
+                .put("app", BuildConfig.FLAVOR)
+                .put("sandbox", false)
+            webView.evaluateJavascript("window.__kkPushToken && window.__kkPushToken($json)", null)
+        }
     }
 
     override fun onResume() {
@@ -202,6 +259,7 @@ class MainActivity : AppCompatActivity() {
             "download" -> share(o.optString("name"), o.optString("mime"), o.optString("data"))
             "print" -> printPage(popupWebView ?: view)
             "theme" -> if (view === webView) applyTheme(o.optString("value") == "dark")
+            "push" -> if (view === webView) askPush()
         }
     }
 

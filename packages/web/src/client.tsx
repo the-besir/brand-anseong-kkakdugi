@@ -71,12 +71,51 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
       .catch(() => setMe(null));
   }, []);
   useEffect(reload, [reload]);
+  usePushDevice(!!me);
   return <MeContext.Provider value={{ me, reload }}>{children}</MeContext.Provider>;
+}
+
+/** 앱(본사 · 점주)이 넘겨주는 푸시 기기 토큰. app-bridge/bridge.js 가 window.__kkPushLast 에 두고 'kk-push' 이벤트를 보낸다 */
+interface PushToken {
+  platform: 'ios' | 'android';
+  token: string;
+  app: 'hq' | 'owner';
+  sandbox?: boolean;
+}
+const PUSH_KEY = 'kk.push.token';
+
+/**
+ * 앱 안에서 로그인돼 있으면 알림 권한을 묻고(처음 한 번, 앱이 묻는다) 받은 기기 토큰을 서버에 등록한다.
+ * 브라우저에서는 아무것도 하지 않는다.
+ */
+function usePushDevice(loggedIn: boolean) {
+  useEffect(() => {
+    if (!loggedIn || typeof window === 'undefined') return;
+    const w = window as unknown as { kkPush?: () => void; __kkPushLast?: PushToken };
+    if (!w.kkPush) return;
+    const send = (t: PushToken | undefined) => {
+      if (!t?.token) return;
+      api('push/devices', { method: 'PUT', body: t })
+        .then(() => localStorage.setItem(PUSH_KEY, t.token))
+        .catch(() => undefined);
+    };
+    const on = (e: Event) => send((e as CustomEvent<PushToken>).detail);
+    window.addEventListener('kk-push', on);
+    send(w.__kkPushLast);
+    w.kkPush();
+    return () => window.removeEventListener('kk-push', on);
+  }, [loggedIn]);
 }
 
 export const useMe = () => useContext(MeContext);
 
 export async function logout() {
+  // 이 기기로는 더 알림을 보내지 않게 (다음 사람이 로그인하면 그 사람에게 다시 붙는다)
+  const token = typeof window === 'undefined' ? null : localStorage.getItem(PUSH_KEY);
+  if (token) {
+    await api('push/devices/remove', { method: 'POST', body: { token } }).catch(() => undefined);
+    localStorage.removeItem(PUSH_KEY);
+  }
   await api('session/logout', { method: 'POST' }).catch(() => undefined);
   window.location.href = '/login';
 }

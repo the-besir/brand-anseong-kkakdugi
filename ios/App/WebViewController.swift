@@ -62,7 +62,22 @@ final class WebViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        webView.load(URLRequest(url: AppConfig.startURL))
+        PushCenter.shared.web = self
+        // 알림을 눌러 앱이 켜졌으면 그 화면부터
+        let first = PushCenter.shared.pendingLink ?? AppConfig.startURL
+        PushCenter.shared.pendingLink = nil
+        webView.load(URLRequest(url: first))
+    }
+
+    /// 알림을 눌렀을 때: 미리보기 창이 떠 있으면 닫고 그 주소를 연다
+    func open(_ url: URL) {
+        if presentedViewController != nil { dismiss(animated: false) }
+        errorView.isHidden = true
+        webView.load(URLRequest(url: url))
+    }
+
+    func runScript(_ js: String) {
+        webView.evaluateJavaScript(js)
     }
 
     fileprivate func makeWebView(_ config: WKWebViewConfiguration) -> WKWebView {
@@ -325,6 +340,11 @@ extension WebViewController: WKScriptMessageHandler {
             printPage(popup?.webView ?? message.webView ?? webView)
         case "theme":
             if message.webView === webView { applyTheme(body["value"] as? String ?? "light") }
+        case "push":
+            if message.webView === webView {
+                PushCenter.shared.web = self
+                PushCenter.shared.request()
+            }
         default:
             break
         }

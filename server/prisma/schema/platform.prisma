@@ -135,6 +135,8 @@ model PushDevice {
   userId    String
   platform  String // ios, android
   token     String   @unique
+  app       String   @default("") // hq(본사 앱) · owner(점주 앱). iOS 는 앱마다 APNs 주제가 다르다
+  sandbox   Boolean  @default(false) // Xcode 로 바로 깐 개발 빌드(APNs 시험 서버)
   updatedAt DateTime @updatedAt
 
   @@index([userId])

@@ -5,6 +5,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// 푸시 알림(FCM): Firebase 콘솔에서 받은 app/google-services.json 이 있을 때만 켠다 (없으면 푸시 없이 빌드된다)
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 // 업로드 키 (aos/keystore.properties, 레포에 넣지 않는다). 없으면 release 는 서명 없이 만들어진다
 val keystore = Properties().apply {
     val f = rootProject.file("keystore.properties")
@@ -90,4 +93,6 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.11.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.browser:browser:1.9.0")
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }

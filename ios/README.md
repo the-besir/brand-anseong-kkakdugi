@@ -39,3 +39,11 @@ ios/scripts/upload.sh          # Hq | Owner | all(기본). CURRENT_PROJECT_VERSI
 ```
 
 `ios/asc-api-key.p8`(App Store Connect API 키, 관리자 권한, 레포 제외)이 있으면 그 키로 서명하고 올린다. 없으면 Xcode → Settings → Accounts 에 로그인된 `DEVELOPMENT_TEAM` 팀 계정을 쓴다. 두 번들 ID 의 앱은 App Store Connect 에 먼저 만들어 둔다.
+
+## 푸시 알림
+`App/Push.swift`. 로그인한 웹 화면이 `window.kkPush()`(bridge.js)를 부르면 알림 권한을 묻고 APNs 기기 토큰을 웹에 돌려준다.
+웹(packages/web `usePushDevice`)이 `api/v1/push/devices` 에 등록하고, 서버가 앱 안 알림함에 알림이 생길 때 같은 내용을 보낸다.
+알림을 누르면 알림의 link(앱 안 주소)를 연다. `App/App.entitlements` 의 aps-environment 는 내보낼 때 Xcode 가 production 으로 바꾼다.
+
+서버에 넣을 키: developer.apple.com → Keys → + → Apple Push Notifications service (APNs) → .p8 받기.
+`APNS_KEY_ID`(키 ID) · `APNS_TEAM_ID`(43599V7UL7) · `APNS_KEY`(.p8 내용, base64 한 줄 가능). 키 하나로 두 앱(Hq · Owner) 모두 보낸다.

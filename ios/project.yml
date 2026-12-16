@@ -27,10 +27,16 @@ targetTemplates:
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"   # iPhone 전용. 타깃에 둬야 XcodeGen 기본값(1,2)을 덮는다
+    # 푸시 알림. 개발 빌드는 development, App Store · TestFlight 로 내보낼 때 Xcode 가 production 으로 바꾼다
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        aps-environment: development
     sources:
       - path: App
         excludes:
           - Info.plist
+          - App.entitlements
       - path: ../app-bridge/bridge.js
         buildPhase: resources
         group: App

@@ -48,3 +48,4 @@ ios/build/upload/
 *.xlsx
 *.xls
 *.csv
+aos/app/google-services.json
