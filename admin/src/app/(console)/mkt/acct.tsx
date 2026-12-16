@@ -343,7 +343,7 @@ function MacLoginButton({ scope, onDone }: { scope: string; onDone: () => void }
           setMsg(j.error ?? '로그인하지 못했어요');
           break;
         }
-        if (j.status !== 'QUEUED') setMsg('로그인 중이에요. 휴대폰에 네이버 승인 요청이 오면 승인해 주세요 (3분 안에)');
+        if (j.status !== 'QUEUED') setMsg('로그인 중이에요 (4분 안에). 계정 주인 휴대폰에 네이버 승인 요청이 오면 승인하고, 맥미니 화면에 자동입력 방지 문자가 뜨면 화면 공유로 문자만 넣고 로그인을 눌러 주세요');
       }
     } catch (e) {
       setMsg((e as Error).message);
