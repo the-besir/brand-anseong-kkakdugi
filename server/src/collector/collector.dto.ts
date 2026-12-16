@@ -2,7 +2,6 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
-  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -25,10 +24,11 @@ export type CollectorKind = (typeof COLLECTOR_KINDS)[number];
 
 export class LeaseDto {
   @IsString() @Length(1, 60) worker!: string;
+  /** 서버가 모르는 종류(수집기가 더 새 버전)는 거절하지 않고 서비스에서 뺀다 */
   @IsArray()
-  @ArrayMaxSize(10)
-  @IsIn(COLLECTOR_KINDS, { each: true })
-  kinds!: CollectorKind[];
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  kinds!: string[];
   @IsOptional() @IsInt() @Min(1) @Max(10) max?: number;
 }
 

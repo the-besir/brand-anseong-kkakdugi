@@ -14,6 +14,8 @@ import {
   HeartbeatDto,
   LeaseDto,
   MacLoginDto,
+  COLLECTOR_KINDS,
+  type CollectorKind,
 } from './collector.dto';
 import { CollectorGuard } from './collector.guard';
 import { CollectorService } from './collector.service';
@@ -28,7 +30,13 @@ export class CollectorController {
   @UseGuards(CollectorGuard)
   @HttpCode(200)
   lease(@Body() d: LeaseDto) {
-    return this.svc.lease(d.worker, d.kinds, d.max ?? 5);
+    return this.svc.lease(
+      d.worker,
+      d.kinds.filter((k): k is CollectorKind =>
+        (COLLECTOR_KINDS as readonly string[]).includes(k),
+      ),
+      d.max ?? 5,
+    );
   }
 
   @Post('jobs/:id/done')
