@@ -81,6 +81,13 @@ export class CollectorService {
       run: (c) => this.enqueueIgComments(c.slot),
     });
     routines.define({
+      key: 'collector.openub',
+      label: '오픈업 로그인 유지 (맥미니)',
+      desc: '하루 한 번 맥미니가 오픈업을 열어 로그인 토큰을 새로 받는다. 풀려 있으면 본사 관리자에게 다시 로그인하라고 알린다 (오픈업 계정은 모든 브랜드 공용)',
+      schedule: '0 9 * * *',
+      run: (c) => this.enqueueOpenubKeepalive(c.slot),
+    });
+    routines.define({
       key: 'collector.watch',
       label: '맥미니 수집기 확인',
       desc: `수집기가 ${DOWN_MIN}분 넘게 연락이 없으면 본사 관리자에게 알린다`,
@@ -379,9 +386,11 @@ export class CollectorService {
     if (needsLogin)
       await this.notifications.notifyHqAdmins({
         kind: 'collector.login',
-        title: '맥미니 수집기: 다시 로그인이 필요해요',
+        title: j.kind.startsWith('openub.')
+          ? '오픈업 로그인이 풀렸어요 (상권 분석 매출 조회)'
+          : '맥미니 수집기: 다시 로그인이 필요해요',
         body: `${j.kind} · ${error.slice(0, 200)}`,
-        link: '/mkt?tab=acct',
+        link: j.kind.startsWith('openub.') ? '/area' : '/mkt?tab=acct',
       });
     return { ok: true };
   }
@@ -621,6 +630,18 @@ export class CollectorService {
     };
   }
 
+  async enqueueOpenubKeepalive(slot: string) {
+    if (!this.on) return { status: 'skipped', reason: 'COLLECTOR_TOKEN 없음' };
+    if (!(await this.alive()))
+      return { status: 'skipped', reason: '수집기 연락 없음' };
+    await this.jobs.enqueue(
+      'openub.keepalive',
+      {},
+      { dedupeKey: `openub.keepalive:${slot}`, maxAttempts: 1 },
+    );
+    return { queued: 1 };
+  }
+
   async enqueueReviews(slot: string) {
     if (!this.on) return { status: 'skipped', reason: 'COLLECTOR_TOKEN 없음' };
     if (!(await this.alive()))
@@ -702,6 +723,7 @@ export class CollectorService {
       return this.saveReviews(p.storeId!, (r.reviews ?? []) as ReviewIn[]);
     if (kind === 'instagram.comments') return this.saveIgComments(p.scope!, r);
     // 오픈업 원본을 화면 결과로 정리해 작업 결과로 남긴다 (DB 에 따로 저장하지 않음)
+    if (kind === 'openub.keepalive') return { loggedIn: true };
     if (kind === 'openub.area')
       return fromCollector(
         p as unknown as OpenubJobParams,

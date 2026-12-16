@@ -17,6 +17,7 @@ export const JOB_KINDS = [
   'naver.place-stats',
   'kakao.channel-stats',
   'openub.area',
+  'openub.keepalive',
   'account.check',
 ] as const;
 
