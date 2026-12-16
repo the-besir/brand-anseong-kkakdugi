@@ -9,10 +9,12 @@ import { decryptField } from '../common/crypto';
 import { kstDate } from '../common/kst';
 import { JobsService } from '../jobs/jobs.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoutinesService } from '../routines/routines.service';
 import { asksHq } from '../mkt/sns-rules';
 import { minutesSince, numbersOnly } from './collector-rules';
+import { fromCollector, type OpenubJobParams } from '../geo/openub-rules';
 import { COLLECTOR_KINDS, type CollectorKind } from './collector.dto';
 
 type Workers = Record<
@@ -430,7 +432,8 @@ export class CollectorService {
 
   // ───────── 루틴
 
-  private async alive() {
+  /** 맥미니 수집기가 최근에 연락했는지 (오픈업 조회처럼 바로 맡길 때 확인) */
+  async alive() {
     const s = await this.prisma.setting.findUnique({ where: { key: WORKERS } });
     const all = (s?.value ?? {}) as unknown as Workers;
     return Object.values(all).some(
@@ -703,6 +706,12 @@ export class CollectorService {
     if (kind === 'naver.reviews')
       return this.saveReviews(p.storeId!, (r.reviews ?? []) as ReviewIn[]);
     if (kind === 'instagram.comments') return this.saveIgComments(p.scope!, r);
+    // 오픈업 원본을 화면 결과로 정리해 작업 결과로 남긴다 (DB 에 따로 저장하지 않음)
+    if (kind === 'openub.area')
+      return fromCollector(
+        p as unknown as OpenubJobParams,
+        r,
+      ) as unknown as Record<string, Prisma.InputJsonValue>;
     if (kind === 'instagram.comment-reply') {
       await this.prisma.comment.update({
         where: { id: p.commentId! },

@@ -308,3 +308,32 @@ export function assemble(
     at: now.toISOString(),
   };
 }
+
+/** 맥미니 수집기에 넘기는 오픈업 조회 작업 (openub.area) */
+export interface OpenubJobParams {
+  q: string;
+  place: string;
+  isPlace: boolean;
+  alts: string[];
+  lat: number;
+  lng: number;
+  /** 160m 를 덮는 S2 레벨 13 셀 */
+  toks: string[];
+  cat: string;
+}
+
+/** 수집기가 돌려준 오픈업 원본(bd/hash · gp · bd/sales) → 화면 결과. 건물이 없으면 none */
+export function fromCollector(
+  p: OpenubJobParams,
+  r: { bd?: unknown; gp?: unknown; det?: unknown },
+  now = new Date(),
+): ObResult | { none: string } {
+  const B = buildings(
+    p.lat,
+    p.lng,
+    r.bd as Record<string, ObBd> | undefined,
+    r.gp as Record<string, Record<string, ObGp> | null> | undefined,
+  );
+  if (!B.length) return { none: '이 위치에는 오픈업 건물 정보가 없어요.' };
+  return assemble(p, B, r.det ?? {}, now);
+}

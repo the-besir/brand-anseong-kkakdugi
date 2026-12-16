@@ -54,7 +54,7 @@ export function OpenubResult({ r, onAlt }: { r: ObResult; onAlt: (addr: string) 
       </div>
       <div className="ob-big">{r.hidden ? '비공개' : `월 ${obWon(r.monthSales)}`}</div>
       <div className="xs mut">
-        {r.hidden ? '매장 1개짜리 건물은 오픈업 로그인이 필요해요' : `이 건물 전체 매장 합계 추정 월매출 · 매장 ${r.main.count}개`}
+        {r.hidden ? '오픈업이 이 건물 매출을 보여 주지 않았어요' : `이 건물 전체 매장 합계 추정 월매출 · 매장 ${r.main.count}개`}
         {r.cats.length > 0 && ` · ${r.cats.map(([k, v]) => `${k} ${v}`).join(' · ')}`}
       </div>
       {r.rough && !r.hit.length ? (
@@ -157,7 +157,7 @@ export function OpenubResult({ r, onAlt }: { r: ObResult; onAlt: (addr: string) 
         </>
       )}
       <div className="xs mut" style={{ marginTop: 10 }}>
-        출처: 오픈업(openub.com) 공개 추정치 · {at(r.at)} 조회
+        출처: 오픈업(openub.com) 추정치 · 맥미니의 오픈업 계정으로 {at(r.at)} 조회
       </div>
     </div>
   );

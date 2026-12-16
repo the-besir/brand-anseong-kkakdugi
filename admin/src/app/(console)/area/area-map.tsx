@@ -117,7 +117,8 @@ export function AreaMap({
   const [found, setFound] = useState<GeoHit | null>(null);
   const [busy, setBusy] = useState(false);
   // 오픈업 매출 바로 조회
-  const [ob, setOb] = useState<{ busy: boolean; res: ObResult | null; err: string }>({ busy: false, res: null, err: '' });
+  const [ob, setOb] = useState<{ busy: boolean; res: ObResult | null; err: string; stage: string }>({ busy: false, res: null, err: '', stage: '' });
+  const obRun = useRef(0);
   // 가맹 개설에서 주소를 들고 왔으면 지도가 뜬 뒤 한 번 찾아 준다
   const autoQ = useRef(true);
   useEffect(() => {
@@ -265,15 +266,30 @@ export function AreaMap({
     const t = text.trim();
     if (!t) return toast('매장 이름이나 주소를 넣어 주세요');
     if (ob.busy) return;
-    setOb({ busy: true, res: null, err: '' });
+    const run = ++obRun.current;
+    const set = (v: Partial<typeof ob>) => run === obRun.current && setOb((o) => ({ ...o, ...v }));
+    setOb({ busy: true, res: null, err: '', stage: '위치를 찾는 중…' });
     try {
-      const r = await api<ObResult>(`geo/openub?q=${encodeURIComponent(t)}`);
-      setOb({ busy: false, res: r, err: '' });
-      setFound({ name: r.main.nm || t, address: r.place, lat: r.lat, lng: r.lng, kind: r.isPlace ? 'place' : 'address' });
+      // 1) 위치를 찾고 맥미니(오픈업 로그인 브라우저)에 조회를 맡긴다 2) 끝날 때까지 몇 초마다 묻는다
+      const job = await api<{ jobId: string; place: string; lat: number; lng: number }>(`geo/openub?q=${encodeURIComponent(t)}`);
+      setFound({ name: t, address: job.place, lat: job.lat, lng: job.lng, kind: 'place' });
       focus.current = { id: null, prev: null };
-      map.current?.flyTo([r.lat, r.lng], 17, { duration: 0.6 });
+      map.current?.flyTo([job.lat, job.lng], 17, { duration: 0.6 });
+      const until = Date.now() + 3 * 60_000;
+      while (run === obRun.current) {
+        const st = await api<{ status: string; error: string | null; result: (ObResult & { none?: string }) | null }>(`geo/openub/jobs/${job.jobId}`);
+        if (st.status === 'DONE') {
+          if (!st.result || st.result.none) set({ busy: false, err: st.result?.none ?? '결과가 비어 있어요' });
+          else set({ busy: false, res: st.result });
+          return;
+        }
+        if (st.status === 'FAILED' || st.status === 'CANCELED') return set({ busy: false, err: st.error || '맥미니가 오픈업 조회에 실패했어요' });
+        if (Date.now() > until) return set({ busy: false, err: '3분 안에 맥미니가 답하지 않았어요. 맥미니가 켜져 있는지 확인해 주세요' });
+        set({ stage: st.status === 'QUEUED' ? '맥미니에 맡겼어요 · 차례를 기다리는 중… (최대 30초)' : '맥미니가 오픈업에서 찾는 중…' });
+        await new Promise((r) => setTimeout(r, 2500));
+      }
     } catch (e) {
-      setOb({ busy: false, res: null, err: (e as Error).message });
+      set({ busy: false, err: (e as Error).message });
     }
   };
   const hitList = (from: 'q' | 'aq') =>
@@ -548,7 +564,7 @@ export function AreaMap({
             </button>
           </div>
           {ob.busy ? (
-            <div className="empty load">오픈업에서 찾는 중… (5~10초)</div>
+            <div className="empty load">{ob.stage}</div>
           ) : ob.err ? (
             <div className="red sm" style={{ marginTop: 8 }}>
               {ob.err}

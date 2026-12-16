@@ -5,5 +5,6 @@ import { CollectorService } from './collector.service';
 @Module({
   controllers: [CollectorController],
   providers: [CollectorService],
+  exports: [CollectorService],
 })
 export class CollectorModule {}

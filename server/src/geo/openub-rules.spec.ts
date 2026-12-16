@@ -1,5 +1,6 @@
 import {
   assemble,
+  fromCollector,
   brandWord,
   buildings,
   isAddrQuery,
@@ -126,5 +127,32 @@ describe('openub-rules', () => {
     expect(r.monthSales).toBeNull();
     expect(r.rough).toBe(true);
     expect(r.pattern).toBeNull();
+  });
+});
+
+describe('fromCollector', () => {
+  const p = {
+    q: '강서구 공항대로 206',
+    place: '서울 강서구 공항대로 206',
+    isPlace: false,
+    alts: [],
+    lat: 37.5596,
+    lng: 126.8255,
+    toks: ['357c9c64'],
+    cat: 'A0',
+  };
+  it('수집기 원본을 화면 결과로', () => {
+    const r = fromCollector(p, {
+      bd: { a: { ROAD_ADDR: '공항대로 206', center: [126.8255, 37.5596] } },
+      gp: { c: { a: { sales: 9000, count: 2 } } },
+      det: { monthSales: 9000, stores: [{ storeNm: 'x' }, { storeNm: 'y' }] },
+    });
+    expect('none' in r).toBe(false);
+    expect(r).toMatchObject({ monthSales: 9000, isAddr: true, hidden: false });
+  });
+  it('건물이 없으면 none', () => {
+    expect(fromCollector(p, { bd: {}, gp: {} })).toEqual({
+      none: '이 위치에는 오픈업 건물 정보가 없어요.',
+    });
   });
 });
