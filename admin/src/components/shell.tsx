@@ -138,7 +138,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </main>
 
       <nav className="bnav2">
-        {bottom.map((b) => (
+        {bottom.filter((b) => b.key === 'more' || canSee(b.key)).map((b) => (
           <button
             key={b.key}
             className={view === b.key || (b.key === 'more' && !inBottom) ? 'on' : ''}

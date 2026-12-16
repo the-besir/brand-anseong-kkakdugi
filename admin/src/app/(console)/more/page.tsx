@@ -1,23 +1,29 @@
+'use client';
+
 import Link from 'next/link';
 import { HQ_MENU_GROUPS, HQ_MENUS } from '@the-besir/shared';
-import { menuOn } from '@/lib/phase';
+import { canSeeMenu, menuHref } from '@/lib/menus';
 import { Icon, type IconName } from '@the-besir/ui';
+import { useMe } from '@the-besir/web/client';
 
-/** 모바일 하단바 '더보기': 전체 메뉴. */
+/** 모바일 하단바 '더보기': 이 계정이 볼 수 있는 메뉴만. */
 export default function MorePage() {
+  const { me } = useMe();
   return (
     <div className="col" style={{ gap: 14 }}>
-      {HQ_MENU_GROUPS.map((g) => (
-        <div key={g.label || 'top'} className="card">
-          {g.label && <h3>{g.label}</h3>}
-          {g.keys.filter(menuOn).map((k) => (
-            <Link key={k} href={k === 'dash' ? '/' : `/${k}`} className="nav">
-              <Icon name={k as IconName} />
-              {HQ_MENUS[k].label}
-            </Link>
-          ))}
-        </div>
-      ))}
+      {HQ_MENU_GROUPS.map((g) => ({ ...g, keys: g.keys.filter((k) => canSeeMenu(me?.access, k)) }))
+        .filter((g) => g.keys.length > 0)
+        .map((g) => (
+          <div key={g.label || 'top'} className="card">
+            {g.label && <h3>{g.label}</h3>}
+            {g.keys.map((k) => (
+              <Link key={k} href={menuHref(k)} className="nav">
+                <Icon name={k as IconName} />
+                {HQ_MENUS[k].label}
+              </Link>
+            ))}
+          </div>
+        ))}
     </div>
   );
 }

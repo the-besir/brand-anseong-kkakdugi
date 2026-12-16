@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Kpi, toast } from '@the-besir/ui';
-import { api } from '@the-besir/web/client';
+import { api, useMe } from '@the-besir/web/client';
 
 interface Store {
   id: string;
@@ -44,8 +44,11 @@ const fmt = (n: number) => n.toLocaleString('ko-KR');
 
 /** 경쟁 · 배달: 기존 본사앱 viewComp (경쟁 브랜드 · 우리 매장 주변 경쟁점 · 배달) */
 export default function CompPage() {
+  const { me } = useMe();
   const [tab, setTab] = useState<Tab>('brand');
   const [stores, setStores] = useState<Store[]>([]);
+  // 배달 탭에는 매장별 매출 금액이 나오므로 매출 메뉴 보기 권한이 있어야 본다 (서버도 같은 규칙)
+  const tabs = TABS.filter(([k]) => k !== 'dlv' || (me?.access.sales ?? 'NONE') !== 'NONE');
 
   useEffect(() => {
     api<Store[]>('stores')
@@ -60,14 +63,14 @@ export default function CompPage() {
     <>
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
         <div className="seg">
-          {TABS.map(([k, l]) => (
+          {tabs.map(([k, l]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
               {l}
             </button>
           ))}
         </div>
       </div>
-      {tab === 'brand' ? <CompBrand /> : tab === 'near' ? <CompNear op={op} /> : <CompDlv op={op} />}
+      {tab === 'brand' ? <CompBrand /> : tab === 'near' ? <CompNear op={op} /> : tabs.some(([k]) => k === 'dlv') ? <CompDlv op={op} /> : null}
     </>
   );
 }

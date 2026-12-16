@@ -10,6 +10,7 @@ import { decryptForView, encryptField, normalizePhone } from '../common/crypto';
 import { formatBizNo, normalizeBizNo, validBizNo } from '../common/biz';
 import { byStoreCode } from '../common/sort';
 import { PrismaService } from '../prisma/prisma.service';
+import { canSeeOwnerInfo, maskOwnerInfo } from './store-view';
 import type { StoreDto } from './stores.dto';
 
 const ymd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -33,15 +34,19 @@ export class StoresService {
     private readonly audit: AuditService,
   ) {}
 
-  async list() {
+  /** actor 가 매장 메뉴 수정 권한이 없으면 점주 연락처 · 사업자 정보를 비운다 */
+  async list(actor: AuthUser) {
     const rows = await this.prisma.store.findMany();
-    return rows.sort(byStoreCode).map(view);
+    const full = canSeeOwnerInfo(actor);
+    return rows
+      .sort(byStoreCode)
+      .map((s) => (full ? view(s) : maskOwnerInfo(view(s))));
   }
 
-  async get(id: string) {
+  async get(id: string, actor: AuthUser) {
     const s = await this.prisma.store.findUnique({ where: { id } });
     if (!s) throw new NotFoundException('매장을 찾을 수 없어요.');
-    return view(s);
+    return canSeeOwnerInfo(actor) ? view(s) : maskOwnerInfo(view(s));
   }
 
   async create(actor: AuthUser, d: StoreDto) {
@@ -70,7 +75,8 @@ export class StoresService {
   }
 
   async update(actor: AuthUser, id: string, d: StoreDto) {
-    await this.get(id);
+    const exists = await this.prisma.store.findUnique({ where: { id } });
+    if (!exists) throw new NotFoundException('매장을 찾을 수 없어요.');
     const s = await this.prisma.store.update({
       where: { id },
       data: { name: d.name, type: d.type, status: d.status, ...this.fields(d) },

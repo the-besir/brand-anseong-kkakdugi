@@ -1,23 +1,28 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { CurrentUser, Menu } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
+import { assertCanListStores } from './store-view';
 import { StoreDto } from './stores.dto';
 import { StoresService } from './stores.service';
 
-/** 매장. 목록은 다른 화면(계정·발주 등)도 쓰므로 본사면 누구나 본다. 수정은 매장 메뉴 수정 권한 */
+/**
+ * 매장. 목록은 다른 화면(계정·발주 등)도 쓰므로 어느 메뉴든 보기 권한이 있는 본사 계정이면 본다.
+ * 점주 연락처 · 사업자 정보는 매장 메뉴 수정 권한이 있어야 보인다. 수정은 매장 메뉴 수정 권한
+ */
 @Controller('api/v1/stores')
 export class StoresController {
   constructor(private readonly stores: StoresService) {}
 
   @Get()
-  list() {
-    return this.stores.list();
+  list(@CurrentUser() actor: AuthUser) {
+    assertCanListStores(actor);
+    return this.stores.list(actor);
   }
 
   @Get(':id')
   @Menu('stores', 'READ')
-  get(@Param('id') id: string) {
-    return this.stores.get(id);
+  get(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.stores.get(id, actor);
   }
 
   @Post()
