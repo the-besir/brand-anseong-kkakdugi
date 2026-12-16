@@ -149,7 +149,13 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun setUp(w: WebView) {
         w.setBackgroundColor(Color.TRANSPARENT)
+        // 앱처럼: 끝에서 당겨지는 효과 · 가로 스크롤바 · 확대를 끈다 (웹 쪽은 bridge.js 5번)
+        w.overScrollMode = android.view.View.OVER_SCROLL_NEVER
+        w.isHorizontalScrollBarEnabled = false
         w.settings.apply {
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
             javaScriptEnabled = true
             domStorageEnabled = true
             setSupportMultipleWindows(true)

@@ -31,8 +31,12 @@ final class WebViewController: UIViewController {
         controller.add(WeakMessageHandler(self), name: "kk")
 
         webView = makeWebView(config)
-        webView.allowsBackForwardNavigationGestures = true
-        // admin · portal 은 viewport-fit=cover 와 env(safe-area-inset-*) 로 노치 · 홈 바 여백을 직접 둔다
+        // 앱처럼: 가장자리를 밀어 뒤로 가기(페이지 전체가 옆으로 끌려 움직인다) · 끝에서 튕김을 끈다. 이동은 웹 화면의 탭 · 버튼으로 한다
+        webView.allowsBackForwardNavigationGestures = false
+        webView.scrollView.bounces = false
+        webView.scrollView.alwaysBounceHorizontal = false
+        webView.scrollView.showsHorizontalScrollIndicator = false
+        // 위쪽은 상태바(시계 영역) 아래부터 그린다. 아래쪽은 홈 바까지 그리고, 웹이 env(safe-area-inset-bottom) 으로 비운다
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
         let root = UIView()
@@ -42,7 +46,7 @@ final class WebViewController: UIViewController {
         root.addSubview(webView)
         root.addSubview(errorView)
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: root.topAnchor),
+            webView.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor),
             webView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             webView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: root.trailingAnchor),

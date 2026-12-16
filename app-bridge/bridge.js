@@ -5,6 +5,7 @@
  *  2. 인쇄: window.print() → 앱의 인쇄 화면 (계약서 · 공지 미리보기의 "PDF로 저장 / 인쇄")
  *  3. window.open('', '_blank') 로 연 미리보기 창의 print() 도 같은 길로 보낸다
  *  4. 화면 테마가 바뀌면 알려서 앱이 상태바 글자색을 맞춘다
+ *  5. 앱처럼 보이게: 확대 · 좌우 밀림 · 끝에서 튕김 · 탭할 때 회색 번쩍임을 막는다. <html> 에 kk-app 클래스를 붙인다
  * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' }
  */
 (function () {
@@ -116,4 +117,37 @@
     }
     return w;
   };
+
+  // 5. 앱처럼 보이게
+  var VIEWPORT = 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
+  var APP_CSS =
+    // 페이지 끝에서 튕기거나 당겨지지 않게, 화면보다 넓은 요소가 있어도 페이지 전체가 좌우로 밀리지 않게
+    'html,body{overscroll-behavior:none;overflow-x:clip;max-width:100%}' +
+    'html{-webkit-text-size-adjust:100%;touch-action:manipulation}' +
+    '*{-webkit-tap-highlight-color:transparent}' +
+    'a,img{-webkit-touch-callout:none;-webkit-user-drag:none}';
+  function appify() {
+    var d = document;
+    d.documentElement.classList.add('kk-app');
+    if (!d.head) return;
+    if (!d.getElementById('kk-app-css')) {
+      var s = d.createElement('style');
+      s.id = 'kk-app-css';
+      s.textContent = APP_CSS;
+      d.head.appendChild(s);
+    }
+    var m = d.querySelector('meta[name="viewport"]');
+    if (!m) {
+      m = d.createElement('meta');
+      m.name = 'viewport';
+      d.head.appendChild(m);
+    }
+    if (m.content !== VIEWPORT) m.content = VIEWPORT;
+  }
+  if (document.head) appify();
+  document.addEventListener('DOMContentLoaded', function () {
+    appify();
+    // 화면 이동 때 Next.js 가 <head> 를 다시 쓰면 다시 맞춘다
+    new MutationObserver(appify).observe(document.head, { childList: true });
+  });
 })();
