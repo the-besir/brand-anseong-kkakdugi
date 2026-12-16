@@ -18,7 +18,7 @@
     return new Promise(function (res) {
       var id = ++seq; waits[id] = res;
       window.parent.postMessage({ office: 'ask', id: id, action: action, body: body }, location.origin);
-      setTimeout(function () { if (waits[id]) { delete waits[id]; res({ ok: false, error: '콘솔 응답 없음' }); } }, 20000);
+      setTimeout(function () { if (waits[id]) { delete waits[id]; res({ ok: false, error: '콘솔 응답 없음' }); } }, action === 'upload' ? 180000 : 20000);
     });
   }
   // 콘솔 로그인이 곧 권한: 보기 전용 막힘을 풀고, 승인하는 사람은 로그인한 사람

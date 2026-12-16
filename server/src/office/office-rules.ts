@@ -80,3 +80,37 @@ export function kstStamp(d: Date | null | undefined) {
   const t = new Date(d.getTime() + 9 * 3600_000).toISOString();
   return `${t.slice(0, 10)} ${t.slice(11, 16)}`;
 }
+
+/** 업무 지시 · 코멘트 첨부 (OfficeTask.files · OfficeComment.files 에 저장하는 모양) */
+export interface OfficeFile {
+  id: string;
+  key: string;
+  name: string;
+  mime: string;
+  size: number;
+}
+
+/** 저장된 첨부 목록 읽기 (모양이 다른 값은 버린다) */
+export function filesOf(v: unknown): OfficeFile[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((x) => {
+    const f = x as Partial<OfficeFile> | null;
+    return f && typeof f.id === 'string' && typeof f.key === 'string'
+      ? [
+          {
+            id: f.id,
+            key: f.key,
+            name: String(f.name ?? '파일'),
+            mime: String(f.mime ?? ''),
+            size: Number(f.size) || 0,
+          },
+        ]
+      : [];
+  });
+}
+
+/** 첨부 저장 경로: office/YYYY-MM/<무작위>.<확장자> (확장자는 파일 이름에서, 영문 · 숫자 8자까지) */
+export function officeKey(name: string, month: string, rand: string) {
+  const ext = (/\.([a-z0-9]{1,8})$/i.exec(name)?.[1] ?? 'bin').toLowerCase();
+  return `office/${month}/${rand}.${ext}`;
+}

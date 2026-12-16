@@ -324,7 +324,7 @@ export class McpTools {
       {
         title: '처리할 업무 지시',
         description:
-          '본사가 AI 본사 화면에 남긴 업무 지시(QUEUED · RUNNING)와 처리해 달라는 코멘트. 하나씩 office_report · office_answer 로 처리하세요.',
+          '본사가 AI 본사 화면에 남긴 업무 지시(QUEUED · RUNNING)와 처리해 달라는 코멘트. 첨부가 있으면 files[].url(7일 유효)로 내려받아 보세요. 하나씩 office_report · office_answer 로 처리하세요.',
         inputSchema: {},
         annotations: ro,
       },

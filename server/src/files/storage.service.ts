@@ -14,7 +14,7 @@ import {
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
-  private bucketReady = false;
+  private readonly ready = new Set<string>();
 
   private get base() {
     return (process.env.SUPABASE_URL ?? '').replace(/\/+$/, '');
@@ -43,28 +43,33 @@ export class StorageService {
     return { ok: r.ok, status: r.status, j };
   }
 
-  private async ensureBucket() {
-    if (this.bucketReady) return;
+  /** 업무 지시 첨부처럼 공개하면 안 되는 파일을 두는 비공개 버킷 (OFFICE_BUCKET, 기본 office) */
+  get privateBucket() {
+    return process.env.OFFICE_BUCKET || 'office';
+  }
+
+  private async ensureBucket(bucket = this.bucket, isPublic = true) {
+    if (this.ready.has(bucket)) return;
     const r = await this.call('/bucket', {
-      id: this.bucket,
-      name: this.bucket,
-      public: true,
+      id: bucket,
+      name: bucket,
+      public: isPublic,
     });
     // 이미 있으면 409 · 400(Duplicate)
     if (!r.ok && !/exist|duplicate/i.test(JSON.stringify(r.j)))
       this.logger.warn(`버킷 만들기 실패 ${r.status}: ${JSON.stringify(r.j)}`);
-    this.bucketReady = true;
+    this.ready.add(bucket);
   }
 
   /** 브라우저가 바로 올릴 수 있는 서명된 주소 (2시간 유효) */
-  async signUpload(key: string) {
+  async signUpload(key: string, bucket = this.bucket, isPublic = true) {
     if (!this.enabled)
       throw new ServiceUnavailableException(
         '사진 · 영상 저장소가 설정되지 않았어요. 서버 환경 변수 SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 를 넣어 주세요.',
       );
-    await this.ensureBucket();
+    await this.ensureBucket(bucket, isPublic);
     const r = await this.call(
-      `/object/upload/sign/${this.bucket}/${encodePath(key)}`,
+      `/object/upload/sign/${bucket}/${encodePath(key)}`,
       {},
     );
     const url = typeof r.j.url === 'string' ? r.j.url : null;
@@ -73,6 +78,28 @@ export class StorageService {
         `저장소에 올릴 주소를 만들지 못했어요 (${r.status})`,
       );
     return `${this.base}/storage/v1${url}`;
+  }
+
+  /** 비공개 파일을 잠깐 열 수 있는 서명된 주소들 (key → 주소). 실패한 것은 빠진다 */
+  async signDownloads(
+    keys: string[],
+    bucket = this.privateBucket,
+    expiresIn = 7 * 86_400,
+  ): Promise<Record<string, string>> {
+    if (!this.enabled || !keys.length) return {};
+    const r = await this.call(`/object/sign/${bucket}`, {
+      expiresIn,
+      paths: keys,
+    });
+    const out: Record<string, string> = {};
+    if (!r.ok || !Array.isArray(r.j)) {
+      this.logger.warn(`파일 주소 서명 실패 ${r.status}`);
+      return out;
+    }
+    for (const x of r.j as { path?: string; signedURL?: string }[])
+      if (x.path && x.signedURL)
+        out[x.path] = `${this.base}/storage/v1${x.signedURL}`;
+    return out;
   }
 
   publicUrl(key: string) {

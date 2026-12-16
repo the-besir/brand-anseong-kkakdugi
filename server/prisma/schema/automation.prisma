@@ -153,6 +153,7 @@ model OfficeComment {
   byId      String?
   work      Boolean   @default(false)
   doneAt    DateTime?
+  files     Json? // 첨부 [{id, key, name, mime, size}] (비공개 저장소)
   createdAt DateTime  @default(now())
 
   @@index([ref])

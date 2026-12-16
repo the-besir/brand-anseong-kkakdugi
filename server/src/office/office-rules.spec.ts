@@ -1,5 +1,7 @@
 import {
+  filesOf,
   kstStamp,
+  officeKey,
   seatOfApproval,
   seatOfRoutine,
   statusOfApproval,
@@ -37,5 +39,41 @@ describe('office-rules', () => {
     );
     expect(summaryText(null)).toBe('');
     expect(kstStamp(new Date('2026-12-16T03:05:00Z'))).toBe('2026-12-16 12:05');
+  });
+});
+
+describe('업무 첨부', () => {
+  it('저장된 첨부만 읽는다', () => {
+    expect(filesOf(null)).toEqual([]);
+    expect(
+      filesOf([
+        {
+          id: 'a',
+          key: 'office/x.pdf',
+          name: '가격표.pdf',
+          mime: 'application/pdf',
+          size: 3,
+        },
+        { id: 1 },
+        null,
+      ]),
+    ).toEqual([
+      {
+        id: 'a',
+        key: 'office/x.pdf',
+        name: '가격표.pdf',
+        mime: 'application/pdf',
+        size: 3,
+      },
+    ]);
+  });
+  it('저장 경로는 office/달/무작위.확장자', () => {
+    expect(officeKey('메뉴 사진.JPG', '2026-12', 'ab')).toBe(
+      'office/2026-12/ab.jpg',
+    );
+    expect(officeKey('메모', '2026-12', 'ab')).toBe('office/2026-12/ab.bin');
+    expect(officeKey('../../a.pdf', '2026-12', 'ab')).toBe(
+      'office/2026-12/ab.pdf',
+    );
   });
 });

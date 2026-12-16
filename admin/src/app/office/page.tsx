@@ -30,13 +30,38 @@ async function decide(b: Record<string, unknown> | null) {
   }
 }
 
+/** 오피스 화면 첨부(base64)를 비공개 저장소에 올린다: 서버에서 올릴 주소를 받고 브라우저가 바로 올림 */
+async function upload(b: Record<string, unknown> | null) {
+  const name = String(b?.name ?? '파일');
+  const mime = String(b?.mime ?? '') || 'application/octet-stream';
+  const data = String(b?.data ?? '');
+  if (!data) return { ok: false, error: '빈 파일이에요' };
+  try {
+    const bin = atob(data);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const blob = new Blob([u8], { type: mime });
+    const r = await api<{ id: string; uploadUrl: string }>('office/files', { body: { name, mime, size: blob.size } });
+    const fd = new FormData();
+    fd.append('cacheControl', '3600');
+    fd.append('', blob, name);
+    const up = await fetch(r.uploadUrl, { method: 'PUT', body: fd });
+    if (!up.ok) return { ok: false, error: `저장소 ${up.status}` };
+    // 화면에 바로 보여 줄 주소는 이 브라우저 안에서만 (서버 기록에는 7일짜리 서명 주소가 따로 나온다)
+    const url = URL.createObjectURL(blob);
+    return { ok: true, id: r.id, name, mime, url, full: url };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 /** 업무 지시 · 코멘트를 서버에 남긴다. 연결된 AI(Claude · ChatGPT 커넥터)가 office_work 로 가져가 처리한다 */
 async function post(action: 'order' | 'comment', b: Record<string, unknown> | null) {
-  if (Array.isArray(b?.files) && b.files.length) return { ok: false, error: '첨부파일은 아직 못 올려요. 글로 남겨 주세요' };
+  const files = (Array.isArray(b?.files) ? (b.files as { id?: unknown }[]) : []).map((f) => String(f?.id ?? '')).filter(Boolean);
   const body =
     action === 'order'
-      ? { text: String(b?.text ?? ''), team: String(b?.team ?? '') || undefined, role: String(b?.role ?? '') || undefined }
-      : { ref: String(b?.ref ?? ''), text: String(b?.text ?? ''), work: !!b?.work };
+      ? { text: String(b?.text ?? ''), team: String(b?.team ?? '') || undefined, role: String(b?.role ?? '') || undefined, files }
+      : { ref: String(b?.ref ?? ''), text: String(b?.text ?? ''), work: !!b?.work, files };
   try {
     await api(action === 'order' ? 'office/orders' : 'office/comments', { method: 'POST', body });
     return { ok: true };
@@ -60,7 +85,8 @@ function OfficeFrame() {
       else if (q.action === 'feed') body = await api('office/feed').catch((x: Error) => ({ error: x.message, tasks: [], approvals: [] }));
       else if (q.action === 'approve') body = await decide(q.body);
       else if (q.action === 'order' || q.action === 'comment') body = await post(q.action, q.body);
-      else body = { ok: false, error: '첨부파일은 아직 못 올려요. 글로 남겨 주세요' };
+      else if (q.action === 'upload') body = await upload(q.body);
+      else body = { ok: false, error: '아직 안 되는 기능이에요' };
       ref.current?.contentWindow?.postMessage({ office: 'reply', id: q.id, body }, window.location.origin);
     };
     window.addEventListener('message', on);

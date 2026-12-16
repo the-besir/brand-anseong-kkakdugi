@@ -3,12 +3,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { OfficeTaskStatus } from '@prisma/client';
+import type { OfficeTaskStatus, Prisma } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
 import type { AuthUser } from '../auth/auth.types';
+import { kstDate } from '../common/kst';
+import { StorageService } from '../files/storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoutinesService } from '../routines/routines.service';
 import {
+  filesOf,
   kstStamp,
+  officeKey,
+  type OfficeFile,
   seatOfApproval,
   seatOfJob,
   seatOfRoutine,
@@ -32,14 +38,22 @@ export interface Task {
   kind: 'routine' | 'approval' | 'order';
   note: string;
   result: string;
-  log: string[];
+  log: unknown[];
 }
 
 export interface Comment {
   at: string;
   by: string;
   text: string;
-  files: unknown[];
+  files: ShownFile[];
+}
+
+/** 화면 · AI 에 주는 첨부 (주소는 7일짜리 서명 주소) */
+export interface ShownFile {
+  id: string;
+  name: string;
+  mime: string;
+  url: string;
 }
 
 const STATUS_OF_ORDER: Record<OfficeTaskStatus, string> = {
@@ -72,7 +86,84 @@ export class OfficeService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly routines: RoutinesService,
+    private readonly storage: StorageService,
   ) {}
+
+  /** 서명 주소 보관: 화면이 몇 초마다 읽어도 저장소에 매번 묻지 않게 (6일 보관, 주소는 7일 유효) */
+  private readonly signed = new Map<string, { url: string; at: number }>();
+
+  private async show(lists: OfficeFile[][]): Promise<ShownFile[][]> {
+    const now = Date.now();
+    const need = [
+      ...new Set(
+        lists
+          .flat()
+          .map((f) => f.key)
+          .filter((k) => {
+            const c = this.signed.get(k);
+            return !c || now - c.at > 6 * 86_400_000;
+          }),
+      ),
+    ];
+    if (need.length) {
+      const got = await this.storage.signDownloads(need).catch(() => ({}));
+      for (const [k, url] of Object.entries(got))
+        this.signed.set(k, { url, at: now });
+    }
+    return lists.map((l) =>
+      l.flatMap((f) => {
+        const url = this.signed.get(f.key)?.url;
+        return url ? [{ id: f.id, name: f.name, mime: f.mime, url }] : [];
+      }),
+    );
+  }
+
+  /** 첨부 올릴 자리: 비공개 저장소에 바로 올릴 서명 주소 */
+  async upload(
+    actor: AuthUser,
+    d: { name: string; mime: string; size: number },
+  ) {
+    const name = d.name.trim().slice(0, 200) || '파일';
+    const key = officeKey(
+      name,
+      kstDate().slice(0, 7),
+      randomBytes(12).toString('hex'),
+    );
+    const uploadUrl = await this.storage.signUpload(
+      key,
+      this.storage.privateBucket,
+      false,
+    );
+    const f = await this.prisma.fileObject.create({
+      data: {
+        key,
+        name,
+        mime: d.mime.slice(0, 100) || 'application/octet-stream',
+        size: d.size,
+        uploadedBy: actor.id,
+      },
+    });
+    return { id: f.id, uploadUrl };
+  }
+
+  /** 지시 · 코멘트에 붙일 첨부: 이 사람이 업무 첨부로 올린 파일만 */
+  private async attach(actor: AuthUser, ids?: string[]) {
+    const want = [...new Set(ids ?? [])].slice(0, 6);
+    if (!want.length) return [];
+    const L = await this.prisma.fileObject.findMany({
+      where: { id: { in: want }, key: { startsWith: 'office/' } },
+    });
+    if (L.length !== want.length)
+      throw new BadRequestException(
+        '첨부파일을 찾지 못했어요. 다시 올려 주세요.',
+      );
+    if (L.some((f) => f.uploadedBy && f.uploadedBy !== actor.id))
+      throw new BadRequestException('다른 사람이 올린 첨부예요.');
+    return want.map((id) => {
+      const f = L.find((x) => x.id === id)!;
+      return { id: f.id, key: f.key, name: f.name, mime: f.mime, size: f.size };
+    });
+  }
 
   async feed() {
     const now = new Date();
@@ -235,7 +326,9 @@ export class OfficeService {
     });
 
     // 본사가 화면에서 남긴 업무 지시 (연결된 AI 가 처리)
-    for (const o of orders) {
+    const orderFiles = await this.show(orders.map((o) => filesOf(o.files)));
+    for (const [i, o] of orders.entries()) {
+      const fl = orderFiles[i];
       tasks.push({
         id: o.id,
         title: o.text.split('\n')[0].slice(0, 60),
@@ -252,7 +345,18 @@ export class OfficeService {
         result:
           o.result ??
           (o.status === 'QUEUED' ? 'AI 가 가져가길 기다리는 중' : ''),
-        log: [],
+        // 지시에 붙인 첨부는 진행 기록 첫 줄에 보여 준다
+        log: fl.length
+          ? [
+              {
+                at: kstStamp(o.createdAt),
+                type: 'comment',
+                text: `지시 첨부 ${fl.length}개`,
+                who: o.by,
+                files: fl,
+              },
+            ]
+          : [],
       });
     }
 
@@ -261,12 +365,13 @@ export class OfficeService {
       where: { ref: { in: tasks.map((t) => t.id) } },
       orderBy: { createdAt: 'asc' },
     });
-    for (const c of rows) {
+    const rowFiles = await this.show(rows.map((c) => filesOf(c.files)));
+    for (const [i, c] of rows.entries()) {
       (comments[c.ref] ??= []).push({
         at: kstStamp(c.createdAt),
         by: c.by,
         text: c.text,
-        files: [],
+        files: rowFiles[i],
       });
     }
 
@@ -281,12 +386,17 @@ export class OfficeService {
   /** 오피스 화면 '업무 지시' */
   async order(
     actor: AuthUser,
-    d: { text?: string; team?: string; role?: string },
+    d: { text?: string; team?: string; role?: string; files?: string[] },
   ) {
-    const text = (d.text ?? '').trim();
+    const files = await this.attach(actor, d.files);
+    const text =
+      (d.text ?? '').trim() || (files.length ? '첨부 자료 확인' : '');
     if (!text) throw new BadRequestException('무엇을 시킬지 적어 주세요.');
     const o = await this.prisma.officeTask.create({
       data: {
+        files: files.length
+          ? (files as unknown as Prisma.InputJsonValue)
+          : undefined,
         text: text.slice(0, 4000),
         team: d.team?.slice(0, 40) || null,
         role: d.role?.slice(0, 40) || null,
@@ -300,13 +410,17 @@ export class OfficeService {
   /** 오피스 화면 과제 코멘트. work 면 AI 가 처리할 일로 남긴다 */
   async comment(
     actor: AuthUser,
-    d: { ref?: string; text?: string; work?: boolean },
+    d: { ref?: string; text?: string; work?: boolean; files?: string[] },
   ) {
-    const text = (d.text ?? '').trim();
     if (!d.ref) throw new BadRequestException('과제 번호가 없어요.');
+    const files = await this.attach(actor, d.files);
+    const text = (d.text ?? '').trim() || (files.length ? '(첨부파일)' : '');
     if (!text) throw new BadRequestException('코멘트를 적어 주세요.');
     await this.prisma.officeComment.create({
       data: {
+        files: files.length
+          ? (files as unknown as Prisma.InputJsonValue)
+          : undefined,
         ref: d.ref.slice(0, 120),
         text: text.slice(0, 4000),
         by: actor.name,
@@ -333,20 +447,26 @@ export class OfficeService {
         take: 50,
       }),
     ]);
+    const [of, cf] = await Promise.all([
+      this.show(orders.map((o) => filesOf(o.files))),
+      this.show(comments.map((c) => filesOf(c.files))),
+    ]);
     return {
-      orders: orders.map((o) => ({
+      orders: orders.map((o, i) => ({
         id: o.id,
         text: o.text,
+        files: of[i],
         team: o.team,
         role: o.role,
         status: o.status,
         by: o.by,
         at: kstStamp(o.createdAt),
       })),
-      comments: comments.map((c) => ({
+      comments: comments.map((c, i) => ({
         id: c.id,
         taskId: c.ref,
         text: c.text,
+        files: cf[i],
         by: c.by,
         at: kstStamp(c.createdAt),
       })),

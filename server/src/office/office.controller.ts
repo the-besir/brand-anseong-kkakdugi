@@ -1,7 +1,11 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { CurrentUser, Menu } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
-import { OfficeCommentDto, OfficeOrderDto } from './office.dto';
+import {
+  OfficeCommentDto,
+  OfficeOrderDto,
+  OfficeUploadDto,
+} from './office.dto';
 import { OfficeService } from './office.service';
 
 /** AI 본사(/office) 화면 */
@@ -21,6 +25,13 @@ export class OfficeController {
   @Menu('routines', 'WRITE')
   order(@CurrentUser() actor: AuthUser, @Body() d: OfficeOrderDto) {
     return this.svc.order(actor, d);
+  }
+
+  /** 업무 지시 · 코멘트 첨부: 비공개 저장소에 올릴 서명 주소를 준다 */
+  @Post('files')
+  @Menu('routines', 'READ')
+  upload(@CurrentUser() actor: AuthUser, @Body() d: OfficeUploadDto) {
+    return this.svc.upload(actor, d);
   }
 
   @Post('comments')
