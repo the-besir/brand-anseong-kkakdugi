@@ -43,12 +43,38 @@ export function naverItemHit(i: NaverLocalItem): GeoHit | null {
   };
 }
 
+/** 지역 검색 요청 주소 · 헤더. HUB 와 예전 개발자센터는 주소 · 헤더 이름이 다르다 (응답 모양은 같다) */
+export function naverLocalRequest(
+  query: string,
+  hub: boolean,
+  env: (k: string) => string | null,
+): [string, Record<string, string>] {
+  const qs = `query=${encodeURIComponent(query)}&display=5`;
+  if (hub)
+    return [
+      `https://naverapihub.apigw.ntruss.com/search/v1/local?${qs}`,
+      {
+        'X-NCP-APIGW-API-KEY-ID': env('NAVER_HUB_CLIENT_ID') ?? '',
+        'X-NCP-APIGW-API-KEY': env('NAVER_HUB_CLIENT_SECRET') ?? '',
+      },
+    ];
+  return [
+    `https://openapi.naver.com/v1/search/local.json?${qs}`,
+    {
+      'X-Naver-Client-Id': env('NAVER_SEARCH_CLIENT_ID') ?? '',
+      'X-Naver-Client-Secret': env('NAVER_SEARCH_CLIENT_SECRET') ?? '',
+    },
+  ];
+}
+
 /**
  * 네이버로 주소 · 장소 찾기.
  * - 주소 → 좌표: 네이버 클라우드(NCP) Maps 지오코딩. NAVER_MAP_CLIENT_ID · NAVER_MAP_CLIENT_SECRET
  *   (NCP 콘솔 › Maps › Application 에서 Geocoding 을 켠 앱의 Client ID · Secret)
- * - 매장 이름 → 좌표: 네이버 개발자센터 검색 API(지역). NAVER_SEARCH_CLIENT_ID · NAVER_SEARCH_CLIENT_SECRET
- *   (developers.naver.com › 애플리케이션 등록 › 사용 API '검색')
+ * - 매장 이름 → 좌표: 네이버 지역 검색. 둘 중 키가 있는 쪽을 쓴다(HUB 먼저)
+ *   - NAVER API HUB(네이버 클라우드): NAVER_HUB_CLIENT_ID · NAVER_HUB_CLIENT_SECRET.
+ *     개발자센터의 검색 API 신규 발급이 2026-07-31 에 끝나 새 키는 여기서만 받는다
+ *   - 예전 개발자센터 키: NAVER_SEARCH_CLIENT_ID · NAVER_SEARCH_CLIENT_SECRET (2027-06-30 까지 동작)
  */
 @Injectable()
 export class NaverLocal {
@@ -64,10 +90,18 @@ export class NaverLocal {
       this.env('NAVER_MAP_CLIENT_ID') && this.env('NAVER_MAP_CLIENT_SECRET')
     );
   }
-  get searchEnabled() {
+  private get hub() {
     return !!(
-      this.env('NAVER_SEARCH_CLIENT_ID') &&
-      this.env('NAVER_SEARCH_CLIENT_SECRET')
+      this.env('NAVER_HUB_CLIENT_ID') && this.env('NAVER_HUB_CLIENT_SECRET')
+    );
+  }
+  get searchEnabled() {
+    return (
+      this.hub ||
+      !!(
+        this.env('NAVER_SEARCH_CLIENT_ID') &&
+        this.env('NAVER_SEARCH_CLIENT_SECRET')
+      )
     );
   }
 
@@ -126,11 +160,7 @@ export class NaverLocal {
   async places(query: string): Promise<GeoHit[]> {
     const r = await this.get<{ items?: NaverLocalItem[] }>(
       '지역 검색',
-      `https://openapi.naver.com/v1/search/local.json?query=${encodeURIComponent(query)}&display=5`,
-      {
-        'X-Naver-Client-Id': this.env('NAVER_SEARCH_CLIENT_ID') ?? '',
-        'X-Naver-Client-Secret': this.env('NAVER_SEARCH_CLIENT_SECRET') ?? '',
-      },
+      ...naverLocalRequest(query, this.hub, (k) => this.env(k)),
     );
     return (r.items ?? []).map(naverItemHit).filter((h): h is GeoHit => !!h);
   }

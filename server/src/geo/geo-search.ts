@@ -22,7 +22,7 @@ export class GeoSearch {
     if (this.kakao.enabled) steps.push(() => this.kakao.search(query));
     if (!steps.length)
       throw new UpstreamException(
-        '주소 검색 키가 없어요. 서버 환경변수에 NAVER_MAP_CLIENT_ID · NAVER_MAP_CLIENT_SECRET(주소) 또는 NAVER_SEARCH_CLIENT_ID · NAVER_SEARCH_CLIENT_SECRET(매장 이름)를 넣어 주세요.',
+        '주소 검색 키가 없어요. 서버 환경변수에 NAVER_HUB_CLIENT_ID · NAVER_HUB_CLIENT_SECRET(네이버 API HUB 지역 검색)를 넣어 주세요.',
       );
     let firstErr: Error | null = null;
     for (const step of steps) {
