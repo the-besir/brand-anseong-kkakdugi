@@ -12,6 +12,7 @@ import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoutinesService } from '../routines/routines.service';
 import { MetaClient, type PubMedia } from './meta.client';
+import { placeFor, type IgLocationSetting } from './meta-rules';
 import {
   SLOT_OF,
   mediaProblem,
@@ -401,7 +402,7 @@ export class PostsService {
               status: 'posted',
               externalId: r.id,
               url: r.url,
-              error: null,
+              error: r.note ?? null,
               publishedAt: new Date(),
             },
           });
@@ -452,6 +453,19 @@ export class PostsService {
       return this.meta.publishThreads(acc.handle, media, t.caption);
     const kind =
       t.channel === 'reel' ? 'reel' : t.channel === 'story' ? 'story' : 'feed';
-    return this.meta.publishInstagram(acc.handle, kind, media, t.caption);
+    // 위치 태그: 계정에 고른 장소, 없으면 연결된 페이스북 페이지 주소 (스토리는 위치를 못 붙인다)
+    const setting = acc.location as IgLocationSetting | null;
+    const auto =
+      setting?.off || setting?.place
+        ? null
+        : (await this.meta.igFor(acc.handle))?.page;
+    const place = kind === 'story' ? null : placeFor(setting, auto);
+    return this.meta.publishInstagram(
+      acc.handle,
+      kind,
+      media,
+      t.caption,
+      place?.id,
+    );
   }
 }

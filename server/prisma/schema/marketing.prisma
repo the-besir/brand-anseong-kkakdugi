@@ -8,6 +8,8 @@ model SocialAccount {
   storeIds          String[]
   externalAccountId String?
   active            Boolean  @default(true)
+  /// 인스타 위치 태그 {place: {id, name}, off} (없으면 연결된 페이스북 페이지 주소를 자동으로)
+  location          Json?
 
   @@unique([platform, handle])
 }

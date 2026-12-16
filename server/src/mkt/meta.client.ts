@@ -5,11 +5,14 @@ import {
   FB_API as FB,
   IG_API,
   TH_API as TH,
+  hasPlace,
   igTokenKind,
+  pageRef,
   refreshUrl,
   scopeOrder,
   shouldRefresh,
   tokenKindOf,
+  type IgPlace,
 } from './meta-rules';
 
 /** 토큰으로 다룰 수 있는 인스타 계정 하나 */
@@ -21,7 +24,11 @@ export interface IgConn {
   token: string;
   igId: string;
   username: string;
+  /** 이 계정이 연결된 페이스북 페이지에 주소가 있으면 그 장소 (위치 태그 자동) */
+  page?: IgPlace | null;
 }
+
+type PageLoc = { street?: string; city?: string; latitude?: number };
 
 /** 토큰으로 다룰 수 있는 스레드 계정 하나 */
 export interface ThConn {
@@ -120,10 +127,13 @@ export class MetaClient {
     }
     const out: IgConn[] = [];
     let url: string | null =
-      `${FB}/me/accounts?fields=instagram_business_account{id,username}&limit=100&access_token=${tk}`;
+      `${FB}/me/accounts?fields=id,name,location,instagram_business_account{id,username}&limit=100&access_token=${tk}`;
     while (url) {
       const j: {
         data?: {
+          id: string;
+          name?: string;
+          location?: PageLoc;
           instagram_business_account?: { id: string; username: string };
         }[];
         paging?: { next?: string };
@@ -137,6 +147,9 @@ export class MetaClient {
             token,
             igId: ig.id,
             username: ig.username.toLowerCase(),
+            page: hasPlace(p.location)
+              ? { id: p.id, name: p.name ?? null }
+              : null,
           });
       }
       url = j.paging?.next ?? null;
@@ -287,6 +300,8 @@ export class MetaClient {
     kind: 'feed' | 'reel' | 'story',
     media: PubMedia[],
     caption: string,
+    /** 위치 태그 장소 ID (주소가 있는 페이스북 페이지). 스토리에는 붙지 않는다 */
+    placeId?: string | null,
   ): Promise<Published> {
     const c = await this.igFor(handle);
     if (!c)
@@ -295,11 +310,23 @@ export class MetaClient {
       );
     if (!media.length) throw new Error('올릴 사진 · 영상이 없어요');
     const { base, token: t, igId: ig } = c;
+    let note: string | null = null;
     const mk = async (p: Record<string, string>) => {
-      const id = await this.post(`${base}/${ig}/media`, {
-        ...p,
-        access_token: t,
-      });
+      let id: string;
+      try {
+        id = await this.post(`${base}/${ig}/media`, { ...p, access_token: t });
+      } catch (e) {
+        // 위치가 거절되면 위치 없이 다시 올리고 알려 준다
+        if (!p.location_id || !/location/i.test((e as Error).message)) throw e;
+        note = `위치 태그를 붙이지 못했어요: ${(e as Error).message.slice(0, 200)}`;
+        this.logger.warn(`@${handle} ${note}`);
+        const { location_id: _drop, ...rest } = p;
+        void _drop;
+        id = await this.post(`${base}/${ig}/media`, {
+          ...rest,
+          access_token: t,
+        });
+      }
       await this.waitReady(
         `${base}/${id}?fields=status_code&access_token=${encodeURIComponent(t)}`,
         'status_code',
@@ -308,11 +335,17 @@ export class MetaClient {
     };
     const one = (m: PubMedia): Record<string, string> =>
       m.video ? { video_url: m.url } : { image_url: m.url };
+    const loc: Record<string, string> = placeId ? { location_id: placeId } : {};
     let creation: string;
     if (kind === 'reel') {
       const v = media.find((m) => m.video);
       if (!v) throw new Error('릴스는 영상이 있어야 해요');
-      creation = await mk({ media_type: 'REELS', video_url: v.url, caption });
+      creation = await mk({
+        media_type: 'REELS',
+        video_url: v.url,
+        caption,
+        ...loc,
+      });
     } else if (kind === 'story') {
       creation = await mk({ media_type: 'STORIES', ...one(media[0]) });
     } else if (media.length === 1) {
@@ -320,6 +353,7 @@ export class MetaClient {
         ...(media[0].video ? { media_type: 'REELS' } : {}),
         ...one(media[0]),
         caption,
+        ...loc,
       });
     } else {
       const children: string[] = [];
@@ -335,6 +369,7 @@ export class MetaClient {
         media_type: 'CAROUSEL',
         children: children.join(','),
         caption,
+        ...loc,
       });
     }
     const id = await this.post(`${base}/${ig}/media_publish`, {
@@ -344,7 +379,38 @@ export class MetaClient {
     const p = await this.get<{ permalink?: string }>(
       `${base}/${id}?fields=permalink&access_token=${encodeURIComponent(t)}`,
     ).catch(() => ({ permalink: undefined }));
-    return { id, url: p.permalink ?? null };
+    return { id, url: p.permalink ?? null, note };
+  }
+
+  /**
+   * 위치 태그로 쓸 장소 찾기: 페이스북 페이지 주소 · ID 를 받아 페이스북 토큰으로 이름 · 주소를 확인한다.
+   * 페이스북 토큰이 없으면 숫자 ID 만 확인 없이 받는다.
+   */
+  async findPlace(input: string): Promise<IgPlace> {
+    const ref = pageRef(input);
+    if (!ref)
+      throw new Error(
+        '페이스북 페이지 주소(facebook.com/…)나 숫자 ID 를 넣어 주세요',
+      );
+    const fb = (await this.tokens('instagram')).find(
+      (t) => igTokenKind(t.token) === 'facebook',
+    );
+    if (!fb) {
+      if (ref.id) return { id: ref.id, name: null };
+      throw new Error(
+        '페이스북 토큰이 없어 이름 주소로는 찾을 수 없어요. 페이지의 숫자 ID 를 넣어 주세요 (페이지 › 정보 › 페이지 투명성)',
+      );
+    }
+    const p = await this.get<{ id: string; name?: string; location?: PageLoc }>(
+      `${FB}/${encodeURIComponent(ref.id ?? ref.name ?? '')}?fields=id,name,location&access_token=${encodeURIComponent(fb.token)}`,
+    ).catch((e: Error) => {
+      throw new Error(`페이지를 찾지 못했어요 (${e.message.slice(0, 150)})`);
+    });
+    if (!hasPlace(p.location))
+      throw new Error(
+        `'${p.name ?? p.id}' 페이지에 주소가 없어요. 페이스북 페이지 정보에 매장 주소를 넣은 뒤 다시 해 주세요`,
+      );
+    return { id: p.id, name: p.name ?? null };
   }
 
   /** 스레드 올리기. 그 계정(아이디)의 토큰으로 올린다 */
@@ -467,6 +533,8 @@ export interface PubMedia {
   video: boolean;
 }
 export interface Published {
+  /** 올리긴 했지만 알릴 것 (위치 태그 실패 등) */
+  note?: string | null;
   id: string;
   url: string | null;
 }

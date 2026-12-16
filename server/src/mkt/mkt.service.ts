@@ -4,7 +4,12 @@ import {
   NotFoundException,
   type OnModuleInit,
 } from '@nestjs/common';
-import type { Approval, Comment, Prisma, Review } from '@prisma/client';
+import {
+  Prisma,
+  type Approval,
+  type Comment,
+  type Review,
+} from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { AuditService } from '../audit/audit.service';
@@ -14,6 +19,7 @@ import { byStoreCode } from '../common/sort';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MetaClient } from './meta.client';
+import type { IgLocationSetting } from './meta-rules';
 import type {
   ImportReviewsDto,
   InboxQueryDto,
@@ -765,6 +771,66 @@ export class MktService implements OnModuleInit {
       targetId: a.id,
     });
     return a;
+  }
+
+  // ───────── 인스타 위치 태그
+
+  /** 이 인스타 계정의 위치 설정과, 연결된 페이스북 페이지에서 자동으로 쓸 장소 */
+  async igLocation(handle: string) {
+    const h = handle.trim().replace(/^@/, '').toLowerCase();
+    const [acc, conn] = await Promise.all([
+      this.prisma.socialAccount.findUnique({
+        where: { platform_handle: { platform: 'instagram', handle: h } },
+        select: { location: true },
+      }),
+      this.meta.igFor(h).catch(() => null),
+    ]);
+    return {
+      handle: h,
+      setting: (acc?.location as IgLocationSetting | null) ?? null,
+      auto: conn?.page ?? null,
+      hasToken: !!conn,
+    };
+  }
+
+  /** 위치 설정 저장: place(페이지 주소 · ID)를 넣으면 그 장소, off 면 안 붙임, 둘 다 없으면 자동 */
+  async saveIgLocation(
+    actor: AuthUser,
+    d: { handle: string; place?: string; off?: boolean; storeId?: string },
+  ) {
+    const h = d.handle.trim().replace(/^@/, '').toLowerCase();
+    if (!h) throw new BadRequestException('인스타 아이디가 없어요');
+    let setting: IgLocationSetting | null = null;
+    if (d.off) setting = { off: true };
+    else if (d.place?.trim()) {
+      try {
+        setting = { place: await this.meta.findPlace(d.place) };
+      } catch (e) {
+        throw new BadRequestException((e as Error).message);
+      }
+    }
+    const location = setting
+      ? (setting as Prisma.InputJsonValue)
+      : Prisma.DbNull;
+    const a = await this.prisma.socialAccount.upsert({
+      where: { platform_handle: { platform: 'instagram', handle: h } },
+      create: {
+        platform: 'instagram',
+        handle: h,
+        name: `@${h}`,
+        storeIds: d.storeId && d.storeId !== 'hq' ? [d.storeId] : [],
+        location,
+      },
+      update: { location },
+    });
+    await this.audit.log({
+      actor,
+      action: 'social.account.location',
+      target: 'SocialAccount',
+      targetId: a.id,
+      diff: { handle: h, setting } as Prisma.InputJsonValue,
+    });
+    return this.igLocation(h);
   }
 
   async removeAccount(actor: AuthUser, id: string) {

@@ -57,3 +57,65 @@ export function scopeOrder(a: string, b: string): number {
   if (b === 'hq') return -1;
   return a < b ? -1 : 1;
 }
+
+/** 인스타 위치 태그에 쓸 장소(주소가 있는 페이스북 페이지) */
+export interface IgPlace {
+  id: string;
+  name: string | null;
+}
+
+/** 계정에 저장하는 위치 설정: 직접 고른 장소, 또는 안 붙임(off). 없으면 연결된 페이지 주소를 자동으로 쓴다 */
+export interface IgLocationSetting {
+  place?: IgPlace | null;
+  off?: boolean;
+}
+
+/**
+ * 페이스북 페이지 주소 · ID 를 읽는다.
+ * 숫자 ID, facebook.com/<이름>, facebook.com/profile.php?id=<숫자>, facebook.com/<이름>-<숫자> 를 받는다.
+ */
+export function pageRef(input: string): { id?: string; name?: string } | null {
+  const s = input.trim();
+  if (!s) return null;
+  if (/^\d{5,}$/.test(s)) return { id: s };
+  let u: URL;
+  try {
+    u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)(facebook|fb)\.com$/i.test(u.hostname)) return null;
+  const q = u.searchParams.get('id');
+  if (q && /^\d+$/.test(q)) return { id: q };
+  const parts = u.pathname.split('/').filter(Boolean);
+  if (parts[0] === 'pages') {
+    const n = parts.find((p) => /^\d{5,}$/.test(p));
+    if (n) return { id: n };
+  }
+  const p = parts[0];
+  if (!p || /^(profile\.php|pages|groups|events|watch|share)$/i.test(p))
+    return null;
+  const tail = p.match(/-(\d{5,})$/);
+  if (tail) return { id: tail[1] };
+  return /^\d{5,}$/.test(p) ? { id: p } : { name: p };
+}
+
+/** 페이지 location 에 주소나 좌표가 있어야 인스타 위치로 쓸 수 있다 */
+export function hasPlace(
+  loc?: {
+    street?: string;
+    city?: string;
+    latitude?: number;
+  } | null,
+): boolean {
+  return !!loc && (!!loc.street || !!loc.city || loc.latitude != null);
+}
+
+/** 올릴 때 쓸 장소: 꺼 두었으면 없음, 직접 고른 것, 아니면 연결된 페이지 주소 */
+export function placeFor(
+  setting: IgLocationSetting | null | undefined,
+  auto: IgPlace | null | undefined,
+): IgPlace | null {
+  if (setting?.off) return null;
+  return setting?.place ?? auto ?? null;
+}

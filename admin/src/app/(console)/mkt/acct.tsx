@@ -399,6 +399,87 @@ const KINDS = [
   ['kakao_channel', '카카오톡 채널', 'kk', 'K', '카카오 아이디 (이메일/전화)', '채널 친구 수 · 관리자센터'],
 ] as const;
 
+/** 인스타 위치 태그: 게시물을 올릴 때 붙일 장소 (주소가 있는 페이스북 페이지) */
+interface IgPlace {
+  id: string;
+  name: string | null;
+}
+interface IgLoc {
+  handle: string;
+  setting: { place?: IgPlace | null; off?: boolean } | null;
+  auto: IgPlace | null;
+  hasToken: boolean;
+}
+function IgLocation({ handle, scope }: { handle: string; scope: string }) {
+  const [d, setD] = useState<IgLoc | null>(null);
+  const [inp, setInp] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setD(null);
+    api<IgLoc>(`mkt/ig-location?handle=${encodeURIComponent(handle)}`)
+      .then(setD)
+      .catch(() => setD(null));
+  }, [handle]);
+  const save = async (body: { place?: string; off?: boolean }) => {
+    setBusy(true);
+    try {
+      const r = await api<IgLoc>('mkt/ig-location', { method: 'PUT', body: { handle, storeId: scope, ...body } });
+      setD(r);
+      setInp('');
+      toast(r.setting?.off ? '위치를 붙이지 않아요' : r.setting?.place ? '위치를 저장했어요' : '자동으로 바꿨어요');
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    setBusy(false);
+  };
+  const s = d?.setting;
+  const nm = (p: IgPlace) => p.name ?? `페이지 ${p.id}`;
+  const now = !d
+    ? '불러오는 중…'
+    : s?.off
+      ? '안 붙임'
+      : s?.place
+        ? `📍 ${nm(s.place)} (직접 고름)`
+        : d.auto
+          ? `📍 ${nm(d.auto)} (연결된 페이지 주소 · 자동)`
+          : '아직 없음 · 연결된 페이스북 페이지에 주소가 없어요';
+  return (
+    <details style={{ marginTop: 10 }}>
+      <summary className="xs mut" style={{ cursor: 'pointer' }}>
+        게시물 위치 태그 · {now}
+      </summary>
+      <div className="xs mut" style={{ margin: '6px 0 2px', lineHeight: 1.5 }}>
+        @{handle} 로 올리는 피드 · 릴스에 매장 위치를 붙여요(스토리 제외). 인스타 위치는 주소가 등록된 페이스북 페이지예요. 페이스북 토큰으로 연결된 계정은 그 페이지 주소를 자동으로 써요.
+        다른 장소를 쓰려면 페이스북 페이지 주소(facebook.com/…)나 숫자 ID 를 넣어 주세요.
+      </div>
+      <input
+        placeholder="facebook.com/매장페이지 또는 숫자 ID"
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        style={{ width: '100%', margin: '6px 0' }}
+        value={inp}
+        onChange={(e) => setInp(e.target.value)}
+      />
+      <div className="row wrap" style={{ gap: 6 }}>
+        <button className="btn sm" disabled={busy || !inp.trim()} onClick={() => save({ place: inp })}>
+          확인 · 저장
+        </button>
+        {(s?.place || s?.off) && (
+          <button className="btn sm" disabled={busy} onClick={() => save({})}>
+            자동으로
+          </button>
+        )}
+        {!s?.off && (
+          <button className="btn sm" disabled={busy} onClick={() => save({ off: true })}>
+            안 붙이기
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}
+
 export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: boolean; onBulk: (on: boolean) => void }) {
   const S = openStores(rows);
   const C = useConns();
@@ -528,6 +609,9 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
                     토큰 확인 · 저장
                   </button>
                 </details>
+              )}
+              {kind === 'instagram' && !shared(st) && (c?.username || (sc === 'hq' ? HQ_IG : igHandle(st?.links?.insta))) && (
+                <IgLocation handle={(c?.username || (sc === 'hq' ? HQ_IG : igHandle(st?.links?.insta))).replace(/^@/, '')} scope={sc} />
               )}
             </div>
           );

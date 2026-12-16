@@ -81,3 +81,11 @@ export class SocialAccountDto {
   @IsOptional() @IsArray() @IsString({ each: true }) storeIds?: string[];
   @IsOptional() @IsBoolean() active?: boolean;
 }
+
+export class IgLocationDto {
+  @IsString() @Length(1, 100) handle!: string;
+  /** 페이스북 페이지 주소 또는 숫자 ID. 비우면 자동(연결된 페이지 주소) */
+  @IsOptional() @IsString() @MaxLength(300) place?: string;
+  @IsOptional() @IsBoolean() off?: boolean;
+  @IsOptional() @IsString() @MaxLength(60) storeId?: string;
+}

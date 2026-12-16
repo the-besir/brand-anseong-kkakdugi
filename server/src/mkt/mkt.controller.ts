@@ -14,6 +14,7 @@ import { CurrentUser, Menu } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import {
   GrowthQueryDto,
+  IgLocationDto,
   ImportReviewsDto,
   InboxQueryDto,
   MetricDto,
@@ -141,6 +142,19 @@ export class MktController {
     @Body() d: SocialAccountDto,
   ) {
     return this.mkt.saveAccount(actor, d, id);
+  }
+
+  /** 인스타 위치 태그: 이 계정 설정 · 자동으로 쓸 장소 */
+  @Get('ig-location')
+  @Menu('mkt', 'READ')
+  igLocation(@Query('handle') handle = '') {
+    return this.mkt.igLocation(handle);
+  }
+
+  @Put('ig-location')
+  @Menu('mkt', 'WRITE')
+  saveIgLocation(@CurrentUser() actor: AuthUser, @Body() d: IgLocationDto) {
+    return this.mkt.saveIgLocation(actor, d);
   }
 
   @Delete('accounts/:id')
