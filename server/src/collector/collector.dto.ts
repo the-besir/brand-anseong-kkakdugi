@@ -25,6 +25,7 @@ export const COLLECTOR_KINDS = [
   'instagram.comment-reply',
   'openub.area',
   'openub.keepalive',
+  'openub.comp',
 ] as const;
 export type CollectorKind = (typeof COLLECTOR_KINDS)[number];
 

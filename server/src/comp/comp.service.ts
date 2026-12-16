@@ -7,13 +7,15 @@ import type { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { dbDate, kstDate, ymdOf } from '../common/kst';
-import { KakaoLocal, type KPlace } from '../geo/kakao-local';
+import { CollectorService } from '../collector/collector.service';
 import { GeoSearch } from '../geo/geo-search';
+import { OB_CAT, obCover } from '../geo/openub-rules';
+import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  NEAR_QUERIES,
+  NEAR_MAX_BUILDINGS,
   NEAR_RADIUS,
-  mergeNear,
+  NEAR_RE,
   shareOf,
   type NearPlace,
 } from './comp-rules';
@@ -39,8 +41,9 @@ export class CompService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly kakao: KakaoLocal,
     private readonly geo: GeoSearch,
+    private readonly jobs: JobsService,
+    private readonly collector: CollectorService,
   ) {}
 
   /** 매장마다 가장 최근 검색 결과 */
@@ -50,7 +53,7 @@ export class CompService {
       orderBy: [{ storeId: 'asc' }, { at: 'desc' }],
     });
     return {
-      enabled: this.kakao.enabled,
+      enabled: await this.collector.alive(),
       radius: NEAR_RADIUS,
       scans: rows.map((r) => ({
         storeId: r.storeId,
@@ -62,12 +65,18 @@ export class CompService {
   }
 
   /**
-   * 매장 반경 안 쭈꾸미 · 낙지 · 오징어 음식점을 카카오에서 찾아 저장한다.
+   * 매장 반경 800m 안 쭈꾸미 · 낙지 · 오징어 가게를 오픈업에서 찾는다 (기존 본사앱 compScan).
+   * 오픈업이 로그인 없는 조회를 막아 맥미니 수집기(openub.comp, 모든 브랜드 공용 오픈업 계정)에 맡긴다.
+   * 결과는 수집기가 끝내면 CollectorService 가 CompetitorScan 으로 저장한다. 화면은 jobId 로 진행을 묻는다.
    * 매장 좌표가 없으면 주소로 좌표를 찾아 매장에도 넣어 둔다.
    */
   async scan(actor: AuthUser, storeId: string) {
     const s = await this.prisma.store.findUnique({ where: { id: storeId } });
     if (!s) throw new NotFoundException('매장을 찾을 수 없어요.');
+    if (!(await this.collector.alive()))
+      throw new BadRequestException(
+        '맥미니 수집기가 꺼져 있어서 찾을 수 없어요. 맥미니를 확인해 주세요.',
+      );
     let { lat, lng } = s;
     if (lat == null || lng == null) {
       if (!s.address)
@@ -85,27 +94,45 @@ export class CompService {
         data: { lat, lng },
       });
     }
-    const lists: KPlace[][] = [];
-    for (const q of NEAR_QUERIES)
-      lists.push(await this.kakao.nearby(q, lat, lng, NEAR_RADIUS));
-    const places = mergeNear(lists, NEAR_RADIUS);
-    const r = await this.prisma.competitorScan.create({
-      data: {
-        storeId: s.id,
-        radius: NEAR_RADIUS,
-        scanned: lists.reduce((n, l) => n + l.length, 0),
-        at: new Date(),
-        places: places as unknown as Prisma.InputJsonValue,
+    // 같은 매장을 찾는 중이면 그 작업을 이어서 본다
+    const cur = await this.prisma.job.findFirst({
+      where: {
+        kind: 'openub.comp',
+        status: { in: ['QUEUED', 'LEASED', 'RUNNING'] },
+        params: { path: ['storeId'], equals: s.id },
       },
     });
+    if (cur) return { jobId: cur.id };
+    const j = await this.jobs.enqueue(
+      'openub.comp',
+      {
+        storeId: s.id,
+        lat,
+        lng,
+        radius: NEAR_RADIUS,
+        toks: obCover(lat, lng, NEAR_RADIUS),
+        cat: OB_CAT,
+        re: NEAR_RE,
+        max: NEAR_MAX_BUILDINGS,
+      },
+      { maxAttempts: 1, priority: 0 },
+    );
     await this.audit.log({
       actor,
       action: 'comp.scan',
       target: 'Store',
       targetId: s.id,
-      diff: { found: places.length },
+      diff: { jobId: j.id },
     });
-    return { storeId: s.id, radius: r.radius, at: r.at, places };
+    return { jobId: j.id };
+  }
+
+  /** 경쟁점 찾기 진행 상황 (화면이 몇 초마다 묻는다). 끝나면 result = { storeId, radius, at, places } */
+  async scanStatus(jobId: string) {
+    const j = await this.prisma.job.findUnique({ where: { id: jobId } });
+    if (!j || j.kind !== 'openub.comp')
+      throw new NotFoundException('경쟁점 찾기 요청을 찾지 못했어요.');
+    return { status: j.status, error: j.error, result: j.result };
   }
 
   /** 최근 30일(어제까지) 배달 · 포장 매출과 이전 30일 배달 비중, 배달앱 평점 */

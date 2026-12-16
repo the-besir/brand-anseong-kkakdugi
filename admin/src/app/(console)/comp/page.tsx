@@ -154,6 +154,10 @@ interface NearPlace {
   phone: string;
   url: string;
   direct: boolean;
+  /** 오픈업 건물 이름 · 추정 월매출(만 원) · 매장 수 (2026-12-16 오픈업으로 바꾼 뒤부터) */
+  building?: string;
+  buildingSales?: number | null;
+  buildingStores?: number;
 }
 interface Scan {
   storeId: string;
@@ -170,7 +174,11 @@ const dtShort = (iso: string) => {
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-/** 매장 반경 800m 쭈꾸미 · 낙지 · 오징어 음식점 (카카오 로컬 검색) */
+/** 만 원 → '1.2억' / '3,400만' */
+const won = (v: number) => (v >= 10000 ? `${Math.round(v / 1000) / 10}억` : `${Math.round(v).toLocaleString('ko-KR')}만`);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** 매장 반경 800m 쭈꾸미 · 낙지 · 오징어 가게 (맥미니가 오픈업에서 찾는다) */
 function CompNear({ op }: { op: Store[] }) {
   const [scans, setScans] = useState<Record<string, Scan>>({});
   const [radius, setRadius] = useState(800);
@@ -190,10 +198,21 @@ function CompNear({ op }: { op: Store[] }) {
   const scan = async (s: Store, quiet = false) => {
     setBusy((b) => ({ ...b, [s.id]: true }));
     try {
-      const r = await api<Scan>(`comp/near/${s.id}`, { method: 'POST' });
-      setScans((x) => ({ ...x, [s.id]: r }));
-      if (!quiet) toast(`${s.name} 주변 ${r.places.length}곳을 찾았어요`);
-      return true;
+      // 맥미니에 맡기고 끝날 때까지 몇 초마다 묻는다 (건물 수에 따라 1~3분)
+      const { jobId } = await api<{ jobId: string }>(`comp/near/${s.id}`, { method: 'POST' });
+      const until = Date.now() + 8 * 60_000;
+      for (;;) {
+        await sleep(4000);
+        const st = await api<{ status: string; error: string | null; result: Scan | null }>(`comp/near/jobs/${jobId}`);
+        if (st.status === 'DONE' && st.result) {
+          const r = st.result;
+          setScans((x) => ({ ...x, [s.id]: r }));
+          if (!quiet) toast(`${s.name} 주변 ${r.places.length}곳을 찾았어요`);
+          return true;
+        }
+        if (st.status === 'FAILED' || st.status === 'CANCELED') throw new Error(`${s.name}: ${st.error || '맥미니가 찾지 못했어요'}`);
+        if (Date.now() > until) throw new Error(`${s.name}: 8분 안에 끝나지 않았어요. 맥미니를 확인해 주세요`);
+      }
     } catch (e) {
       toast((e as Error).message, 4000);
       return false;
@@ -203,11 +222,16 @@ function CompNear({ op }: { op: Store[] }) {
   };
   const scanAll = async () => {
     if (all) return;
-    let ok = 0;
-    for (let i = 0; i < op.length; i++) {
-      setAll({ i: i + 1, n: op.length });
-      if (await scan(op[i], true)) ok++;
-    }
+    // 한꺼번에 맡기고(맥미니는 차례로 처리) 끝나는 대로 센다
+    let ok = 0,
+      done = 0;
+    setAll({ i: 0, n: op.length });
+    await Promise.all(
+      op.map(async (s) => {
+        if (await scan(s, true)) ok++;
+        setAll({ i: ++done, n: op.length });
+      }),
+    );
     setAll(null);
     toast(`${ok} / ${op.length}개 매장을 찾았어요`);
   };
@@ -216,10 +240,10 @@ function CompNear({ op }: { op: Store[] }) {
     <>
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
         <span className="sm mut grow">
-          매장 반경 {radius >= 1000 ? `${radius / 1000}km` : `${radius}m`} 안의 쭈꾸미 · 낙지 · 오징어 음식점을 카카오 지도에서 찾아요 (매장당 몇 초)
+          매장 반경 {radius >= 1000 ? `${radius / 1000}km` : `${radius}m`} 안의 쭈꾸미 · 낙지 · 오징어 가게를 맥미니가 오픈업에서 찾아요 (매장당 1~3분)
         </span>
         <button className="btn pri" disabled={!!all || !op.length} onClick={scanAll}>
-          {all ? `찾는 중 ${all.i} / ${all.n}` : '전체 매장 찾기'}
+          {all ? `찾는 중 · ${all.i} / ${all.n} 끝남` : '전체 매장 찾기'}
         </button>
       </div>
       {op.map((s) => {
@@ -266,7 +290,14 @@ function CompNear({ op }: { op: Store[] }) {
                             {p.direct && <span className="tag r">직접</span>} {br && <span className="tag">{br}</span>}
                             <div className="xs mut">{p.category}</div>
                           </td>
-                          <td className="xs mut">{p.address}</td>
+                          <td className="xs mut">
+                            {p.building || p.address}
+                            {p.buildingSales != null && (
+                              <div>
+                                건물 월 {won(p.buildingSales)} · 매장 {p.buildingStores ?? 0}개
+                              </div>
+                            )}
+                          </td>
                           <td className="n">{p.distance >= 1000 ? `${(p.distance / 1000).toFixed(1)}km` : `${p.distance}m`}</td>
                         </tr>
                       );
@@ -284,7 +315,8 @@ function CompNear({ op }: { op: Store[] }) {
         );
       })}
       <div className="xs mut">
-        출처: 카카오 지도 장소 검색 (쭈꾸미 · 주꾸미 · 낙지 · 오징어, 음식점만). 직접 경쟁 = 이름에 쭈꾸미 · 주꾸미가 들어간 곳. 우리 매장은 빼요. 매출은 나오지 않아요.
+        출처: 오픈업(openub.com) 건물별 매장 목록 · 추정 매출 (맥미니의 오픈업 계정으로 조회). 이름에 쭈꾸미 · 주꾸미 · 쭈삼 · 낙지 · 문어 · 오징어가 들어간
+        가게만, 우리 매장은 빼요. 직접 경쟁 = 이름에 쭈꾸미 · 주꾸미 · 쭈삼이 들어간 곳. 매출은 가게 한 곳이 아니라 그 가게가 있는 건물 전체 추정치예요.
       </div>
     </>
   );

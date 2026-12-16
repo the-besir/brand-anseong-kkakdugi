@@ -1,19 +1,4 @@
-import type { KPlace } from '../geo/kakao-local';
-import { isOurs, mergeNear, shareOf } from './comp-rules';
-
-const p = (id: string, name: string, distance: number): KPlace => ({
-  id,
-  place_name: name,
-  category_name: '음식점 > 한식 > 해물,생선 > 낙지',
-  category_group_code: 'FD6',
-  phone: '',
-  address_name: '경기 안성시',
-  road_address_name: '경기 안성시 공도읍 1',
-  x: '127.1',
-  y: '37.0',
-  place_url: `http://place.map.kakao.com/${id}`,
-  distance: String(distance),
-});
+import { isOurs, nearFromOpenub, shareOf } from './comp-rules';
 
 describe('comp-rules', () => {
   it('우리 브랜드 이름은 띄어쓰기 · 뚜/두 상관없이 알아본다', () => {
@@ -22,23 +7,60 @@ describe('comp-rules', () => {
     expect(isOurs('진돗가비불쭈꾸미')).toBe(false);
   });
 
-  it('검색어별 결과를 합치고 중복 · 반경 밖 · 우리 매장을 뺀다', () => {
-    const r = mergeNear(
-      [
-        [p('1', '쭈꾸미도사 공도점', 300), p('2', '안성깍두기 공도점', 10)],
-        [p('1', '쭈꾸미도사 공도점', 300), p('3', '낙지마당', 120)],
-        [p('4', '오징어나라', 900)],
-      ],
-      800,
-    );
-    expect(r.map((x) => x.id)).toEqual(['3', '1']);
-    expect(r[1].direct).toBe(true);
-    expect(r[0].direct).toBe(false);
-    expect(r[0].category).toBe('한식 > 해물,생선 > 낙지');
+  it('오픈업 건물 결과를 경쟁점 목록으로: 우리 매장 · 반경 밖은 빼고 직접 경쟁 먼저, 가까운 순', () => {
+    const lat = 37.0,
+      lng = 127.0;
+    const r = nearFromOpenub(lat, lng, 800, [
+      {
+        k: 'a',
+        nm: 'A빌딩',
+        addr: '공도로 1',
+        center: [127.001, 37.0], // 약 89m
+        ms: 12000,
+        n: 9,
+        st: [
+          ['낙지마당', '한식'],
+          ['안성깍두기 공도점', '쭈꾸미 전문점'],
+        ],
+      },
+      {
+        k: 'b',
+        addr: '공도로 2',
+        center: [127.003, 37.0], // 약 266m
+        st: [['쭈꾸미도사 공도점', '쭈꾸미 전문점']],
+      },
+      {
+        k: 'c',
+        center: [127.02, 37.0], // 약 1.8km
+        st: [['오징어나라', '한식']],
+      },
+      { k: 'x' } as never,
+    ]);
+    expect(r.map((x) => x.name)).toEqual(['쭈꾸미도사 공도점', '낙지마당']);
+    expect(r[0]).toMatchObject({
+      direct: true,
+      building: '공도로 2',
+      buildingSales: null,
+    });
+    expect(r[1]).toMatchObject({
+      direct: false,
+      building: 'A빌딩',
+      buildingSales: 12000,
+      buildingStores: 9,
+      category: '한식',
+    });
+    expect(r[1].distance).toBeGreaterThan(80);
+    expect(r[1].url).toContain('map.naver.com');
   });
 
-  it('주꾸미 표기도 직접 경쟁으로 본다', () => {
-    expect(mergeNear([[p('9', '주 꾸미 한상', 50)]], 800)[0].direct).toBe(true);
+  it('주꾸미 · 쭈삼 표기도 직접 경쟁으로 본다', () => {
+    const one = (nm: string) =>
+      nearFromOpenub(37, 127, 800, [
+        { k: 'a', center: [127, 37], st: [[nm, '']] },
+      ])[0].direct;
+    expect(one('주 꾸미 한상')).toBe(true);
+    expect(one('쭈삼집')).toBe(true);
+    expect(one('문어세상')).toBe(false);
   });
 
   it('배달 비중', () => {

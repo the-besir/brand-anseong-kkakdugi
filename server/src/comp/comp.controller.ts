@@ -31,6 +31,13 @@ export class CompController {
     return this.comp.scan(actor, storeId);
   }
 
+  /** 경쟁점 찾기 진행 상황 */
+  @Get('near/jobs/:id')
+  @Menu('comp', 'READ')
+  scanStatus(@Param('id') id: string) {
+    return this.comp.scanStatus(id);
+  }
+
   /**
    * 매장별 최근 30일 배달 · 포장 + 배달앱 평점.
    * 매장별 매출 금액이 나오므로 경쟁 · 배달 메뉴 보기에 더해 매출 메뉴 보기 권한도 있어야 한다

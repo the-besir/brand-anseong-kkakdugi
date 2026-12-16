@@ -18,6 +18,7 @@ export const JOB_KINDS = [
   'kakao.channel-stats',
   'openub.area',
   'openub.keepalive',
+  'openub.comp',
   'account.check',
 ] as const;
 

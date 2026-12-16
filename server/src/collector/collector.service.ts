@@ -15,6 +15,11 @@ import { RoutinesService } from '../routines/routines.service';
 import { asksHq } from '../mkt/sns-rules';
 import { minutesSince, numbersOnly } from './collector-rules';
 import { fromCollector, type OpenubJobParams } from '../geo/openub-rules';
+import {
+  NEAR_RADIUS,
+  nearFromOpenub,
+  type ObCompBuilding,
+} from '../comp/comp-rules';
 import { COLLECTOR_KINDS, type CollectorKind } from './collector.dto';
 
 type Workers = Record<
@@ -724,6 +729,7 @@ export class CollectorService {
     if (kind === 'instagram.comments') return this.saveIgComments(p.scope!, r);
     // 오픈업 원본을 화면 결과로 정리해 작업 결과로 남긴다 (DB 에 따로 저장하지 않음)
     if (kind === 'openub.keepalive') return { loggedIn: true };
+    if (kind === 'openub.comp') return this.saveComp(p, r);
     if (kind === 'openub.area')
       return fromCollector(
         p as unknown as OpenubJobParams,
@@ -766,6 +772,36 @@ export class CollectorService {
       },
     });
     return { posted: id, already: r.already === true };
+  }
+
+  /** 주변 경쟁점(openub.comp) 결과를 CompetitorScan 으로 저장하고 화면에 줄 모양으로 돌려준다 */
+  private async saveComp(
+    p: Record<string, unknown>,
+    r: Record<string, unknown>,
+  ) {
+    const storeId = String(p.storeId);
+    const radius = Number(p.radius) || NEAR_RADIUS;
+    const places = nearFromOpenub(
+      Number(p.lat),
+      Number(p.lng),
+      radius,
+      (Array.isArray(r.buildings) ? r.buildings : []) as ObCompBuilding[],
+    );
+    const row = await this.prisma.competitorScan.create({
+      data: {
+        storeId,
+        radius,
+        scanned: Number(r.scanned) || 0,
+        at: new Date(),
+        places: places as unknown as Prisma.InputJsonValue,
+      },
+    });
+    return {
+      storeId,
+      radius,
+      at: row.at.toISOString(),
+      places: places as unknown as Prisma.InputJsonValue,
+    };
   }
 
   private async metric(
