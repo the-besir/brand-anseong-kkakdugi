@@ -1,6 +1,6 @@
 /**
  * 브리핑 문장 만들기 (기존 buildDayBriefing · buildMonthBriefing · buildPrevMonthBriefing).
- * 일매출 · 월매출 · 물류 발주 · 리뷰(네이버 플레이스)는 실제 값. 뉴스(네이버 뉴스) · 축제(관광공사, 매장 근처)는 서버 api/v1/news 에서 받는다.
+ * 일매출 · 월매출 · 물류 발주 · 리뷰(네이버 플레이스)는 실제 값. 일정은 서버 api/v1/calendar/events(오늘 ~ 6일 뒤). 뉴스(네이버 뉴스) · 축제(관광공사, 매장 근처)는 서버 api/v1/news 에서 받는다.
  */
 import { addDays, addYm, DOW, kstHour, speakMan, sum, today, ymNow } from '../_dash/kk';
 import { brandSales, dailySum, okOrder, openStores, salesOf, type KkData } from '../_dash/data';
@@ -30,17 +30,40 @@ export function newsLines(n: NewsData | null | undefined): string[] {
   return out;
 }
 
+/** 서버 api/v1/calendar/events 응답 (종일: start · end = 날짜, 끝 포함 / 시간: 'YYYY-MM-DDTHH:mm') */
+export interface CalData {
+  events: { id: string; title: string; allDay: boolean; start: string; end: string; location: string | null }[];
+}
+
+/** 브리핑 일정 문장: 오늘 일정 전부(시간순) + 이번 주 남은 일정 3개까지. 캘린더를 못 읽었으면(권한 없음 등) 문장을 뺀다 */
+export function calLine(c: CalData | null | undefined, td: string): string | null {
+  if (!c) return null;
+  const on = (e: CalData['events'][number], d: string) => e.start.slice(0, 10) <= d && e.end.slice(0, 10) >= d;
+  const at = (e: CalData['events'][number]) => (e.allDay ? '종일' : e.start.slice(0, 10) === td ? e.start.slice(11, 16) : '');
+  const dl = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일(${DOW[new Date(d + 'T12:00:00+09:00').getDay()]})`;
+  const ev = [...c.events].sort((a, b) => a.start.localeCompare(b.start));
+  const tdEv = ev.filter((e) => on(e, td));
+  const later = ev.filter((e) => e.start.slice(0, 10) > td).slice(0, 3);
+  const name = (e: CalData['events'][number]) => e.title + (e.location ? `(${e.location})` : '');
+  const first = tdEv.length
+    ? `오늘 ${tdEv.length}건 있어요. ` + tdEv.map((e) => `${at(e)} ${name(e)}`.trim()).join(', ') + '.'
+    : '오늘 잡힌 일정은 없어요.';
+  const next = later.length ? ` 이번 주 남은 일정: ${later.map((e) => `${dl(e.start.slice(0, 10))} ${name(e)}`).join(', ')}.` : '';
+  return `일정: ${first}${next}`;
+}
+
 const md2 = (x: string) => Number(x.slice(5, 7)) + '월 ' + Number(x.slice(8, 10)) + '일';
 /** 원 → "12만 원" 식 읽기 */
 const wonS = (v: number) => speakMan(Math.round(v / 1000) / 10);
 
-export function buildDayBriefing(k: KkData, ceo: string, news?: NewsData | null) {
+export function buildDayBriefing(k: KkData, ceo: string, news?: NewsData | null, cal?: CalData | null) {
   const td = today(),
     yd = addDays(td, -1);
   const d = new Date(td + 'T12:00:00+09:00');
   const h0 = kstHour();
   const out = [`${h0 < 12 ? '좋은 아침입니다' : '안녕하세요'}, ${ceo} 대표님. ${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일, 오늘의 브랜드 브리핑입니다.`];
-  out.push('일정: 캘린더 연동 전이라 일정은 아직 보여 드리지 못해요.');
+  const cl = calLine(cal, td);
+  if (cl) out.push(cl);
 
   // 매출
   const ys = dailySum(k, yd);

@@ -9,7 +9,7 @@ import { brandSales, dailySum, heroSales, okOrder, useKkData, type KkData, type 
 import { AI_CONNECT, askAi, goHref, Pc, Svg } from '../_dash/ui';
 import { speakText, speakingTitle, stopSpeak, useVoice } from '../_dash/voice';
 import { alertsList } from '../_dash/dashboard';
-import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing, type NewsData } from './build';
+import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing, type CalData, type NewsData } from './build';
 import { PHASE2 } from '@/lib/phase';
 
 type Tab = 'd' | 'p' | 'm';
@@ -100,11 +100,20 @@ function BriefView() {
       .catch(() => setNews(null));
   }, []);
 
+  // 일정: 오늘 ~ 6일 뒤 (캘린더 권한이 없거나 못 받으면 일정 문장만 뺀다)
+  const [cal, setCal] = useState<CalData | null>(null);
+  useEffect(() => {
+    const td0 = today();
+    api<CalData>(`calendar/events?from=${td0}&to=${addDays(td0, 6)}`)
+      .then(setCal)
+      .catch(() => setCal(null));
+  }, []);
+
   const texts = useMemo(() => {
     if (k.loading || k.error) return null;
-    return { t: buildDayBriefing(k, ceo, news), m: buildMonthBriefing(k), p: buildPrevMonthBriefing(k) };
+    return { t: buildDayBriefing(k, ceo, news, cal), m: buildMonthBriefing(k), p: buildPrevMonthBriefing(k) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [k.at, k.loading, k.error, ceo, news]);
+  }, [k.at, k.loading, k.error, ceo, news, cal]);
 
   const td = today();
   if (!texts) {
