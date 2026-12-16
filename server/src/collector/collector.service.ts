@@ -132,7 +132,7 @@ export class CollectorService {
           kindOfLoginJob(j.kind)!,
           String((j.params as { scope?: string })?.scope ?? ''),
         );
-        if (!cred) {
+        if (!cred && !(j.params as { manual?: boolean })?.manual) {
           await this.jobs.fail(
             worker,
             j.id,
@@ -142,7 +142,7 @@ export class CollectorService {
           i--;
           continue;
         }
-        params = { ...(j.params as object), ...cred };
+        params = { ...(j.params as object), ...(cred ?? {}) };
       }
       out.push({
         id: j.id,
@@ -210,7 +210,11 @@ export class CollectorService {
   }
 
   /** 계정 화면 '맥미니에서 로그인': 저장된 네이버 계정으로 맥미니 브라우저에 로그인시킨다 */
-  async requestLogin(scope: string, kind: LoginKind = 'naver_place') {
+  async requestLogin(
+    scope: string,
+    kind: LoginKind = 'naver_place',
+    manual = false,
+  ) {
     const L = LOGIN[kind];
     if (!this.on)
       throw new BadRequestException('맥미니 수집기가 아직 연결되지 않았어요.');
@@ -222,7 +226,7 @@ export class CollectorService {
       const st = await this.prisma.store.findUnique({ where: { id: scope } });
       if (!st) throw new BadRequestException('매장을 찾지 못했어요.');
     }
-    if (!(await this.loginCred(kind, scope)))
+    if (!manual && !(await this.loginCred(kind, scope)))
       throw new BadRequestException(
         `${L.label} 아이디와 비밀번호를 먼저 저장해 주세요.`,
       );
@@ -237,7 +241,7 @@ export class CollectorService {
     if (cur) return { jobId: cur.id };
     const j = await this.jobs.enqueue(
       L.job,
-      { scope, profile: `${L.prefix}/${scope}` },
+      { scope, profile: `${L.prefix}/${scope}`, manual },
       { maxAttempts: 1, priority: 0 },
     );
     return { jobId: j.id };

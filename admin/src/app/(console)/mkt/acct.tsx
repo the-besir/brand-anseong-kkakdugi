@@ -326,11 +326,11 @@ function useMacProfiles(reload: number) {
 function MacLoginButton({ scope, kind, onDone }: { scope: string; kind: 'naver_place' | 'instagram'; onDone: () => void }) {
   const [msg, setMsg] = useState('');
   const [run, setRun] = useState(false);
-  const start = async () => {
+  const start = async (manual = false) => {
     setRun(true);
-    setMsg('맥미니에 요청했어요. 20초 안에 시작해요…');
+    setMsg(manual ? '맥미니에 로그인 창을 열어요. 20초 안에 떠요. 화면 공유로 맥미니에 들어가 직접 로그인해 주세요 (로그인 상태 유지 체크)' : '맥미니에 요청했어요. 20초 안에 시작해요…');
     try {
-      const { jobId } = await api<{ jobId: string }>('collector/login', { method: 'POST', body: { scope, kind } });
+      const { jobId } = await api<{ jobId: string }>('collector/login', { method: 'POST', body: { scope, kind, manual } });
       for (let i = 0; i < 100; i++) {
         await new Promise((r) => setTimeout(r, 3000));
         const j = await api<{ status: string; error: string | null; result: { already?: boolean } | null }>(`collector/login/${jobId}`);
@@ -343,7 +343,7 @@ function MacLoginButton({ scope, kind, onDone }: { scope: string; kind: 'naver_p
           setMsg(j.error ?? '로그인하지 못했어요');
           break;
         }
-        if (j.status !== 'QUEUED') setMsg(kind === 'instagram' ? '로그인 중이에요 (4분 안에). 인스타가 보안 코드(문자 · 이메일)나 본인 확인을 요구하면, 맥미니 화면을 화면 공유로 열어 코드를 넣어 주세요' : '로그인 중이에요 (4분 안에). 계정 주인 휴대폰에 네이버 승인 요청이 오면 승인하고, 맥미니 화면에 자동입력 방지 문자가 뜨면 화면 공유로 문자만 넣고 로그인을 눌러 주세요');
+        if (j.status !== 'QUEUED' && !manual) setMsg(kind === 'instagram' ? '로그인 중이에요 (4분 안에). 인스타가 보안 코드(문자 · 이메일)나 본인 확인을 요구하면, 맥미니 화면을 화면 공유로 열어 코드를 넣어 주세요' : '로그인 중이에요 (4분 안에). 계정 주인 휴대폰에 네이버 승인 요청이 오면 승인하고, 맥미니 화면에 자동입력 방지 문자가 뜨면 화면 공유로 문자만 넣고 로그인을 눌러 주세요');
       }
     } catch (e) {
       setMsg((e as Error).message);
@@ -353,9 +353,20 @@ function MacLoginButton({ scope, kind, onDone }: { scope: string; kind: 'naver_p
   };
   return (
     <div style={{ marginTop: 10 }}>
-      <button className="btn sm" style={{ width: '100%', justifyContent: 'center' }} disabled={run} onClick={start}>
-        {run ? '맥미니 로그인 중…' : '맥미니에서 로그인'}
-      </button>
+      <div className="row" style={{ gap: 6 }}>
+        <button className="btn sm" style={{ flex: 1, justifyContent: 'center' }} disabled={run} onClick={() => start(false)}>
+          {run ? '맥미니 로그인 중…' : '맥미니에서 로그인'}
+        </button>
+        <button
+          className="btn sm ghost"
+          style={{ flex: 1, justifyContent: 'center' }}
+          disabled={run}
+          title="자동 로그인이 막힐 때: 맥미니에 로그인 창만 열고, 화면 공유로 직접 입력해요"
+          onClick={() => start(true)}
+        >
+          직접 로그인 (창만 열기)
+        </button>
+      </div>
       {msg && (
         <div className="xs mut" style={{ marginTop: 6 }}>
           {msg}

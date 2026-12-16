@@ -65,4 +65,6 @@ export class MacLoginDto {
   /** 어느 계정으로: 네이버(기본) · 인스타 */
   @IsOptional() @IsIn(['naver_place', 'instagram']) kind?:
     'naver_place' | 'instagram';
+  /** 창만 열고 사람이 맥미니 화면에서 직접 로그인 */
+  @IsOptional() @IsBoolean() manual?: boolean;
 }

@@ -74,7 +74,7 @@ export class CollectorController {
   @Menu('mkt', 'WRITE')
   @HttpCode(200)
   login(@Body() d: MacLoginDto) {
-    return this.svc.requestLogin(d.scope, d.kind);
+    return this.svc.requestLogin(d.scope, d.kind, d.manual);
   }
 
   @Get('login/:jobId')
