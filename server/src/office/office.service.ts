@@ -29,10 +29,17 @@ export interface Task {
   log: string[];
 }
 
-const MANUAL_JOBS = ['naver.review-reply', 'naver.login'];
+const MANUAL_JOBS = [
+  'naver.review-reply',
+  'naver.login',
+  'instagram.comment-reply',
+  'instagram.login',
+];
 const JOB_TITLE: Record<string, string> = {
   'naver.review-reply': '스마트플레이스 리뷰 답글 등록',
   'naver.login': '맥미니 네이버 로그인',
+  'instagram.comment-reply': '인스타 댓글 답글 달기',
+  'instagram.login': '맥미니 인스타 로그인',
 };
 
 /**

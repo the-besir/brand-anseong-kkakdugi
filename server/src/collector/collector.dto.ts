@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -19,6 +20,9 @@ export const COLLECTOR_KINDS = [
   'naver.reviews',
   'naver.review-reply',
   'naver.login',
+  'instagram.login',
+  'instagram.comments',
+  'instagram.comment-reply',
 ] as const;
 export type CollectorKind = (typeof COLLECTOR_KINDS)[number];
 
@@ -58,4 +62,7 @@ export class HeartbeatDto {
 /** 본사 화면: 맥미니에서 이 계정으로 네이버 로그인 */
 export class MacLoginDto {
   @IsString() @Length(2, 60) scope!: string;
+  /** 어느 계정으로: 네이버(기본) · 인스타 */
+  @IsOptional() @IsIn(['naver_place', 'instagram']) kind?:
+    'naver_place' | 'instagram';
 }

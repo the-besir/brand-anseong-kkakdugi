@@ -323,14 +323,14 @@ function useMacProfiles(reload: number) {
 }
 
 /** '맥미니에서 로그인': 저장된 네이버 계정으로 맥미니 브라우저에 로그인시키고 끝날 때까지 지켜본다 */
-function MacLoginButton({ scope, onDone }: { scope: string; onDone: () => void }) {
+function MacLoginButton({ scope, kind, onDone }: { scope: string; kind: 'naver_place' | 'instagram'; onDone: () => void }) {
   const [msg, setMsg] = useState('');
   const [run, setRun] = useState(false);
   const start = async () => {
     setRun(true);
     setMsg('맥미니에 요청했어요. 20초 안에 시작해요…');
     try {
-      const { jobId } = await api<{ jobId: string }>('collector/login', { method: 'POST', body: { scope } });
+      const { jobId } = await api<{ jobId: string }>('collector/login', { method: 'POST', body: { scope, kind } });
       for (let i = 0; i < 100; i++) {
         await new Promise((r) => setTimeout(r, 3000));
         const j = await api<{ status: string; error: string | null; result: { already?: boolean } | null }>(`collector/login/${jobId}`);
@@ -343,7 +343,7 @@ function MacLoginButton({ scope, onDone }: { scope: string; onDone: () => void }
           setMsg(j.error ?? '로그인하지 못했어요');
           break;
         }
-        if (j.status !== 'QUEUED') setMsg('로그인 중이에요 (4분 안에). 계정 주인 휴대폰에 네이버 승인 요청이 오면 승인하고, 맥미니 화면에 자동입력 방지 문자가 뜨면 화면 공유로 문자만 넣고 로그인을 눌러 주세요');
+        if (j.status !== 'QUEUED') setMsg(kind === 'instagram' ? '로그인 중이에요 (4분 안에). 인스타가 보안 코드(문자 · 이메일)나 본인 확인을 요구하면, 맥미니 화면을 화면 공유로 열어 코드를 넣어 주세요' : '로그인 중이에요 (4분 안에). 계정 주인 휴대폰에 네이버 승인 요청이 오면 승인하고, 맥미니 화면에 자동입력 방지 문자가 뜨면 화면 공유로 문자만 넣고 로그인을 눌러 주세요');
       }
     } catch (e) {
       setMsg((e as Error).message);
@@ -366,15 +366,16 @@ function MacLoginButton({ scope, onDone }: { scope: string; onDone: () => void }
 }
 
 /** 네이버 카드: 답글 등록에 어느 계정을 쓰는지, 맥미니에 로그인돼 있는지 */
-function MacLogin({ scope, own, bad, mac }: { scope: string; own: boolean; bad: boolean; mac: { alive: boolean; profiles: string[] } | null }) {
+function MacLogin({ scope, kind, own, bad, mac }: { scope: string; kind: 'naver_place' | 'instagram'; own: boolean; bad: boolean; mac: { alive: boolean; profiles: string[] } | null }) {
   if (!mac) return null;
-  if (scope !== 'hq' && !own) return <span className="tag">답글은 본사 네이버 계정으로 등록</span>;
-  const prof = `naver/${scope}`;
+  if (kind === 'naver_place' && scope !== 'hq' && !own) return <span className="tag">답글은 본사 네이버 계정으로 등록</span>;
+  if (kind === 'instagram' && !own) return null;
+  const prof = `${kind === 'instagram' ? 'instagram' : 'naver'}/${scope}`;
   if (!mac.alive) return <span className="tag red">맥미니 수집기 꺼짐</span>;
   return mac.profiles.includes(prof) && !bad ? (
     <span className="tag grn">맥미니 로그인됨</span>
   ) : (
-    <span className="tag yel" title={`맥미니에서: npm run login -- <브랜드>/${prof} https://new.smartplace.naver.com`}>
+    <span className="tag yel" title={`'맥미니에서 로그인' 버튼을 누르거나, 맥미니에서: npm run login -- <브랜드>/${prof} ${kind === 'instagram' ? 'https://www.instagram.com/accounts/login/' : 'https://new.smartplace.naver.com'}`}>
       맥미니 로그인 필요
     </span>
   );
@@ -447,7 +448,9 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
               <div className="row wrap" style={{ gap: 8, marginBottom: 12, alignItems: 'flex-start' }}>
                 <St c={c} empty="아직 저장된 계정이 없어요" />
                 {c?.hasToken && <span className="tag blu">API 토큰 있음</span>}
-                {kind === 'naver_place' && <MacLogin scope={sc} own={!!c?.username} bad={c?.status === 'expired' || c?.status === 'login_failed'} mac={mac} />}
+                {(kind === 'naver_place' || kind === 'instagram') && (
+                  <MacLogin scope={sc} kind={kind} own={!!c?.username} bad={c?.status === 'expired' || c?.status === 'login_failed'} mac={mac} />
+                )}
               </div>
               <label className="xs mut">아이디</label>
               <input
@@ -480,9 +483,10 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
               >
                 저장
               </button>
-              {kind === 'naver_place' && c?.hasPassword && mac?.alive && (
+              {(kind === 'naver_place' || kind === 'instagram') && c?.hasPassword && mac?.alive && (
                 <MacLoginButton
                   scope={sc}
+                  kind={kind}
                   onDone={() => {
                     C.load();
                     setMacKey((x) => x + 1);

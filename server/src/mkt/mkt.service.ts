@@ -585,6 +585,23 @@ export class MktService implements OnModuleInit {
       c.channel === 'th'
         ? await this.meta.replyThreads(c.externalId, p.body)
         : await this.meta.replyInstagram(c.externalId, p.body);
+    // 인스타 공식 토큰이 없으면 맥미니 수집기가 로그인해 둔 계정으로 단다 (2026-12-16 결정)
+    if (!ext && c.channel === 'ig') {
+      await this.prisma.comment.update({
+        where: { id: c.id },
+        data: { replyBody: p.body, replyStatus: 'approved' },
+      });
+      const j = await this.jobs.enqueue(
+        'instagram.comment-reply',
+        { commentId: c.id, body: p.body },
+        {
+          dedupeKey: `instagram.comment-reply:${c.id}:${a.id}`,
+          approvalId: a.id,
+          maxAttempts: 2,
+        },
+      );
+      return { posted: false, queued: j.id };
+    }
     await this.prisma.comment.update({
       where: { id: c.id },
       data: ext

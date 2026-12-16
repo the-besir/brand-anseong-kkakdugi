@@ -11,6 +11,7 @@ export function seatOfRoutine(key: string): Seat {
   if (key === 'jette.orders' || key === 'order.cutoff')
     return ['매출팀', '발주 현황'];
   if (key === 'collector.reviews') return ['리뷰팀', '플레이스 리뷰'];
+  if (key === 'collector.igComments') return ['리뷰팀', '인스타 댓글'];
   if (key === 'collector.stats') return ['SNS팀', SNS];
   if (key === 'sns.followers') return ['SNS팀', '스레드'];
   if (key.startsWith('sns.') || key === 'posts.publish')
@@ -37,6 +38,8 @@ export function seatOfApproval(kind: string, channel?: string): Seat {
 /** 맥미니 작업 → 자리 (사람이 시킨 것만 따로 보여 준다) */
 export function seatOfJob(kind: string): Seat {
   if (kind === 'naver.review-reply') return ['리뷰팀', '플레이스 리뷰'];
+  if (kind === 'instagram.comment-reply') return ['리뷰팀', '인스타 댓글'];
+  if (kind.startsWith('instagram.')) return ['SNS팀', '인스타그램'];
   return ['SNS팀', SNS];
 }
 

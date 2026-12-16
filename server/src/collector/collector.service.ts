@@ -11,6 +11,7 @@ import { JobsService } from '../jobs/jobs.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoutinesService } from '../routines/routines.service';
+import { asksHq } from '../mkt/sns-rules';
 import { minutesSince, numbersOnly } from './collector-rules';
 import { COLLECTOR_KINDS, type CollectorKind } from './collector.dto';
 
@@ -19,6 +20,15 @@ type Workers = Record<
   { at: string; version?: string; profiles?: string[] }
 >;
 const WORKERS = 'collector.workers';
+/** 계정 화면 '맥미니에서 로그인'이 다루는 계정 종류 → 작업 · 프로필 */
+const LOGIN = {
+  naver_place: { job: 'naver.login', prefix: 'naver', label: '네이버' },
+  instagram: { job: 'instagram.login', prefix: 'instagram', label: '인스타' },
+} as const;
+export type LoginKind = keyof typeof LOGIN;
+const LOGIN_JOBS: string[] = Object.values(LOGIN).map((x) => x.job);
+const kindOfLoginJob = (job: string) =>
+  (Object.keys(LOGIN) as LoginKind[]).find((k) => LOGIN[k].job === job);
 const ALERTED = 'collector.alerted';
 /** 이만큼 연락이 없으면 본사에 알린다 */
 const DOWN_MIN = 60;
@@ -62,6 +72,13 @@ export class CollectorService {
       run: (c) => this.enqueueReviews(c.slot),
     });
     routines.define({
+      key: 'collector.igComments',
+      label: '인스타 댓글 가져오기 (맥미니)',
+      desc: '공식 토큰이 없을 때, 맥미니에 로그인해 둔 인스타 계정의 최근 게시물 댓글을 하루 4번 가져와 수신함에 넣는다',
+      schedule: '0 10,14,18,21 * * *',
+      run: (c) => this.enqueueIgComments(c.slot),
+    });
+    routines.define({
       key: 'collector.watch',
       label: '맥미니 수집기 확인',
       desc: `수집기가 ${DOWN_MIN}분 넘게 연락이 없으면 본사 관리자에게 알린다`,
@@ -98,9 +115,21 @@ export class CollectorService {
         }
         params = { ...(j.params as object), ...extra };
       }
-      if (j.kind === 'naver.login') {
+      if (j.kind === 'instagram.comment-reply') {
+        const extra = await this.igReplyParams(
+          (j.params ?? {}) as Record<string, string>,
+        );
+        if ('skip' in extra) {
+          await this.jobs.complete(worker, j.id, { skipped: extra.skip });
+          i--;
+          continue;
+        }
+        params = { ...(j.params as object), ...extra };
+      }
+      if (LOGIN_JOBS.includes(j.kind)) {
         // 비밀번호는 작업에 저장하지 않고, 넘겨줄 때만 붙인다
         const cred = await this.loginCred(
+          kindOfLoginJob(j.kind)!,
           String((j.params as { scope?: string })?.scope ?? ''),
         );
         if (!cred) {
@@ -171,9 +200,9 @@ export class CollectorService {
 
   // ───────── 맥미니에서 네이버 로그인 (계정 화면 버튼)
 
-  private async loginCred(scope: string) {
+  private async loginCred(kind: LoginKind, scope: string) {
     const a = await this.prisma.externalAccount.findUnique({
-      where: { kind_scope: { kind: 'naver_place', scope } },
+      where: { kind_scope: { kind, scope } },
     });
     const password = decryptField(a?.secret);
     if (!a?.username || !password) return null;
@@ -181,7 +210,8 @@ export class CollectorService {
   }
 
   /** 계정 화면 '맥미니에서 로그인': 저장된 네이버 계정으로 맥미니 브라우저에 로그인시킨다 */
-  async requestLogin(scope: string) {
+  async requestLogin(scope: string, kind: LoginKind = 'naver_place') {
+    const L = LOGIN[kind];
     if (!this.on)
       throw new BadRequestException('맥미니 수집기가 아직 연결되지 않았어요.');
     if (!(await this.alive()))
@@ -192,22 +222,22 @@ export class CollectorService {
       const st = await this.prisma.store.findUnique({ where: { id: scope } });
       if (!st) throw new BadRequestException('매장을 찾지 못했어요.');
     }
-    if (!(await this.loginCred(scope)))
+    if (!(await this.loginCred(kind, scope)))
       throw new BadRequestException(
-        '네이버 아이디와 비밀번호를 먼저 저장해 주세요.',
+        `${L.label} 아이디와 비밀번호를 먼저 저장해 주세요.`,
       );
     // 이미 진행 중인 로그인이 있으면 그걸 이어서 본다
     const cur = await this.prisma.job.findFirst({
       where: {
-        kind: 'naver.login',
+        kind: L.job,
         status: { in: ['QUEUED', 'LEASED', 'RUNNING'] },
         params: { path: ['scope'], equals: scope },
       },
     });
     if (cur) return { jobId: cur.id };
     const j = await this.jobs.enqueue(
-      'naver.login',
-      { scope, profile: `naver/${scope}` },
+      L.job,
+      { scope, profile: `${L.prefix}/${scope}` },
       { maxAttempts: 1, priority: 0 },
     );
     return { jobId: j.id };
@@ -216,7 +246,7 @@ export class CollectorService {
   /** 로그인 진행 상황 (계정 화면이 몇 초마다 묻는다) */
   async loginStatus(jobId: string) {
     const j = await this.prisma.job.findUnique({ where: { id: jobId } });
-    if (!j || j.kind !== 'naver.login')
+    if (!j || !LOGIN_JOBS.includes(j.kind))
       throw new NotFoundException('로그인 요청을 찾지 못했어요.');
     return { status: j.status, error: j.error, result: j.result };
   }
@@ -291,10 +321,11 @@ export class CollectorService {
           checkedAt: new Date(),
         },
       });
-    if (j.kind === 'naver.login' && (j.params as { scope?: string })?.scope)
+    const lk = kindOfLoginJob(j.kind);
+    if (lk && (j.params as { scope?: string })?.scope)
       await this.prisma.externalAccount.updateMany({
         where: {
-          kind: 'naver_place',
+          kind: lk,
           scope: (j.params as { scope: string }).scope,
         },
         data: {
@@ -319,6 +350,23 @@ export class CollectorService {
           kind: 'review.reply.failed',
           title: '네이버 리뷰 답글을 등록하지 못했어요',
           body: `${error.slice(0, 200)} · 리뷰 답글 화면에서 직접 붙여넣어 주세요`,
+          link: '/mkt?tab=reply',
+        });
+    }
+    if (
+      j.kind === 'instagram.comment-reply' &&
+      p.commentId &&
+      (!retry || needsLogin || j.attempts >= j.maxAttempts)
+    ) {
+      await this.prisma.comment.updateMany({
+        where: { id: p.commentId, replyStatus: { not: 'posted' } },
+        data: { replyStatus: 'failed' },
+      });
+      if (!needsLogin)
+        await this.notifications.notifyHqAdmins({
+          kind: 'comment.reply.failed',
+          title: '인스타 댓글 답글을 달지 못했어요',
+          body: `${error.slice(0, 200)} · 리뷰 · 댓글 화면에서 직접 달아 주세요`,
           link: '/mkt?tab=reply',
         });
     }
@@ -450,6 +498,127 @@ export class CollectorService {
     return { queued: n };
   }
 
+  // ───────── 인스타 (공식 토큰 없이 맥미니 브라우저로)
+
+  /** 맥미니에 로그인해 둔 인스타 계정마다 댓글 가져오기를 맡긴다. 본사 공식 토큰이 있으면 그쪽(sns.collect)이 맡는다 */
+  async enqueueIgComments(slot: string) {
+    if (!this.on) return { status: 'skipped', reason: 'COLLECTOR_TOKEN 없음' };
+    const tok = await this.prisma.externalAccount.findUnique({
+      where: { kind_scope: { kind: 'instagram', scope: 'hq' } },
+      select: { oauth: true },
+    });
+    if (tok?.oauth)
+      return { status: 'skipped', reason: '인스타 공식 토큰으로 수집 중' };
+    const { alive, profiles } = await this.profiles();
+    if (!alive) return { status: 'skipped', reason: '수집기 꺼짐' };
+    const accts = await this.prisma.externalAccount.findMany({
+      where: { kind: 'instagram', username: { not: null } },
+      select: { scope: true, username: true },
+    });
+    let n = 0;
+    for (const a of accts) {
+      const profile = `instagram/${a.scope}`;
+      // 로그인해 두지 않은 계정은 건너뛴다 (매번 '다시 로그인' 알림이 가지 않게)
+      if (!profiles.includes(profile)) continue;
+      await this.jobs.enqueue(
+        'instagram.comments',
+        { scope: a.scope, profile, handle: a.username },
+        {
+          dedupeKey: `instagram.comments:${a.scope}:${slot}`,
+          maxAttempts: 2,
+        },
+      );
+      n++;
+    }
+    return { enqueued: n };
+  }
+
+  /** 맥미니가 가져온 인스타 댓글을 수신함(Comment)에 넣는다 */
+  private async saveIgComments(scope: string, r: Record<string, unknown>) {
+    const handle = (typeof r.handle === 'string' ? r.handle : '')
+      .replace(/^@/, '')
+      .toLowerCase();
+    if (!handle) return { added: 0 };
+    const acc = await this.prisma.socialAccount.upsert({
+      where: { platform_handle: { platform: 'instagram', handle } },
+      create: {
+        platform: 'instagram',
+        handle,
+        name: `@${handle}`,
+        storeIds: scope === 'hq' ? [] : [scope],
+      },
+      update: {},
+    });
+    const L = (Array.isArray(r.comments) ? r.comments : []) as {
+      id?: string;
+      text?: string;
+      username?: string;
+      timestamp?: string;
+      postCode?: string;
+    }[];
+    const rows = L.filter(
+      (c) => c.id && c.text?.trim() && c.postCode && c.timestamp,
+    ).slice(0, 500);
+    const res = await this.prisma.comment.createMany({
+      data: rows.map((c) => ({
+        accountId: acc.id,
+        channel: 'ig',
+        postExternalId: c.postCode!,
+        externalId: String(c.id),
+        author: c.username ?? null,
+        body: c.text!.trim(),
+        writtenAt: new Date(c.timestamp!),
+        url: `https://www.instagram.com/p/${c.postCode}/`,
+        needsHq: asksHq(c.text ?? ''),
+      })),
+      skipDuplicates: true,
+    });
+    await this.prisma.externalAccount.updateMany({
+      where: { kind: 'instagram', scope },
+      data: {
+        status: 'connected',
+        message: `맥미니 수집 · 새 댓글 ${res.count}`,
+        checkedAt: new Date(),
+      },
+    });
+    return { added: res.count, seen: rows.length };
+  }
+
+  /** 인스타 답글 작업에 수집기가 쓸 정보를 붙인다 */
+  private async igReplyParams(
+    p: Record<string, string>,
+  ): Promise<Record<string, string | null> | { skip: string }> {
+    const c = await this.prisma.comment.findUnique({
+      where: { id: p.commentId },
+    });
+    if (!c) return { skip: '댓글이 지워졌어요' };
+    if (c.replyStatus === 'posted') return { skip: '이미 달았어요' };
+    // 게시물 코드: 맥미니가 가져온 댓글은 postExternalId, 공식 API 로 가져온 댓글은 주소에서
+    const code =
+      /\/(?:p|reel)\/([^/?#]+)/.exec(c.url ?? '')?.[1] ??
+      (/^[A-Za-z0-9_-]{5,20}$/.test(c.postExternalId) ? c.postExternalId : '');
+    if (!code) return { skip: '게시물 주소를 몰라요' };
+    const acc = await this.prisma.socialAccount.findUnique({
+      where: { id: c.accountId },
+    });
+    const ext = acc
+      ? await this.prisma.externalAccount.findFirst({
+          where: {
+            kind: 'instagram',
+            username: { equals: acc.handle, mode: 'insensitive' },
+          },
+          select: { scope: true },
+        })
+      : null;
+    return {
+      postCode: code,
+      author: c.author,
+      original: c.body.slice(0, 300),
+      profile: `instagram/${ext?.scope ?? 'hq'}`,
+      body: p.body ?? c.replyBody ?? '',
+    };
+  }
+
   async enqueueReviews(slot: string) {
     if (!this.on) return { status: 'skipped', reason: 'COLLECTOR_TOKEN 없음' };
     if (!(await this.alive()))
@@ -529,9 +698,22 @@ export class CollectorService {
     }
     if (kind === 'naver.reviews')
       return this.saveReviews(p.storeId!, (r.reviews ?? []) as ReviewIn[]);
-    if (kind === 'naver.login') {
+    if (kind === 'instagram.comments') return this.saveIgComments(p.scope!, r);
+    if (kind === 'instagram.comment-reply') {
+      await this.prisma.comment.update({
+        where: { id: p.commentId! },
+        data: {
+          replyStatus: 'posted',
+          repliedAt:
+            typeof r.postedAt === 'string' ? new Date(r.postedAt) : new Date(),
+        },
+      });
+      return { posted: p.commentId };
+    }
+    const lk = kindOfLoginJob(kind);
+    if (lk) {
       await this.prisma.externalAccount.updateMany({
-        where: { kind: 'naver_place', scope: p.scope! },
+        where: { kind: lk, scope: p.scope! },
         data: {
           status: 'connected',
           message: '맥미니 로그인됨',
