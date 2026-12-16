@@ -1,9 +1,5 @@
-import {
-  BadGatewayException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { UpstreamException } from './upstream';
 import { KakaoLocal } from './kakao-local';
 import {
   OB_CAT,
@@ -38,7 +34,7 @@ export class Openub {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(8000),
     }).catch((e: Error) => {
-      throw new BadGatewayException(
+      throw new UpstreamException(
         e.name === 'TimeoutError'
           ? `오픈업이 8초 안에 답하지 않았어요 (${path}).`
           : `오픈업에 연결하지 못했어요: ${e.message}`,
@@ -47,14 +43,14 @@ export class Openub {
     if (!r.ok) {
       const t = await r.text().catch(() => '');
       this.logger.warn(`openub ${path} ${r.status} ${t.slice(0, 200)}`);
-      throw new BadGatewayException(`오픈업 조회가 실패했어요 (${r.status}).`);
+      throw new UpstreamException(`오픈업 조회가 실패했어요 (${r.status}).`);
     }
     const text = await r.text();
     try {
       return JSON.parse(text) as T;
     } catch {
       this.logger.warn(`openub ${path} not json: ${text.slice(0, 200)}`);
-      throw new BadGatewayException(
+      throw new UpstreamException(
         `오픈업이 알 수 없는 답을 보냈어요 (${path}).`,
       );
     }

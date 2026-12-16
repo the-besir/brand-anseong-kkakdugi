@@ -1,9 +1,5 @@
-import {
-  BadGatewayException,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { UpstreamException } from './upstream';
 import { ConfigService } from '@nestjs/config';
 
 /** 카카오 로컬 API 장소 한 곳 (필요한 필드만) */
@@ -61,7 +57,7 @@ export class KakaoLocal {
   private async get<T>(path: string, q: Record<string, string | number>) {
     const key = this.key;
     if (!key)
-      throw new ServiceUnavailableException(
+      throw new UpstreamException(
         '카카오 키가 없어요. 서버 환경변수 KAKAO_REST_API_KEY 를 넣어 주세요.',
       );
     const qs = new URLSearchParams(
@@ -71,22 +67,22 @@ export class KakaoLocal {
       headers: { Authorization: `KakaoAK ${key}` },
       signal: AbortSignal.timeout(8000),
     }).catch((e: Error) => {
-      throw new BadGatewayException(`카카오에 연결하지 못했어요: ${e.message}`);
+      throw new UpstreamException(`카카오에 연결하지 못했어요: ${e.message}`);
     });
     if (!r.ok) {
       const body = await r.text().catch(() => '');
       this.logger.warn(`kakao ${path} ${r.status} ${body.slice(0, 200)}`);
       if (r.status === 401)
-        throw new ServiceUnavailableException('카카오 키가 맞지 않아요.');
+        throw new UpstreamException('카카오 키가 맞지 않아요.');
       if (r.status === 403)
-        throw new ServiceUnavailableException(
+        throw new UpstreamException(
           '카카오 디벨로퍼스 앱에서 카카오맵 사용 설정을 켜 주세요.',
         );
       if (r.status === 429)
-        throw new ServiceUnavailableException(
+        throw new UpstreamException(
           '카카오 검색 한도를 넘었어요. 잠시 뒤 다시 해 주세요.',
         );
-      throw new BadGatewayException(`카카오 검색이 실패했어요 (${r.status}).`);
+      throw new UpstreamException(`카카오 검색이 실패했어요 (${r.status}).`);
     }
     return (await r.json()) as T;
   }
