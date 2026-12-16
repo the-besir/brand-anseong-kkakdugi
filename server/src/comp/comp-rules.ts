@@ -70,7 +70,7 @@ export function nearFromOpenub(
         distance: d,
         address: b.addr ?? '',
         building: b.nm || b.addr || '',
-        buildingSales: typeof b.ms === 'number' ? b.ms : null,
+        buildingSales: typeof b.ms === 'number' && b.ms > 0 ? b.ms : null,
         buildingStores: b.n ?? 0,
         url: `https://map.naver.com/p/search/${encodeURIComponent(`${name} ${b.addr ?? ''}`.trim())}`,
         lat: b.center[1],

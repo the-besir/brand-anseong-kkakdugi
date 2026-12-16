@@ -292,9 +292,9 @@ function CompNear({ op }: { op: Store[] }) {
                           </td>
                           <td className="xs mut">
                             {p.building || p.address}
-                            {p.buildingSales != null && (
+                            {p.buildingStores != null && (
                               <div>
-                                건물 월 {won(p.buildingSales)} · 매장 {p.buildingStores ?? 0}개
+                                {p.buildingSales ? `건물 월 ${won(p.buildingSales)}` : '건물 매출 정보 없음'} · 매장 {p.buildingStores}개
                               </div>
                             )}
                           </td>
