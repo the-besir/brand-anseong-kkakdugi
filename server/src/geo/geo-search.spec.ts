@@ -89,17 +89,23 @@ describe('GeoSearch', () => {
     expect(kakao.calls).toBe(0);
   });
 
-  it('네이버가 실패해도 카카오가 찾으면 그 결과', async () => {
-    const { g } = make({
-      places: new Error('naver down'),
-      kakao: [hit('카카오')],
-    });
+  it('네이버 키가 있으면 카카오는 부르지 않는다', async () => {
+    const { g, kakao } = make({ places: [], kakao: [hit('카카오')] });
+    expect(await g.search('q')).toEqual([]);
+    expect(kakao.calls).toBe(0);
+    await expect(
+      make({ places: new Error('naver down'), kakao: [] }).g.search('q'),
+    ).rejects.toThrow('naver down');
+  });
+
+  it('네이버 키가 없을 때만 카카오', async () => {
+    const { g } = make({ kakao: [hit('카카오')] });
     expect((await g.search('q'))[0].name).toBe('카카오');
   });
 
   it('모두 실패하면 첫 실패 이유, 결과만 없으면 빈 목록', async () => {
     await expect(
-      make({ geocode: new Error('첫째'), kakao: new Error('둘째') }).g.search(
+      make({ geocode: new Error('첫째'), places: new Error('둘째') }).g.search(
         'q',
       ),
     ).rejects.toThrow('첫째');

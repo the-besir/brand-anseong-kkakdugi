@@ -19,7 +19,9 @@ export class GeoSearch {
     const steps: (() => Promise<GeoHit[]>)[] = [];
     if (this.naver.geocodeEnabled) steps.push(() => this.naver.geocode(query));
     if (this.naver.searchEnabled) steps.push(() => this.naver.places(query));
-    if (this.kakao.enabled) steps.push(() => this.kakao.search(query));
+    // 카카오맵은 쓰지 않기로 했다 (2026-12-16): 네이버 키가 하나도 없을 때만 예전 카카오 키로
+    if (!steps.length && this.kakao.enabled)
+      steps.push(() => this.kakao.search(query));
     if (!steps.length)
       throw new UpstreamException(
         '주소 검색 키가 없어요. 서버 환경변수에 NAVER_HUB_CLIENT_ID · NAVER_HUB_CLIENT_SECRET(네이버 API HUB 지역 검색)를 넣어 주세요.',

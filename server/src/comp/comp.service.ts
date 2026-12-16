@@ -83,7 +83,15 @@ export class CompService {
         throw new BadRequestException(
           `${s.name}: 주소가 없어서 찾을 수 없어요. 매장 메뉴에서 주소를 넣어 주세요.`,
         );
-      const [hit] = await this.geo.search(s.address);
+      // 주소로 안 나오면(네이버 지역 검색은 가게 이름에 강하다) 상세 주소를 떼고, 그래도 없으면 '안성깍두기 매장명'
+      const base = s.address
+        .replace(/\s*[(,].*$/, '')
+        .replace(/\s+\d+층.*$/, '');
+      let hit: { lat: number; lng: number } | undefined;
+      for (const q of [...new Set([s.address, base, `안성깍두기 ${s.name}`])]) {
+        [hit] = await this.geo.search(q);
+        if (hit) break;
+      }
       if (!hit)
         throw new BadRequestException(
           `${s.name}: 주소(${s.address})로 위치를 찾지 못했어요.`,
