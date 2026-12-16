@@ -1765,7 +1765,7 @@ $('omSend').addEventListener('click', async () => {
       setTimeout(() => $('om').classList.remove('on'), 1300); liveLoad();
     } else if (o.error === 'token') { show($('omView'), true); msg.textContent = '전용 링크가 아니에요'; msg.className = 'err'; }
     else { msg.textContent = '보내지 못했어요 (' + (o.error || '오류') + ')'; msg.className = 'err'; }
-  } catch (err) { msg.textContent = /첨부|전용|15MB/.test(err.message || '') ? err.message : '인터넷 연결을 확인해 주세요'; msg.className = 'err'; }
+  } catch (err) { msg.textContent = /첨부|전용|10MB/.test(err.message || '') ? err.message : '인터넷 연결을 확인해 주세요'; msg.className = 'err'; }
   $('omSend').disabled = false;
 });
 /* ---------------- 첨부파일 (코멘트 · 업무 지시) ---------------- */
@@ -1776,13 +1776,20 @@ async function attPrep(file) {
     try {
       const url = URL.createObjectURL(file);
       const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-      const sc = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
-      c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      const d = c.toDataURL('image/jpeg', .88); URL.revokeObjectURL(url);
+      /* 저장 용량을 줄이려고 긴 변 1920px · JPEG 품질 0.8 로 줄인다 (캡처 글씨는 읽히는 정도). 투명 PNG 는 흰 바탕으로 */
+      const sc = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const d = c.toDataURL('image/jpeg', .8); URL.revokeObjectURL(url);
+      /* 원본이 이미 더 작은 JPEG 면 원본을 쓴다 */
+      if (file.type === 'image/jpeg' && sc === 1 && file.size <= d.length * .75) {
+        const u0 = new Uint8Array(await file.arrayBuffer()); let b0 = ''; for (let i = 0; i < u0.length; i += 0x8000) b0 += String.fromCharCode.apply(null, u0.subarray(i, i + 0x8000));
+        return { name: file.name || '사진.jpg', mime: 'image/jpeg', data: btoa(b0), thumb: d };
+      }
       return { name: String(file.name || '사진.jpg').replace(/\.(heic|heif|png|webp|jpeg)$/i, '.jpg'), mime: 'image/jpeg', data: d.split(',')[1], thumb: d };
     } catch (e) { /* 브라우저가 못 여는 사진(HEIC 등)은 원본 그대로 */ }
   }
-  if (file.size > 15 * 1024 * 1024) throw new Error('15MB 넘는 파일은 못 올려요: ' + file.name);
+  if (file.size > 10 * 1024 * 1024) throw new Error('10MB 넘는 파일은 못 올려요: ' + file.name);
   const u = new Uint8Array(await file.arrayBuffer()); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
   return { name: file.name || '파일', mime: file.type || 'application/octet-stream', data: btoa(bin), thumb: '' };
 }
@@ -2013,7 +2020,7 @@ $('rsSend').addEventListener('click', async () => {
       if (LV.data) LV.data.comments = LV.comments; LV.remoteComments = LV.comments;
       rsThread(); $('rsCmt').value = ''; msg.textContent = '남겼어요'; msg.className = ''; liveLoad();
     } else { msg.textContent = o.error === 'token' ? '전용 링크가 아니에요' : '보내지 못했어요 (' + (o.error || '오류') + ')'; msg.className = 'err'; }
-  } catch (err) { msg.textContent = /첨부|전용|15MB/.test(err.message || '') ? err.message : '인터넷 연결을 확인해 주세요'; msg.className = 'err'; }
+  } catch (err) { msg.textContent = /첨부|전용|10MB/.test(err.message || '') ? err.message : '인터넷 연결을 확인해 주세요'; msg.className = 'err'; }
   $('rsSend').disabled = false;
 });
 $('apReject').addEventListener('click', () => { if (confirm('이 항목을 반려할까요?')) apSend('reject'); });
