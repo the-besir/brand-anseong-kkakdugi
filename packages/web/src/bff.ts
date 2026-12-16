@@ -109,9 +109,10 @@ export function createBff(opts: BffOptions) {
     // 접근 토큰이 끝났으면 갱신 토큰으로 새로 받아 한 번만 다시 시도한다
     const rt = jar.get(RT)?.value;
     if (!rt) return toResponse(r);
+    // content-type 은 원래 요청 것을 쓰면 안 된다: GET 이면 비어 text/plain 으로 가서 server 가 본문을 못 읽고 400 → 로그아웃된다
     const rr = await fetch(`${apiBase()}/api/v1/auth/refresh`, {
       method: 'POST',
-      headers: forwardHeaders(req),
+      headers: { ...forwardHeaders(req), 'content-type': 'application/json' },
       body: JSON.stringify({ refreshToken: rt }),
     });
     if (!rr.ok) {
