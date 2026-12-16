@@ -109,19 +109,30 @@ export interface SalesData {
 /** 시간대 매출은 2026-09-01 부터 있다 */
 export const HR_FROM = '2026-09';
 
+/**
+ * 받은 데이터는 화면을 떠나도 남겨 둔다. 매출 화면에 다시 들어오면 이걸 바로 보여 주고,
+ * 그 화면이 쓰는 것만 뒤에서 한 번씩 새로 받는다. 로그아웃은 페이지를 새로 열어 지워진다
+ */
+const kept = new Map<string, unknown>();
+let keptStores: StoreLite[] | undefined;
+let keptMenuAt = '';
+
 /** 화면이 그리면서 필요한 데이터를 요청하면, 그린 뒤에 한 번씩만 불러온다 */
 export function useSalesData(): SalesData {
   const [, setVer] = useState(0);
-  const cache = useRef(new Map<string, unknown>());
+  const cache = useRef(kept);
+  /** 이번에 화면에 들어온 뒤 새로 받은 것 */
+  const fresh = useRef(new Set<string>());
   const pending = useRef(new Set<string>());
   const want = useRef(new Map<string, string>());
-  const [stores, setStores] = useState<StoreLite[] | undefined>(undefined);
-  const [menuAt, setMenuAt] = useState('');
+  const [stores, setStores] = useState<StoreLite[] | undefined>(keptStores);
+  const [menuAt, setMenuAt] = useState(keptMenuAt);
 
   const loadStores = useCallback(() => {
     api<StoreLite[]>('stores')
-      .then((s) => setStores(s.filter((x) => x.type !== 'PARTNER')))
-      .catch(() => setStores([]));
+      .then((s) => setStores((keptStores = s.filter((x) => x.type !== 'PARTNER'))))
+      // 이전 목록이 있으면 그대로 둔다
+      .catch(() => setStores((p) => p ?? []));
   }, []);
   useEffect(loadStores, [loadStores]);
 
@@ -131,12 +142,16 @@ export function useSalesData(): SalesData {
     for (const [k, url] of w) {
       if (pending.current.has(k)) continue;
       pending.current.add(k);
+      fresh.current.add(k);
+      const had = cache.current.get(k) != null;
       api<unknown>(url)
         .then((r) => {
           cache.current.set(k, r);
-          if (k === 'menu') setMenuAt(new Date().toISOString());
+          if (k === 'menu') setMenuAt((keptMenuAt = new Date().toISOString()));
         })
         .catch((e: Error) => {
+          // 다시 받다가 실패하면 이전 값을 그대로 보여 준다
+          if (had) return;
           cache.current.set(k, null);
           if (k !== 'orders') toast(e.message);
         })
@@ -148,7 +163,7 @@ export function useSalesData(): SalesData {
   });
 
   const get = <T,>(k: string, url: string): T | null | undefined => {
-    if (!cache.current.has(k)) want.current.set(k, url);
+    if (!fresh.current.has(k)) want.current.set(k, url);
     return cache.current.get(k) as T | null | undefined;
   };
   const names = new Map((stores || []).map((s) => [s.id, s.name]));
@@ -166,6 +181,7 @@ export function useSalesData(): SalesData {
     reload(k) {
       if (k === 'stores') return loadStores();
       cache.current.delete(k);
+      fresh.current.delete(k);
       setVer((v) => v + 1);
     },
   };

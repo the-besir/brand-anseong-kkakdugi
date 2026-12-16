@@ -110,6 +110,8 @@ export interface KkData {
   dash: Dashboard | null;
   /** 리뷰 · SNS · 메뉴 · 실시간 · 챙길 일. 못 불러오면 null (해당 칸은 비워 둔다) */
   ins: Insights | null;
+  /** 인사이트를 아직 받는 중 (null 이어도 '못 불러옴'이 아니다) */
+  insLoading: boolean;
   stores: StoreRow[];
   daily: DayRow[];
   /** 연도 → 매장명 → 12개월 (만원). 이번 달은 기존처럼 월매출에서 뺀다(일매출 누적으로 따로 보여 줌) */
@@ -123,29 +125,46 @@ export interface KkData {
 
 const settle = <T,>(p: Promise<T>) => p.then((v) => v).catch(() => null);
 
-export function useKkData(opts: { orders?: boolean } = {}) {
-  const [data, setData] = useState<KkData>({ dash: null, ins: null, stores: [], daily: [], sales: {}, years: [], orders: null, loading: true, error: '', at: 0 });
+/**
+ * 마지막으로 받은 데이터 (화면을 옮겼다 돌아오면 이걸 바로 보여 주고 뒤에서 새로 받는다).
+ * 로그아웃은 페이지를 새로 열어 지워진다
+ */
+const last = new Map<string, KkData>();
+const EMPTY: KkData = { dash: null, ins: null, insLoading: true, stores: [], daily: [], sales: {}, years: [], orders: null, loading: true, error: '', at: 0 };
+
+/**
+ * opts.waitIns: 인사이트까지 다 받은 뒤에 loading 을 끈다 (브리핑처럼 한 번에 문장을 만드는 화면).
+ * 아니면 나머지를 먼저 그리고 인사이트는 도착하면 채운다
+ */
+export function useKkData(opts: { orders?: boolean; waitIns?: boolean } = {}) {
+  const key = opts.orders === false ? 'no-orders' : 'all';
+  const [data, setData] = useState<KkData>(() => last.get(key) ?? EMPTY);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
     let alive = true;
+    const put = (f: (p: KkData) => KkData) =>
+      setData((p) => {
+        const n = f(p);
+        if (!n.loading && !n.error) last.set(key, n);
+        return alive ? n : p;
+      });
     const td = today(),
       ym = ymNow(),
       y = Number(ym.slice(0, 4));
     const months = [ym, addYm(ym, -1), addYm(ym, -2), addYm(ym, -12), addYm(ym, -13)];
     const years = [y, y - 1, y - 2];
+    // 인사이트(리뷰 · SNS · 챙길 일)는 따로 받아 도착하면 채운다. 나머지를 기다리게 하지 않는다
+    const insP = settle(api<Insights>('dashboard/insights'));
     Promise.all([
-      api<Dashboard>('dashboard').catch((e: Error) => {
-        throw e;
-      }),
+      api<Dashboard>('dashboard'),
       settle(api<StoreRow[]>('stores')),
       Promise.all(months.map((m) => settle(api<DailyResp>(`sales/daily?month=${m}`)))),
       Promise.all(years.map((yy) => settle(api<MonthlyResp>(`sales/monthly?year=${yy}`)))),
       opts.orders === false ? Promise.resolve(null) : settle(api<{ orders: OrderRow[] }>(`orders?from=${addYm(ym, -1)}-01&to=${td}`)),
-      settle(api<Insights>('dashboard/insights')),
     ])
-      .then(([dash, stores, dailies, monthlies, orders, ins]) => {
+      .then(([dash, stores, dailies, monthlies, orders]) => {
         if (!alive) return;
         const daily: DayRow[] = [];
         for (const d of dailies) {
@@ -170,9 +189,8 @@ export function useKkData(opts: { orders?: boolean } = {}) {
         const ys = Object.keys(sales)
           .filter((k) => Object.values(sales[k]).some((r) => r.some((v) => v != null)))
           .sort();
-        setData({
+        const base = {
           dash,
-          ins,
           stores: (stores ?? []).filter((s) => s.type !== 'PARTNER'),
           daily,
           sales,
@@ -181,13 +199,18 @@ export function useKkData(opts: { orders?: boolean } = {}) {
           loading: false,
           error: '',
           at: Date.now(),
-        });
+        };
+        if (opts.waitIns) return insP.then((ins) => alive && put(() => ({ ...base, ins, insLoading: false })));
+        // 새 인사이트가 아직이면 이전 것을 그대로 보여 준다
+        put((p) => ({ ...base, ins: p.ins, insLoading: !p.ins }));
+        return insP.then((ins) => alive && put((p) => ({ ...p, ins: ins ?? p.ins, insLoading: false })));
       })
-      .catch((e: Error) => alive && setData((p) => ({ ...p, loading: false, error: e.message })));
+      // 이전 데이터를 보여 주고 있으면 그대로 두고, 처음이면 오류를 보여 준다
+      .catch((e: Error) => alive && put((p) => (p.at ? p : { ...p, loading: false, error: e.message })));
     return () => {
       alive = false;
     };
-  }, [tick, opts.orders]);
+  }, [tick, key, opts.orders, opts.waitIns]);
 
   return { ...data, reload };
 }

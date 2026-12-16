@@ -20,6 +20,13 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
   const storeName = me?.stores.map((s) => s.name).join(' · ') ?? '';
   const seg = pathname.split('/')[1];
   const tab: OwnerTabKey = seg in OWNER_TABS ? (seg as OwnerTabKey) : homeTab;
+  // 탭을 누르면 화면이 바뀌기 전에 먼저 '선택됨'으로 바꿔 누른 게 바로 보이게 한다. 주소가 바뀌면 원래대로
+  const [tapped, setTapped] = useState<OwnerTabKey | null>(null);
+  useEffect(() => setTapped(null), [pathname]);
+  // 탭 화면은 미리 받아 둔다. 누른 뒤 서버를 기다리지 않는다
+  useEffect(() => {
+    for (const k of ownerTabs) router.prefetch(`/${k}`);
+  }, [router]);
   // 공지 탭 배지: 확인 · 응답 안 한 공지 수. 공지 · 요청 탭에서 바뀌면 kk:unread 로 알려 준다
   const [unread, setUnread] = useState(0);
   useEffect(() => {
@@ -57,8 +64,10 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
           {ownerTabs.map((k) => (
             <button
               key={k}
-              className={tab === k ? 'on' : ''}
+              className={(tapped ?? tab) === k ? 'on' : ''}
               onClick={() => {
+                if (k === tab) return window.scrollTo(0, 0);
+                setTapped(k);
                 router.push(`/${k}`);
                 window.scrollTo(0, 0);
               }}

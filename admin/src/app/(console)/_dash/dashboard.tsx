@@ -249,7 +249,7 @@ export function DashTopM({ k }: { k: KkData }) {
               ))}
             </div>
           ) : (
-            <div className="empty">{k.ins ? '아직 모은 리뷰가 없어요' : '리뷰를 불러오지 못했어요'}</div>
+            <div className="empty">{k.ins ? '아직 모은 리뷰가 없어요' : k.insLoading ? '불러오는 중…' : '리뷰를 불러오지 못했어요'}</div>
           )}
         </div>
       </div>

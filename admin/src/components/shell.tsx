@@ -37,6 +37,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { me } = useMe();
   const view = currentMenu(pathname);
+  // 하단 탭을 누르면 화면이 바뀌기 전에 먼저 '선택됨'으로 바꿔 누른 게 바로 보이게 한다. 주소가 바뀌면 원래대로
+  const [tapped, setTapped] = useState<HqMenuKey | 'more' | null>(null);
+  useEffect(() => setTapped(null), [pathname]);
+  const navView = tapped ?? view;
   // 권한이 없는 메뉴는 숨긴다. 서버도 같은 규칙으로 막는다
   // 2차 기능 메뉴(계약서 · 회계)는 NEXT_PUBLIC_PHASE2=on 일 때만
   const canSee = (k: HqMenuKey) => menuOn(k) && !!me && (me.access[k] ?? 'NONE') !== 'NONE';
@@ -50,7 +54,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { key: 'logi', label: '발주', icon: 'logi' },
     { key: 'more', label: '더보기', icon: 'more' },
   ];
-  const inBottom = bottom.some((b) => b.key === view);
+  const inBottom = bottom.some((b) => b.key === navView);
+  // 하단 탭 화면은 미리 받아 둔다(왼쪽 메뉴의 Link 처럼). 누른 뒤 서버를 기다리지 않는다
+  useEffect(() => {
+    for (const b of bottom) router.prefetch(b.key === 'more' ? '/more' : href(b.key));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
   // 사이드바 접힘 상태. 기본은 펼침이고, 접으면 브라우저에 기억해 둔다
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
@@ -95,7 +104,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Link
                 key={k}
                 href={href(k)}
-                className={`nav ${view === k ? 'on' : ''}`}
+                className={`nav ${navView === k ? 'on' : ''}`}
                 title={collapsed ? HQ_MENUS[k].label : undefined}
               >
                 <Icon name={k as IconName} />
@@ -141,8 +150,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {bottom.filter((b) => b.key === 'more' || canSee(b.key)).map((b) => (
           <button
             key={b.key}
-            className={view === b.key || (b.key === 'more' && !inBottom) ? 'on' : ''}
-            onClick={() => router.push(b.key === 'more' ? '/more' : href(b.key))}
+            className={navView === b.key || (b.key === 'more' && !inBottom) ? 'on' : ''}
+            onClick={() => {
+              if (b.key === view) return;
+              setTapped(b.key);
+              router.push(b.key === 'more' ? '/more' : href(b.key));
+            }}
           >
             <Icon name={b.icon} />
             {b.label}

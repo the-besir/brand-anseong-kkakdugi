@@ -88,7 +88,8 @@ function BriefView() {
   const tab = (['d', 'p', 'm'].includes(params.get('tab') ?? '') ? params.get('tab') : 'd') as Tab;
   const setTab = (t: Tab) => router.replace(t === 'd' ? '/brief' : `/brief?tab=${t}`, { scroll: false });
   const { me } = useMe();
-  const k = useKkData();
+  // 브리핑 문장은 인사이트(리뷰 · SNS · 실시간)까지 모아 한 번에 만든다
+  const k = useKkData({ waitIns: true });
   const ceo = me?.user.name ?? '대표';
   useVoice();
 
