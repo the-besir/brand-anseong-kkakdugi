@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CONN_KINDS, CONN_STATUS_LABEL, type ConnKind, type ConnStatus } from '@the-besir/shared';
+import { CONN_KINDS, CONN_STATUS_LABEL, connLabels, type ConnKind, type ConnStatus } from '@the-besir/shared';
 import { Card, Empty, Modal, PasswordInput, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { AI_CONNECT } from '../_dash/ui';
@@ -329,11 +329,11 @@ function ConnForm({ form, stores, onClose, onSaved }: { form: Form; stores: Stor
         ))}
         <div className="grid g2">
           <div>
-            <label>아이디</label>
+            <label>{connLabels(f.kind).user}</label>
             <input autoComplete="off" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />
           </div>
           <div>
-            <label>비밀번호</label>
+            <label>{connLabels(f.kind).secret}</label>
             <PasswordInput
               autoComplete="new-password"
               placeholder={f.isNew ? '' : '바꿀 때만 입력'}

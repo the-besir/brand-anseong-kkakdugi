@@ -41,7 +41,32 @@ export const CONN_KINDS = {
   kakao_channel: { label: '카카오톡 채널', scope: 'any', hint: '채널 친구 수 · 관리자센터', fields: [] },
   google: { label: '구글', scope: 'hq', hint: '캘린더 · 시트', fields: [] },
   littly: { label: '리틀리', scope: 'hq', hint: '링크 페이지', fields: [] },
-} as const satisfies Record<string, { label: string; scope: 'hq' | 'store' | 'any'; hint: string; fields: readonly ConnField[] }>;
+  pos_api: {
+    label: '다른 POS API',
+    scope: 'store',
+    hint: '키움 · 오케이포스가 아닌 매장. POS 업체에서 받은 API 주소와 키를 넣는다 (매출 → POS 연동 화면에서도 넣을 수 있다)',
+    fields: [{ key: 'url', label: 'API 주소' }],
+    userLabel: 'POS 업체',
+    secretLabel: 'API 키',
+  },
+} as const satisfies Record<
+  string,
+  {
+    label: string;
+    scope: 'hq' | 'store' | 'any';
+    hint: string;
+    fields: readonly ConnField[];
+    /** 아이디 · 비밀번호 칸 대신 보일 이름 (API 키처럼 아이디 · 비밀번호가 아닌 연동) */
+    userLabel?: string;
+    secretLabel?: string;
+  }
+>;
+
+/** 아이디 · 비밀번호 칸 이름 (종류마다 다를 수 있다) */
+export function connLabels(kind: string): { user: string; secret: string } {
+  const d = (CONN_KINDS as Record<string, { userLabel?: string; secretLabel?: string }>)[kind];
+  return { user: d?.userLabel ?? '아이디', secret: d?.secretLabel ?? '비밀번호' };
+}
 
 export type ConnKind = keyof typeof CONN_KINDS;
 

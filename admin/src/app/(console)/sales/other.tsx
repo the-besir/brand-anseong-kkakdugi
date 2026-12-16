@@ -1,11 +1,10 @@
 'use client';
 
-import { toast } from '@the-besir/ui';
+import { useEffect, useState } from 'react';
+import { PasswordInput, Select, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
-import { ymNow, type SalesData, type SetSub, type Sub } from './sales-data';
+import { ymNow, type SalesData, type SetSub, type StoreLite, type Sub } from './sales-data';
 import { K, TypeTag } from './ui';
-
-const soon = () => toast('준비 중이에요');
 
 /* ===== 고객 분석 (기존 salesCust · v12.27). 리뷰 · 영수증 API 가 아직 없어 데이터 없는 상태로 그린다 ===== */
 const CU_W: [string, string, string][] = [['연인', '연인 · 배우자', '#ef4a2f'], ['친구', '친구', '#2f6bed'], ['동료', '지인 · 동료', '#109a5b'], ['가족', '가족', '#d99a00'], ['혼자', '혼자', '#7a4ce0']];
@@ -160,16 +159,7 @@ export function SalesPos({ data, go }: { data: SalesData; go: (tab: string) => v
         </div>
       </div>
       <div className="grid g2">
-        <div className="card">
-          <h3>다른 POS API 연결 <span className="tag yel r">청주지웰시티 대기</span></h3>
-          <div className="fg" id="posf">
-            <div><label>POS 업체</label><input name="vendor" placeholder="예: OKPOS, 포스뱅크, 토스플레이스" /></div>
-            <div><label>API 주소</label><input name="url" placeholder="https://" /></div>
-            <div><label>API 키</label><input name="key" type="password" placeholder="받으면 입력" /></div>
-            <button className="btn pri" onClick={soon}>저장</button>
-            <div className="note">API 문서를 받으면 이 칸만 채우면 되도록 매장 연결(아래 POS 매장코드)과 일·월·연 매출 화면을 먼저 만들어 두었습니다. 연동 후에는 일매출이 매일 자동으로 쌓이고 월 매출 · 로열티가 자동 계산됩니다.</div>
-          </div>
-        </div>
+        <PosApiCard stores={stores} />
         <div className="card">
           <h3>매장 등록 · POS 매장코드</h3>
           <table>
@@ -198,5 +188,94 @@ export function SalesPos({ data, go }: { data: SalesData; go: (tab: string) => v
         </div>
       </div>
     </>
+  );
+}
+
+interface PosConn {
+  kind: string;
+  scope: string;
+  username: string | null;
+  hasPassword: boolean;
+  config: Record<string, string>;
+}
+
+/**
+ * 다른 POS API 연결: 키움 · 오케이포스가 아닌 매장(청주지웰시티 등)의 POS 업체 · API 주소 · 키.
+ * 연동 메뉴와 같은 외부 계정(pos_api)으로 저장하고, 키는 서버가 암호화해 둔다(화면에는 저장 여부만).
+ */
+function PosApiCard({ stores }: { stores: StoreLite[] }) {
+  const [saved, setSaved] = useState<PosConn[]>([]);
+  const [scope, setScope] = useState('');
+  const [vendor, setVendor] = useState('');
+  const [url, setUrl] = useState('');
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const cur = saved.find((c) => c.scope === scope);
+
+  useEffect(() => {
+    api<PosConn[]>('connections')
+      .then((r) => setSaved(r.filter((c) => c.kind === 'pos_api')))
+      .catch(() => setSaved([]));
+  }, []);
+
+  const pick = (id: string) => {
+    const c = saved.find((x) => x.scope === id);
+    setScope(id);
+    setVendor(c?.username ?? '');
+    setUrl(c?.config.url ?? '');
+    setKey('');
+  };
+
+  const save = async () => {
+    if (!scope) return toast('매장을 골라 주세요');
+    if (!vendor.trim()) return toast('POS 업체를 넣어 주세요');
+    if (!/^https?:\/\//.test(url.trim())) return toast('API 주소는 https:// 로 시작해요');
+    if (!key && !cur?.hasPassword) return toast('API 키를 넣어 주세요');
+    setBusy(true);
+    try {
+      const c = await api<PosConn>('connections', {
+        method: 'PUT',
+        body: { kind: 'pos_api', scope, username: vendor.trim(), password: key || undefined, config: { url: url.trim() } },
+      });
+      setSaved((l) => [...l.filter((x) => x.scope !== scope), c]);
+      setKey('');
+      toast('저장했어요. API 키는 암호화해 두었어요');
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card">
+      <h3>
+        다른 POS API 연결{' '}
+        {saved.length ? (
+          <span className="tag grn r">{saved.length}곳 저장됨</span>
+        ) : (
+          <span className="tag yel r">청주지웰시티 대기</span>
+        )}
+      </h3>
+      <div className="fg">
+        <div>
+          <label>매장</label>
+          <Select
+            value={scope || null}
+            placeholder="매장 선택"
+            onChange={pick}
+            options={stores.map((s) => ({ value: s.id, label: s.name + (saved.some((c) => c.scope === s.id) ? ' (저장됨)' : '') }))}
+          />
+        </div>
+        <div><label>POS 업체</label><input value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="예: OKPOS, 포스뱅크, 토스플레이스" /></div>
+        <div><label>API 주소</label><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" /></div>
+        <div>
+          <label>API 키</label>
+          <PasswordInput autoComplete="new-password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={cur?.hasPassword ? '저장돼 있어요 · 바꿀 때만 입력' : '받으면 입력'} />
+        </div>
+        <button className="btn pri" disabled={busy} onClick={() => void save()}>저장</button>
+        <div className="note">API 문서를 받으면 이 칸만 채우면 되도록 매장 연결(오른쪽 POS 매장코드)과 일·월·연 매출 화면을 먼저 만들어 두었습니다. 저장한 값은 연동 메뉴의 &apos;다른 POS API&apos;에서도 보이고 고칠 수 있어요. 매출을 자동으로 가져오는 수집은 업체 API 문서를 받은 뒤 붙입니다.</div>
+      </div>
+    </div>
   );
 }
