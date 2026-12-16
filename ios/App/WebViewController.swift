@@ -195,6 +195,15 @@ extension WebViewController: WKNavigationDelegate {
         if webView === self.webView { errorView.isHidden = true }
     }
 
+    #if DEBUG
+        // 스토어 스크린샷 · 시험용: `simctl launch <앱> -kkScript '<js>'` 로 넘긴 스크립트를 페이지마다 실행한다. 릴리스 빌드에는 없다
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if webView === self.webView, let js = UserDefaults.standard.string(forKey: "kkScript") {
+                webView.evaluateJavaScript(js)
+            }
+        }
+    #endif
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         showError(webView, error)
     }
