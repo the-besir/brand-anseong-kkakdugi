@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "installCommand": "cd .. && pnpm install --frozen-lockfile",
   "buildCommand": "cd .. && pnpm turbo run build --filter=admin",
+  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . ../packages ../pnpm-lock.yaml",
   "headers": [
     {
       "source": "/office/(.*)",
