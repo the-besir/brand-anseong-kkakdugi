@@ -1,7 +1,9 @@
-# main 에 서버 관련 변경이 push 되면 Cloudtype(server)을 새 코드로 다시 빌드한다.
-# 환경변수는 Cloudtype 콘솔에서만 관리한다. 이 워크플로는 설정을 보내지 않고, 콘솔의 마지막 배포 설정 그대로
-# "다시 빌드"(restore latest + rebuild)만 요청한다. 그래서 콘솔에서 넣은 환경변수가 배포 때 덮이지 않는다.
-# 서비스 이름은 시크릿 CLOUDTYPE_APP_YAML 의 name 을 쓴다(환경변수 값은 쓰지 않는다).
+# main 에 서버 관련 변경이 push 되면 Cloudtype(server)에 배포한다.
+# 환경변수는 Cloudtype 콘솔에서만 관리한다. 배포 직전에 콘솔의 지금 환경변수를 API(서비스 목록, reveal)로 읽어
+# 그대로 넣어 배포하므로, 콘솔에서 넣은 값이 배포 때 덮이지 않는다.
+# 시크릿 CLOUDTYPE_APP_YAML 은 서비스 이름 · 앱 종류 · Dockerfile 같은 틀만 쓰고, 그 안의 env 는 쓰지 않는다.
+# 콘솔 환경변수를 못 읽거나 필수 값이 비어 있으면 배포하지 않고 멈춘다(운영 서버는 그대로).
+# (Cloudtype 토큰은 서비스 목록 · 배포만 된다. 다시 빌드(restore)는 403 이라 쓰지 않는다)
 name: Deploy server to Cloudtype
 on:
   push:
@@ -22,17 +24,48 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Rebuild with console settings
+      - name: Build app.yaml with console env
         env:
           APP_YAML: ${{ secrets.CLOUDTYPE_APP_YAML }}
           TOKEN: ${{ secrets.CLOUDTYPE_TOKEN }}
-          BASE: https://api.cloudtype.io/project/the-besir/anseong-kkakdugi/stage/main/deployment
+          LIST: https://api.cloudtype.io/project/the-besir/anseong-kkakdugi/stage/main/deployment
         run: |
           set -euo pipefail
-          NAME=$(printf '%s\n' "${APP_YAML:-}" | yq '.name // ""')
-          if [ -z "$NAME" ] || [ "$NAME" = "null" ]; then echo "서비스 이름을 찾지 못했다 (CLOUDTYPE_APP_YAML 의 name)"; exit 1; fi
-          echo "service=$NAME ref=$GITHUB_REF sha=$GITHUB_SHA"
-          code=$(curl -sS -o res.txt -w '%{http_code}' -X PUT "$BASE/$NAME/restore/latest" \
-            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"rebuild":true}')
-          echo "HTTP $code"; head -c 500 res.txt; echo
-          case "$code" in 2*) echo "다시 빌드 요청 완료 (환경변수는 콘솔 값 그대로)";; *) exit 1;; esac
+          if [ -z "${APP_YAML:-}" ]; then echo "CLOUDTYPE_APP_YAML 시크릿이 비어 있다"; exit 1; fi
+          mkdir -p .cloudtype
+          printf '%s\n' "$APP_YAML" > .cloudtype/app.yaml
+          NAME=$(yq '.name' .cloudtype/app.yaml)
+          echo "service=$NAME"
+
+          # 1. 콘솔의 지금 설정 읽기
+          code=$(curl -sS -o list.json -w '%{http_code}' "$LIST?reveal=true" -H "Authorization: Bearer $TOKEN")
+          echo "list HTTP $code"
+          case "$code" in 2*) ;; *) head -c 300 list.json; echo; exit 1;; esac
+          jq --arg n "$NAME" '[.. | objects | select(.name? == $n)] | first // empty' list.json > doc.json
+          if [ ! -s doc.json ]; then echo "목록에서 서비스($NAME)를 찾지 못했다"; exit 1; fi
+          echo "문서 구조(값 없이):"; jq -r '[paths(scalars) | map(tostring) | join(".")] | .[:80][]' doc.json | grep -viE 'value$' || true
+
+          # 2. 환경변수 배열 찾기: {name, value} 객체 배열 중 DATABASE_URL 이 있는 것
+          jq '[.. | arrays | select(length > 0 and all(.[]; type == "object" and has("name") and has("value"))) | select(any(.[]; .name == "DATABASE_URL"))] | first // empty | map({name, value})' doc.json > env.json
+          if [ ! -s env.json ]; then echo "콘솔 환경변수를 읽지 못했다 — 배포하지 않는다"; exit 1; fi
+          jq -r '.[].value | tostring | split("\n")[] | select(length > 3)' env.json | while IFS= read -r v; do echo "::add-mask::$v"; done
+          echo "env: $(jq -r '[.[].name] | join(",")' env.json)"
+
+          # 3. 필수 값이 비었거나 가려져 있으면 멈춘다 (그대로 배포하면 서버가 안 뜬다)
+          for k in DATABASE_URL JWT_SECRET DATA_ENCRYPTION_KEY PHONE_HASH_SECRET; do
+            v=$(jq -r --arg k "$k" '.[] | select(.name == $k) | .value // ""' env.json)
+            if [ -z "$v" ] || printf '%s' "$v" | grep -qE '^\*+$'; then echo "$k 값이 비었거나 가려져 있다 — 배포하지 않는다"; exit 1; fi
+          done
+
+          # 4. 틀(시크릿) + 콘솔 env + 이번 커밋으로 배포 파일을 만든다
+          yq -i '.options.env = load("env.json")' .cloudtype/app.yaml
+          # 공개 레포라 HTTPS 로 받는다(SSH 는 Cloudtype 배포 키가 레포에 없어 Permission denied 였다)
+          yq -i '.context.git.url = "https://github.com/" + strenv(GITHUB_REPOSITORY) + ".git" | .context.git.ref = strenv(GITHUB_REF)' .cloudtype/app.yaml
+          echo "app=$(yq '.app' .cloudtype/app.yaml) dockerfile=$(yq '.options.dockerfile' .cloudtype/app.yaml) git=$(yq '.context.git.ref' .cloudtype/app.yaml)"
+      - name: Deploy
+        uses: cloudtype-github-actions/deploy@v1
+        with:
+          token: ${{ secrets.CLOUDTYPE_TOKEN }}
+          project: the-besir/anseong-kkakdugi
+          stage: main
+          file: .cloudtype/app.yaml
