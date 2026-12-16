@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
+import { PHASE2 } from '@/lib/phase';
 import { addDays, salesOf, today, ymNow, type DayRec, type LiveRec, type MenuResp, type Monthly, type OrderLite, type StoreLite } from './sales-data';
 
 /* ===== 엑셀(.xlsx) 다운로드 (기존 exportModal · xlsRows) · 서버 데이터를 그대로 내보냄 ===== */
@@ -53,15 +54,33 @@ async function xlsxSave(fname: string, sheets: [string, Rows][]) {
   return true;
 }
 
-export const XLS_SETS: Record<string, [string, string]> = {
+const ALL_SETS: Record<string, [string, string]> = {
   daily: ['일매출', '날짜별 · 매장별 매출 (전체 기간)'],
   monthly: ['월매출', '월 × 매장 표 (만원)'],
-  dayx: ['일별 상세', '홀 · 배달 · 포장 · 점심 · 메뉴 TOP (POS 매장)'],
+  dayx: ['채널별 일매출', '홀 · 배달 · 포장 · 점심 (POS 매장)'],
   menu: ['메뉴 판매', '월 · 매장 · 메뉴별 수량과 매출'],
   orders: ['물류 주문 (제때)', '최근 약 6개월 주문 + 품목'],
-  reviews: ['네이버 리뷰', '리뷰 내용 · 별점 · 답글 상태'],
+  reviews: ['네이버 리뷰', '리뷰 내용 · 별점 · 감성 · 답글 (최근 5,000건)'],
+  comments: ['인스타 · 스레드 댓글', '댓글 내용 · 답글 상태 (최근 5,000건)'],
   live: ['오늘 실시간 매출', '지금 시점 매장별 매출'],
 };
+/** 발주 · 물류는 2차 기능이라 꺼져 있으면 목록에서 뺀다 */
+export const XLS_SETS: Record<string, [string, string]> = Object.fromEntries(Object.entries(ALL_SETS).filter(([k]) => PHASE2 || k !== 'orders'));
+
+/** 마케팅 수신함 한 줄 (mkt/inbox) */
+interface InboxRow {
+  ch: 'nv' | 'ig' | 'th';
+  storeId: string | null;
+  at: string | null;
+  author: string | null;
+  rating?: number | null;
+  body: string;
+  sent: 'pos' | 'neg' | 'neu' | null;
+  replyStatus: string;
+  replyBody: string | null;
+}
+const REPLY: Record<string, string> = { none: '답글 없음', drafting: '작성 중', pending: '승인 대기', approved: '승인됨 · 등록 대기', posted: '게시됨', failed: '등록 실패' };
+const SENT: Record<string, string> = { pos: '긍정', neg: '부정', neu: '중립' };
 
 const DAYS_FROM = '2023-08-01';
 /** 전체 기간 일매출 (400일씩 나눠 받기) */
@@ -80,7 +99,7 @@ const wd = (d: string) => W[new Date(d + 'T12:00:00+09:00').getDay()];
 const STATUS: Record<string, string> = { SUBMITTED: '접수', CONFIRMED: '확인', SHIPPED: '출고', DELIVERED: '배송완료', REJECTED: '반려', CANCELED: '취소', DRAFT: '임시' };
 
 /** 기존 xlsRows(k) */
-async function xlsRows(k: string, stores: StoreLite[], cache: Record<string, unknown>): Promise<Rows> {
+async function xlsRows(k: string, stores: Pick<StoreLite, 'id' | 'name'>[], cache: Record<string, unknown>): Promise<Rows> {
   const nm = new Map(stores.map((s) => [s.id, s.name]));
   const name = (id: string) => nm.get(id) ?? '';
   const once = async <T,>(key: string, f: () => Promise<T>): Promise<T> => (cache[key] ??= await f()) as T;
@@ -110,8 +129,8 @@ async function xlsRows(k: string, stores: StoreLite[], cache: Record<string, unk
   }
   if (k === 'dayx') {
     const R = byDateStore((await once('days', allDays)).filter((r) => r.hall != null || r.delivery != null || r.takeout != null || r.lunch != null), (r) => name(r.storeId));
-    return [['날짜', '매장', '전체(원)', '홀(원)', '배달(원)', '포장(원)', '점심(원)', '많이 팔린 메뉴(수량)'] as Cell[]].concat(
-      R.map((r) => [r.date, name(r.storeId), r.total, r.hall || 0, r.delivery || 0, r.takeout || 0, r.lunch || 0, '']),
+    return [['날짜', '요일', '매장', '전체(원)', '홀(원)', '배달(원)', '포장(원)', '점심(원)'] as Cell[]].concat(
+      R.map((r) => [r.date, wd(r.date), name(r.storeId), r.total, r.hall || 0, r.delivery || 0, r.takeout || 0, r.lunch || 0]),
     );
   }
   if (k === 'menu') {
@@ -140,20 +159,30 @@ async function xlsRows(k: string, stores: StoreLite[], cache: Record<string, unk
       S.map((s) => [td, new Date(Date.parse(s.at) + 9 * 3600e3).toISOString().slice(11, 16), s.name, s.total, s.orders, s.guests ?? '', (s.hall || 0) + (s.lunch || 0), s.delivery || 0, s.takeout || 0, s.openAmount || 0, s.openOrders || 0]),
     );
   }
-  // reviews: 리뷰 API 가 아직 없다
+  if (k === 'reviews' || k === 'comments') {
+    const L = await api<InboxRow[]>(`mkt/inbox?ch=${k === 'reviews' ? 'nv' : 'all'}&f=all&limit=5000`);
+    const R = k === 'reviews' ? L : L.filter((x) => x.ch !== 'nv');
+    if (k === 'reviews')
+      return [['작성일', '매장', '작성자', '별점', '본문', '감성', '답글 상태', '답글'] as Cell[]].concat(
+        R.map((x) => [x.at?.slice(0, 10) ?? '', name(x.storeId ?? ''), x.author ?? '', x.rating ?? '', x.body, SENT[x.sent ?? ''] ?? '', REPLY[x.replyStatus] ?? x.replyStatus, x.replyBody ?? '']),
+      );
+    return [['작성일', '채널', '매장', '작성자', '본문', '감성', '답글 상태', '답글'] as Cell[]].concat(
+      R.map((x) => [x.at?.slice(0, 10) ?? '', x.ch === 'ig' ? '인스타' : '스레드', name(x.storeId ?? ''), x.author ?? '', x.body, SENT[x.sent ?? ''] ?? '', REPLY[x.replyStatus] ?? x.replyStatus, x.replyBody ?? '']),
+    );
+  }
   return [];
 }
 
-async function exportXls(keys: string[], stores: StoreLite[], label?: string) {
+async function exportXls(keys: string[], stores: Pick<StoreLite, 'id' | 'name'>[], label?: string) {
   try {
     if (keys.includes('menu')) toast('메뉴 데이터를 불러오는 중이에요…');
     const cache: Record<string, unknown> = {};
     const sheets: [string, Rows][] = [];
     for (const k of keys) {
-      sheets.push([XLS_SETS[k] ? XLS_SETS[k][0] : k, await xlsRows(k, stores, cache)]);
+      sheets.push([ALL_SETS[k] ? ALL_SETS[k][0] : k, await xlsRows(k, stores, cache)]);
       if (k === 'orders') sheets.push(['물류 품목', await xlsRows('orderItems', stores, cache)]);
     }
-    await xlsxSave('안성깍두기_' + (label || keys.map((k) => XLS_SETS[k][0]).join('_')).replace(/[\\/:*?"<>|\s]+/g, '_') + '_' + today() + '.xlsx', sheets);
+    await xlsxSave('안성깍두기_' + (label || keys.map((k) => ALL_SETS[k][0]).join('_')).replace(/[\\/:*?"<>|\s]+/g, '_') + '_' + today() + '.xlsx', sheets);
     return true;
   } catch (e) {
     toast('엑셀 만들기 실패: ' + (e as Error).message, 4000);
@@ -162,8 +191,8 @@ async function exportXls(keys: string[], stores: StoreLite[], label?: string) {
 }
 
 /** 기존 exportModal(def) */
-export function ExportModal({ def, stores, onClose }: { def: string; stores: StoreLite[]; onClose: () => void }) {
-  const pre = ({ sales: ['daily', 'monthly', 'dayx', 'menu'], logi: ['orders'], mkt: ['reviews'], dash: ['live', 'daily', 'monthly'] } as Record<string, string[]>)[def] || ['daily'];
+export function ExportModal({ def, stores, onClose }: { def: string; stores: Pick<StoreLite, 'id' | 'name'>[]; onClose: () => void }) {
+  const pre = ({ sales: ['daily', 'monthly', 'dayx', 'menu'], logi: ['orders'], mkt: ['reviews', 'comments'], dash: ['live', 'daily', 'monthly'] } as Record<string, string[]>)[def] || ['daily'];
   const [mounted, setMounted] = useState(false);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null);

@@ -24,7 +24,7 @@ export class InboxQueryDto {
   /** todo 답글 필요 · ok 승인됨 · done 게시됨 · all */
   @IsOptional() @IsIn(['todo', 'ok', 'done', 'all']) f?: string;
   @IsOptional() @IsIn(['pos', 'neg', 'neu']) sent?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500) limit?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(5000) limit?: number;
 }
 
 export class ReplyDto {

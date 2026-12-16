@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
-import { type InboxItem, type Store } from './common';
-import { downloadCsv } from '@/lib/download';
+import { type Store } from './common';
+import { ExportModal } from '../sales/export';
 import { NaverTab } from './naver';
 import { InstaTab, KakaoTab, ThreadsTab } from './sns';
 import { ReplyTab } from './reply';
@@ -31,6 +31,7 @@ export default function MktPage() {
   const [tab, setTabState] = useState<Tab>('naver');
   const [bulk, setBulk] = useState(false);
   const [rows, setRows] = useState<Store[] | null>(null);
+  const [xls, setXls] = useState(false);
 
   // ?tab= 으로 들어오면 그 탭부터 (?bulk=1 이면 매장 계정 로그인 창을 연다: 기존 acctBulkGo)
   useEffect(() => {
@@ -61,22 +62,7 @@ export default function MktPage() {
   return (
     <>
       <div className="row xlsrow" style={{ justifyContent: 'flex-end', margin: '-4px 0 10px' }}>
-        <button
-          className="btn sm"
-          title="리뷰 · 댓글을 엑셀(CSV)로 받기"
-          onClick={() =>
-            api<InboxItem[]>('mkt/inbox?ch=all&f=all&limit=500')
-              .then((L) => {
-                const nm = (id: string | null) => rows?.find((s) => s.id === id)?.name ?? '';
-                downloadCsv(
-                  `리뷰_댓글_${new Date().toISOString().slice(0, 10)}`,
-                  ['채널', '매장', '작성일', '작성자', '별점', '본문', '긍정/부정', '답글 상태', '답글'],
-                  L.map((x) => [x.ch === 'nv' ? '네이버' : x.ch === 'ig' ? '인스타' : '스레드', nm(x.storeId), x.at?.slice(0, 10) ?? '', x.author ?? '', x.rating ?? '', x.body, x.sent === 'pos' ? '긍정' : x.sent === 'neg' ? '부정' : '중립', x.replyStatus, x.replyBody ?? '']),
-                );
-              })
-              .catch((e: Error) => toast(e.message))
-          }
-        >
+        <button className="btn sm" title="리뷰 · 댓글을 엑셀(.xlsx)로 받기" onClick={() => setXls(true)}>
           ⬇ 엑셀 다운로드
         </button>
       </div>
@@ -95,6 +81,7 @@ export default function MktPage() {
       {tab === 'kakao' && <KakaoTab rows={rows} onTab={setTab} />}
       {tab === 'acct' && <AcctTab rows={rows} bulk={bulk} onBulk={setBulk} />}
       {tab === 'links' && <LinksTab rows={rows} />}
+      {xls && <ExportModal def="mkt" stores={rows ?? []} onClose={() => setXls(false)} />}
     </>
   );
 }
