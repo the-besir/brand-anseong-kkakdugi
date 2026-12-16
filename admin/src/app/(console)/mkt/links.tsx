@@ -28,6 +28,8 @@ export function LinksTab({ rows }: { rows: Store[] | null }) {
       .catch(() => {});
   }, []);
   const saveLink = async (s: Store, k: string, v: string) => {
+    // 카카오 칸은 채널 주소만: 다른 주소면 친구 수 수집에서 조용히 빠진다
+    if (k === 'kakao' && v && !kakaoId(v)) return toast('카카오는 채널 주소(https://pf.kakao.com/_xxxx)를 넣어 주세요');
     const links: Record<string, string> = { ...(s.links ?? {}) } as Record<string, string>;
     if (v) links[k] = v;
     else delete links[k];
