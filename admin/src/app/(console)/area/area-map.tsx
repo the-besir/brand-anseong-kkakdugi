@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { AreaEdit } from './area-edit';
-import { OpenubResult, type ObResult } from './area-openub';
+import { obWon, OpenubResult, type ObResult } from './area-openub';
 import {
   RADII,
   ST_KO,
@@ -119,6 +119,14 @@ export function AreaMap({
   // 오픈업 매출 바로 조회
   const [ob, setOb] = useState<{ busy: boolean; res: ObResult | null; err: string; stage: string }>({ busy: false, res: null, err: '', stage: '' });
   const obRun = useRef(0);
+  // 조회 기록 (서버 geo/openub/history, 최근 30건 · 1년 보관)
+  const [obHist, setObHist] = useState<ObHist[] | null>(null);
+  const loadHist = useCallback(() => {
+    api<ObHist[]>('geo/openub/history')
+      .then(setObHist)
+      .catch(() => setObHist([]));
+  }, []);
+  useEffect(loadHist, [loadHist]);
   // 가맹 개설에서 주소를 들고 왔으면 지도가 뜬 뒤 한 번 찾아 준다
   const autoQ = useRef(true);
   useEffect(() => {
@@ -281,15 +289,37 @@ export function AreaMap({
         if (st.status === 'DONE') {
           if (!st.result || st.result.none) set({ busy: false, err: st.result?.none ?? '결과가 비어 있어요' });
           else set({ busy: false, res: st.result });
+          loadHist();
           return;
         }
-        if (st.status === 'FAILED' || st.status === 'CANCELED') return set({ busy: false, err: st.error || '맥미니가 오픈업 조회에 실패했어요' });
+        if (st.status === 'FAILED' || st.status === 'CANCELED') {
+          loadHist();
+          return set({ busy: false, err: st.error || '맥미니가 오픈업 조회에 실패했어요' });
+        }
         if (Date.now() > until) return set({ busy: false, err: '3분 안에 맥미니가 답하지 않았어요. 맥미니가 켜져 있는지 확인해 주세요' });
         set({ stage: st.status === 'QUEUED' ? '맥미니에 맡겼어요 · 차례를 기다리는 중… (최대 30초)' : '맥미니가 오픈업에서 찾는 중…' });
         await new Promise((r) => setTimeout(r, 2500));
       }
     } catch (e) {
       set({ busy: false, err: (e as Error).message });
+    }
+  };
+  // 지난 조회 결과를 다시 연다 (맥미니에 다시 묻지 않는다)
+  const obOpen = async (h: ObHist) => {
+    if (ob.busy) return;
+    ++obRun.current;
+    try {
+      const st = await api<{ status: string; error: string | null; result: (ObResult & { none?: string }) | null }>(`geo/openub/jobs/${h.id}`);
+      if (st.status !== 'DONE' || !st.result || st.result.none)
+        return setOb({ busy: false, res: null, err: st.error || st.result?.none || '이 조회는 결과가 없어요', stage: '' });
+      const r = st.result;
+      setQ(h.q);
+      setOb({ busy: false, res: r, err: '', stage: '' });
+      setFound({ name: h.q, address: r.place, lat: r.lat, lng: r.lng, kind: 'place' });
+      focus.current = { id: null, prev: null };
+      map.current?.flyTo([r.lat, r.lng], 17, { duration: 0.6 });
+    } catch (e) {
+      toast((e as Error).message);
     }
   };
   const hitList = (from: 'q' | 'aq') =>
@@ -579,6 +609,7 @@ export function AreaMap({
             />
           ) : null}
         </div>
+        <ObHistory list={obHist} onOpen={(h) => void obOpen(h)} />
         <div className="card">
           <h3>주소 검색</h3>
           <div className="row">
@@ -708,6 +739,67 @@ export function AreaMap({
             setEditing(null);
           }}
         />
+      )}
+    </div>
+  );
+}
+
+/** 서버 geo/openub/history 한 줄 */
+interface ObHist {
+  id: string;
+  q: string;
+  place: string;
+  by: string | null;
+  at: string;
+  status: string;
+  ok: boolean;
+  monthSales: number | null;
+  error: string | null;
+}
+
+const histAt = (s: string) => {
+  const d = new Date(s);
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** 오픈업 조회 기록: 누르면 그때 결과를 다시 연다 */
+function ObHistory({ list, onOpen }: { list: ObHist[] | null; onOpen: (h: ObHist) => void }) {
+  const [all, setAll] = useState(false);
+  if (!list?.length) return null;
+  const L = all ? list : list.slice(0, 5);
+  return (
+    <div className="card">
+      <h3>
+        최근 조회 <span className="r xs mut">1년 보관</span>
+      </h3>
+      <div className="col" style={{ gap: 2 }}>
+        {L.map((h) => (
+          <button
+            key={h.id}
+            className="btn sm ghost"
+            style={{ justifyContent: 'flex-start', textAlign: 'left', display: 'block', width: '100%' }}
+            disabled={!h.ok}
+            title={h.ok ? '그때 결과 다시 보기' : (h.error ?? '진행 중')}
+            onClick={() => onOpen(h)}
+          >
+            <div className="row" style={{ gap: 6 }}>
+              <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.q}</b>
+              <span className={'r xs ' + (h.ok ? '' : 'mut')}>
+                {h.ok ? obWon(h.monthSales) : h.status === 'FAILED' || h.status === 'CANCELED' || h.status === 'DONE' ? '결과 없음' : '조회 중'}
+              </span>
+            </div>
+            <div className="xs mut" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {histAt(h.at)}
+              {h.by ? ` · ${h.by}` : ''}
+              {h.place ? ` · ${h.place}` : ''}
+            </div>
+          </button>
+        ))}
+      </div>
+      {list.length > 5 && (
+        <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => setAll(!all)}>
+          {all ? '접기' : `${list.length - 5}건 더 보기`}
+        </button>
       )}
     </div>
   );

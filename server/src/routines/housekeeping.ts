@@ -72,11 +72,19 @@ export class HousekeepingRoutines {
 
   async cleanup() {
     const now = Date.now();
-    const [jobs, runs, notes] = await Promise.all([
+    const [jobs, lookups, runs, notes] = await Promise.all([
+      // 오픈업 조회(openub.area)는 상권 조회 기록이라 따로 1년 남긴다
       this.prisma.job.deleteMany({
         where: {
+          kind: { not: 'openub.area' },
           status: { in: ['DONE', 'CANCELED'] },
           finishedAt: { lt: new Date(now - 30 * DAY) },
+        },
+      }),
+      this.prisma.job.deleteMany({
+        where: {
+          kind: 'openub.area',
+          createdAt: { lt: new Date(now - 365 * DAY) },
         },
       }),
       this.prisma.routineRun.deleteMany({
@@ -86,6 +94,10 @@ export class HousekeepingRoutines {
         where: { readAt: { lt: new Date(now - 90 * DAY) } },
       }),
     ]);
-    return { jobs: jobs.count, runs: runs.count, notifications: notes.count };
+    return {
+      jobs: jobs.count + lookups.count,
+      runs: runs.count,
+      notifications: notes.count,
+    };
   }
 }

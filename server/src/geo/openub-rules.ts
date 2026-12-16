@@ -320,6 +320,8 @@ export interface OpenubJobParams {
   /** 160m 를 덮는 S2 레벨 13 셀 */
   toks: string[];
   cat: string;
+  /** 조회한 본사 계정 (조회 기록용, 수집기는 쓰지 않는다) */
+  by?: { id: string; name: string };
 }
 
 /** 수집기가 돌려준 오픈업 원본(bd/hash · gp · bd/sales) → 화면 결과. 건물이 없으면 none */
