@@ -21,6 +21,12 @@ import type { AuthUser, JwtPayload } from './auth.types';
 import { ThrottleService } from './throttle.service';
 
 const REFRESH_DAYS = 30;
+/**
+ * 화면은 페이지를 열 때 API 를 동시에 여러 번 부른다. 접근 토큰이 끝난 순간이면 같은 갱신 토큰이 잠깐 사이에 여러 번 온다.
+ * 갱신으로 막 바뀐 토큰은 이 시간 동안은 도난이 아니라 동시 요청으로 보고 새 토큰을 준다.
+ * 로그아웃 · 강제 종료로 끊긴 토큰은 expiresAt 까지 당겨 두므로 여기에 걸리지 않는다.
+ */
+const ROTATE_GRACE_MS = 60_000;
 
 export interface Tokens {
   accessToken: string;
@@ -99,11 +105,15 @@ export class AuthService {
       include: { user: true },
     });
     if (!row) throw new UnauthorizedException('다시 로그인해 주세요.');
+    const now = new Date();
     if (row.revokedAt) {
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: row.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      const rotatedJustNow =
+        row.expiresAt > now &&
+        now.getTime() - row.revokedAt.getTime() < ROTATE_GRACE_MS;
+      if (rotatedJustNow && row.user.active) {
+        return this.tokensFor(row.user, device ?? row.device ?? undefined);
+      }
+      await this.revokeAll(row.userId);
       await this.audit.log({
         actor: { id: row.userId, kind: row.user.kind },
         action: 'auth.refresh-reuse',
@@ -111,20 +121,39 @@ export class AuthService {
       });
       throw new UnauthorizedException('다시 로그인해 주세요.');
     }
-    if (row.expiresAt < new Date() || !row.user.active) {
+    if (row.expiresAt < now || !row.user.active) {
       throw new UnauthorizedException('다시 로그인해 주세요.');
     }
     await this.prisma.refreshToken.update({
       where: { id: row.id },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: now },
     });
     return this.tokensFor(row.user, device ?? row.device ?? undefined);
   }
 
+  /** 그 사용자의 로그인을 모두 끊는다. 막 갱신돼 유예 중인 토큰도 만료시켜 다시 못 쓰게 한다 */
+  private async revokeAll(userId: string) {
+    const now = new Date();
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, expiresAt: { gt: now } },
+      data: { expiresAt: now },
+    });
+  }
+
   async logout(refreshToken: string) {
+    const now = new Date();
     await this.prisma.refreshToken.updateMany({
       where: { tokenHash: sha256(refreshToken), revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: now },
+    });
+    // 갱신 유예(ROTATE_GRACE_MS)로 되살아나지 않게 만료도 당긴다
+    await this.prisma.refreshToken.updateMany({
+      where: { tokenHash: sha256(refreshToken), expiresAt: { gt: now } },
+      data: { expiresAt: now },
     });
   }
 

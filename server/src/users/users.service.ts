@@ -377,9 +377,15 @@ export class UsersService {
   }
 
   private async revokeSessions(userId: string) {
+    const now = new Date();
     await this.prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: now },
+    });
+    // 막 갱신돼 유예 중인 토큰(auth.service ROTATE_GRACE_MS)도 다시 못 쓰게 만료를 당긴다
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, expiresAt: { gt: now } },
+      data: { expiresAt: now },
     });
   }
 }
