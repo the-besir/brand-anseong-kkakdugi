@@ -9,7 +9,7 @@ import { brandSales, dailySum, heroSales, okOrder, useKkData, type KkData, type 
 import { AI_CONNECT, askAi, goHref, Pc, Svg } from '../_dash/ui';
 import { speakText, speakingTitle, stopSpeak, useVoice } from '../_dash/voice';
 import { alertsList } from '../_dash/dashboard';
-import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing } from './build';
+import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing, type NewsData } from './build';
 import { PHASE2 } from '@/lib/phase';
 
 type Tab = 'd' | 'p' | 'm';
@@ -92,11 +92,19 @@ function BriefView() {
   const ceo = me?.user.name ?? '대표';
   useVoice();
 
+  // 뉴스 · 매장 근처 축제 (서버가 1시간 · 6시간 담아 둔다). 못 받아도 브리핑은 그대로
+  const [news, setNews] = useState<NewsData | null>(null);
+  useEffect(() => {
+    api<NewsData>('news')
+      .then(setNews)
+      .catch(() => setNews(null));
+  }, []);
+
   const texts = useMemo(() => {
     if (k.loading || k.error) return null;
-    return { t: buildDayBriefing(k, ceo), m: buildMonthBriefing(k), p: buildPrevMonthBriefing(k) };
+    return { t: buildDayBriefing(k, ceo, news), m: buildMonthBriefing(k), p: buildPrevMonthBriefing(k) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [k.at, k.loading, k.error, ceo]);
+  }, [k.at, k.loading, k.error, ceo, news]);
 
   const td = today();
   if (!texts) {
@@ -308,6 +316,8 @@ function BriefView() {
 
       <TodoCard k={k} />
 
+      {tab === 'd' && <NewsCard n={news} />}
+
       <div className="row" style={{ marginTop: 12 }}>
         <span className="xs mut grow">{dtLabel(k.at)} 기준 · 시트 매출 · POS · 리뷰 · {PHASE2 ? '발주 · 계약 · ' : ''}뉴스</span>
         <button
@@ -374,6 +384,61 @@ function AiNoteCard({ kind, date, ask }: { kind: string; date: string; ask: stri
             {l}
           </p>
         ))}
+    </div>
+  );
+}
+
+/** 뉴스 · 매장 근처 축제 목록 (누르면 기사 · 검색) */
+function NewsCard({ n }: { n: NewsData | null }) {
+  if (!n) return null;
+  const items = n.news.items;
+  const fest = n.festivals.items;
+  return (
+    <div className="grid g2" style={{ marginTop: 16 }}>
+      <div className="card">
+        <h3>
+          뉴스 <span className="r xs mut">네이버 뉴스 · 최근 7일</span>
+        </h3>
+        {!n.news.ok ? (
+          <div className="sm mut">{n.news.reason}</div>
+        ) : !items.length ? (
+          <div className="sm mut">이번 주 새 소식이 없어요.</div>
+        ) : (
+          items.map((i) => (
+            <a key={i.link} className="bf-todo" href={i.link} target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "none" }}>
+              <span className="tx">
+                {i.title}
+                <small>
+                  {i.topic} · {i.date.slice(5).replace('-', '/')}
+                </small>
+              </span>
+              <span className="mut">›</span>
+            </a>
+          ))
+        )}
+      </div>
+      <div className="card">
+        <h3>
+          매장 근처 축제 <span className="r xs mut">관광공사 · 15km 안 · 30일</span>
+        </h3>
+        {!n.festivals.ok ? (
+          <div className="sm mut">{n.festivals.reason}</div>
+        ) : !fest.length ? (
+          <div className="sm mut">가까운 매장 근처에 열리는 축제가 없어요.</div>
+        ) : (
+          fest.map((f) => (
+            <a key={f.title} className="bf-todo" href={f.link} target="_blank" rel="noreferrer" style={{ color: "inherit", textDecoration: "none" }}>
+              <span className="tx">
+                {f.title}
+                <small>
+                  {f.start.slice(5).replace('-', '/')}~{f.end.slice(5).replace('-', '/')} · {f.store}에서 {f.km}km
+                </small>
+              </span>
+              <span className="mut">›</span>
+            </a>
+          ))
+        )}
+      </div>
     </div>
   );
 }

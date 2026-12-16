@@ -3,11 +3,13 @@ import { SalesModule } from '../sales/sales.module';
 import { BadgesController } from './badges.controller';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
+import { NewsController } from './news.controller';
+import { NewsService } from './news.service';
 
 @Module({
   imports: [SalesModule],
-  controllers: [DashboardController, BadgesController],
-  providers: [DashboardService],
+  controllers: [DashboardController, BadgesController, NewsController],
+  providers: [DashboardService, NewsService],
   exports: [DashboardService],
 })
 export class DashboardModule {}

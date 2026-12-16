@@ -1,0 +1,174 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { kstDate } from '../common/kst';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  NEWS_TOPICS,
+  pickFestivals,
+  pickNews,
+  serviceKeyParam,
+  type FestivalItem,
+  type NaverNewsItem,
+  type NewsItem,
+  type TourFestival,
+} from './news-rules';
+
+export interface Part<T> {
+  ok: boolean;
+  /** 못 가져온 이유 (키 없음 · 오류) */
+  reason?: string;
+  items: T[];
+}
+
+const NEWS_TTL = 60 * 60_000;
+const FEST_TTL = 6 * 60 * 60_000;
+
+/**
+ * 브리핑의 뉴스 · 축제.
+ * - 뉴스: 네이버 뉴스 검색. NAVER_HUB_CLIENT_ID · SECRET(NAVER API HUB) 먼저, 없으면 NAVER_SEARCH_CLIENT_ID · SECRET
+ * - 축제: 한국관광공사 TourAPI 행사 정보(KorService2 searchFestival2). TOUR_API_KEY (공공데이터포털 '한국관광공사_국문 관광정보 서비스' 인증키)
+ * 바깥 호출이라 메모리에 잠깐 담아 둔다(뉴스 1시간, 축제 6시간). 실패해도 화면은 이유만 보여 준다.
+ */
+@Injectable()
+export class NewsService {
+  private readonly logger = new Logger(NewsService.name);
+  private newsCache?: { at: number; v: Part<NewsItem> };
+  private festCache?: { at: number; day: string; v: Part<FestivalItem> };
+
+  constructor(
+    private readonly config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  private env(k: string) {
+    return this.config.get<string>(k)?.trim() || null;
+  }
+
+  async all() {
+    const [news, festivals] = await Promise.all([
+      this.news(),
+      this.festivals(),
+    ]);
+    return { news, festivals };
+  }
+
+  async news(): Promise<Part<NewsItem>> {
+    if (this.newsCache && Date.now() - this.newsCache.at < NEWS_TTL)
+      return this.newsCache.v;
+    const hubId = this.env('NAVER_HUB_CLIENT_ID');
+    const hubKey = this.env('NAVER_HUB_CLIENT_SECRET');
+    const oldId = this.env('NAVER_SEARCH_CLIENT_ID');
+    const oldKey = this.env('NAVER_SEARCH_CLIENT_SECRET');
+    if (!(hubId && hubKey) && !(oldId && oldKey)) {
+      return {
+        ok: false,
+        reason: '네이버 검색 키가 없어요 (NAVER_HUB_CLIENT_ID · SECRET)',
+        items: [],
+      };
+    }
+    try {
+      const now = Date.now();
+      const lists = await Promise.all(
+        NEWS_TOPICS.map(async (t) => {
+          const qs = `query=${encodeURIComponent(t.query)}&display=30&sort=date`;
+          const [url, headers]: [string, Record<string, string>] =
+            hubId && hubKey
+              ? [
+                  `https://naverapihub.apigw.ntruss.com/search/v1/news?${qs}`,
+                  {
+                    'X-NCP-APIGW-API-KEY-ID': hubId,
+                    'X-NCP-APIGW-API-KEY': hubKey,
+                  },
+                ]
+              : [
+                  `https://openapi.naver.com/v1/search/news.json?${qs}`,
+                  {
+                    'X-Naver-Client-Id': oldId!,
+                    'X-Naver-Client-Secret': oldKey!,
+                  },
+                ];
+          const r = await fetch(url, {
+            headers,
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!r.ok) throw new Error(`네이버 뉴스 ${r.status}`);
+          const j = (await r.json()) as { items?: NaverNewsItem[] };
+          return pickNews(t.label, j.items ?? [], now);
+        }),
+      );
+      const v = { ok: true, items: lists.flat() };
+      this.newsCache = { at: now, v };
+      return v;
+    } catch (e) {
+      this.logger.warn(`뉴스를 못 가져왔어요: ${(e as Error).message}`);
+      return { ok: false, reason: '뉴스를 가져오지 못했어요', items: [] };
+    }
+  }
+
+  async festivals(): Promise<Part<FestivalItem>> {
+    const today = kstDate();
+    if (
+      this.festCache &&
+      this.festCache.day === today &&
+      Date.now() - this.festCache.at < FEST_TTL
+    )
+      return this.festCache.v;
+    const key = this.env('TOUR_API_KEY');
+    if (!key) {
+      return {
+        ok: false,
+        reason: '관광공사 축제 정보 키가 없어요 (TOUR_API_KEY)',
+        items: [],
+      };
+    }
+    try {
+      const stores = (
+        await this.prisma.store.findMany({
+          where: { status: 'OPEN', type: { not: 'PARTNER' } },
+          select: { name: true, lat: true, lng: true },
+        })
+      ).flatMap((s) =>
+        s.lat != null && s.lng != null
+          ? [{ name: s.name, lat: s.lat, lng: s.lng }]
+          : [],
+      );
+      // 이미 시작해 진행 중인 행사도 잡도록 60일 전부터 시작한 것을 받아 거른다
+      const from = new Date(Date.now() + 9 * 3600_000 - 60 * 86400_000)
+        .toISOString()
+        .slice(0, 10)
+        .replace(/-/g, '');
+      const all: TourFestival[] = [];
+      for (let page = 1; page <= 5; page++) {
+        const url =
+          'https://apis.data.go.kr/B551011/KorService2/searchFestival2' +
+          `?serviceKey=${serviceKeyParam(key)}&MobileOS=ETC&MobileApp=thebesir&_type=json` +
+          `&arrange=A&numOfRows=500&pageNo=${page}&eventStartDate=${from}`;
+        const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        const text = await r.text();
+        if (!r.ok || !text.startsWith('{')) {
+          throw new Error(`TourAPI ${r.status}: ${text.slice(0, 120)}`);
+        }
+        const j = JSON.parse(text) as {
+          response?: {
+            body?: {
+              totalCount?: number;
+              items?: { item?: TourFestival[] | TourFestival } | '';
+            };
+          };
+        };
+        const body = j.response?.body;
+        const it =
+          body?.items && typeof body.items === 'object' ? body.items.item : [];
+        const list = Array.isArray(it) ? it : it ? [it] : [];
+        all.push(...list);
+        if (!list.length || all.length >= (body?.totalCount ?? 0)) break;
+      }
+      const v = { ok: true, items: pickFestivals(all, stores, today) };
+      this.festCache = { at: Date.now(), day: today, v };
+      return v;
+    } catch (e) {
+      this.logger.warn(`축제 정보를 못 가져왔어요: ${(e as Error).message}`);
+      return { ok: false, reason: '축제 정보를 가져오지 못했어요', items: [] };
+    }
+  }
+}

@@ -1,15 +1,40 @@
 /**
  * 브리핑 문장 만들기 (기존 buildDayBriefing · buildMonthBriefing · buildPrevMonthBriefing).
- * 일매출 · 월매출 · 물류 발주 · 리뷰(네이버 플레이스)는 실제 값. 뉴스 · 일정처럼 아직 수집하지 않는 것은 "연동 전" 한 줄로 둔다.
+ * 일매출 · 월매출 · 물류 발주 · 리뷰(네이버 플레이스)는 실제 값. 뉴스(네이버 뉴스) · 축제(관광공사, 매장 근처)는 서버 api/v1/news 에서 받는다.
  */
 import { addDays, addYm, DOW, kstHour, speakMan, sum, today, ymNow } from '../_dash/kk';
 import { brandSales, dailySum, okOrder, openStores, salesOf, type KkData } from '../_dash/data';
+
+/** 서버 api/v1/news 응답 */
+export interface NewsData {
+  news: { ok: boolean; reason?: string; items: { topic: string; title: string; link: string; summary: string; date: string }[] };
+  festivals: { ok: boolean; reason?: string; items: { title: string; address: string; start: string; end: string; store: string; km: number; link: string }[] };
+}
+
+/** 뉴스 · 축제 브리핑 문장 ("쭈꾸미 소식: …" · "외식 트렌드: …" · "축제: …") */
+export function newsLines(n: NewsData | null | undefined): string[] {
+  if (!n) return [];
+  const out: string[] = [];
+  if (n.news.ok) {
+    const by = new Map<string, string[]>();
+    for (const i of n.news.items) by.set(i.topic, [...(by.get(i.topic) ?? []), i.title]);
+    for (const [topic, L] of by) out.push(`${topic}: ${L.slice(0, 2).map((t) => `"${t}"`).join(', ')} 소식이 있어요.`);
+    if (!by.size) out.push('외식 트렌드: 이번 주 새 소식은 없어요.');
+  }
+  if (n.festivals.ok && n.festivals.items.length) {
+    const f = n.festivals.items.slice(0, 2);
+    out.push(
+      `축제: ${f.map((x) => `${x.store} 근처 ${x.title}(${md2(x.start)}~${md2(x.end)})`).join(', ')}이 있어요. 손님이 늘 수 있어요.`,
+    );
+  }
+  return out;
+}
 
 const md2 = (x: string) => Number(x.slice(5, 7)) + '월 ' + Number(x.slice(8, 10)) + '일';
 /** 원 → "12만 원" 식 읽기 */
 const wonS = (v: number) => speakMan(Math.round(v / 1000) / 10);
 
-export function buildDayBriefing(k: KkData, ceo: string) {
+export function buildDayBriefing(k: KkData, ceo: string, news?: NewsData | null) {
   const td = today(),
     yd = addDays(td, -1);
   const d = new Date(td + 'T12:00:00+09:00');
@@ -96,7 +121,7 @@ export function buildDayBriefing(k: KkData, ceo: string) {
     out.push(s);
   }
 
-  out.push('외식 트렌드: 뉴스 연동 전이라 아직 가져오지 못해요.');
+  out.push(...newsLines(news));
   out.push('저번 달이나 이번 달 브리핑도 해드릴까요?');
   return out.join('\n');
 }
