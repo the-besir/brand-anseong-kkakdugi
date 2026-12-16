@@ -80,14 +80,59 @@ export class CollectorService {
     for (let i = 0; i < max; i++) {
       const j = await this.jobs.lease(worker, kinds);
       if (!j) break;
+      let params = j.params;
+      if (j.kind === 'naver.review-reply') {
+        const extra = await this.replyParams(
+          (j.params ?? {}) as Record<string, string>,
+        );
+        if ('skip' in extra) {
+          await this.jobs.complete(worker, j.id, { skipped: extra.skip });
+          i--;
+          continue;
+        }
+        params = { ...(j.params as object), ...extra };
+      }
       out.push({
         id: j.id,
         kind: j.kind,
-        params: j.params,
+        params,
         attempts: j.attempts,
       });
     }
     return out;
+  }
+
+  /**
+   * 답글 등록 작업에 수집기가 쓸 정보를 붙인다 (대기열에 먼저 들어가 있던 작업도 이때 채워진다).
+   * 이미 등록됐거나 지워진 리뷰는 넘기지 않는다
+   */
+  private async replyParams(
+    p: Record<string, string>,
+  ): Promise<Record<string, string | null> | { skip: string }> {
+    const r = await this.prisma.review.findUnique({
+      where: { id: p.reviewId },
+    });
+    if (!r) return { skip: '리뷰가 지워졌어요' };
+    if (r.replyStatus === 'posted') return { skip: '이미 등록됐어요' };
+    const st = await this.prisma.store.findUnique({
+      where: { id: r.storeId },
+      select: { name: true, links: true },
+    });
+    if (!st) return { skip: '매장이 없어요' };
+    const placeId = placeIdOf({
+      name: st.name,
+      links: st.links as Record<string, string> | null,
+    });
+    if (!placeId) return { skip: '매장 플레이스 주소가 없어요' };
+    return {
+      placeId,
+      // 본사 네이버 계정 하나로 모든 매장 스마트플레이스를 관리한다
+      profile: 'naver/hq',
+      author: r.author,
+      original: r.body.slice(0, 300),
+      writtenAt: r.writtenAt ? kstDate(r.writtenAt) : null,
+      body: p.body ?? r.replyBody ?? '',
+    };
   }
 
   async done(worker: string, id: string, result: Record<string, unknown>) {
@@ -131,6 +176,25 @@ export class CollectorService {
       error.slice(0, 1000),
       retry && !needsLogin,
     );
+    // 답글 등록을 더 이어 갈 수 없으면 리뷰를 '실패'로 두고 알린다 (본사가 직접 붙여넣을 수 있게)
+    const p = (j.params ?? {}) as Record<string, string>;
+    if (
+      j.kind === 'naver.review-reply' &&
+      p.reviewId &&
+      (!retry || needsLogin || j.attempts >= j.maxAttempts)
+    ) {
+      await this.prisma.review.updateMany({
+        where: { id: p.reviewId, replyStatus: { not: 'posted' } },
+        data: { replyStatus: 'failed' },
+      });
+      if (!needsLogin)
+        await this.notifications.notifyHqAdmins({
+          kind: 'review.reply.failed',
+          title: '네이버 리뷰 답글을 등록하지 못했어요',
+          body: `${error.slice(0, 200)} · 리뷰 답글 화면에서 직접 붙여넣어 주세요`,
+          link: '/mkt?tab=reply',
+        });
+    }
     if (needsLogin)
       await this.notifications.notifyHqAdmins({
         kind: 'collector.login',
@@ -338,7 +402,7 @@ export class CollectorService {
     }
     if (kind === 'naver.reviews')
       return this.saveReviews(p.storeId!, (r.reviews ?? []) as ReviewIn[]);
-    // naver.review-reply
+    // naver.review-reply (already: 네이버에 이미 답글이 있어 새로 달지 않음)
     const id = p.reviewId!;
     await this.prisma.review.update({
       where: { id },
@@ -346,9 +410,12 @@ export class CollectorService {
         replyStatus: 'posted',
         repliedAt:
           typeof r.postedAt === 'string' ? new Date(r.postedAt) : new Date(),
+        ...(typeof r.existing === 'string' && r.existing.trim()
+          ? { replyBody: r.existing.trim() }
+          : {}),
       },
     });
-    return { posted: id };
+    return { posted: id, already: r.already === true };
   }
 
   private async metric(

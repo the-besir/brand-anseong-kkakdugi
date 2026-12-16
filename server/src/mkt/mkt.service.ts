@@ -556,7 +556,7 @@ export class MktService implements OnModuleInit {
       where: { id: r.id },
       data: { replyBody: p.body, replyStatus: 'approved' },
     });
-    // 스마트플레이스 등록은 브라우저 작업. 처리기가 붙기 전에는 대기열에 남고, 본사가 직접 붙여넣고 '게시됨'으로 바꿀 수 있다
+    // 스마트플레이스 등록은 맥미니 수집기가 맡는다. 실패하면 '등록 실패'가 되고 본사가 직접 붙여넣을 수 있다
     if (autoPost) {
       const j = await this.jobs.enqueue(
         'naver.review-reply',
@@ -566,7 +566,11 @@ export class MktService implements OnModuleInit {
           externalId: r.externalId,
           body: p.body,
         },
-        { dedupeKey: `naver.review-reply:${r.id}:${a.id}`, approvalId: a.id },
+        {
+          dedupeKey: `naver.review-reply:${r.id}:${a.id}`,
+          approvalId: a.id,
+          maxAttempts: 2,
+        },
       );
       return { queued: j.id };
     }
