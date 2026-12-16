@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { CalendarEvent } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
@@ -67,8 +73,107 @@ export class CalendarService {
     private readonly google: GoogleCalendar,
   ) {}
 
-  status() {
-    return { google: this.google.enabled, calendarId: this.google.calendarId };
+  /** 구글 연결 상태: 연결 방식 · 계정, 쓰는 캘린더, (oauth) 볼 수 있는 캘린더 목록 */
+  async status() {
+    const base = {
+      canConnect: this.google.canConnect,
+      redirectUri: this.google.redirectUri,
+    };
+    if (!(await this.google.enabled()))
+      return {
+        ...base,
+        google: false,
+        mode: null,
+        account: null,
+        calendarId: null,
+        calendars: [],
+        error: null,
+      };
+    const who = await this.google.who();
+    try {
+      const [calendarId, calendars] = await Promise.all([
+        this.google.calendarId(),
+        this.google.calendars(),
+      ]);
+      return {
+        ...base,
+        google: true,
+        ...who,
+        calendarId,
+        calendars,
+        error: null,
+      };
+    } catch (e) {
+      return {
+        ...base,
+        google: true,
+        ...who,
+        calendarId: null,
+        calendars: [],
+        error: (e as Error).message,
+      };
+    }
+  }
+
+  /** 구글 로그인 화면 주소 */
+  authUrl(actor: AuthUser) {
+    try {
+      return { url: this.google.authUrl(actor.id) };
+    } catch (e) {
+      throw new ServiceUnavailableException((e as Error).message);
+    }
+  }
+
+  /** 구글에서 돌아온 code 로 연결 */
+  async connect(actor: AuthUser, code: string, state: string) {
+    let account: string | null;
+    try {
+      account = await this.google.connect(code, state, actor.id);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
+    await this.audit.log({
+      actor,
+      action: 'calendar.google.connect',
+      target: 'Setting',
+      targetId: 'google.oauth',
+      diff: { account },
+    });
+    return this.status();
+  }
+
+  async disconnect(actor: AuthUser) {
+    const account = await this.google.disconnect();
+    await this.audit.log({
+      actor,
+      action: 'calendar.google.disconnect',
+      target: 'Setting',
+      targetId: 'google.oauth',
+      diff: { account },
+    });
+    return this.status();
+  }
+
+  /** 쓸 캘린더 고르기 (null 이면 자동으로 다시 고른다) */
+  async choose(actor: AuthUser, id: string | null) {
+    if (id) {
+      const c = (await this.google.calendars()).find((x) => x.id === id);
+      if (!c)
+        throw new NotFoundException('연결한 구글 계정의 캘린더 목록에 없어요.');
+      if (!c.writable)
+        throw new BadRequestException(
+          '읽기 권한뿐인 캘린더예요. "일정 변경" 권한으로 공유해 달라고 해 주세요.',
+        );
+    }
+    await this.google.save(id, actor.id);
+    await this.audit.log({
+      actor,
+      action: 'calendar.google.choose',
+      target: 'Setting',
+      targetId: 'google.calendar',
+      diff: { id },
+    });
+    return this.status();
   }
 
   /** 기간(from ~ to, 한국 날짜, 둘 다 포함) 일정 */
@@ -76,7 +181,8 @@ export class CalendarService {
     const start = new Date(`${from}T00:00:00+09:00`);
     const end = new Date(`${addDay(to, 1)}T00:00:00+09:00`);
     let warning: string | null = null;
-    if (this.google.enabled) {
+    const google = await this.google.enabled();
+    if (google) {
       try {
         await this.pull(start, end);
       } catch (e) {
@@ -95,7 +201,7 @@ export class CalendarService {
       orderBy: [{ startAt: 'asc' }],
     });
     return {
-      google: this.google.enabled,
+      google,
       warning,
       events: rows.map(view),
     };
@@ -194,7 +300,8 @@ export class CalendarService {
   async remove(actor: AuthUser, id: string) {
     const e = await this.prisma.calendarEvent.findUnique({ where: { id } });
     if (!e) throw new NotFoundException('일정을 찾을 수 없어요.');
-    if (e.googleId && this.google.enabled) await this.google.remove(e.googleId);
+    if (e.googleId && (await this.google.enabled()))
+      await this.google.remove(e.googleId);
     await this.prisma.calendarEvent.delete({ where: { id } });
     await this.audit.log({
       actor,
@@ -207,7 +314,7 @@ export class CalendarService {
 
   /** DB → 구글. 실패하면 DB 일정은 남기고 이유를 적어 둔다 */
   private async push(e: CalendarEvent) {
-    if (!this.google.enabled) return e;
+    if (!(await this.google.enabled())) return e;
     try {
       const g = e.googleId
         ? await this.google.patch(e.googleId, toGoogle(e))

@@ -5,6 +5,7 @@ import { PHASE2 } from '@/lib/phase';
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { Modal, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
+import { GoogleCard } from './google-card';
 import {
   DOW,
   GC_COL,
@@ -409,10 +410,11 @@ export default function CalPage() {
         />
       </div>
       {gInfo?.warning && <div className="note yel">구글 캘린더를 읽지 못해 저장해 둔 일정만 보여요 · {gInfo.warning}</div>}
+      <GoogleCard onChange={reload} />
       <div className="xs mut" style={{ marginTop: 8 }}>
         {gInfo?.google
           ? '본사 구글 캘린더와 바로 연결돼요. 여기서 만들거나 고친 일정은 구글 캘린더에도 똑같이 바뀌어요.'
-          : '구글 캘린더 연동 전이라 일정은 본사 콘솔에만 저장돼요. 서버에 구글 서비스 계정을 넣으면 본사 구글 캘린더와 맞춰져요.'}{' '}
+          : '구글 캘린더 연동 전이라 일정은 본사 콘솔에만 저장돼요. 위에서 구글 계정을 연결하면 본사 구글 캘린더와 맞춰져요.'}{' '}
         노란색 · 보라색은 앱 일정(계약 만료 · 로열티 납부일)이에요.{' '}
         <a className="blu" href="https://calendar.google.com" target="_blank" rel="noreferrer">
           구글 캘린더 열기 ↗

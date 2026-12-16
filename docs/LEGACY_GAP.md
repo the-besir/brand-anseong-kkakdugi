@@ -67,7 +67,7 @@
 | open | 대부분 | `admin/(console)/open`, `server/src/leads` | (홈페이지 창업 문의 → 리드 자동 등록은 2026-12-16 완료) |
 | sv | 대부분 | `admin/(console)/sv`, `server/src/inspections` | |
 | acct | 대부분 | `admin/(console)/acct`, `server/src/billing`, `server/src/acct` | 청구서 인쇄 · 발송 |
-| cal | 대부분 | `admin/(console)/cal`, `server/src/calendar` | 구글 연동은 서버에 서비스 계정을 넣어야 켜진다 |
+| cal | 대부분 | `admin/(console)/cal`, `server/src/calendar` (구글 연동: 캘린더 화면 [구글 계정 연결] → 구글 로그인, 브랜드 캘린더 자동 고르기 · 직접 고르기 — 2026-12-16) | 서버에 OAuth 클라이언트(GOOGLE_OAUTH_CLIENT_ID · SECRET)를 넣어야 연결 버튼이 켜진다 |
 | area | 대부분 | `admin/(console)/area`, `server/src/areas`, `server/src/geo` (주소 · 장소 검색: 네이버 지오코딩 → 네이버 지역 검색 → 카카오 로컬 순, 키 있는 것만 · 오픈업 매출 바로 조회 `geo/openub`: 위 검색으로 위치 → 맥미니 수집기(`openub.area`, 모든 브랜드 공용 오픈업 계정 프로필 `shared/openub`)가 로그인한 오픈업 화면에서 조회 → 건물 합계 추정 월매출 · 업종 · 요일 · 성별 · 160m 안 옆 건물. 오픈업이 로그인 없는 조회를 막아(401) 2026-12-16 바꿈) | (조회 기록은 2026-12-16 완료: 상권 화면 '최근 조회', 오픈업 조회 작업을 1년 보관 · 조회한 계정 · 누르면 그때 결과) |
 | sales | 일부 | `admin/(console)/sales`, `server/src/sales` | (고객 분석 2026-12-16: 네이버 방문자 리뷰의 몇 번째 방문 · 동행 · 목적 · 예약 · 대기 + POS 평균 영수증 단가. 남음: 영수증 단가 분포 · 카드 유형은 POS 영수증 · 카드 승인 내역 수집이 있어야 함), POS 연동 탭 일부 |
 | dash · brief | 대부분 | `admin/(console)/page.tsx`, `brief`, `server/src/dashboard` (`dashboard/insights`: 최근 리뷰 · 감성 · 답글 필요, 네이버 리뷰 · 인스타 · 스레드 · 카카오 숫자, 메뉴 TOP 5, 오늘 실시간, 챙길 일 · 챙길 매장, 브리핑 리뷰 문장 — 2026-12-16 · 뉴스(네이버 뉴스 '쭈꾸미' · '외식 프랜차이즈' 최근 7일) `api/v1/news` (매장 근처 축제는 코드만 있고 꺼 둠), 2026-12-16) | 브리핑 일정(캘린더), 깍두기 상담은 AI 앱 연결로(2026-12-16, 입력창 → Claude · ChatGPT, 브리핑에 AI 요약 카드) |

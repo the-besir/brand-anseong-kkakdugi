@@ -24,3 +24,12 @@ export class CalRangeDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
   @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
 }
+
+export class CalChooseDto {
+  @IsOptional() @IsString() @MaxLength(300) id?: string | null;
+}
+
+export class CalConnectDto {
+  @IsString() @Length(1, 2000) code!: string;
+  @IsString() @Length(1, 1000) state!: string;
+}
