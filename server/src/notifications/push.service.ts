@@ -84,6 +84,10 @@ export class PushService implements OnModuleDestroy {
     return { ok: true, sending: this.status[d.platform] };
   }
 
+  count(userId: string) {
+    return this.prisma.pushDevice.count({ where: { userId } });
+  }
+
   /** 로그아웃: 이 기기로는 더 보내지 않는다 */
   async remove(userId: string, token: string) {
     await this.prisma.pushDevice.deleteMany({ where: { userId, token } });

@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { OWNER_TABS, type OwnerTabKey } from '@the-besir/shared';
 import { homeTab, ownerTabs, tabOn } from '@/lib/phase';
-import { NotificationBell, ProfileMenu, type NotificationItem } from '@the-besir/ui';
-import { api, logout, useMe } from '@the-besir/web/client';
+import { NotificationBell, ProfileMenu, toast, type NotificationItem } from '@the-besir/ui';
+import { api, inApp, logout, testPush, useMe } from '@the-besir/web/client';
 
 const loadNotes = () => api<NotificationItem[]>('notifications');
 const readNotes = (ids?: string[]) => api<void>('notifications/read', { body: { ids } });
@@ -43,7 +43,10 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
             <ProfileMenu
               name={me.user.name}
               sub={[storeName, me.user.username].filter(Boolean).join(' · ')}
-              items={[{ icon: 'refresh', label: '새로고침', onClick: () => location.reload() }]}
+              items={[
+                { icon: 'refresh', label: '새로고침', onClick: () => location.reload() },
+                ...(inApp() ? [{ icon: 'bell' as const, label: '알림 시험', onClick: () => void testPush().then(toast) }] : []),
+              ]}
               onChangePassword={(current, next) => api('auth/password', { body: { current, next } }).then(() => undefined)}
               onLogout={() => confirm('로그아웃할까요?') && void logout()}
               onDeleteAccount={(reason) => api('account/delete-request', { body: { reason } }).then(() => undefined)}

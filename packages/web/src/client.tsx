@@ -109,6 +109,21 @@ function usePushDevice(loggedIn: boolean) {
 
 export const useMe = () => useContext(MeContext);
 
+/** 본사 · 점주 앱 안인지 (bridge.js 가 window.kkPush 를 넣는다) */
+export const inApp = () => typeof window !== 'undefined' && !!(window as unknown as { kkPush?: unknown }).kkPush;
+
+/** 이 계정의 휴대폰으로 시험 알림을 보내고 결과 문장을 돌려준다 (프로필 메뉴 '알림 시험') */
+export async function testPush(): Promise<string> {
+  try {
+    const r = await api<{ ios: boolean; android: boolean; devices: number }>('push/test', { method: 'POST' });
+    if (!r.devices) return '이 계정에 등록된 휴대폰이 없어요. 휴대폰 설정에서 이 앱의 알림을 허용했는지 확인한 뒤 앱을 다시 열어 주세요.';
+    if (!r.ios && !r.android) return '서버에 푸시 키가 아직 없어요.';
+    return `시험 알림을 보냈어요 (휴대폰 ${r.devices}대). 몇 초 안에 오지 않으면 알려 주세요.`;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
 export async function logout() {
   // 이 기기로는 더 알림을 보내지 않게 (다음 사람이 로그인하면 그 사람에게 다시 붙는다)
   const token = typeof window === 'undefined' ? null : localStorage.getItem(PUSH_KEY);

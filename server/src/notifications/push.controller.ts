@@ -44,6 +44,6 @@ export class PushController {
       title: '알림 시험',
       body: '이 알림이 보이면 앱 푸시가 잘 오고 있어요.',
     });
-    return { ...this.push.status };
+    return { ...this.push.status, devices: await this.push.count(user.id) };
   }
 }

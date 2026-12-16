@@ -1,7 +1,7 @@
 'use client';
 
-import { ProfileMenu as Menu } from '@the-besir/ui';
-import { api, logout, useMe } from '@the-besir/web/client';
+import { ProfileMenu as Menu, toast } from '@the-besir/ui';
+import { api, inApp, logout, testPush, useMe } from '@the-besir/web/client';
 
 const ROLE: Record<string, string> = { OPERATOR: '운영자', ADMIN: '대표', STAFF: '본사 직원' };
 
@@ -14,6 +14,7 @@ export function ProfileMenu() {
     <Menu
       name={me.user.name}
       sub={[role, me.user.email].filter(Boolean).join(' · ')}
+      items={inApp() ? [{ icon: 'bell', label: '알림 시험', onClick: () => void testPush().then(toast) }] : undefined}
       onChangePassword={(current, next) => api('auth/password', { body: { current, next } }).then(() => undefined)}
       onLogout={() => void logout()}
       onDeleteAccount={(reason) => api('account/delete-request', { body: { reason } }).then(() => undefined)}
