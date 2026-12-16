@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { AreaEdit } from './area-edit';
+import { OpenubResult, type ObResult } from './area-openub';
 import {
   RADII,
   ST_KO,
@@ -115,13 +116,15 @@ export function AreaMap({
   const [hits, setHits] = useState<{ from: 'q' | 'aq'; list: GeoHit[] } | null>(null);
   const [found, setFound] = useState<GeoHit | null>(null);
   const [busy, setBusy] = useState(false);
+  // 오픈업 매출 바로 조회
+  const [ob, setOb] = useState<{ busy: boolean; res: ObResult | null; err: string }>({ busy: false, res: null, err: '' });
   // 가맹 개설에서 주소를 들고 왔으면 지도가 뜬 뒤 한 번 찾아 준다
   const autoQ = useRef(true);
   useEffect(() => {
     if (!mapOk || !autoQ.current) return;
     autoQ.current = false;
     const v = new URLSearchParams(window.location.search).get('q');
-    if (v) void locate('q', v);
+    if (v) void obLookup(v);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapOk]);
 
@@ -251,11 +254,26 @@ export function AreaMap({
       if (!list.length) return toast('찾는 곳이 없어요. 주소를 조금 더 자세히 넣어 주세요');
       if (list.length === 1) goHit(list[0]);
       else setHits({ from, list });
-      if (from === 'q') toast('위치를 찾았어요 · 주변 매출(오픈업)은 아직 연결 전이에요', 3500);
     } catch (e) {
       toast((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  };
+  // 매장 이름 · 주소 → 오픈업 건물 추정 월매출. 찾은 곳은 지도에 핀으로
+  const obLookup = async (text: string) => {
+    const t = text.trim();
+    if (!t) return toast('매장 이름이나 주소를 넣어 주세요');
+    if (ob.busy) return;
+    setOb({ busy: true, res: null, err: '' });
+    try {
+      const r = await api<ObResult>(`geo/openub?q=${encodeURIComponent(t)}`);
+      setOb({ busy: false, res: r, err: '' });
+      setFound({ name: r.main.nm || t, address: r.place, lat: r.lat, lng: r.lng, kind: r.isPlace ? 'place' : 'address' });
+      focus.current = { id: null, prev: null };
+      map.current?.flyTo([r.lat, r.lng], 17, { duration: 0.6 });
+    } catch (e) {
+      setOb({ busy: false, res: null, err: (e as Error).message });
     }
   };
   const hitList = (from: 'q' | 'aq') =>
@@ -523,13 +541,27 @@ export function AreaMap({
               placeholder="예: 송쭈집 마곡나루점 / 강서구 공항대로 206"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && locate('q', q)}
+              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && obLookup(q)}
             />
-            <button className="btn pri" disabled={busy} onClick={() => locate('q', q)}>
+            <button className="btn pri" disabled={ob.busy} onClick={() => obLookup(q)}>
               조회
             </button>
           </div>
-          {hitList('q')}
+          {ob.busy ? (
+            <div className="empty load">오픈업에서 찾는 중… (5~10초)</div>
+          ) : ob.err ? (
+            <div className="red sm" style={{ marginTop: 8 }}>
+              {ob.err}
+            </div>
+          ) : ob.res ? (
+            <OpenubResult
+              r={ob.res}
+              onAlt={(a) => {
+                setQ(a);
+                void obLookup(a);
+              }}
+            />
+          ) : null}
         </div>
         <div className="card">
           <h3>주소 검색</h3>
