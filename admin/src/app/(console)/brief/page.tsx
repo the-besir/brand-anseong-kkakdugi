@@ -401,9 +401,8 @@ function AiNoteCard({ kind, date, ask }: { kind: string; date: string; ask: stri
 function NewsCard({ n }: { n: NewsData | null }) {
   if (!n) return null;
   const items = n.news.items;
-  const fest = n.festivals.items;
   return (
-    <div className="grid g2" style={{ marginTop: 16 }}>
+    <div style={{ marginTop: 16 }}>
       <div className="card">
         <h3>
           뉴스 <span className="r xs mut">네이버 뉴스 · 최근 7일</span>
@@ -426,6 +425,7 @@ function NewsCard({ n }: { n: NewsData | null }) {
           ))
         )}
       </div>
+      {/* 매장 근처 축제: 지금 꺼 둠 (2026-12-16). 다시 켜려면 서버 NewsService.all() 과 함께 이 카드를 되살린다
       <div className="card">
         <h3>
           매장 근처 축제 <span className="r xs mut">관광공사 · 15km 안 · 30일</span>
@@ -448,6 +448,7 @@ function NewsCard({ n }: { n: NewsData | null }) {
           ))
         )}
       </div>
+      */}
     </div>
   );
 }

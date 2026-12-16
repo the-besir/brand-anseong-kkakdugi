@@ -45,10 +45,14 @@ export class NewsService {
   }
 
   async all() {
-    const [news, festivals] = await Promise.all([
-      this.news(),
-      this.festivals(),
-    ]);
+    // 축제는 지금 꺼 둔다(2026-12-16 결정). 다시 켜려면 아래 주석을 풀고 그 아래 두 줄을 지운다
+    // const [news, festivals] = await Promise.all([this.news(), this.festivals()]);
+    const news = await this.news();
+    const festivals: Part<FestivalItem> = {
+      ok: false,
+      reason: 'off',
+      items: [],
+    };
     return { news, festivals };
   }
 
