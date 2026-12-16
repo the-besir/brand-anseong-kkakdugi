@@ -1,6 +1,6 @@
 # 스토어 등록 문구
 
-App Store Connect · Play Console 에 그대로 붙여 넣는 값. 1차(2차 기능 숨김, `packages/shared/src/menus.ts` PHASE2) 화면 기준이다. 2차를 켜면 설명에 발주 · 정산 · 계약을 더해 업데이트한다. 아이콘은 `docs/store/`, 앱 안 아이콘은 `ios/*/Assets.xcassets`, `aos/app/src/*/res`.
+App Store Connect · Play Console 에 그대로 붙여 넣는 값. Play 의 이름 · 짧은 설명 · 설명 · 연락처 · 아이콘 · 그래픽 이미지는 2026-12-16 API 로 넣었다. 1차(2차 기능 숨김, `packages/shared/src/menus.ts` PHASE2) 화면 기준이다. 2차를 켜면 설명에 발주 · 정산 · 계약을 더해 업데이트한다. 아이콘은 `docs/store/`, 앱 안 아이콘은 `ios/*/Assets.xcassets`, `aos/app/src/*/res`.
 
 ## 공통
 
@@ -95,7 +95,7 @@ The headquarters confirms the request and deletes the account. Web: https://land
 ## 스크린샷 (앱마다)
 
 - App Store: iPhone 6.9형 1320×2868 (시뮬레이터 iPhone 17 Pro Max 에서 `xcrun simctl io booted screenshot`), 3~5장
-- Play: 휴대폰 1080×2400 이상 2~8장, 그래픽 이미지 1024×500 1장
+- Play: 휴대폰 1080×2400 이상 2~8장, 그래픽 이미지 1024×500 1장 (`docs/store/*-feature-1024x500.png`, 2026-12-16 Play 에 올림)
 - 본사: 대시보드, 매출, 마케팅 수신함, 매장 점검, 승인함
 - 점주: 공지 목록, 공지 상세 · 동의서 서명, 요청 보내기 · 답변
 - 시험 매장 데이터로 찍는다. 실제 매장 이름 · 금액 · 점주 연락처가 나오면 안 된다.
