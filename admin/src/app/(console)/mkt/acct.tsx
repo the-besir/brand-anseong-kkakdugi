@@ -20,6 +20,7 @@ interface Conn {
   status: ConnStatus;
   message: string | null;
   checkedAt: string | null;
+  config?: Record<string, string>;
 }
 const HQ_IG = 'ggagdugi.official';
 const shared = (s?: Store) => !!s && igHandle(s.links?.insta) === HQ_IG;
@@ -89,106 +90,366 @@ function St({ c, empty = '아직 안 넣었어요' }: { c?: Conn; empty?: string
   );
 }
 
-/** 가맹점 한번에 로그인 (네이버 플레이스 · 인스타) */
-function AllCard({ S, C }: { S: Store[]; C: Conns }) {
-  const [busy, setBusy] = useState(false);
-  type Row = { id: string; name: string; sub?: string; s?: Store };
-  const rows: Row[] = [{ id: 'hq', name: '본사', sub: '본사 통합 계정' } as Row].concat(S.map((s) => ({ id: s.id, name: s.name, s })));
-  const cell = (kind: 'naver_place' | 'instagram', r: Row) => {
-    const c = C.get(r.id, kind);
-    const v = C.val(r.id, kind);
-    const hd = r.s ? igHandle(r.s.links?.insta) : '';
-    const def = kind === 'instagram' ? (r.id === 'hq' ? HQ_IG : hd && hd !== HQ_IG ? hd : '') : '';
-    const sharedIg = kind === 'instagram' && shared(r.s);
-    const ph = kind === 'naver_place' ? (r.id === 'hq' ? '본사 네이버 아이디' : '네이버 아이디') : '인스타 아이디 (@ 없이)';
-    return (
-      <div>
-        <div className="aa-lb">
-          <span className={`aa-lg ${kind === 'naver_place' ? 'nv' : 'ig'}`}>{kind === 'naver_place' ? 'N' : 'IG'}</span>
-          {kind === 'naver_place' ? '네이버 플레이스' : '인스타그램'}
-        </div>
-        {sharedIg ? (
-          <div className="aa-st">
-            <span className="tag">본사 인스타</span>
-            <span className="m">@{HQ_IG}로 같이 관리</span>
-          </div>
-        ) : (
-          <>
-            <div className="aa-in">
-              <input
-                value={v.u ?? c?.username ?? def}
-                onChange={(e) => C.set(r.id, kind, { u: e.target.value })}
-                placeholder={ph}
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-              />
-              <input
-                type="password"
-                value={v.p ?? ''}
-                onChange={(e) => C.set(r.id, kind, { u: v.u ?? c?.username ?? def, p: e.target.value })}
-                placeholder={c?.hasPassword ? '저장됨 · 바꿀 때만' : '비밀번호'}
-                autoComplete="new-password"
-              />
-            </div>
-            <div className="aa-st">
-              <St c={c} empty={kind === 'instagram' && r.s && !r.s.links?.insta ? '매장 인스타 없음 · 새로 만들면 넣어 주세요' : undefined} />
-            </div>
-          </>
-        )}
-      </div>
-    );
+/* 가맹점 한번에 로그인: 본사 + 매장 × 네이버 플레이스 · 인스타 · 스레드 · 카카오톡 채널.
+ * '전체 현황'에서 매장 · 채널별 상태를 한눈에 보고, 채널 탭에서 아이디 · 비밀번호 · 공식 토큰 · 맥미니 로그인 · 위치 태그를 한 줄씩 다룬다. */
+type Ch = 'naver_place' | 'instagram' | 'threads' | 'kakao_channel';
+const CH: { k: Ch; name: string; lg: string; cls: string; use: string }[] = [
+  { k: 'naver_place', name: '네이버 플레이스', lg: 'N', cls: 'nv', use: '스마트플레이스 통계 · 리뷰 수집 · 답글 (맥미니가 이 계정으로 로그인)' },
+  { k: 'instagram', name: '인스타그램', lg: 'IG', cls: 'ig', use: '게시물 올리기 · 댓글 수집 · 답글 · 팔로워 (공식 API 토큰)' },
+  { k: 'threads', name: '스레드', lg: '@', cls: 'th', use: '스레드 올리기 · 답글 · 팔로워 (계정마다 공식 토큰)' },
+  { k: 'kakao_channel', name: '카카오톡 채널', lg: 'K', cls: 'kk', use: '채널 친구 수 (맥미니가 카카오 관리자센터에 로그인)' },
+];
+type Row = { id: string; name: string; s?: Store };
+type Cell = { cls: string; label: string; ok: boolean; na?: boolean };
+const thHandle = (u?: string | null) => ((String(u || '').match(/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/) || [])[1] || '').toLowerCase();
+const kkId = (u?: string | null) => (String(u || '').match(/pf\.kakao\.com\/(_[A-Za-z0-9]+)/) || [])[1] || '';
+const handlesOf = (c?: Conn) => (c?.config?.handles ?? '').split(',').filter(Boolean);
+const bad = (c?: Conn) => c?.status === 'login_failed' || c?.status === 'expired' || c?.status === 'revoked';
+const connCell = (c?: Conn): Cell =>
+  c?.status === 'connected'
+    ? { cls: 'grn', label: '연결됨', ok: true }
+    : bad(c)
+      ? { cls: 'red', label: CONN_STATUS_LABEL[c!.status] ?? '오류', ok: false }
+      : { cls: 'yel', label: '저장됨 · 확인 전', ok: false };
+
+function useAcctModel(S: Store[], C: Conns) {
+  const rows: Row[] = [{ id: 'hq', name: '본사' } as Row].concat(S.map((s) => ({ id: s.id, name: s.name, s })));
+  const hqIg = C.get('hq', 'instagram');
+  /** 본사 페이스북 토큰(EAA)이 다루는 인스타 계정 */
+  const hqCovers = hqIg?.hasToken && hqIg.status === 'connected' ? handlesOf(hqIg) : [];
+  const igOf = (r: Row) => (r.id === 'hq' ? HQ_IG : igHandle(r.s?.links?.insta));
+  const handle = (r: Row, k: Ch) =>
+    k === 'instagram'
+      ? igOf(r)
+      : k === 'threads'
+        ? thHandle(r.s?.links?.threads) || (r.id === 'hq' ? (C.get('hq', 'threads')?.username ?? '') : '')
+        : k === 'kakao_channel'
+          ? kkId(r.s?.links?.kakao)
+          : '';
+  const cell = (r: Row, k: Ch): Cell => {
+    const c = C.get(r.id, k);
+    if (k === 'instagram') {
+      if (shared(r.s)) return { cls: 'blu', label: '본사 인스타로', ok: true, na: true };
+      const h = igOf(r);
+      if (c?.hasToken) return connCell(c);
+      if (h && hqCovers.includes(h)) return { cls: 'grn', label: '본사 토큰으로', ok: true };
+      if (!h && !c) return { cls: '', label: '인스타 없음', ok: false, na: true };
+      if (c?.hasPassword) return { ...connCell(c), label: c.status === 'connected' ? '맥미니 로그인' : '토큰 없음 · 맥미니', ok: false };
+      return { cls: 'red', label: '토큰 없음', ok: false };
+    }
+    if (k === 'threads') {
+      if (c?.hasToken) return connCell(c);
+      if (!handle(r, k)) return { cls: '', label: '스레드 없음', ok: false, na: true };
+      return { cls: 'red', label: '토큰 없음', ok: false };
+    }
+    if (c) return connCell(c);
+    if (k === 'kakao_channel' && r.s && !r.s.links?.kakao) return { cls: '', label: '채널 없음', ok: false, na: true };
+    if (k === 'naver_place' && r.id !== 'hq') return { cls: '', label: '본사 계정으로', ok: false, na: true };
+    return { cls: 'red', label: '안 넣음', ok: false };
   };
-  const nNv = rows.filter((r) => C.get(r.id, 'naver_place')).length;
-  const igRows = rows.filter((r) => !shared(r.s) && (r.id === 'hq' || r.s?.links?.insta));
-  const nIg = igRows.filter((r) => C.get(r.id, 'instagram')).length;
+  const count = (k: Ch) => {
+    const cs = rows.map((r) => cell(r, k)).filter((x) => !x.na || x.ok);
+    return { ok: cs.filter((x) => x.ok).length, all: cs.length, bad: cs.filter((x) => x.cls === 'red').length };
+  };
+  return { rows, hqIg, hqCovers, igOf, handle, cell, count };
+}
+
+function AllCard({ S, C, mac, onMac }: { S: Store[]; C: Conns; mac: { alive: boolean; profiles: string[] } | null; onMac: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [ch, setCh] = useState<Ch | 'all'>('all');
+  const M = useAcctModel(S, C);
+  const go = (k: Ch, id?: string) => {
+    setCh(k);
+    if (id) setTimeout(() => document.getElementById(`aa-${k}-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+  };
   const saveAll = async () => {
     setBusy(true);
-    const n = await C.save(rows.flatMap((r) => [[r.id, 'naver_place'] as [string, Kind], [r.id, 'instagram'] as [string, Kind]]));
+    const n = await C.save(M.rows.flatMap((r) => (['naver_place', 'instagram', 'kakao_channel'] as Kind[]).map((k) => [r.id, k] as [string, Kind])));
     setBusy(false);
     toast(n ? `${n}개 계정을 저장했어요` : '바뀐 계정이 없어요');
   };
+  const dirty = M.rows.some((r) => (['naver_place', 'instagram', 'kakao_channel'] as Kind[]).some((k) => C.val(r.id, k).u !== undefined || C.val(r.id, k).p));
+  const meta = CH.find((x) => x.k === ch);
+
   return (
     <div className="card aa" id="acAll">
       <h3>
         가맹점 한번에 로그인{' '}
         <span className="xs mut" style={{ fontWeight: 500 }}>
-          네이버 플레이스 · 인스타
+          네이버 플레이스 · 인스타 · 스레드 · 카카오톡 채널
         </span>
       </h3>
-      <div className="xs mut" style={{ margin: '-2px 0 12px' }}>
-        매장마다 아이디 · 비밀번호를 넣고 맨 아래 <b>모두 저장</b>을 한 번만 누르세요. 저장된 비밀번호는 다시 안 넣어도 돼요.
-      </div>
-      <div className="aa-h">
-        <span>매장</span>
-        <span>
-          <span className="aa-lg nv">N</span>네이버 플레이스
-        </span>
-        <span>
-          <span className="aa-lg ig">IG</span>인스타그램
-        </span>
-      </div>
-      {rows.map((r) => (
-        <div key={r.id} className={`aa-r${r.id === 'hq' ? ' hq' : ''}`}>
-          <div className="aa-n">
-            <b>{r.name}</b>
-            {r.sub && <div className="xs mut">{r.sub}</div>}
-          </div>
-          {cell('naver_place', r)}
-          {cell('instagram', r)}
-        </div>
-      ))}
-      <div className="aa-f">
-        <button className="btn acc" onClick={saveAll} disabled={busy}>
-          {busy ? '저장 중…' : '모두 저장'}
+      <div className="acs" style={{ marginTop: 6 }}>
+        <button className={ch === 'all' ? 'on' : ''} onClick={() => setCh('all')}>
+          전체 현황
         </button>
-        <span className="aa-cnt">
-          네이버 <b>{nNv}</b>/{rows.length} · 인스타 <b>{nIg}</b>/{igRows.length} 저장
-        </span>
+        {CH.map((x) => {
+          const n = M.count(x.k);
+          return (
+            <button key={x.k} className={ch === x.k ? 'on' : ''} onClick={() => setCh(x.k)}>
+              <span className={`aa-lg ${x.cls}`} style={{ width: 18, height: 18, fontSize: 9, marginRight: 6, verticalAlign: -4 }}>
+                {x.lg}
+              </span>
+              {x.name} {n.ok}/{n.all}
+              {n.bad ? <span className="aa-bad">{n.bad}</span> : null}
+            </button>
+          );
+        })}
       </div>
-      <div className="xs mut" style={{ marginTop: 10, lineHeight: 1.5 }}>
-        🔒 비밀번호는 서버 키로 암호화해 저장하고 화면 · 기록에는 내보내지 않아요. 로그인 확인 결과는 네이버 · 인스타 수집기가 로그인할 때 여기에 떠요. 처음엔 점주님
-        휴대폰에 로그인 승인 알림이 갈 수 있어요.
+
+      {ch === 'all' ? (
+        <>
+          <div className="xs mut" style={{ margin: '0 0 10px' }}>
+            칸을 누르면 그 채널 · 매장으로 가요. <b className="grn">초록</b> 연결 · <b className="yel">노랑</b> 확인 전 · <b className="red">빨강</b> 넣어야 하거나 오류 · 회색 해당 없음
+          </div>
+          <div className="aa-ovw">
+            <div className="aa-ov aa-ovh">
+              <span>매장</span>
+              {CH.map((x) => (
+                <span key={x.k}>
+                  <span className={`aa-lg ${x.cls}`}>{x.lg}</span>
+                  {x.name}
+                </span>
+              ))}
+            </div>
+            {M.rows.map((r) => (
+              <div key={r.id} className={`aa-ov${r.id === 'hq' ? ' hq' : ''}`}>
+                <b className="sm">{r.name}</b>
+                {CH.map((x) => {
+                  const v = M.cell(r, x.k);
+                  return (
+                    <button key={x.k} className={`aa-pill ${v.cls}`} onClick={() => go(x.k, r.id)} title={`${r.name} · ${x.name}`}>
+                      {v.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        meta && (
+          <>
+            <div className="xs mut" style={{ margin: '0 0 10px' }}>
+              {meta.use}
+            </div>
+            {ch === 'instagram' && <IgCoverage M={M} S={S} />}
+            <div className="aa-h aa-g3">
+              <span>매장</span>
+              <span>{ch === 'threads' ? '공식 토큰' : ch === 'instagram' ? '공식 토큰 · 로그인' : '아이디 · 비밀번호'}</span>
+              <span>상태</span>
+            </div>
+            {M.rows.map((r) => (
+              <ChRow key={`${ch}-${r.id}`} r={r} k={ch} M={M} C={C} mac={mac} onMac={onMac} />
+            ))}
+          </>
+        )
+      )}
+
+      {ch !== 'threads' && (
+        <div className="aa-f">
+          <button className="btn acc" onClick={saveAll} disabled={busy || !dirty}>
+            {busy ? '저장 중…' : '아이디 · 비밀번호 모두 저장'}
+          </button>
+          <span className="aa-cnt">
+            {CH.map((x) => {
+              const n = M.count(x.k);
+              return (
+                <span key={x.k} style={{ marginLeft: 10 }}>
+                  {x.name.split(' ')[0]} <b>{n.ok}</b>/{n.all}
+                </span>
+              );
+            })}
+          </span>
+        </div>
+      )}
+      <div className="xs mut" style={{ marginTop: 10, lineHeight: 1.55 }}>
+        🔒 비밀번호 · 토큰은 서버 키로 암호화해 저장하고 화면 · 기록에는 내보내지 않아요. 저장된 비밀번호는 바꿀 때만 넣어요. 인스타 · 스레드 60일 토큰은 매주 자동으로
+        연장해요. 처음 로그인하면 점주님 휴대폰에 승인 알림이 갈 수 있어요.
+      </div>
+    </div>
+  );
+}
+type AcctModel = ReturnType<typeof useAcctModel>;
+
+/** 인스타: 본사 페이스북 토큰이 어떤 계정을 다루는지, 매장 링크와 맞는지 */
+function IgCoverage({ M, S }: { M: AcctModel; S: Store[] }) {
+  const c = M.hqIg;
+  if (!c?.hasToken)
+    return (
+      <div className="note" style={{ marginBottom: 12 }}>
+        본사 줄에 <b>페이스북 토큰(EAA…)</b>을 넣으면 페이스북 페이지에 연결된 매장 인스타를 한 번에 다뤄요. 매장 인스타 토큰(IGAA…)은 그 매장 줄에 넣어요.
+      </div>
+    );
+  const own = new Map(S.map((s) => [igHandle(s.links?.insta), s.name]));
+  own.set(HQ_IG, '본사');
+  const covers = handlesOf(c);
+  const stray = covers.filter((h) => !own.has(h));
+  const missing = S.filter((s) => {
+    const h = igHandle(s.links?.insta);
+    return h && !shared(s) && !covers.includes(h) && !M.cell({ id: s.id, name: s.name, s }, 'instagram').ok;
+  });
+  return (
+    <div className="note" style={{ marginBottom: 12 }}>
+      <div>
+        <b>본사 페이스북 토큰</b>{' '}
+        {c.status === 'connected' ? <span className="tag grn">연결됨</span> : <span className="tag red">{CONN_STATUS_LABEL[c.status] ?? c.status}</span>} 이 토큰으로 잡힌
+        인스타 {covers.length}개
+      </div>
+      <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+        {covers.map((h) => (
+          <span key={h} className={`tag ${own.has(h) ? 'grn' : 'yel'}`}>
+            @{h} {own.has(h) ? `· ${own.get(h)}` : '· 매장 링크에 없음'}
+          </span>
+        ))}
+      </div>
+      {stray.length > 0 && (
+        <div className="xs" style={{ marginTop: 6 }}>
+          ⚠️ 노란 계정은 어느 매장 링크와도 맞지 않아 매장에 붙지 않아요. 맞는 계정이면 <b>매장 링크</b> 탭에서 그 매장 인스타 주소를 이 계정으로 바꿔 주세요.
+        </div>
+      )}
+      {missing.length > 0 && (
+        <div className="xs" style={{ marginTop: 6 }}>
+          토큰이 없는 매장: {missing.map((s) => s.name).join(', ')} · 그 매장 인스타를 이 토큰 계정이 관리하는 페이스북 페이지에 연결한 뒤 <b>다시 확인</b>을 누르거나, 매장 줄에
+          인스타 토큰을 넣어 주세요.
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 채널 탭의 한 줄: 매장 · 입력 · 상태와 할 일 */
+function ChRow({
+  r,
+  k,
+  M,
+  C,
+  mac,
+  onMac,
+}: {
+  r: Row;
+  k: Ch;
+  M: AcctModel;
+  C: Conns;
+  mac: { alive: boolean; profiles: string[] } | null;
+  onMac: () => void;
+}) {
+  const c = C.get(r.id, k);
+  const v = C.val(r.id, k);
+  const h = M.handle(r, k);
+  const cell = M.cell(r, k);
+  const tokenable = k === 'instagram' || k === 'threads';
+  const sharedIg = k === 'instagram' && shared(r.s);
+  const def = k === 'instagram' ? (h && h !== HQ_IG) || r.id === 'hq' ? h : '' : '';
+  const [busy, setBusy] = useState(false);
+  const recheck = async () => {
+    setBusy(true);
+    try {
+      const x = await api<Conn>('connections/token/recheck', { method: 'PUT', body: { kind: k, scope: r.id } });
+      toast(x.message ?? '다시 확인했어요');
+      C.load();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    setBusy(false);
+  };
+  const idpw = (ph: string) => (
+    <div className="aa-in">
+      <input
+        value={v.u ?? c?.username ?? def}
+        onChange={(e) => C.set(r.id, k, { u: e.target.value })}
+        placeholder={ph}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+      />
+      <input
+        type="password"
+        value={v.p ?? ''}
+        onChange={(e) => C.set(r.id, k, { u: v.u ?? c?.username ?? def, p: e.target.value })}
+        placeholder={c?.hasPassword ? '저장됨 · 바꿀 때만' : '비밀번호'}
+        autoComplete="new-password"
+      />
+    </div>
+  );
+  const token = (
+    <div className="aa-tk">
+      <input
+        type="password"
+        autoComplete="off"
+        placeholder={
+          k === 'threads'
+            ? c?.hasToken
+              ? '토큰 저장됨 · 바꿀 때만'
+              : '스레드 장기 토큰'
+            : c?.hasToken
+              ? '토큰 저장됨 · 바꿀 때만'
+              : r.id === 'hq'
+                ? '페이스북 토큰 (EAA…) 또는 인스타 토큰 (IGAA…)'
+                : '인스타 토큰 (IGAA…)'
+        }
+        value={v.t ?? ''}
+        onChange={(e) => C.set(r.id, k, { t: e.target.value })}
+      />
+      <button className="btn sm" disabled={!v.t?.trim()} onClick={() => C.saveToken(r.id, k as 'instagram' | 'threads')}>
+        확인 · 저장
+      </button>
+    </div>
+  );
+
+  let input: ReactNode;
+  if (sharedIg) input = <div className="xs mut aa-pad">@{HQ_IG} 로 본사와 같이 관리해요</div>;
+  else if (k === 'threads') input = token;
+  else if (k === 'instagram')
+    input = (
+      <>
+        {token}
+        {!c?.hasToken && cell.label === '본사 토큰으로' ? null : (
+          <details className="aa-more">
+            <summary>맥미니 로그인용 아이디 · 비밀번호 {c?.hasPassword ? '(저장됨)' : '(토큰이 없을 때만)'}</summary>
+            {idpw('인스타 아이디 (@ 없이)')}
+          </details>
+        )}
+      </>
+    );
+  else if (k === 'naver_place') input = idpw(r.id === 'hq' ? '본사 네이버 아이디' : '매장 네이버 아이디 (없으면 비워 둠)');
+  else input = idpw('카카오 아이디 (이메일 · 전화)');
+
+  const macKind = k === 'naver_place' || (k === 'instagram' && !c?.hasToken && !sharedIg && cell.label !== '본사 토큰으로') ? (k as 'naver_place' | 'instagram') : null;
+
+  return (
+    <div id={`aa-${k}-${r.id}`} className={`aa-r aa-g3${r.id === 'hq' ? ' hq' : ''}`}>
+      <div className="aa-n">
+        <b>{r.name}</b>
+        <div className="xs mut">
+          {h ? (k === 'kakao_channel' ? `채널 ${h}` : `@${h}`) : k === 'naver_place' ? (r.s?.links?.place ? '플레이스 있음' : r.id === 'hq' ? '본사 통합 계정' : '') : ''}
+        </div>
+      </div>
+      <div>{input}</div>
+      <div className="aa-st2">
+        <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+          <span className={`tag ${cell.cls}`}>{cell.label}</span>
+          {c?.hasToken && <span className="tag blu">토큰 있음</span>}
+          {macKind && <MacLogin scope={r.id} kind={macKind} own={!!c?.username} bad={bad(c)} mac={mac} />}
+          {tokenable && c?.hasToken && (
+            <button className="btn sm ghost" disabled={busy} onClick={recheck} title="저장된 토큰을 Meta 에 다시 물어봐요 (페이지에 매장을 새로 연결했을 때)">
+              {busy ? '확인 중…' : '다시 확인'}
+            </button>
+          )}
+        </div>
+        {c?.message && <div className="xs mut aa-msg">{c.message}</div>}
+        {c?.checkedAt && <div className="xs mut">확인 {new Date(c.checkedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>}
+        {macKind && c?.hasPassword && mac?.alive && (
+          <MacLoginButton
+            scope={r.id}
+            kind={macKind}
+            onDone={() => {
+              C.load();
+              onMac();
+            }}
+          />
+        )}
+        {k === 'instagram' && !sharedIg && h && <IgLocation handle={h} scope={r.id} />}
       </div>
     </div>
   );
@@ -392,13 +653,6 @@ function MacLogin({ scope, kind, own, bad, mac }: { scope: string; kind: 'naver_
   );
 }
 
-const KINDS = [
-  ['naver_place', '네이버', 'nv', 'N', '네이버 아이디', '스마트플레이스 리뷰 답글'],
-  ['instagram', '인스타그램', 'ig', 'IG', '인스타 아이디', '댓글 · 답글 · 팔로워'],
-  ['threads', '스레드', 'th', '@', '인스타 아이디', '인스타 계정으로 로그인돼요'],
-  ['kakao_channel', '카카오톡 채널', 'kk', 'K', '카카오 아이디 (이메일/전화)', '채널 친구 수 · 관리자센터'],
-] as const;
-
 /** 인스타 위치 태그: 게시물을 올릴 때 붙일 장소 (주소가 있는 페이스북 페이지) */
 interface IgPlace {
   id: string;
@@ -485,142 +739,15 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
   const C = useConns();
   const [macKey, setMacKey] = useState(0);
   const mac = useMacProfiles(macKey);
-  const [sc, setSc] = useState('hq');
-  const st = sc === 'hq' ? undefined : S.find((s) => s.id === sc);
-  const [busy, setBusy] = useState(false);
 
   return (
     <>
       <SyncBar onReload={C.load} />
-      <AllCard S={S} C={C} />
+      <AllCard S={S} C={C} mac={mac} onMac={() => setMacKey((x) => x + 1)} />
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
         <button className="btn sm" onClick={() => onBulk(true)}>
           매장 카드로 넣기 (네이버 · 인스타 · 제때)
         </button>
-      </div>
-      <div className="dxh" style={{ marginTop: 22 }}>
-        계정 하나씩 · 스레드 · 카카오톡
-      </div>
-      <div className="acs">
-        <span className="xs mut" style={{ marginRight: 4 }}>
-          누구 계정?
-        </span>
-        {([['hq', '본사']] as [string, string][]).concat(S.map((s) => [s.id, s.name.length > 2 ? s.name.replace(/점$/, '') : s.name])).map(([v, n]) => (
-          <button key={v} className={sc === v ? 'on' : ''} onClick={() => setSc(v)}>
-            {n}
-          </button>
-        ))}
-      </div>
-      <div className="acg acg4">
-        {KINDS.map(([kind, title, cls, lg, ph, desc]) => {
-          const c = C.get(sc, kind);
-          const v = C.val(sc, kind);
-          const nw =
-            st && ((kind !== 'naver_place' && kind !== 'kakao_channel' && !st.links?.insta) || kind === 'kakao_channel')
-              ? kind === 'kakao_channel'
-                ? '매장 카카오 채널을 새로 만들었다면 그 계정을 넣어 주세요'
-                : '아직 매장 인스타가 없어요 · 새로 만든 계정을 넣으면 연결돼요'
-              : '';
-          // 공식 API 토큰: 인스타 · 스레드 모두 본사 · 매장마다 넣을 수 있다
-          const tokenable = kind === 'threads' || kind === 'instagram';
-          return (
-            <div key={`${sc}-${kind}`} className={`card acc-card ${cls}C`}>
-              <div className="pf">
-                <div className={`lg ${cls}`}>{lg}</div>
-                <div className="grow">
-                  <b style={{ fontSize: 16 }}>{title}</b>
-                  <div className="xs mut">{desc}</div>
-                </div>
-              </div>
-              {nw && (
-                <div className="xs" style={{ margin: '-4px 0 10px', padding: '8px 10px', borderRadius: 10, background: 'rgba(255,138,61,.12)', color: '#c2410c' }}>
-                  ✨ {nw}
-                </div>
-              )}
-              <div className="row wrap" style={{ gap: 8, marginBottom: 12, alignItems: 'flex-start' }}>
-                <St c={c} empty="아직 저장된 계정이 없어요" />
-                {c?.hasToken && <span className="tag blu">API 토큰 있음</span>}
-                {/* 인스타는 공식 토큰이 있으면 맥미니 로그인이 필요 없다 */}
-                {(kind === 'naver_place' || (kind === 'instagram' && !c?.hasToken)) && (
-                  <MacLogin scope={sc} kind={kind} own={!!c?.username} bad={c?.status === 'expired' || c?.status === 'login_failed'} mac={mac} />
-                )}
-              </div>
-              <label className="xs mut">아이디</label>
-              <input
-                placeholder={ph}
-                autoComplete="off"
-                autoCapitalize="off"
-                style={{ width: '100%', margin: '4px 0 10px' }}
-                value={v.u ?? c?.username ?? ''}
-                onChange={(e) => C.set(sc, kind, { u: e.target.value })}
-              />
-              <label className="xs mut">비밀번호</label>
-              <input
-                type="password"
-                placeholder={c?.hasPassword ? '저장됨 · 바꿀 때만' : '비밀번호'}
-                autoComplete="new-password"
-                style={{ width: '100%', margin: '4px 0 12px' }}
-                value={v.p ?? ''}
-                onChange={(e) => C.set(sc, kind, { u: v.u ?? c?.username ?? '', p: e.target.value })}
-              />
-              <button
-                className="btn acc"
-                style={{ width: '100%', justifyContent: 'center', padding: 12 }}
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  const n = await C.save([[sc, kind]]);
-                  setBusy(false);
-                  if (n) toast('저장했어요');
-                }}
-              >
-                저장
-              </button>
-              {(kind === 'naver_place' || (kind === 'instagram' && !c?.hasToken)) && c?.hasPassword && mac?.alive && (
-                <MacLoginButton
-                  scope={sc}
-                  kind={kind}
-                  onDone={() => {
-                    C.load();
-                    setMacKey((x) => x + 1);
-                  }}
-                />
-              )}
-              {tokenable && (
-                <details style={{ marginTop: 10 }}>
-                  <summary className="xs mut" style={{ cursor: 'pointer' }}>
-                    공식 API 토큰 {c?.hasToken ? '바꾸기' : '넣기'} ({kind === 'instagram' ? '게시물 올리기 · 댓글 수집 · 답글' : '스레드 올리기 · 답글'})
-                  </summary>
-                  {kind === 'instagram' && (
-                    <div className="xs mut" style={{ margin: '6px 0 2px', lineHeight: 1.5 }}>
-                      이 {sc === 'hq' ? '본사' : '매장'} 인스타 계정의 토큰(IGAA…)을 넣어요. 본사 페이스북 토큰(EAA…)을 본사에 넣으면 페이지에 연결된 매장 계정을 한 번에 다뤄요. 둘 다
-                      있으면 매장 토큰을 먼저 써요. 토큰이 있으면 맥미니 로그인 없이 공식 API 로 답글을 달아요.
-                    </div>
-                  )}
-                  <input
-                    type="password"
-                    placeholder={kind === 'instagram' ? '인스타 토큰 (IGAA…) 또는 페이스북 토큰 (EAA…)' : '스레드 장기 토큰'}
-                    autoComplete="off"
-                    style={{ width: '100%', margin: '6px 0' }}
-                    value={v.t ?? ''}
-                    onChange={(e) => C.set(sc, kind, { t: e.target.value })}
-                  />
-                  <button className="btn sm" onClick={() => C.saveToken(sc, kind)}>
-                    토큰 확인 · 저장
-                  </button>
-                </details>
-              )}
-              {kind === 'instagram' && !shared(st) && (c?.username || (sc === 'hq' ? HQ_IG : igHandle(st?.links?.insta))) && (
-                <IgLocation handle={(c?.username || (sc === 'hq' ? HQ_IG : igHandle(st?.links?.insta))).replace(/^@/, '')} scope={sc} />
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div className="note" style={{ marginTop: 14 }}>
-        <span className="lock">🔒</span> 아이디 · 비밀번호는 네이버 리뷰 답글 · 수집처럼 공식 API 가 없는 곳에 쓰고, 인스타 · 스레드 올리기는 <b>공식 API 토큰</b>으로 해요. 인스타 ·
-        스레드 토큰은 본사 · 매장마다 넣을 수 있어요(매장 탭을 골라 그 매장 카드에). 인스타는 본사 페이스북 페이지에 매장 계정을 연결해 두면 본사 토큰 하나로도 돼요. 인스타 · 스레드 60일 토큰은
-        매주 자동으로 연장해요.
       </div>
       {bulk && <BulkModal S={S} C={C} onClose={() => onBulk(false)} />}
     </>
