@@ -41,7 +41,6 @@ const COMP_BR: Br[] = [
 ];
 
 const fmt = (n: number) => n.toLocaleString('ko-KR');
-const ready = () => toast('준비 중이에요');
 
 /** 경쟁 · 배달: 기존 본사앱 viewComp (경쟁 브랜드 · 우리 매장 주변 경쟁점 · 배달) */
 export default function CompPage() {
@@ -143,47 +142,203 @@ function CompBrand() {
   );
 }
 
-/** 매장 반경 800m 경쟁점 (오픈업 조회는 서버 중계가 생기면 연결) */
+interface NearPlace {
+  id: string;
+  name: string;
+  category: string;
+  distance: number;
+  address: string;
+  phone: string;
+  url: string;
+  direct: boolean;
+}
+interface Scan {
+  storeId: string;
+  radius: number;
+  at: string;
+  places: NearPlace[];
+}
+
+const squash = (s: string) => s.replace(/[\s火]/g, '');
+/** 경쟁 브랜드 표의 브랜드 이름이 들어간 가게면 그 브랜드 */
+const brandOf = (name: string) => COMP_BR.slice(1).find((b) => squash(name).includes(squash(b[0])))?.[0];
+const dtShort = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** 매장 반경 800m 쭈꾸미 · 낙지 · 오징어 음식점 (카카오 로컬 검색) */
 function CompNear({ op }: { op: Store[] }) {
+  const [scans, setScans] = useState<Record<string, Scan>>({});
+  const [radius, setRadius] = useState(800);
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const [all, setAll] = useState<{ i: number; n: number } | null>(null);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    api<{ radius: number; scans: Scan[] }>('comp/near')
+      .then((r) => {
+        setRadius(r.radius);
+        setScans(Object.fromEntries(r.scans.map((x) => [x.storeId, x])));
+      })
+      .catch((e: Error) => toast(e.message));
+  }, []);
+
+  const scan = async (s: Store, quiet = false) => {
+    setBusy((b) => ({ ...b, [s.id]: true }));
+    try {
+      const r = await api<Scan>(`comp/near/${s.id}`, { method: 'POST' });
+      setScans((x) => ({ ...x, [s.id]: r }));
+      if (!quiet) toast(`${s.name} 주변 ${r.places.length}곳을 찾았어요`);
+      return true;
+    } catch (e) {
+      toast((e as Error).message, 4000);
+      return false;
+    } finally {
+      setBusy((b) => ({ ...b, [s.id]: false }));
+    }
+  };
+  const scanAll = async () => {
+    if (all) return;
+    let ok = 0;
+    for (let i = 0; i < op.length; i++) {
+      setAll({ i: i + 1, n: op.length });
+      if (await scan(op[i], true)) ok++;
+    }
+    setAll(null);
+    toast(`${ok} / ${op.length}개 매장을 찾았어요`);
+  };
+
   return (
     <>
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
-        <span className="sm mut grow">매장 반경 800m 안의 쭈꾸미 · 낙지 · 오징어 전문점을 오픈업 공개 정보로 찾아요 (매장당 10~20초)</span>
-        <button className="btn pri" onClick={ready}>
-          전체 매장 찾기
+        <span className="sm mut grow">
+          매장 반경 {radius >= 1000 ? `${radius / 1000}km` : `${radius}m`} 안의 쭈꾸미 · 낙지 · 오징어 음식점을 카카오 지도에서 찾아요 (매장당 몇 초)
+        </span>
+        <button className="btn pri" disabled={!!all || !op.length} onClick={scanAll}>
+          {all ? `찾는 중 ${all.i} / ${all.n}` : '전체 매장 찾기'}
         </button>
       </div>
-      {op.map((s) => (
-        <div key={s.id} className="card" style={{ marginBottom: 10 }}>
-          <div className="row wrap" style={{ gap: '6px 10px', alignItems: 'center' }}>
-            <b style={{ fontSize: 16 }}>{s.name}</b>
-            <span className="grow" />
-            <span className="xs mut" />
-            <button className="btn sm" onClick={ready}>
-              찾기
-            </button>
+      {op.map((s) => {
+        const sc = scans[s.id];
+        const P = sc?.places ?? [];
+        const direct = P.filter((p) => p.direct);
+        const shown = open[s.id] ? P : P.slice(0, 6);
+        return (
+          <div key={s.id} className="card" style={{ marginBottom: 10 }}>
+            <div className="row wrap" style={{ gap: '6px 10px', alignItems: 'center' }}>
+              <b style={{ fontSize: 16 }}>{s.name}</b>
+              {sc && (
+                <>
+                  <span className={`tag ${direct.length ? 'r' : ''}`}>직접 경쟁 {direct.length}</span>
+                  <span className="tag">비슷한 메뉴 {P.length - direct.length}</span>
+                </>
+              )}
+              <span className="grow" />
+              <span className="xs mut">{sc ? `${dtShort(sc.at)} 기준` : ''}</span>
+              <button className="btn sm" disabled={!!busy[s.id] || !!all} onClick={() => scan(s)}>
+                {busy[s.id] ? '찾는 중…' : sc ? '다시 찾기' : '찾기'}
+              </button>
+            </div>
+            {!sc ? (
+              <div className="xs mut" style={{ marginTop: 6 }}>
+                아직 찾지 않았어요
+              </div>
+            ) : !P.length ? (
+              <div className="xs mut" style={{ marginTop: 6 }}>
+                반경 안에 쭈꾸미 · 낙지 · 오징어 음식점이 없어요
+              </div>
+            ) : (
+              <div className="tw" style={{ marginTop: 8 }}>
+                <table>
+                  <tbody>
+                    {shown.map((p) => {
+                      const br = brandOf(p.name);
+                      return (
+                        <tr key={p.id}>
+                          <td>
+                            <a href={p.url} target="_blank" rel="noreferrer">
+                              <b>{p.name}</b>
+                            </a>{' '}
+                            {p.direct && <span className="tag r">직접</span>} {br && <span className="tag">{br}</span>}
+                            <div className="xs mut">{p.category}</div>
+                          </td>
+                          <td className="xs mut">{p.address}</td>
+                          <td className="n">{p.distance >= 1000 ? `${(p.distance / 1000).toFixed(1)}km` : `${p.distance}m`}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {P.length > 6 && (
+                  <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => setOpen((o) => ({ ...o, [s.id]: !o[s.id] }))}>
+                    {open[s.id] ? '접기' : `${P.length - 6}곳 더 보기`}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-          <div className="xs mut" style={{ marginTop: 6 }}>
-            아직 찾지 않았어요
-          </div>
-        </div>
-      ))}
+        );
+      })}
       <div className="xs mut">
-        출처: 오픈업(openub.com) 공개 정보 · 매장 한 곳의 매출은 로그인 정보라 건물 합계만 보여요. 직접 경쟁 = 이름에 쭈꾸미가 들어간 곳.
+        출처: 카카오 지도 장소 검색 (쭈꾸미 · 주꾸미 · 낙지 · 오징어, 음식점만). 직접 경쟁 = 이름에 쭈꾸미 · 주꾸미가 들어간 곳. 우리 매장은 빼요. 매출은 나오지 않아요.
       </div>
     </>
   );
 }
 
-/** 매장별 배달 · 포장 (POS 일별 상세가 들어오면 채운다) + 배민 · 쿠팡이츠 평점 기록 */
+interface DlvRow {
+  storeId: string;
+  days: number;
+  total: number;
+  delivery: number;
+  takeout: number;
+  share: number | null;
+  prevShare: number | null;
+  rating: { baemin: number | null; coupang: number | null; at: string } | null;
+}
+
+const man = (v: number) => `${fmt(Math.round(v / 10000))}만`;
+
+/** 매장별 최근 30일 배달 · 포장 (POS 일별 상세) + 배민 · 쿠팡이츠 평점 기록 */
 function CompDlv({ op }: { op: Store[] }) {
-  const inp = (ph: string) => (
-    <input style={{ width: 60, padding: '4px 6px' }} inputMode="decimal" defaultValue="" placeholder={ph} onBlur={(e) => e.target.value && ready()} />
+  const [d, setD] = useState<{ from: string; to: string; rows: Record<string, DlvRow> } | null>(null);
+
+  useEffect(() => {
+    api<{ from: string; to: string; rows: DlvRow[] }>('comp/dlv')
+      .then((r) => setD({ ...r, rows: Object.fromEntries(r.rows.map((x) => [x.storeId, x])) }))
+      .catch((e: Error) => toast(e.message));
+  }, []);
+
+  const save = async (s: Store, key: 'baemin' | 'coupang', raw: string) => {
+    const cur = d?.rows[s.id]?.rating?.[key] ?? null;
+    const v = raw.trim() === '' ? null : Number(raw);
+    if (v === cur) return;
+    if (v != null && (!Number.isFinite(v) || v < 0 || v > 5)) return toast('평점은 0 ~ 5 사이로 적어 주세요');
+    try {
+      const rating = await api<DlvRow['rating']>(`comp/dlv/${s.id}`, { method: 'PUT', body: { [key]: v } });
+      setD((x) => (x ? { ...x, rows: { ...x.rows, [s.id]: { ...(x.rows[s.id] as DlvRow), rating } } } : x));
+      toast(`${s.name} ${key === 'baemin' ? '배민' : '쿠팡이츠'} 평점을 저장했어요`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  const inp = (s: Store, key: 'baemin' | 'coupang', ph: string) => (
+    <input
+      key={`${s.id}-${key}-${d?.rows[s.id]?.rating?.[key] ?? ''}`}
+      style={{ width: 60, padding: '4px 6px' }}
+      inputMode="decimal"
+      defaultValue={d?.rows[s.id]?.rating?.[key] ?? ''}
+      placeholder={ph}
+      onBlur={(e) => save(s, key, e.target.value)}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+    />
   );
   return (
     <div className="card">
       <h3>
-        매장별 배달 · 포장 <span className="r xs mut">최근 30일 POS · 이전 30일과 비교</span>
+        매장별 배달 · 포장{' '}
+        <span className="r xs mut">{d ? `${d.from.slice(5).replace('-', '/')} ~ ${d.to.slice(5).replace('-', '/')} POS · 이전 30일과 비교` : '최근 30일 POS · 이전 30일과 비교'}</span>
       </h3>
       <div className="tw">
         <table>
@@ -198,24 +353,31 @@ function CompDlv({ op }: { op: Store[] }) {
               <th className="n">배민 평점</th>
               <th className="n">쿠팡이츠 평점</th>
             </tr>
-            {op.map((s) => (
-              <tr key={s.id}>
-                <td>
-                  <b>{s.name}</b>
-                </td>
-                <td className="n">
-                  <span className="mut xs">POS 상세 없음</span>
-                </td>
-                <td className="n">—</td>
-                <td className="n">
-                  <b>—</b>
-                </td>
-                <td className="n">—</td>
-                <td className="n">—</td>
-                <td className="n">{inp('4.9')}</td>
-                <td className="n">{inp('4.8')}</td>
-              </tr>
-            ))}
+            {op.map((s) => {
+              const r = d?.rows[s.id];
+              const has = !!r?.days;
+              const diff = r?.share != null && r.prevShare != null ? Math.round((r.share - r.prevShare) * 10) / 10 : null;
+              return (
+                <tr key={s.id}>
+                  <td>
+                    <b>{s.name}</b>
+                    {r?.rating?.at && <div className="xs mut">평점 {r.rating.at.slice(5).replace('-', '/')} 기록</div>}
+                  </td>
+                  <td className="n">{has ? man(r!.total) : <span className="mut xs">POS 상세 없음</span>}</td>
+                  <td className="n">{has ? man(r!.delivery) : '—'}</td>
+                  <td className="n">
+                    <b>{r?.share != null ? `${r.share}%` : '—'}</b>
+                  </td>
+                  <td className="n">
+                    {r?.prevShare != null ? `${r.prevShare}%` : '—'}
+                    {diff ? <div className={`xs ${diff > 0 ? 'red' : 'grn'}`}>{diff > 0 ? `▲${diff}` : `▼${-diff}`}p</div> : null}
+                  </td>
+                  <td className="n">{has ? man(r!.takeout) : '—'}</td>
+                  <td className="n">{inp(s, 'baemin', '4.9')}</td>
+                  <td className="n">{inp(s, 'coupang', '4.8')}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

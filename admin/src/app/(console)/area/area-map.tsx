@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
 import { AreaEdit } from './area-edit';
 import {
   RADII,
@@ -28,7 +29,15 @@ const TOOLS: [Tool, string, string][] = [
   ['circle', '⭕ 원', '중심 + 반경'],
   ['rect', '▭ 사각형', '두 모서리'],
 ];
-const ready = () => toast('준비 중이에요');
+
+/** 서버 geo/search (카카오 로컬) 결과 하나 */
+interface GeoHit {
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  kind: 'address' | 'place';
+}
 
 /* 자유 그리기 선을 꼭짓점 몇 개로 줄인다 (Douglas-Peucker) */
 function dpSimplify(P: [number, number][], tol: number) {
@@ -102,6 +111,19 @@ export function AreaMap({
   }, []);
   const [aq, setAq] = useState('');
   const [mapOk, setMapOk] = useState(false);
+  // 주소 검색: 후보가 여럿이면 고르게 하고, 고른 곳은 지도에 핀으로 표시
+  const [hits, setHits] = useState<{ from: 'q' | 'aq'; list: GeoHit[] } | null>(null);
+  const [found, setFound] = useState<GeoHit | null>(null);
+  const [busy, setBusy] = useState(false);
+  // 가맹 개설에서 주소를 들고 왔으면 지도가 뜬 뒤 한 번 찾아 준다
+  const autoQ = useRef(true);
+  useEffect(() => {
+    if (!mapOk || !autoQ.current) return;
+    autoQ.current = false;
+    const v = new URLSearchParams(window.location.search).get('q');
+    if (v) void locate('q', v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapOk]);
 
   const mapEl = useRef<HTMLDivElement>(null);
   const L = useRef<Leaflet>(null);
@@ -204,8 +226,49 @@ export function AreaMap({
       if (labels && a.center)
         marker(a.center[0], a.center[1], `<span class="pin" style="background:${c};color:#fff;border-color:${c}">${esc(a.name)}</span>`, () => !st.current.drawing && setEditing(a));
     });
+    // 주소 검색으로 찾은 곳 + 고른 반경
+    if (found) {
+      add(Lf.circle([found.lat, found.lng], { radius, color: '#2f6bed', weight: 1.5, dashArray: '4 4', fillOpacity: 0.05 }));
+      marker(found.lat, found.lng, `<span class="pin" style="background:#2f6bed;color:#fff;border-color:#2f6bed">📍 ${esc(found.name || found.address)}</span>`);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapOk, stores, areas, radius, rings, labels, drawing, tool, pts, cc, cr, drawPts]);
+  }, [mapOk, stores, areas, radius, rings, labels, drawing, tool, pts, cc, cr, drawPts, found]);
+
+  // 주소 · 장소 검색 → 하나면 바로 이동, 여럿이면 고르게
+  const goHit = (h: GeoHit) => {
+    setFound(h);
+    setHits(null);
+    focus.current = { id: null, prev: null };
+    map.current?.flyTo([h.lat, h.lng], 16, { duration: 0.6 });
+  };
+  const locate = async (from: 'q' | 'aq', text: string) => {
+    const t = text.trim();
+    if (!t) return toast(from === 'q' ? '매장 이름이나 주소를 넣어 주세요' : '주소를 넣어 주세요');
+    if (busy) return;
+    setBusy(true);
+    try {
+      const list = await api<GeoHit[]>(`geo/search?q=${encodeURIComponent(t)}`);
+      if (!list.length) return toast('찾는 곳이 없어요. 주소를 조금 더 자세히 넣어 주세요');
+      if (list.length === 1) goHit(list[0]);
+      else setHits({ from, list });
+      if (from === 'q') toast('위치를 찾았어요 · 주변 매출(오픈업)은 아직 연결 전이에요', 3500);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const hitList = (from: 'q' | 'aq') =>
+    hits?.from === from && (
+      <div className="col" style={{ gap: 2, marginTop: 8 }}>
+        <div className="xs mut">{hits.list.length}곳이 나왔어요 · 골라 주세요</div>
+        {hits.list.map((h, i) => (
+          <button key={i} className="btn sm ghost" style={{ justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => goHit(h)}>
+            {h.name ? <b>{h.name}</b> : null} <span className="xs mut">{h.address}</span>
+          </button>
+        ))}
+      </div>
+    );
 
   // 관리 탭에서 고른 상권을 화면에 맞춰 보여 준다
   useEffect(() => {
@@ -460,12 +523,13 @@ export function AreaMap({
               placeholder="예: 송쭈집 마곡나루점 / 강서구 공항대로 206"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && (q.trim() ? ready() : toast('매장 이름이나 주소를 넣어 주세요'))}
+              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && locate('q', q)}
             />
-            <button className="btn pri" onClick={() => (q.trim() ? ready() : toast('매장 이름이나 주소를 넣어 주세요'))}>
+            <button className="btn pri" disabled={busy} onClick={() => locate('q', q)}>
               조회
             </button>
           </div>
+          {hitList('q')}
         </div>
         <div className="card">
           <h3>주소 검색</h3>
@@ -475,12 +539,21 @@ export function AreaMap({
               placeholder="예: 경기 안성시 공도읍 진사길 15-9"
               value={aq}
               onChange={(e) => setAq(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && aq.trim() && ready()}
+              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && locate('aq', aq)}
             />
-            <button className="btn pri" onClick={() => aq.trim() && ready()}>
+            <button className="btn pri" disabled={busy} onClick={() => locate('aq', aq)}>
               검색
             </button>
           </div>
+          {hitList('aq')}
+          {found && (
+            <div className="row xs" style={{ gap: 6, marginTop: 8 }}>
+              <span className="grow mut">📍 {found.address}</span>
+              <button className="btn sm ghost" onClick={() => setFound(null)}>
+                핀 지우기
+              </button>
+            </div>
+          )}
         </div>
         {drawCard}
         <div className="card">

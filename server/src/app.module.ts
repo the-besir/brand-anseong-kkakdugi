@@ -29,6 +29,8 @@ import { ConnectionsModule } from './connections/connections.module';
 import { PosModule } from './pos/pos.module';
 import { JetteModule } from './jette/jette.module';
 import { AccountModule } from './account/account.module';
+import { GeoModule } from './geo/geo.module';
+import { CompModule } from './comp/comp.module';
 
 @Module({
   imports: [
@@ -48,6 +50,8 @@ import { AccountModule } from './account/account.module';
     LeadsModule,
     ContractsModule,
     AreasModule,
+    GeoModule,
+    CompModule,
     AcctModule,
     CalendarModule,
     FilesModule,
