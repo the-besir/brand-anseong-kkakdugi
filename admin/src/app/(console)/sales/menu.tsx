@@ -202,7 +202,7 @@ export function SalesMenu({ data, sub, set }: { data: SalesData; sub: Sub; set: 
             <option key={m} value={m}>{m.slice(0, 4)}년 {Number(m.slice(5))}월{m === cur ? ' (진행 중)' : ''}</option>
           ))}
         </select>
-        <div className="seg">
+        <div className="seg seg-scroll">
           {['전체', ...M.stores].map((s) => (
             <button key={s} className={s === st ? 'on' : ''} onClick={() => set({ menuSt: s })}>{s}</button>
           ))}

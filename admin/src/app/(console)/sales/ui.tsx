@@ -31,7 +31,7 @@ export function salesStoresAll(data: SalesData) {
 /** 기존 앱 salesStoreChips(): 전체 + 매장 버튼 */
 export function StoreChips({ k, val, names, set }: { k: string; val: string; names: string[]; set: SetSub }) {
   return (
-    <div className="seg" style={{ flexWrap: 'wrap' }}>
+    <div className="seg seg-scroll">
       {[['', '전체'] as const, ...names.map((s) => [s, s] as const)].map(([v, n]) => (
         <button key={v || '__all'} className={val === v ? 'on' : ''} onClick={() => set({ [k]: v })}>
           {n}
@@ -42,9 +42,9 @@ export function StoreChips({ k, val, names, set }: { k: string; val: string; nam
 }
 
 /** 기존 앱 rkSeg() */
-export function Seg({ k, opts, cur, set }: { k: string; opts: [string, string][]; cur: string; set: SetSub }) {
+export function Seg({ k, opts, cur, set, scroll }: { k: string; opts: [string, string][]; cur: string; set: SetSub; scroll?: boolean }) {
   return (
-    <div className="seg" style={{ flexWrap: 'wrap' }}>
+    <div className={scroll ? 'seg seg-scroll' : 'seg'} style={scroll ? undefined : { flexWrap: 'wrap' }}>
       {opts.map(([v, n]) => (
         <button key={v || '__'} className={cur === v ? 'on' : ''} onClick={() => set({ [k]: v })}>
           {n}

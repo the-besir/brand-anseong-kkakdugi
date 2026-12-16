@@ -202,7 +202,7 @@ export function SalesDayView({ data, sub, set }: { data: SalesData; sub: Sub; se
           <button onClick={() => set({ dsYm: addYm(cur, 1), dsDay: '' })}>›</button>
         </div>
         {cur !== ymNow() && <button className="btn sm ghost" onClick={() => set({ dsYm: '', dsDay: '' })}>이번 달</button>}
-        <div className="seg" style={{ flexWrap: 'wrap' }}>
+        <div className="seg seg-scroll">
           {[['', '전체'], ...stores.map((s) => [s, s])].map(([v, n]) => (
             <button key={v || '__'} className={stf === v ? 'on' : ''} onClick={() => set({ dsSt: v })}>{n}</button>
           ))}

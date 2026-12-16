@@ -145,7 +145,7 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
           </span>
         </h3>
         <div className="sm mut">네이버 방문자 리뷰(몇 번째 방문인지, 누구와, 왜 왔는지)와 POS 일매출(매출 ÷ 주문 수)로 손님을 나눠 봤어요. 성별 · 연령은 POS에 입력되지 않아 리뷰 동행 · 목적으로 짐작해요.</div>
-        <div className="seg" style={{ flexWrap: 'wrap', margin: '10px 0 4px' }}>
+        <div className="seg seg-scroll" style={{ margin: '10px 0 4px' }}>
           <button className={cs === '' ? 'on' : ''} onClick={() => set({ cuSt: '' })}>전체</button>
           {(d?.stores ?? []).filter((s) => d?.rows.some((r) => r.storeId === s.id)).map((s) => (
             <button key={s.id} className={cs === s.id ? 'on' : ''} onClick={() => set({ cuSt: s.id })}>{s.name}</button>

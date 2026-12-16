@@ -259,7 +259,7 @@ function RkMenus({ data, sub, set, unit, k: key, from, to, label, partial, pName
   const groups = ['메인(쭈꾸미)', '볶음밥', '사이드', '추가·사리', '주류', '음료'];
   const ctl = (
     <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
-      <Seg k="rkSt" opts={[['전체', '전체 매장'], ...M.stores.map((s) => [s, s] as [string, string])]} cur={st} set={set} />
+      <Seg k="rkSt" opts={[['전체', '전체 매장'], ...M.stores.map((s) => [s, s] as [string, string])]} cur={st} set={set} scroll />
       <Seg k="rkG" opts={[['', '전체 메뉴'], ...groups.map((g) => [g, g.replace('(쭈꾸미)', '')] as [string, string])]} cur={grp} set={set} />
       <Seg k="rkBy" opts={[['a', '매출순'], ['q', '수량순']]} cur={by} set={set} />
     </div>
