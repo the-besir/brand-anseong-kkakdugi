@@ -17,6 +17,20 @@ model DailySales {
   @@id([storeId, date])
 }
 
+/// POS 영수증 집계 (하루 · 매장). 영수증 한 장 = 한 테이블 결제. 원본 영수증 · 카드번호는 두지 않는다
+model ReceiptDaily {
+  storeId     String
+  date        DateTime @db.Date
+  receipts    Int // 정상 영수증 수 (반품 · 0원 제외)
+  amount      Int // 그 영수증들의 실매출 합
+  buckets     Int[] // 영수증 금액 구간별 수: 3만 미만 · 3~6만 · 6~10만 · 10만 이상
+  cards       Json? // 카드 승인 건수 {신용, 체크, 법인, 간편, 미확인} (키움포스만)
+  source      String // kiwoom, okpos
+  collectedAt DateTime
+
+  @@id([storeId, date])
+}
+
 model HourlySales {
   storeId String
   date    DateTime @db.Date

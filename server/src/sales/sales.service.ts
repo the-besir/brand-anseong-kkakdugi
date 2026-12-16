@@ -305,7 +305,7 @@ export class SalesService {
     );
     const stores = await this.brandStores();
     const ids = stores.map((s) => s.id);
-    const [reviews, tickets] = await Promise.all([
+    const [reviews, tickets, rcpt] = await Promise.all([
       this.prisma.review.findMany({
         where: {
           source: 'naver_place',
@@ -331,7 +331,51 @@ export class SalesService {
         FROM "DailySales"
         WHERE date >= ${from} AND orders > 0
         GROUP BY 1, 2`,
+      this.prisma.receiptDaily.findMany({
+        where: { storeId: { in: ids }, date: { gte: from } },
+        select: {
+          storeId: true,
+          date: true,
+          receipts: true,
+          amount: true,
+          buckets: true,
+          cards: true,
+        },
+      }),
     ]);
+    // 영수증 집계를 매장 · 달로 묶는다 (단가 분포 · 카드 유형)
+    const rmap = new Map<
+      string,
+      {
+        storeId: string;
+        ym: string;
+        n: number;
+        amount: number;
+        b: number[];
+        c: Record<string, number> | null;
+      }
+    >();
+    for (const x of rcpt) {
+      const ym = x.date.toISOString().slice(0, 7);
+      const k = `${x.storeId}:${ym}`;
+      const g = rmap.get(k) ?? {
+        storeId: x.storeId,
+        ym,
+        n: 0,
+        amount: 0,
+        b: [0, 0, 0, 0],
+        c: null,
+      };
+      g.n += x.receipts;
+      g.amount += x.amount;
+      x.buckets.forEach((v, i) => (g.b[i] = (g.b[i] ?? 0) + v));
+      if (x.cards && typeof x.cards === 'object') {
+        g.c ??= {};
+        for (const [t, v] of Object.entries(x.cards as Record<string, number>))
+          g.c[t] = (g.c[t] ?? 0) + (Number(v) || 0);
+      }
+      rmap.set(k, g);
+    }
     const rows = reviews.map(custRow).filter((r): r is CustRow => !!r);
     return {
       from: from.toISOString().slice(0, 7),
@@ -350,6 +394,8 @@ export class SalesService {
           total: Number(t.total),
           orders: Number(t.orders),
         })),
+      /** POS 영수증 집계 (매장 · 달): 영수증 수 · 금액 · 구간별 수(3만 미만 · 3~6만 · 6~10만 · 10만+) · 카드 유형(키움만) */
+      receipts: [...rmap.values()],
     };
   }
 }

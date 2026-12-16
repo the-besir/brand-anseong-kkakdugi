@@ -18,7 +18,11 @@ interface CustData {
   missing: number;
   rows: CustRow[];
   tickets: { storeId: string; ym: string; total: number; orders: number }[];
+  /** POS 영수증 집계 (매장 · 달) */
+  receipts?: { storeId: string; ym: string; n: number; amount: number; b: number[]; c: Record<string, number> | null }[];
 }
+const CU_B: [string, string, string][] = [['~3만', '3만 원 미만', '#9fb7f5'], ['3~6만', '3~6만 원', '#2f6bed'], ['6~10만', '6~10만 원', '#109a5b'], ['10만+', '10만 원 이상', '#ef4a2f']];
+const CU_C: [string, string, string][] = [['신용', '신용카드', '#2f6bed'], ['체크', '체크카드', '#109a5b'], ['법인', '법인 · 기업카드', '#d99a00'], ['간편', '간편결제', '#7a4ce0'], ['미확인', '확인 안 됨(직접 입력)', '#a3a9b3']];
 
 function cuYms(n: number) {
   const out: string[] = [];
@@ -259,8 +263,80 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
             </tbody></table></div>
           ) : <div className="empty">POS 주문 수가 들어온 매장이 없어요</div>;
         })()}
-        <div className="xs mut" style={{ marginTop: 6 }}>주문 1건 = 한 테이블 결제로 봤어요. 3~6만 원은 보통 2인, 6만 원 이상은 3~4인 이상 테이블이에요. 영수증 한 장씩의 금액 분포와 결제 카드 유형(신용 · 체크 · 법인 · 간편)은 POS에서 영수증 · 카드 승인 내역을 받아야 볼 수 있어 아직 없어요.</div>
+        <div className="xs mut" style={{ marginTop: 6 }}>주문 1건 = 한 테이블 결제로 봤어요. 3~6만 원은 보통 2인, 6만 원 이상은 3~4인 이상 테이블이에요.</div>
       </div>
+      {(() => {
+        // 영수증 단가 분포 · 결제 카드 유형 (POS 영수증 · 카드 승인 내역, 맥미니 수집기가 매일 모은다)
+        const RC = (d?.receipts ?? []).filter((r) => inYms.has(r.ym) && (!cs || r.storeId === cs));
+        const by = new Map<string, { n: number; amt: number; b: number[]; c: Record<string, number> | null }>();
+        const add = (k: string, r: (typeof RC)[number]) => {
+          const x = by.get(k) ?? { n: 0, amt: 0, b: [0, 0, 0, 0], c: null };
+          x.n += r.n;
+          x.amt += r.amount;
+          r.b.forEach((v, i) => (x.b[i] += v));
+          if (r.c) {
+            x.c ??= {};
+            for (const [t, v] of Object.entries(r.c)) x.c[t] = (x.c[t] ?? 0) + v;
+          }
+          by.set(k, x);
+        };
+        for (const r of RC) {
+          add('', r);
+          add(r.storeId, r);
+        }
+        const ids = [...by.keys()].filter((k) => k).sort((a, b) => (by.get(b)!.n - by.get(a)!.n));
+        const avg = (x: { n: number; amt: number }) => (x.n ? (Math.round(x.amt / x.n / 1000) / 10).toLocaleString('ko-KR') + '만 원' : '—');
+        const cardIds = ids.filter((k) => by.get(k)!.c);
+        return (
+          <>
+            <div className="card" style={{ marginBottom: 14 }}>
+              <h3>영수증 단가 분포 <span className="r xs mut">POS 영수증 1장 = 한 테이블 결제</span></h3>
+              {by.get('') ? (
+                ['', ...ids].map((k) => {
+                  const x = by.get(k)!;
+                  return (
+                    <div key={k || 'all'} style={{ margin: '10px 0' }}>
+                      <div className="row xs" style={{ marginBottom: 4 }}>
+                        <b>{k ? name(k) : '전체'}</b>
+                        <span className="grow"></span>
+                        <span className="mut">평균 <b style={{ color: 'var(--fg)' }}>{avg(x)}</b> · 영수증 {x.n.toLocaleString('ko-KR')}장</span>
+                      </div>
+                      <Stack parts={CU_B.map(([key, l, c], i) => ({ k: key, v: x.b[i] ?? 0, c, l }))} />
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="empty">아직 영수증 데이터가 없어요. 맥미니 수집기가 매일 모으고, 지난 1년치는 &apos;POS 영수증 채우기&apos; 루틴이 채워요.</div>
+              )}
+              <CuLegend defs={CU_B} />
+              <div className="xs mut" style={{ marginTop: 6 }}>반품 · 0원 영수증은 뺐어요. 3~6만 원은 보통 2인, 6만 원 이상은 3~4인 이상 테이블이에요.</div>
+            </div>
+            <div className="card" style={{ marginBottom: 14 }}>
+              <h3>결제 카드 유형 <span className="r xs mut">키움포스 매장 · 승인 건수 기준</span></h3>
+              {cardIds.length ? (
+                cardIds.map((k) => {
+                  const c = by.get(k)!.c!;
+                  const tot = CU_C.reduce((a, [t]) => a + (c[t] ?? 0), 0);
+                  return (
+                    <div key={k} style={{ margin: '10px 0' }}>
+                      <div className="row xs" style={{ marginBottom: 4 }}>
+                        <b>{name(k)}</b>
+                        <span className="grow"></span>
+                        <span className="mut">{tot.toLocaleString('ko-KR')}건 · 법인카드 {pc(c['법인'] ?? 0, tot)}%</span>
+                      </div>
+                      <Stack parts={CU_C.map(([t, l, col]) => ({ k: t, v: c[t] ?? 0, c: col, l }))} />
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="empty">아직 카드 승인 데이터가 없어요</div>
+              )}
+              <CuLegend defs={CU_C} />
+              <div className="xs mut" style={{ marginTop: 6 }}>카드사 이름으로 나눴어요(예: 카카오뱅크체크 → 체크, 신한카드 - 법인 → 법인, 토스페이 → 간편). 카드번호는 받지 않아요. 오케이포스는 영수증 화면에 결제 수단이 없어 단가 분포만 있어요.</div>
+            </div>
+          </>
+        );
+      })()}
     </>
   );
 }

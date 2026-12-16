@@ -6,6 +6,7 @@
 export const JOB_KINDS = [
   'pos.live',
   'pos.daily',
+  'pos.receipts',
   'jette.orders',
   'jette.submit',
   'naver.reviews',

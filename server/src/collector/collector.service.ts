@@ -11,6 +11,8 @@ import { JobsService } from '../jobs/jobs.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { FatalJobError } from '../jobs/job-worker';
+import { PosService, posViaServer } from '../pos/pos.service';
 import { RoutinesService } from '../routines/routines.service';
 import { asksHq } from '../mkt/sns-rules';
 import { minutesSince, numbersOnly } from './collector-rules';
@@ -66,6 +68,7 @@ export class CollectorService {
     private readonly prisma: PrismaService,
     private readonly jobs: JobsService,
     private readonly notifications: NotificationsService,
+    private readonly pos: PosService,
   ) {
     routines.define({
       key: 'collector.stats',
@@ -117,6 +120,8 @@ export class CollectorService {
       params: unknown;
       attempts: number;
     }[] = [];
+    // POS_VIA=server 면 POS 작업은 서버 처리기가 맡는다
+    if (posViaServer()) kinds = kinds.filter((k) => !k.startsWith('pos.'));
     for (let i = 0; i < max; i++) {
       const j = await this.jobs.lease(worker, kinds);
       if (!j) break;
@@ -142,6 +147,23 @@ export class CollectorService {
           continue;
         }
         params = { ...(j.params as object), ...extra };
+      }
+      if (j.kind.startsWith('pos.')) {
+        // POS 계정도 비밀번호는 넘겨줄 때만 붙인다
+        try {
+          params = await this.pos.collectorParams(
+            (j.params ?? {}) as Record<string, unknown>,
+          );
+        } catch (e) {
+          await this.jobs.fail(
+            worker,
+            j.id,
+            (e as Error).message,
+            !(e instanceof FatalJobError),
+          );
+          i--;
+          continue;
+        }
       }
       if (LOGIN_JOBS.includes(j.kind)) {
         // 비밀번호는 작업에 저장하지 않고, 넘겨줄 때만 붙인다
@@ -342,6 +364,11 @@ export class CollectorService {
           checkedAt: new Date(),
         },
       });
+    if (j.kind.startsWith('pos.') && needsLogin)
+      await this.pos.collectorLoginFailed(
+        (j.params ?? {}) as Record<string, unknown>,
+        `POS 로그인 실패: ${error.slice(0, 150)}`,
+      );
     const lk = kindOfLoginJob(j.kind);
     if (lk && (j.params as { scope?: string })?.scope)
       await this.prisma.externalAccount.updateMany({
@@ -701,7 +728,7 @@ export class CollectorService {
       await this.notifications.notifyHqAdmins({
         kind: 'collector.down',
         title: '맥미니 수집기가 멈췄어요',
-        body: `${min}분째 연락이 없어요. 맥미니 전원 · 인터넷을 확인해 주세요. 그동안 네이버 리뷰 수 · 카카오 친구 수가 갱신되지 않아요.`,
+        body: `${min}분째 연락이 없어요. 맥미니 전원 · 인터넷을 확인해 주세요. 그동안 POS 매출 · 네이버 리뷰 수 · 카카오 친구 수가 갱신되지 않아요.`,
         link: '/routines',
       });
       await this.prisma.setting.create({
@@ -732,6 +759,11 @@ export class CollectorService {
         );
       return { saved: Object.keys(m) };
     }
+    if (kind.startsWith('pos.'))
+      return (await this.pos.saveCollected(kind, p, r)) as Record<
+        string,
+        Prisma.InputJsonValue
+      >;
     if (kind === 'naver.reviews')
       return this.saveReviews(p.storeId!, (r.reviews ?? []) as ReviewIn[]);
     if (kind === 'instagram.comments') return this.saveIgComments(p.scope!, r);

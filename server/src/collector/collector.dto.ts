@@ -26,6 +26,9 @@ export const COLLECTOR_KINDS = [
   'openub.area',
   'openub.keepalive',
   'openub.comp',
+  'pos.daily',
+  'pos.live',
+  'pos.receipts',
 ] as const;
 export type CollectorKind = (typeof COLLECTOR_KINDS)[number];
 
