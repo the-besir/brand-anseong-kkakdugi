@@ -160,17 +160,25 @@ export class PosService {
     routines.define({
       key: 'pos.daily',
       label: 'POS 일매출 수집',
-      desc: '어제 매출을 오케이포스 · 키움에서 가져온다. 06시에 전 매장, 09시에 빠진 매장만 다시. 휴무일은 건너뛴다',
+      desc: '어제 매출을 오케이포스 · 키움에서 가져온다. 06시에 전 매장, 09시에 빠진 매장만 다시. 최근 7일 중 빠진 날도 같이 채운다. 휴무일은 건너뛴다',
       schedule: '0 6,9 * * *',
       run: async (c) => {
         const date = yesterday(kstDate());
         const mode = c.trigger === 'cron' && c.hour === 6 ? 'first' : 'retry';
         const jobs = await this.enqueueDaily(date, mode);
+        // 맥미니가 꺼져 있었거나 계정을 늦게 넣어 빠진 날: 그 전 6일 중 매출이 없는 날만
+        let back = 0;
+        let d = date;
+        for (let i = 0; i < 6; i++) {
+          d = yesterday(d);
+          back += (await this.enqueueDaily(d, 'backfill')).length;
+        }
         return {
           date,
           mode,
           jobs: jobs.length,
-          status: jobs.length ? 'ok' : 'skipped',
+          backfill: back,
+          status: jobs.length + back ? 'ok' : 'skipped',
         };
       },
     });
@@ -226,11 +234,11 @@ export class PosService {
    */
   async enqueueDaily(
     date: string,
-    mode: 'first' | 'retry' | 'manual',
+    mode: 'first' | 'retry' | 'backfill' | 'manual',
     storeId?: string,
     vendor?: 'okpos' | 'kiwoom',
   ) {
-    const onlyMissing = mode === 'retry';
+    const onlyMissing = mode === 'retry' || mode === 'backfill';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
       throw new BadRequestException('날짜를 확인해 주세요.');
     const stores = (await this.collectable(mode !== 'manual')).filter(
@@ -266,7 +274,10 @@ export class PosService {
           { storeId: s.id, date },
           mode === 'manual'
             ? {}
-            : { dedupeKey: `pos.daily:${s.id}:${date}:${mode}` },
+            : {
+                // 빈 날 채우기는 하루 한 번씩 다시 시도한다 (예전에 실패한 작업 키에 막히지 않게)
+                dedupeKey: `pos.daily:${s.id}:${date}:${mode === 'backfill' ? `back:${kstDate()}` : mode}`,
+              },
         ),
       );
     }
