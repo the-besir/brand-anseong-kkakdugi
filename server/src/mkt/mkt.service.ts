@@ -581,11 +581,17 @@ export class MktService implements OnModuleInit {
     const p = a.payload as { id: string; body: string };
     const c = await this.prisma.comment.findUnique({ where: { id: p.id } });
     if (!c) throw new Error('댓글이 지워졌어요.');
+    // 댓글이 달린 계정(아이디)의 토큰으로 단다: 매장마다 토큰이 따로일 수 있다
+    const acc = await this.prisma.socialAccount.findUnique({
+      where: { id: c.accountId },
+      select: { handle: true },
+    });
+    if (!acc) throw new Error('댓글이 달린 계정 정보가 없어요.');
     const ext =
       c.channel === 'th'
-        ? await this.meta.replyThreads(c.externalId, p.body)
-        : await this.meta.replyInstagram(c.externalId, p.body);
-    // 인스타 공식 토큰이 없으면 맥미니 수집기가 로그인해 둔 계정으로 단다 (2026-12-16 결정)
+        ? await this.meta.replyThreads(acc.handle, c.externalId, p.body)
+        : await this.meta.replyInstagram(acc.handle, c.externalId, p.body);
+    // 그 계정의 인스타 공식 토큰이 없으면 맥미니 수집기가 로그인해 둔 계정으로 단다 (2026-12-16 결정)
     if (!ext && c.channel === 'ig') {
       await this.prisma.comment.update({
         where: { id: c.id },

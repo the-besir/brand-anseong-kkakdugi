@@ -4,10 +4,10 @@ import { decryptField } from '../common/crypto';
 import { kstDate } from '../common/kst';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoutinesService } from '../routines/routines.service';
+import { MetaClient, type IgConn } from './meta.client';
+import { TH_API as TH } from './meta-rules';
 import { asksHq } from './sns-rules';
 
-const FB = 'https://graph.facebook.com/v21.0';
-const TH = 'https://graph.threads.net/v1.0';
 const RECENT = 12;
 
 export interface RecentPost {
@@ -34,7 +34,8 @@ async function get<T>(url: string): Promise<T> {
 
 /**
  * 인스타 · 스레드 숫자와 댓글 수집 (공식 API).
- * - 인스타: 본사 페이스북 토큰(ExternalAccount instagram/hq)으로 연결된 비즈니스 계정 전부
+ * - 인스타: 토큰이 있는 계정마다(ExternalAccount instagram/hq · 매장). 본사 페이스북 토큰이면 페이지에 연결된 계정 전부,
+ *   인스타 로그인 토큰이면 그 계정 하나. 매장 토큰으로 찾은 계정은 그 매장 계정이 된다(storeIds).
  * - 스레드: 토큰이 있는 계정마다(ExternalAccount threads/hq · 매장)
  * 숫자는 SocialMetricDaily(계정 × 날짜), 최근 게시물은 Setting 'sns.recent', 댓글은 Comment(답글 수신함)로 간다.
  */
@@ -45,6 +46,7 @@ export class SnsService {
   constructor(
     routines: RoutinesService,
     private readonly prisma: PrismaService,
+    private readonly meta: MetaClient,
   ) {
     routines.define({
       key: 'sns.collect',
@@ -60,39 +62,55 @@ export class SnsService {
       schedule: '*/30 * * * *',
       run: () => this.collectFollowers(),
     });
+    routines.define({
+      key: 'meta.refresh',
+      label: '인스타 · 스레드 토큰 연장',
+      desc: '60일짜리 토큰(인스타 로그인 · 스레드)을 만료 전에 새 토큰으로 바꿔 둔다 (매주 월요일 04시)',
+      schedule: '0 4 * * 1',
+      run: () => this.meta.refreshTokens(),
+    });
+  }
+
+  /** 토큰이 다루는 인스타 계정 목록 + 토큰별 성공 · 실패 표시 */
+  private async igConns() {
+    const { conns, errors } = await this.meta.igConnections();
+    for (const e of errors)
+      await this.mark('instagram', e.scope, false, e.message);
+    return conns;
+  }
+
+  private igAccount(c: IgConn) {
+    return this.account(
+      'instagram',
+      c.username,
+      c.scope === 'hq' ? [] : [c.scope],
+    );
   }
 
   /** 30분마다: 팔로워 숫자만 (API 호출을 계정당 1번으로 줄인다) */
   async collectFollowers() {
     let ig = 0;
     let th = 0;
-    const t = await this.token('instagram', 'hq');
-    if (t) {
-      type Ig = {
-        username: string;
-        followers_count?: number;
-        follows_count?: number;
-        media_count?: number;
-      };
-      let url: string | null =
-        `${FB}/me/accounts?fields=instagram_business_account{username,followers_count,follows_count,media_count}&limit=100&access_token=${encodeURIComponent(t)}`;
-      while (url) {
-        const j: {
-          data?: { instagram_business_account?: Ig }[];
-          paging?: { next?: string };
-        } = await get(url);
-        for (const p of j.data ?? []) {
-          const a = p.instagram_business_account;
-          if (!a) continue;
-          const acc = await this.account('instagram', a.username);
-          await this.snapshot(acc.id, {
-            followers: a.followers_count ?? null,
-            following: a.follows_count ?? null,
-            posts: a.media_count ?? null,
-          });
-          ig++;
-        }
-        url = j.paging?.next ?? null;
+    for (const c of await this.igConns()) {
+      try {
+        const a = await get<{
+          followers_count?: number;
+          follows_count?: number;
+          media_count?: number;
+        }>(
+          `${c.base}/${c.igId}?fields=followers_count,follows_count,media_count&access_token=${encodeURIComponent(c.token)}`,
+        );
+        const acc = await this.igAccount(c);
+        await this.snapshot(acc.id, {
+          followers: a.followers_count ?? null,
+          following: a.follows_count ?? null,
+          posts: a.media_count ?? null,
+        });
+        ig++;
+      } catch (e) {
+        this.logger.warn(
+          `인스타 팔로워 (@${c.username}): ${(e as Error).message}`,
+        );
       }
     }
     for (const a of await this.prisma.externalAccount.findMany({
@@ -163,44 +181,24 @@ export class SnsService {
   // ───────── 인스타
 
   private async collectInstagram() {
-    const t = await this.token('instagram', 'hq');
-    if (!t) return { skipped: '인스타 토큰 없음' };
-    const tk = encodeURIComponent(t);
-    type Ig = {
-      id: string;
-      username: string;
-      followers_count?: number;
-      follows_count?: number;
-      media_count?: number;
-    };
-    const igs: Ig[] = [];
-    let url: string | null =
-      `${FB}/me/accounts?fields=instagram_business_account{id,username,followers_count,follows_count,media_count}&limit=100&access_token=${tk}`;
-    try {
-      while (url) {
-        const j: {
-          data?: { instagram_business_account?: Ig }[];
-          paging?: { next?: string };
-        } = await get(url);
-        for (const p of j.data ?? [])
-          if (p.instagram_business_account)
-            igs.push(p.instagram_business_account);
-        url = j.paging?.next ?? null;
-      }
-    } catch (e) {
-      await this.mark(
-        'instagram',
-        'hq',
-        false,
-        (e as Error).message.slice(0, 300),
-      );
-      throw e;
-    }
+    const conns = await this.igConns();
+    if (!conns.length) return { skipped: '인스타 토큰 없음' };
     let comments = 0;
     const errors: string[] = [];
-    for (const ig of igs) {
+    const per = new Map<string, { n: number; err: number }>();
+    for (const c of conns) {
+      const tk = encodeURIComponent(c.token);
+      const sc = per.get(c.scope) ?? { n: 0, err: 0 };
+      per.set(c.scope, sc);
       try {
-        const acc = await this.account('instagram', ig.username);
+        const ig = await get<{
+          followers_count?: number;
+          follows_count?: number;
+          media_count?: number;
+        }>(
+          `${c.base}/${c.igId}?fields=followers_count,follows_count,media_count&access_token=${tk}`,
+        );
+        const acc = await this.igAccount(c);
         const media = await get<{
           data?: {
             id: string;
@@ -211,7 +209,7 @@ export class SnsService {
             permalink?: string;
           }[];
         }>(
-          `${FB}/${ig.id}/media?fields=id,caption,timestamp,like_count,comments_count,permalink&limit=${RECENT}&access_token=${tk}`,
+          `${c.base}/${c.igId}/media?fields=id,caption,timestamp,like_count,comments_count,permalink&limit=${RECENT}&access_token=${tk}`,
         );
         const recent: RecentPost[] = (media.data ?? []).map((m) => ({
           id: m.id,
@@ -243,7 +241,7 @@ export class SnsService {
               timestamp: string;
             }[];
           }>(
-            `${FB}/${m.id}/comments?fields=id,text,username,timestamp&limit=50&access_token=${tk}`,
+            `${c.base}/${m.id}/comments?fields=id,text,username,timestamp&limit=50&access_token=${tk}`,
           );
           comments += await this.saveComments(
             acc.id,
@@ -251,21 +249,24 @@ export class SnsService {
             m.id,
             m.url,
             (cs.data ?? []).filter(
-              (c) => c.username?.toLowerCase() !== ig.username.toLowerCase(),
+              (x) => x.username?.toLowerCase() !== c.username,
             ),
           );
         }
+        sc.n++;
       } catch (e) {
-        errors.push(`@${ig.username}: ${(e as Error).message}`);
+        sc.err++;
+        errors.push(`@${c.username}: ${(e as Error).message}`);
       }
     }
-    await this.mark(
-      'instagram',
-      'hq',
-      true,
-      `인스타 ${igs.length}개 수집${errors.length ? ` · 실패 ${errors.length}` : ''}`,
-    );
-    return { accounts: igs.length, comments, errors };
+    for (const [scope, r] of per)
+      await this.mark(
+        'instagram',
+        scope,
+        r.n > 0,
+        `인스타 ${r.n}개 수집${r.err ? ` · 실패 ${r.err}` : ''}`,
+      );
+    return { accounts: conns.length, comments, errors };
   }
 
   // ───────── 스레드
@@ -389,11 +390,26 @@ export class SnsService {
     storeIds?: string[],
   ) {
     const h = handle.toLowerCase();
-    return this.prisma.socialAccount.upsert({
-      where: { platform_handle: { platform, handle: h } },
-      create: { platform, handle: h, name: `@${h}`, storeIds: storeIds ?? [] },
-      update: {},
-    });
+    return this.prisma.socialAccount
+      .upsert({
+        where: { platform_handle: { platform, handle: h } },
+        create: {
+          platform,
+          handle: h,
+          name: `@${h}`,
+          storeIds: storeIds ?? [],
+        },
+        update: {},
+      })
+      .then(async (a) =>
+        // 매장 토큰으로 찾은 계정인데 아직 매장이 안 붙어 있으면 붙인다
+        storeIds?.length && !a.storeIds.length
+          ? this.prisma.socialAccount.update({
+              where: { id: a.id },
+              data: { storeIds },
+            })
+          : a,
+      );
   }
 
   private async snapshot(

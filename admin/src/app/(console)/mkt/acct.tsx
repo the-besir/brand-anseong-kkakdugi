@@ -440,8 +440,8 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
                 ? '매장 카카오 채널을 새로 만들었다면 그 계정을 넣어 주세요'
                 : '아직 매장 인스타가 없어요 · 새로 만든 계정을 넣으면 연결돼요'
               : '';
-          // 공식 API 토큰: 인스타는 본사 페이스북 토큰 하나, 스레드는 계정마다
-          const tokenable = kind === 'threads' || (kind === 'instagram' && sc === 'hq');
+          // 공식 API 토큰: 인스타 · 스레드 모두 본사 · 매장마다 넣을 수 있다
+          const tokenable = kind === 'threads' || kind === 'instagram';
           return (
             <div key={`${sc}-${kind}`} className={`card acc-card ${cls}C`}>
               <div className="pf">
@@ -459,7 +459,8 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
               <div className="row wrap" style={{ gap: 8, marginBottom: 12, alignItems: 'flex-start' }}>
                 <St c={c} empty="아직 저장된 계정이 없어요" />
                 {c?.hasToken && <span className="tag blu">API 토큰 있음</span>}
-                {(kind === 'naver_place' || kind === 'instagram') && (
+                {/* 인스타는 공식 토큰이 있으면 맥미니 로그인이 필요 없다 */}
+                {(kind === 'naver_place' || (kind === 'instagram' && !c?.hasToken)) && (
                   <MacLogin scope={sc} kind={kind} own={!!c?.username} bad={c?.status === 'expired' || c?.status === 'login_failed'} mac={mac} />
                 )}
               </div>
@@ -494,7 +495,7 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
               >
                 저장
               </button>
-              {(kind === 'naver_place' || kind === 'instagram') && c?.hasPassword && mac?.alive && (
+              {(kind === 'naver_place' || (kind === 'instagram' && !c?.hasToken)) && c?.hasPassword && mac?.alive && (
                 <MacLoginButton
                   scope={sc}
                   kind={kind}
@@ -507,11 +508,17 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
               {tokenable && (
                 <details style={{ marginTop: 10 }}>
                   <summary className="xs mut" style={{ cursor: 'pointer' }}>
-                    공식 API 토큰 {c?.hasToken ? '바꾸기' : '넣기'} ({kind === 'instagram' ? '게시물 올리기 · 댓글 답글' : '스레드 올리기 · 답글'})
+                    공식 API 토큰 {c?.hasToken ? '바꾸기' : '넣기'} ({kind === 'instagram' ? '게시물 올리기 · 댓글 수집 · 답글' : '스레드 올리기 · 답글'})
                   </summary>
+                  {kind === 'instagram' && (
+                    <div className="xs mut" style={{ margin: '6px 0 2px', lineHeight: 1.5 }}>
+                      이 {sc === 'hq' ? '본사' : '매장'} 인스타 계정의 토큰(IGAA…)을 넣어요. 본사 페이스북 토큰(EAA…)을 본사에 넣으면 페이지에 연결된 매장 계정을 한 번에 다뤄요. 둘 다
+                      있으면 매장 토큰을 먼저 써요. 토큰이 있으면 맥미니 로그인 없이 공식 API 로 답글을 달아요.
+                    </div>
+                  )}
                   <input
                     type="password"
-                    placeholder={kind === 'instagram' ? '페이스북 장기 토큰 (페이지 · 인스타 권한)' : '스레드 장기 토큰'}
+                    placeholder={kind === 'instagram' ? '인스타 토큰 (IGAA…) 또는 페이스북 토큰 (EAA…)' : '스레드 장기 토큰'}
                     autoComplete="off"
                     style={{ width: '100%', margin: '6px 0' }}
                     value={v.t ?? ''}
@@ -527,8 +534,9 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
         })}
       </div>
       <div className="note" style={{ marginTop: 14 }}>
-        <span className="lock">🔒</span> 아이디 · 비밀번호는 네이버 리뷰 답글 · 수집처럼 공식 API 가 없는 곳에 쓰고, 인스타 · 스레드 올리기는 <b>공식 API 토큰</b>으로 해요. 인스타는
-        본사 페이스북 페이지에 매장 인스타 비즈니스 계정을 연결해 두면 본사 토큰 하나로 모든 매장에 올라가요. 스레드는 계정마다 토큰이 따로 필요해요.
+        <span className="lock">🔒</span> 아이디 · 비밀번호는 네이버 리뷰 답글 · 수집처럼 공식 API 가 없는 곳에 쓰고, 인스타 · 스레드 올리기는 <b>공식 API 토큰</b>으로 해요. 인스타 ·
+        스레드 토큰은 본사 · 매장마다 넣을 수 있어요(매장 탭을 골라 그 매장 카드에). 인스타는 본사 페이스북 페이지에 매장 계정을 연결해 두면 본사 토큰 하나로도 돼요. 인스타 · 스레드 60일 토큰은
+        매주 자동으로 연장해요.
       </div>
       {bulk && <BulkModal S={S} C={C} onClose={() => onBulk(false)} />}
     </>

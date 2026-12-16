@@ -1,22 +1,68 @@
-import { Injectable } from '@nestjs/common';
-import { decryptField } from '../common/crypto';
+import { Injectable, Logger } from '@nestjs/common';
+import { decryptField, encryptField } from '../common/crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  FB_API as FB,
+  IG_API,
+  TH_API as TH,
+  igTokenKind,
+  refreshUrl,
+  scopeOrder,
+  shouldRefresh,
+  tokenKindOf,
+} from './meta-rules';
+
+/** 토큰으로 다룰 수 있는 인스타 계정 하나 */
+export interface IgConn {
+  /** 토큰이 저장된 곳: hq 또는 storeId */
+  scope: string;
+  /** graph.facebook.com (페이스북 토큰) 또는 graph.instagram.com (인스타 로그인 토큰) */
+  base: string;
+  token: string;
+  igId: string;
+  username: string;
+}
+
+/** 토큰으로 다룰 수 있는 스레드 계정 하나 */
+export interface ThConn {
+  scope: string;
+  token: string;
+  username: string;
+}
+
+interface Oauth {
+  accessToken?: string;
+  savedAt?: string;
+  refreshedAt?: string;
+  expiresAt?: string;
+}
 
 /**
- * Meta 공식 API (Instagram Graph · Threads). 토큰은 ExternalAccount(kind instagram | threads, scope hq).oauth.accessToken
- * 에 서버 키로 암호화해 둔다(DESIGN.md 7.4). 토큰이 없으면 null 을 돌려주고 호출하지 않는다.
+ * Meta 공식 API (Instagram Graph · Threads). 토큰은 ExternalAccount(kind instagram | threads, scope hq 또는 storeId).oauth.accessToken
+ * 에 서버 키로 암호화해 둔다(DESIGN.md 7.4). 매장마다 토큰을 넣을 수 있고, 본사 페이스북 토큰 하나로 여러 매장 계정을 묶어도 된다.
+ * 계정(아이디)마다 어느 토큰으로 다룰지 찾아 쓴다. 토큰이 없는 계정은 null 을 돌려주고 호출하지 않는다(맥미니 브라우저가 맡는다).
  */
 @Injectable()
 export class MetaClient {
+  private readonly logger = new Logger(MetaClient.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
-  async token(kind: 'instagram' | 'threads', scope = 'hq') {
-    const a = await this.prisma.externalAccount.findUnique({
-      where: { kind_scope: { kind, scope } },
-      select: { oauth: true, status: true },
+  /** 저장된 토큰들 (폐기 표시된 것 제외), 매장 토큰 먼저 */
+  private async tokens(kind: 'instagram' | 'threads') {
+    const L = await this.prisma.externalAccount.findMany({
+      where: { kind, status: { not: 'revoked' } },
+      select: { scope: true, oauth: true, updatedAt: true },
     });
-    const enc = (a?.oauth as { accessToken?: string } | null)?.accessToken;
-    return enc && a?.status !== 'revoked' ? decryptField(enc) : null;
+    return L.flatMap((a) => {
+      const t = decryptField((a.oauth as Oauth | null)?.accessToken);
+      return t ? [{ scope: a.scope, token: t, at: a.updatedAt.getTime() }] : [];
+    }).sort((a, b) => scopeOrder(a.scope, b.scope));
+  }
+
+  /** 이 토큰이 저장돼 있는지 (맥미니로 넘길지 판단용) */
+  async hasToken(kind: 'instagram' | 'threads', scope: string) {
+    return (await this.tokens(kind)).some((t) => t.scope === scope);
   }
 
   private async get<T>(url: string): Promise<T> {
@@ -44,64 +90,173 @@ export class MetaClient {
     return j.id;
   }
 
-  /** 인스타 댓글에 답글. 토큰이 없으면 null */
-  async replyInstagram(commentId: string, message: string) {
-    const t = await this.token('instagram');
-    if (!t) return null;
-    return this.post(
-      `https://graph.facebook.com/v21.0/${encodeURIComponent(commentId)}/replies`,
-      { message, access_token: t },
+  // ───────── 계정 찾기
+
+  private igCache: {
+    sig: string;
+    at: number;
+    conns: IgConn[];
+    errors: { scope: string; message: string }[];
+  } | null = null;
+
+  /** 토큰 하나가 다루는 인스타 계정들 */
+  async igAccountsOf(scope: string, token: string): Promise<IgConn[]> {
+    const tk = encodeURIComponent(token);
+    if (igTokenKind(token) === 'ig_login') {
+      const me = await this.get<{
+        user_id?: string;
+        id: string;
+        username: string;
+      }>(`${IG_API}/me?fields=user_id,username&access_token=${tk}`);
+      return [
+        {
+          scope,
+          base: IG_API,
+          token,
+          igId: me.user_id ?? me.id,
+          username: me.username.toLowerCase(),
+        },
+      ];
+    }
+    const out: IgConn[] = [];
+    let url: string | null =
+      `${FB}/me/accounts?fields=instagram_business_account{id,username}&limit=100&access_token=${tk}`;
+    while (url) {
+      const j: {
+        data?: {
+          instagram_business_account?: { id: string; username: string };
+        }[];
+        paging?: { next?: string };
+      } = await this.get(url);
+      for (const p of j.data ?? []) {
+        const ig = p.instagram_business_account;
+        if (ig)
+          out.push({
+            scope,
+            base: FB,
+            token,
+            igId: ig.id,
+            username: ig.username.toLowerCase(),
+          });
+      }
+      url = j.paging?.next ?? null;
+    }
+    return out;
+  }
+
+  /**
+   * 토큰으로 다룰 수 있는 인스타 계정 전부 (10분 보관, 토큰이 바뀌면 바로 다시 찾는다).
+   * 같은 계정이 여러 토큰에서 보이면 매장 토큰을 쓴다.
+   */
+  async igConnections() {
+    const T = await this.tokens('instagram');
+    const sig = T.map((t) => `${t.scope}:${t.at}`).join('|');
+    if (
+      this.igCache &&
+      this.igCache.sig === sig &&
+      Date.now() - this.igCache.at < 600_000
+    )
+      return this.igCache;
+    const conns: IgConn[] = [];
+    const errors: { scope: string; message: string }[] = [];
+    for (const t of T) {
+      try {
+        for (const c of await this.igAccountsOf(t.scope, t.token))
+          if (!conns.some((x) => x.username === c.username)) conns.push(c);
+      } catch (e) {
+        errors.push({
+          scope: t.scope,
+          message: (e as Error).message.slice(0, 300),
+        });
+      }
+    }
+    this.igCache = { sig, at: Date.now(), conns, errors };
+    return this.igCache;
+  }
+
+  async igFor(handle: string) {
+    const h = handle.replace(/^@/, '').toLowerCase();
+    return (
+      (await this.igConnections()).conns.find((c) => c.username === h) ?? null
     );
   }
 
-  /** 스레드 댓글에 답글 (만들기 → 게시 두 단계). 토큰이 없으면 null */
-  async replyThreads(replyToId: string, text: string) {
-    const t = await this.token('threads');
-    if (!t) return null;
-    const c = await this.post('https://graph.threads.net/v1.0/me/threads', {
+  private thCache: {
+    sig: string;
+    at: number;
+    conns: ThConn[];
+    errors: { scope: string; message: string }[];
+  } | null = null;
+
+  /** 토큰이 있는 스레드 계정 전부 (아이디는 Meta 에 물어 확인, 10분 보관) */
+  async thConnections() {
+    const T = await this.tokens('threads');
+    const sig = T.map((t) => `${t.scope}:${t.at}`).join('|');
+    if (
+      this.thCache &&
+      this.thCache.sig === sig &&
+      Date.now() - this.thCache.at < 600_000
+    )
+      return this.thCache;
+    const conns: ThConn[] = [];
+    const errors: { scope: string; message: string }[] = [];
+    for (const t of T) {
+      try {
+        const me = await this.get<{ username: string }>(
+          `${TH}/me?fields=username&access_token=${encodeURIComponent(t.token)}`,
+        );
+        conns.push({
+          scope: t.scope,
+          token: t.token,
+          username: me.username.toLowerCase(),
+        });
+      } catch (e) {
+        errors.push({
+          scope: t.scope,
+          message: (e as Error).message.slice(0, 300),
+        });
+      }
+    }
+    this.thCache = { sig, at: Date.now(), conns, errors };
+    return this.thCache;
+  }
+
+  async thFor(handle: string) {
+    const h = handle.replace(/^@/, '').toLowerCase();
+    return (
+      (await this.thConnections()).conns.find((c) => c.username === h) ?? null
+    );
+  }
+
+  // ───────── 답글
+
+  /** 인스타 댓글에 답글 (그 댓글이 달린 계정의 토큰으로). 토큰이 없으면 null */
+  async replyInstagram(handle: string, commentId: string, message: string) {
+    const c = await this.igFor(handle);
+    if (!c) return null;
+    return this.post(`${c.base}/${encodeURIComponent(commentId)}/replies`, {
+      message,
+      access_token: c.token,
+    });
+  }
+
+  /** 스레드 댓글에 답글 (만들기 → 게시 두 단계, 그 계정의 토큰으로). 토큰이 없으면 null */
+  async replyThreads(handle: string, replyToId: string, text: string) {
+    const c = await this.thFor(handle);
+    if (!c) return null;
+    const id = await this.post(`${TH}/me/threads`, {
       media_type: 'TEXT',
       text,
       reply_to_id: replyToId,
-      access_token: t,
+      access_token: c.token,
     });
-    return this.post('https://graph.threads.net/v1.0/me/threads_publish', {
-      creation_id: c,
-      access_token: t,
+    return this.post(`${TH}/me/threads_publish`, {
+      creation_id: id,
+      access_token: c.token,
     });
   }
 
   // ───────── 게시물 올리기
-
-  private igIds: { at: number; map: Map<string, string> } | null = null;
-
-  /** 본사 페이스북 토큰으로 관리하는 인스타 비즈니스 계정: 아이디 → 인스타 사용자 id (10분 보관) */
-  private async igUserId(token: string, handle: string) {
-    if (!this.igIds || Date.now() - this.igIds.at > 600_000) {
-      const map = new Map<string, string>();
-      let url: string | null =
-        `${FB}/me/accounts?fields=instagram_business_account{id,username}&limit=100&access_token=${encodeURIComponent(token)}`;
-      while (url) {
-        const j: {
-          data?: {
-            instagram_business_account?: { id: string; username: string };
-          }[];
-          paging?: { next?: string };
-        } = await this.get(url);
-        for (const p of j.data ?? []) {
-          const ig = p.instagram_business_account;
-          if (ig) map.set(ig.username.toLowerCase(), ig.id);
-        }
-        url = j.paging?.next ?? null;
-      }
-      this.igIds = { at: Date.now(), map };
-    }
-    const id = this.igIds.map.get(handle.toLowerCase());
-    if (!id)
-      throw new Error(
-        `@${handle} 인스타 계정이 본사 페이스북 페이지에 연결되어 있지 않아요 (비즈니스 계정 · 페이지 연결 필요)`,
-      );
-    return id;
-  }
 
   /** 컨테이너가 다 처리될 때까지 기다린다 (영상은 몇 분 걸릴 수 있다) */
   private async waitReady(
@@ -124,7 +279,7 @@ export class MetaClient {
   }
 
   /**
-   * 인스타 게시물 · 릴스 · 스토리 올리기. 본사 페이스북 토큰(instagram, hq) 하나로 연결된 모든 매장 계정에 올린다.
+   * 인스타 게시물 · 릴스 · 스토리 올리기. 그 계정을 다루는 토큰(매장 토큰, 없으면 본사 페이스북 토큰)으로 올린다.
    * media: 공개 주소. 게시물은 사진 1장이면 단일, 여러 장이면 캐러셀(최대 10)
    */
   async publishInstagram(
@@ -133,17 +288,20 @@ export class MetaClient {
     media: PubMedia[],
     caption: string,
   ): Promise<Published> {
-    const t = await this.token('instagram');
-    if (!t) throw new Error('인스타 토큰이 없어요 (계정 · 로그인에서 연결)');
+    const c = await this.igFor(handle);
+    if (!c)
+      throw new Error(
+        `@${handle} 인스타 토큰이 없어요 (계정 · 로그인 › 그 매장 › 인스타그램 › 공식 API 토큰)`,
+      );
     if (!media.length) throw new Error('올릴 사진 · 영상이 없어요');
-    const ig = await this.igUserId(t, handle);
+    const { base, token: t, igId: ig } = c;
     const mk = async (p: Record<string, string>) => {
-      const id = await this.post(`${FB}/${ig}/media`, {
+      const id = await this.post(`${base}/${ig}/media`, {
         ...p,
         access_token: t,
       });
       await this.waitReady(
-        `${FB}/${id}?fields=status_code&access_token=${encodeURIComponent(t)}`,
+        `${base}/${id}?fields=status_code&access_token=${encodeURIComponent(t)}`,
         'status_code',
       );
       return id;
@@ -179,24 +337,28 @@ export class MetaClient {
         caption,
       });
     }
-    const id = await this.post(`${FB}/${ig}/media_publish`, {
+    const id = await this.post(`${base}/${ig}/media_publish`, {
       creation_id: creation,
       access_token: t,
     });
     const p = await this.get<{ permalink?: string }>(
-      `${FB}/${id}?fields=permalink&access_token=${encodeURIComponent(t)}`,
+      `${base}/${id}?fields=permalink&access_token=${encodeURIComponent(t)}`,
     ).catch(() => ({ permalink: undefined }));
     return { id, url: p.permalink ?? null };
   }
 
-  /** 스레드 올리기. 스레드 토큰은 계정마다 따로다: ExternalAccount(threads, scope = hq 또는 매장 id) */
+  /** 스레드 올리기. 그 계정(아이디)의 토큰으로 올린다 */
   async publishThreads(
-    scope: string,
+    handle: string,
     media: PubMedia[],
     text: string,
   ): Promise<Published> {
-    const t = await this.token('threads', scope);
-    if (!t) throw new Error('스레드 토큰이 없어요 (계정 · 로그인에서 연결)');
+    const c = await this.thFor(handle);
+    if (!c)
+      throw new Error(
+        `@${handle} 스레드 토큰이 없어요 (계정 · 로그인 › 그 매장 › 스레드 › 공식 API 토큰)`,
+      );
+    const t = c.token;
     const mk = async (p: Record<string, string>) => {
       const id = await this.post(`${TH}/me/threads`, { ...p, access_token: t });
       await this.waitReady(
@@ -233,10 +395,72 @@ export class MetaClient {
     ).catch(() => ({ permalink: undefined }));
     return { id, url: p.permalink ?? null };
   }
+
+  // ───────── 토큰 연장
+
+  /**
+   * 60일짜리 토큰(인스타 로그인 · 스레드)을 만료 전에 새 토큰으로 바꿔 둔다 (매주).
+   * 페이스북 페이지 토큰은 만료가 없어 건너뛴다. 실패하면 상태는 두고 message 에만 남긴다.
+   */
+  async refreshTokens() {
+    const L = await this.prisma.externalAccount.findMany({
+      where: {
+        kind: { in: ['instagram', 'threads'] },
+        status: { not: 'revoked' },
+      },
+    });
+    let refreshed = 0;
+    const failed: string[] = [];
+    for (const a of L) {
+      const o = (a.oauth ?? {}) as Oauth;
+      const token = decryptField(o.accessToken);
+      if (!token) continue;
+      const url = refreshUrl(
+        tokenKindOf(a.kind as 'instagram' | 'threads', token),
+        token,
+      );
+      if (!url || !shouldRefresh(o)) continue;
+      try {
+        const j = await this.get<{
+          access_token?: string;
+          expires_in?: number;
+        }>(url);
+        if (!j.access_token) throw new Error('새 토큰이 오지 않았어요');
+        const now = new Date();
+        await this.prisma.externalAccount.update({
+          where: { id: a.id },
+          data: {
+            oauth: {
+              ...o,
+              accessToken: encryptField(j.access_token),
+              refreshedAt: now.toISOString(),
+              ...(j.expires_in
+                ? {
+                    expiresAt: new Date(
+                      now.getTime() + j.expires_in * 1000,
+                    ).toISOString(),
+                  }
+                : {}),
+            },
+          },
+        });
+        refreshed++;
+      } catch (e) {
+        const msg = `토큰 연장 실패: ${(e as Error).message}`.slice(0, 300);
+        this.logger.warn(`${a.kind}/${a.scope} ${msg}`);
+        failed.push(`${a.kind}/${a.scope}`);
+        await this.prisma.externalAccount
+          .update({
+            where: { id: a.id },
+            data: { message: msg, checkedAt: new Date() },
+          })
+          .catch(() => undefined);
+      }
+    }
+    return { status: failed.length ? 'partial' : 'ok', refreshed, failed };
+  }
 }
 
-const FB = 'https://graph.facebook.com/v21.0';
-const TH = 'https://graph.threads.net/v1.0';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export interface PubMedia {
   url: string;

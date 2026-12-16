@@ -9,6 +9,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { encryptField } from '../common/crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { igTokenKind } from '../mkt/meta-rules';
 import type { ConnectionDto, TokenDto } from './connections.dto';
 
 /** 응답용. 비밀번호(secret)·OAuth 토큰은 절대 내보내지 않고 저장 여부만 알린다 */
@@ -128,14 +129,11 @@ export class ConnectionsService {
   }
 
   /**
-   * 공식 API 토큰 저장 (인스타 = 본사 페이스북 토큰 하나로 연결된 모든 비즈니스 계정, 스레드 = 계정마다).
+   * 공식 API 토큰 저장. 본사 · 매장마다 넣을 수 있다.
+   * 인스타 = 인스타 로그인 토큰(IGAA…, 계정 하나) 또는 페이스북 토큰(EAA…, 페이지에 연결된 비즈니스 계정 전부), 스레드 = 계정마다.
    * 저장하기 전에 Meta 에 물어 토큰이 살아 있는지 확인하고, 결과를 status · message 에 남긴다.
    */
   async saveToken(actor: AuthUser, d: TokenDto) {
-    if (d.kind === 'instagram' && d.scope !== 'hq')
-      throw new BadRequestException(
-        '인스타 토큰은 본사 페이스북 토큰 하나로 모든 매장 계정에 올려요. 본사에 넣어 주세요.',
-      );
     if (d.scope !== 'hq') {
       const s = await this.prisma.store.findUnique({ where: { id: d.scope } });
       if (!s) throw new BadRequestException('매장을 골라 주세요.');
@@ -150,6 +148,8 @@ export class ConnectionsService {
         ...((prev?.oauth ?? {}) as Record<string, unknown>),
         accessToken: encryptField(token),
         savedAt: new Date().toISOString(),
+        refreshedAt: undefined,
+        expiresAt: undefined,
       } as Prisma.InputJsonValue,
       status: check.ok ? 'connected' : 'login_failed',
       message: check.message,
@@ -179,7 +179,7 @@ export class ConnectionsService {
   }
 }
 
-/** Meta 토큰 확인: 인스타는 연결된 비즈니스 계정 목록, 스레드는 내 아이디 */
+/** Meta 토큰 확인: 인스타 로그인 토큰 · 스레드는 내 아이디, 페이스북 토큰은 연결된 비즈니스 계정 목록 */
 async function verifyMetaToken(
   kind: 'instagram' | 'threads',
   token: string,
@@ -200,6 +200,28 @@ async function verifyMetaToken(
             ok: false,
             message: `토큰 확인 실패: ${j.error?.message ?? r.status}`,
           };
+    }
+    if (igTokenKind(token) === 'ig_login') {
+      const r = await fetch(
+        `https://graph.instagram.com/v21.0/me?fields=user_id,username,account_type&access_token=${t}`,
+      );
+      const j = (await r.json().catch(() => ({}))) as {
+        username?: string;
+        account_type?: string;
+        error?: { message?: string };
+      };
+      if (!r.ok || !j.username)
+        return {
+          ok: false,
+          message: `토큰 확인 실패: ${j.error?.message ?? r.status}`,
+        };
+      return j.account_type === 'PERSONAL'
+        ? {
+            ok: false,
+            message: `@${j.username} 은 개인 계정이에요. 인스타 앱에서 프로페셔널(비즈니스 · 크리에이터) 계정으로 바꿔 주세요`,
+            username: j.username,
+          }
+        : { ok: true, message: `@${j.username} 연결됨`, username: j.username };
     }
     const r = await fetch(
       `https://graph.facebook.com/v21.0/me/accounts?fields=instagram_business_account{username}&limit=100&access_token=${t}`,
@@ -222,6 +244,7 @@ async function verifyMetaToken(
       ? {
           ok: true,
           message: `인스타 ${igs.length}개 연결: ${igs.map((x) => `@${x}`).join(', ')}`,
+          ...(igs.length === 1 ? { username: igs[0] } : {}),
         }
       : {
           ok: false,

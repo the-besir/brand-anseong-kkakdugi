@@ -507,23 +507,18 @@ export class CollectorService {
 
   // ───────── 인스타 (공식 토큰 없이 맥미니 브라우저로)
 
-  /** 맥미니에 로그인해 둔 인스타 계정마다 댓글 가져오기를 맡긴다. 본사 공식 토큰이 있으면 그쪽(sns.collect)이 맡는다 */
+  /** 맥미니에 로그인해 둔 인스타 계정마다 댓글 가져오기를 맡긴다. 공식 토큰이 있는 계정은 그쪽(sns.collect)이 맡는다 */
   async enqueueIgComments(slot: string) {
     if (!this.on) return { status: 'skipped', reason: 'COLLECTOR_TOKEN 없음' };
-    const tok = await this.prisma.externalAccount.findUnique({
-      where: { kind_scope: { kind: 'instagram', scope: 'hq' } },
-      select: { oauth: true },
-    });
-    if (tok?.oauth)
-      return { status: 'skipped', reason: '인스타 공식 토큰으로 수집 중' };
     const { alive, profiles } = await this.profiles();
     if (!alive) return { status: 'skipped', reason: '수집기 꺼짐' };
     const accts = await this.prisma.externalAccount.findMany({
       where: { kind: 'instagram', username: { not: null } },
-      select: { scope: true, username: true },
+      select: { scope: true, username: true, oauth: true },
     });
     let n = 0;
     for (const a of accts) {
+      if ((a.oauth as { accessToken?: string } | null)?.accessToken) continue;
       const profile = `instagram/${a.scope}`;
       // 로그인해 두지 않은 계정은 건너뛴다 (매번 '다시 로그인' 알림이 가지 않게)
       if (!profiles.includes(profile)) continue;

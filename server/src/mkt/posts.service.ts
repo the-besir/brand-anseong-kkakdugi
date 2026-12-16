@@ -447,14 +447,9 @@ export class PostsService {
         ? [{ url: this.files.url(f.key), video: f.mime.startsWith('video') }]
         : [];
     });
-    if (t.channel === 'th') {
-      // 스레드 토큰은 계정마다: 본사 계정이면 hq, 매장 계정이면 첫 매장
-      const scope =
-        acc.name.startsWith('본사') || !acc.storeIds.length
-          ? 'hq'
-          : acc.storeIds[0];
-      return this.meta.publishThreads(scope, media, t.caption);
-    }
+    // 토큰은 계정(아이디)마다 찾아 쓴다: 매장 토큰, 없으면 본사 토큰
+    if (t.channel === 'th')
+      return this.meta.publishThreads(acc.handle, media, t.caption);
     const kind =
       t.channel === 'reel' ? 'reel' : t.channel === 'story' ? 'story' : 'feed';
     return this.meta.publishInstagram(acc.handle, kind, media, t.caption);
