@@ -21,6 +21,7 @@ import { RoutinesModule } from './routines/routines.module';
 import { MktModule } from './mkt/mkt.module';
 import { FilesModule } from './files/files.module';
 import { CollectorModule } from './collector/collector.module';
+import { OfficeModule } from './office/office.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -56,6 +57,7 @@ import { CompModule } from './comp/comp.module';
     CalendarModule,
     FilesModule,
     CollectorModule,
+    OfficeModule,
     MktModule,
     DashboardModule,
     ApprovalsModule,
