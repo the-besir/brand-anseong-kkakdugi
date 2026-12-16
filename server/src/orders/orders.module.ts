@@ -10,5 +10,6 @@ import { OrdersService } from './orders.service';
 @Module({
   controllers: [OrdersController, ProductsController, OwnerOrdersController],
   providers: [OrdersService, OrderRoutines],
+  exports: [OrdersService],
 })
 export class OrdersModule {}

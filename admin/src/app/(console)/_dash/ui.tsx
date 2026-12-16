@@ -32,12 +32,17 @@ export const soon = () => toast('준비 중이에요');
 export const AI_CONNECT = process.env.NEXT_PUBLIC_AI_CONNECT === 'on';
 
 /**
- * 깍두기 상담: 브랜드의 Claude(또는 ChatGPT) 앱에서 질문을 연다. 그 앱에 '안성깍두기 본사' 커넥터(MCP)를 붙여 두면
- * AI 가 우리 데이터를 읽고 답한다. 대화는 브랜드 AI 계정(구독)으로 돈다. NEXT_PUBLIC_AI_APP=chatgpt 면 ChatGPT.
+ * 깍두기 상담: 홈의 '깍두기에게 물어보세요' → AI 비서 화면(/ai)에서 바로 묻는다 (기존 앱 sendCmd('dash') → go('ai')).
+ * AI 연결(NEXT_PUBLIC_AI_CONNECT=on)을 켠 경우에만 브랜드의 Claude(또는 ChatGPT) 앱으로 연다. NEXT_PUBLIC_AI_APP=chatgpt 면 ChatGPT.
  */
-export function askAi(q = '') {
-  if (!AI_CONNECT) return soon();
+export function askAi(q = '', router?: { push: (href: string) => void }) {
   const t = q.trim();
+  if (!AI_CONNECT) {
+    const href = t ? `/ai?q=${encodeURIComponent(t)}` : '/ai';
+    if (router) router.push(href);
+    else window.location.assign(href);
+    return;
+  }
   const text = t ? `안성깍두기 본사 커넥터로 확인해서 답해줘: ${t}` : '';
   const chatgpt = process.env.NEXT_PUBLIC_AI_APP === 'chatgpt';
   const base = chatgpt ? 'https://chatgpt.com/' : 'https://claude.ai/new';

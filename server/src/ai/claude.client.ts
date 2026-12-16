@@ -22,6 +22,36 @@ export class ClaudeClient {
 
   constructor(private readonly config: ConfigService) {}
 
+  /** AI_CHAT_MODEL 이 있으면 대화에만 그 모델을 쓴다 */
+  chatModel() {
+    return this.config.get<string>('AI_CHAT_MODEL') ?? this.model();
+  }
+
+  /**
+   * 도구를 쓰는 대화 한 턴(AI 비서). 고르기 · 반복은 부르는 쪽이 한다.
+   * 거절(refusal)되면 서버가 다른 모델로 이어 답한다(server-side fallback).
+   */
+  async converse(
+    params: Omit<
+      Anthropic.Beta.MessageCreateParamsNonStreaming,
+      'model' | 'betas' | 'fallbacks'
+    >,
+  ): Promise<Anthropic.Beta.BetaMessage> {
+    try {
+      this.client ??= new Anthropic();
+      return await this.client.beta.messages.create({
+        ...params,
+        model: this.chatModel(),
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+      });
+    } catch (e) {
+      throw new ServiceUnavailableException(
+        `Claude 호출 실패: ${(e as Error).message}`,
+      );
+    }
+  }
+
   private model() {
     return this.config.get<string>('AI_MODEL') ?? 'claude-opus-5-5';
   }

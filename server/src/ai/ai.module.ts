@@ -7,6 +7,6 @@ import { TtsService } from './tts.service';
 @Module({
   controllers: [TtsController],
   providers: [AiService, ClaudeClient, TtsService],
-  exports: [AiService],
+  exports: [AiService, ClaudeClient],
 })
 export class AiModule {}

@@ -173,3 +173,20 @@ model AiNote {
 
   @@index([kind, date])
 }
+
+// ── AI 비서 대화 (기존 본사앱 inbox) ─────────────────────────────
+// 말 한 줄과 깍두기의 대답이 한 줄. 계정마다 따로 쌓인다
+model AiChat {
+  id        String    @id @default(uuid(7))
+  userId    String
+  text      String
+  status    String    @default("RUNNING") // RUNNING · REVIEW · DONE · FAILED
+  answer    String?
+  action    Json? // 승인 대기 일 (ChatAction)
+  link      String?
+  sources   Json? // 웹 · 뉴스 출처 [{ title, url }]
+  createdAt DateTime  @default(now())
+  doneAt    DateTime?
+
+  @@index([userId, createdAt])
+}

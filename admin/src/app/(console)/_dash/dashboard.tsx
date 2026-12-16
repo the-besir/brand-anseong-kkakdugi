@@ -126,7 +126,7 @@ export function DashTopM({ k }: { k: KkData }) {
           id="cmd_dash"
           placeholder="깍두기에게 물어보세요"
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) askAi(e.currentTarget.value);
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) askAi(e.currentTarget.value, router);
           }}
         />
         <button title="말하기" onClick={soon}>
@@ -555,7 +555,7 @@ export function DashBase({ k }: { k: KkData }) {
             id="cmd_ask"
             placeholder="깍두기에게 물어보세요 · 예: 어제 리뷰 몇 개야?"
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) askAi(e.currentTarget.value);
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) askAi(e.currentTarget.value, router);
             }}
           />
           <button className="ibtn" title="말하기" onClick={soon}>
@@ -564,14 +564,14 @@ export function DashBase({ k }: { k: KkData }) {
           <button
             className="ibtn send"
             title="보내기"
-            onClick={() => askAi((document.getElementById('cmd_ask') as HTMLInputElement | null)?.value ?? '')}
+            onClick={() => askAi((document.getElementById('cmd_ask') as HTMLInputElement | null)?.value ?? '', router)}
           >
             <Svg k="up" s={18} />
           </button>
         </div>
         <div className="chips">
           {CHIPS.map((q) => (
-            <button key={q} className="chip" onClick={() => askAi(q)}>
+            <button key={q} className="chip" onClick={() => askAi(q, router)}>
               {q}
             </button>
           ))}

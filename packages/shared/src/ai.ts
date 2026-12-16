@@ -36,3 +36,46 @@ export interface AiResult {
   model?: string;
   usage?: AiUsage;
 }
+
+/**
+ * AI 비서 대화 한 번(기존 본사앱 inbox 항목). 말 한 줄과 깍두기의 대답이 한 쌍이다.
+ * RUNNING 답 쓰는 중 · REVIEW 바꾸는 일이라 '실행'을 기다림 · DONE 끝 · FAILED 실패
+ */
+export type ChatStatus = 'RUNNING' | 'REVIEW' | 'DONE' | 'FAILED';
+
+/** 승인 대기 일. 대화가 만들고 본사가 '실행'을 눌러야 한다 */
+export type ChatAction =
+  | {
+      kind: 'order';
+      title: string;
+      storeId: string;
+      storeName: string;
+      items: { productId: string; name: string; qty: number }[];
+      memo?: string;
+    }
+  | {
+      kind: 'calendar';
+      title: string;
+      start: string; // YYYY-MM-DD 또는 YYYY-MM-DDTHH:mm (한국 시간)
+      end?: string;
+      allDay?: boolean;
+      location?: string;
+    };
+
+export interface ChatSource {
+  title: string;
+  url: string;
+}
+
+export interface ChatItem {
+  id: string;
+  text: string;
+  status: ChatStatus;
+  answer: string | null;
+  action: ChatAction | null;
+  /** 화면 열기 링크 (예: /sales?tab=daily) */
+  link: string | null;
+  sources: ChatSource[];
+  createdAt: string;
+  doneAt: string | null;
+}

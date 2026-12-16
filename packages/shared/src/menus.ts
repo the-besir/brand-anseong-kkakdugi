@@ -10,11 +10,12 @@ export const isHqFull = (u: { kind: string; hqRole?: string | null }) =>
 
 /**
  * 본사 콘솔(admin) 메뉴. 이름과 설명은 기존 본사앱(app.anseongkkakdugi.com v12.27)을 따른다.
- * AI 비서(ai)는 2차라 목록에서 뺐다.
+ * AI 비서(ai)는 2026-12-17 대화 · 승인 대기부터 열었다 (음성 설정은 빼고).
  */
 export const HQ_MENUS = {
   dash: { label: '대시보드', title: '브랜드 대시보드', sub: '직영 · 가맹 현황, 매출, 물류 발주를 한눈에' },
   brief: { label: '오늘의 브리핑', title: '오늘의 브리핑', sub: '매출 · 리뷰 · 발주 · 뉴스를 한 번에 · 듣기' },
+  ai: { label: 'AI 비서', title: 'AI 비서', sub: '무엇이든 물어보세요 · 적으면 바로 답해요' },
   cal: { label: '캘린더', title: '캘린더', sub: '구글 캘린더 + 계약 만료 · 로열티 납부일' },
   stores: { label: '매장', title: '매장', sub: '직영 · 가맹 매장 정보, 점주, 계약, 폐업 매장 · 거래처' },
   sales: { label: '매출', title: '매출', sub: '일매출 · 월매출 · 연매출 · 매출 순위 · 메뉴 판매 · 고객 분석 · POS 연동' },
@@ -45,7 +46,7 @@ export const HQ_PHASE2: readonly HqMenuKey[] = ['contract', 'acct'];
 
 /** 사이드바 묶음. 기존 GROUPS 에 승인함·루틴·계정을 더했다. */
 export const HQ_MENU_GROUPS: { label: string; keys: HqMenuKey[] }[] = [
-  { label: '', keys: ['dash', 'brief', 'cal'] },
+  { label: '', keys: ['dash', 'brief', 'ai', 'cal'] },
   { label: '운영', keys: ['stores', 'sales', 'logi', 'mkt', 'sv', 'notice'] },
   { label: '성장', keys: ['open', 'contract', 'area', 'comp'] },
   { label: '관리', keys: ['acct', 'approvals', 'routines', 'conn', 'settings'] },

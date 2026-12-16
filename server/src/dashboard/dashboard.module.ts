@@ -10,6 +10,6 @@ import { NewsService } from './news.service';
   imports: [SalesModule],
   controllers: [DashboardController, BadgesController, NewsController],
   providers: [DashboardService, NewsService],
-  exports: [DashboardService],
+  exports: [DashboardService, NewsService],
 })
 export class DashboardModule {}

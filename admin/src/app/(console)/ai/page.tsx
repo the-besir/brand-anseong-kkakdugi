@@ -1,0 +1,364 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import type { ChatAction, ChatItem } from '@the-besir/shared';
+import { toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
+import { PHASE2 } from '@/lib/phase';
+import { Svg } from '../_dash/ui';
+
+/** 기존 본사앱 AI 비서 화면(viewAI)의 예시 칩. 회계(미수금)는 2차라 켜져 있을 때만 */
+const CHIPS = [
+  '오늘 브리핑 해줘',
+  '어제 리뷰 몇 개 달렸어?',
+  '오늘 발주 안 한 매장 어디야?',
+  PHASE2 ? '이번 달 미수금 얼마야?' : '이번 달 매출 어때?',
+  '청주지웰시티점 매출 왜 떨어졌어?',
+  '요즘 프랜차이즈 뉴스 있어?',
+  '오늘 날씨 어때?',
+];
+
+/** 대답이 이보다 길면 앞 몇 줄만 보이고 나머지는 '자세히 보기'로 */
+const SHOW_LINES = 6;
+
+const kstDay = (iso: string) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(0, 10);
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+function dayLabel(ymd: string) {
+  if (ymd === kstDay(new Date().toISOString())) return '오늘';
+  const d = new Date(`${ymd}T12:00:00+09:00`);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${DOW[d.getUTCDay()]})`;
+}
+const timeLabel = (iso: string) =>
+  new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+
+/** 승인 대기 일을 사람이 읽는 몇 줄로 */
+function actionLines(a: ChatAction): string[] {
+  if (a.kind === 'order') return [`매장: ${a.storeName}`, ...a.items.map((i) => `- ${i.name} ${i.qty}`), ...(a.memo ? [`메모: ${a.memo}`] : [])];
+  return [`제목: ${a.title}`, `시각: ${a.start.replace('T', ' ')}${a.end ? ` ~ ${a.end.replace('T', ' ')}` : ''}${a.allDay ? ' (종일)' : ''}`, ...(a.location ? [`장소: ${a.location}`] : [])];
+}
+
+export default function AiPage() {
+  return (
+    <Suspense fallback={null}>
+      <AiChat />
+    </Suspense>
+  );
+}
+
+/** AI 비서: 대화 · 승인 대기 (기존 앱의 음성 설정 탭은 뺐다) */
+function AiChat() {
+  const router = useRouter();
+  const q = useSearchParams().get('q');
+  const [tab, setTab] = useState<'chat' | 'review'>('chat');
+  const [items, setItems] = useState<ChatItem[] | null>(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const lastLen = useRef(0);
+
+  const load = useCallback(() => api<ChatItem[]>('ai/chat').then(setItems), []);
+  useEffect(() => {
+    load().catch((e: Error) => toast(e.message));
+  }, [load]);
+
+  // 답을 쓰는 중인 것이 있으면 1.5초마다 다시 읽는다
+  const running = !!items?.some((t) => t.status === 'RUNNING');
+  useEffect(() => {
+    if (!running) return;
+    const h = setInterval(() => load().catch(() => {}), 1500);
+    return () => clearInterval(h);
+  }, [running, load]);
+
+  // 새 말이 생기면 맨 아래로
+  useEffect(() => {
+    if (!items || tab !== 'chat') return;
+    if (items.length !== lastLen.current) {
+      lastLen.current = items.length;
+      requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+    }
+  }, [items, tab]);
+
+  const send = useCallback(
+    async (raw: string) => {
+      const t = raw.trim();
+      if (!t) return;
+      setText('');
+      setTab('chat');
+      try {
+        const it = await api<ChatItem>('ai/chat', { body: { text: t } });
+        setItems((prev) => [...(prev ?? []), it]);
+      } catch (e) {
+        toast((e as Error).message);
+        setText(t);
+      }
+    },
+    [],
+  );
+
+  // 홈의 '깍두기에게 물어보세요'에서 넘어온 말(?q=)은 한 번만 보낸다
+  const sentQ = useRef(false);
+  useEffect(() => {
+    if (!q || sentQ.current) return;
+    sentQ.current = true;
+    router.replace('/ai');
+    void send(q);
+  }, [q, router, send]);
+
+  const run = async (id: string) => {
+    setBusy(id);
+    try {
+      const it = await api<ChatItem>(`ai/chat/${id}/run`, { method: 'POST' });
+      setItems((prev) => prev?.map((x) => (x.id === id ? it : x)) ?? null);
+      toast('실행했어요');
+    } catch (e) {
+      toast((e as Error).message, 4000);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const del = async (id: string) => {
+    try {
+      await api(`ai/chat/${id}`, { method: 'DELETE' });
+      setItems((prev) => prev?.filter((x) => x.id !== id) ?? null);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  // 고치기: 보낸 말을 입력창으로 돌려놓고 이 카드는 지운다
+  const edit = async (t: ChatItem) => {
+    await del(t.id);
+    setTab('chat');
+    setText(t.text);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  const copy = (s: string) =>
+    navigator.clipboard.writeText(s).then(
+      () => toast('복사했어요'),
+      () => toast('복사하지 못했어요'),
+    );
+
+  const I = items ?? [];
+  const rv = I.filter((t) => t.status === 'REVIEW');
+
+  const head = (
+    <>
+      <div className="aihead">
+        <span className={`orb ${running ? 'on' : ''}`} />
+        <div className="grow">
+          <div className="nm">깍두기</div>
+          <div className="st">{running ? '답을 쓰고 있어요…' : '매출 · 발주 · 리뷰 · 일정, 적으면 바로 답해요'}</div>
+        </div>
+      </div>
+      <div className="tabs">
+        <button className={`tab ${tab === 'chat' ? 'on' : ''}`} onClick={() => setTab('chat')}>
+          대화
+        </button>
+        <button className={`tab ${tab === 'review' ? 'on' : ''}`} onClick={() => setTab('review')}>
+          승인 대기{rv.length ? <span className="c">{rv.length}</span> : null}
+        </button>
+      </div>
+    </>
+  );
+
+  if (tab === 'review')
+    return (
+      <div className="chatwrap">
+        {head}
+        {rv.length ? (
+          <div className="col" style={{ gap: 12 }}>
+            {rv.map((t) => (
+              <div key={t.id} className="card">
+                <div className="row" style={{ alignItems: 'baseline' }}>
+                  <b className="grow">{t.action?.title ?? t.text}</b>
+                  <span className="xs mut">{timeLabel(t.createdAt)}</span>
+                </div>
+                <div className="sm mut" style={{ marginTop: 4 }}>
+                  요청: {t.text}
+                </div>
+                {t.action && (
+                  <div className="sm" style={{ marginTop: 8, whiteSpace: 'pre-wrap' }}>
+                    {actionLines(t.action).join('\n')}
+                  </div>
+                )}
+                <div className="row" style={{ marginTop: 12, gap: 6 }}>
+                  <button className="btn pri sm" disabled={busy === t.id} onClick={() => run(t.id)}>
+                    {busy === t.id ? '실행 중…' : '실행'}
+                  </button>
+                  <button className="btn sm" onClick={() => edit(t)}>
+                    고치기
+                  </button>
+                  <button className="btn sm ghost" onClick={() => del(t.id)}>
+                    취소
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="empty">승인을 기다리는 일이 없어요</div>
+        )}
+      </div>
+    );
+
+  let lastDay = '';
+  return (
+    <div className="chatwrap">
+      {head}
+      {!items ? (
+        <div className="empty">불러오는 중…</div>
+      ) : I.length ? (
+        <div className="chat">
+          {I.map((t) => {
+            const d = kstDay(t.createdAt);
+            const sep = d !== lastDay ? <div className="daysep">{dayLabel(d)}</div> : null;
+            lastDay = d;
+            return (
+              <div key={t.id} className="col" style={{ gap: 14 }}>
+                {sep}
+                <div className="msg me">
+                  <div className="bubble">
+                    <div className="tx">{t.text}</div>
+                  </div>
+                </div>
+                <div className="msg ai">
+                  <span className="mini" />
+                  <Answer t={t} busy={busy === t.id} onRun={run} onEdit={edit} onDel={del} onCopy={copy} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="welcome">
+          <div className="orb" />
+          <h2>무엇이든 물어보세요</h2>
+          <p>매출 · 발주 · 리뷰 · 일정부터 업계 뉴스까지, 적으면 바로 답해요</p>
+        </div>
+      )}
+      <div className="composer">
+        <div className="chips">
+          {CHIPS.map((c) => (
+            <button key={c} className="chip" onClick={() => send(c)}>
+              {c}
+            </button>
+          ))}
+        </div>
+        <div className="cmd">
+          <input
+            ref={inputRef}
+            value={text}
+            placeholder="대충 말하세요 · 예: 오창점 10월 매출 작년이랑 비교해줘"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) void send(text);
+            }}
+          />
+          <button className="ibtn send" title="보내기" onClick={() => send(text)}>
+            <Svg k="up" s={18} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Answer({
+  t,
+  busy,
+  onRun,
+  onEdit,
+  onDel,
+  onCopy,
+}: {
+  t: ChatItem;
+  busy: boolean;
+  onRun: (id: string) => void;
+  onEdit: (t: ChatItem) => void;
+  onDel: (id: string) => void;
+  onCopy: (s: string) => void;
+}) {
+  if (t.status === 'RUNNING')
+    return (
+      <div className="bubble">
+        <span className="typing">
+          <i />
+          <i />
+          <i />
+        </span>
+      </div>
+    );
+  if (t.status === 'REVIEW')
+    return (
+      <div className="bubble">
+        <div className="tx">{t.answer}</div>
+        {t.action && <div className="detail">{actionLines(t.action).join('\n')}</div>}
+        <div className="acts2">
+          <button className="btn sm acc" disabled={busy} onClick={() => onRun(t.id)}>
+            {busy ? '실행 중…' : '실행'}
+          </button>
+          <button className="btn sm" onClick={() => onEdit(t)}>
+            고치기
+          </button>
+          <button className="btn sm ghost" onClick={() => onDel(t.id)}>
+            취소
+          </button>
+        </div>
+      </div>
+    );
+  if (t.status === 'FAILED')
+    return (
+      <div className="bubble">
+        <span className="red">처리하지 못했어요.</span> {t.answer}
+        <div className="acts2">
+          <button className="btn sm ghost" onClick={() => onEdit(t)}>
+            다시 보내기
+          </button>
+          <button className="btn sm ghost" onClick={() => onDel(t.id)}>
+            ×
+          </button>
+        </div>
+      </div>
+    );
+  const L = (t.answer ?? '').split('\n');
+  const long = L.length > SHOW_LINES + 2;
+  const say = long ? L.slice(0, SHOW_LINES).join('\n') : t.answer ?? '';
+  const rest = long ? L.slice(SHOW_LINES).join('\n').trim() : '';
+  return (
+    <div className="bubble">
+      <div className="tx">{say}</div>
+      {t.link && (
+        <div style={{ marginTop: 6 }}>
+          <Link className="blu" href={t.link}>
+            열기 ↗
+          </Link>
+        </div>
+      )}
+      {rest && (
+        <details>
+          <summary>자세히 보기 ▾</summary>
+          <div className="detail">{rest}</div>
+        </details>
+      )}
+      {t.sources.length > 0 && (
+        <div className="srcs">
+          {t.sources.map((s) => (
+            <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
+              {s.title.slice(0, 34)}
+            </a>
+          ))}
+        </div>
+      )}
+      <div className="acts2">
+        <button className="btn sm ghost" onClick={() => onCopy(t.answer ?? '')}>
+          <Svg k="copy" s={13} />
+          복사
+        </button>
+        <button className="btn sm ghost" onClick={() => onDel(t.id)}>
+          ×
+        </button>
+      </div>
+    </div>
+  );
+}
