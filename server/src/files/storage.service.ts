@@ -106,9 +106,10 @@ export class StorageService {
     return `${this.base}/storage/v1/object/public/${this.bucket}/${encodePath(key)}`;
   }
 
-  async remove(keys: string[]) {
-    if (!this.enabled || !keys.length) return;
-    const r = await fetch(`${this.base}/storage/v1/object/${this.bucket}`, {
+  /** 파일 지우기. 돌려주는 값: 저장소가 받아들였는지 */
+  async remove(keys: string[], bucket = this.bucket) {
+    if (!this.enabled || !keys.length) return false;
+    const r = await fetch(`${this.base}/storage/v1/object/${bucket}`, {
       method: 'DELETE',
       headers: {
         authorization: `Bearer ${this.key}`,
@@ -118,6 +119,7 @@ export class StorageService {
       body: JSON.stringify({ prefixes: keys }),
     });
     if (!r.ok) this.logger.warn(`파일 지우기 실패 ${r.status}`);
+    return r.ok;
   }
 }
 

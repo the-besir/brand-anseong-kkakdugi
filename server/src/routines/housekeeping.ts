@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { kstDate } from '../common/kst';
+import { StorageService } from '../files/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoutinesService } from './routines.service';
@@ -17,6 +18,7 @@ export class HousekeepingRoutines {
     routines: RoutinesService,
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly storage: StorageService,
   ) {
     routines.define({
       key: 'contract.expiry',
@@ -28,7 +30,7 @@ export class HousekeepingRoutines {
     routines.define({
       key: 'housekeeping.cleanup',
       label: '오래된 기록 정리',
-      desc: '끝난 작업 30일, 루틴 실행 기록 90일, 읽은 알림 90일이 지나면 지운다',
+      desc: '끝난 작업 30일, 루틴 실행 기록 90일, 읽은 알림 90일, AI 본사 업무 첨부파일 90일이 지나면 지운다',
       schedule: '30 3 * * *',
       run: () => this.cleanup(),
     });
@@ -98,6 +100,37 @@ export class HousekeepingRoutines {
       jobs: jobs.count + lookups.count,
       runs: runs.count,
       notifications: notes.count,
+      attachments: await this.oldAttachments(now),
     };
+  }
+
+  /**
+   * AI 본사 업무 지시 · 코멘트 첨부(비공개 저장소 office/…)는 90일이 지나면 저장소와 파일 기록에서 지운다.
+   * 지시 · 코멘트 글은 남고, 지운 첨부는 화면에서 빠진다(서명 주소를 못 받음). 한 번에 1,000개씩.
+   */
+  private async oldAttachments(now: number) {
+    let n = 0;
+    for (let i = 0; i < 10; i++) {
+      const L = await this.prisma.fileObject.findMany({
+        where: {
+          key: { startsWith: 'office/' },
+          createdAt: { lt: new Date(now - 90 * DAY) },
+        },
+        select: { id: true, key: true },
+        take: 100,
+      });
+      if (!L.length) break;
+      const ok = await this.storage.remove(
+        L.map((f) => f.key),
+        this.storage.privateBucket,
+      );
+      if (!ok) break;
+      n += (
+        await this.prisma.fileObject.deleteMany({
+          where: { id: { in: L.map((f) => f.id) } },
+        })
+      ).count;
+    }
+    return n;
   }
 }
