@@ -231,4 +231,55 @@ export class DashboardService {
       },
     };
   }
+
+  /**
+   * 메뉴 배지: 처리할 일 건수. 권한이 없는 메뉴는 세지 않는다(0 이면 빼고 준다).
+   * 승인함 대기 · 답글 안 단 리뷰와 댓글(30일) · 점주 요청 · 기한 지난 개선 요청 · 상담 전 창업 문의
+   */
+  async badges(access: Record<string, string>) {
+    const can = (k: string) => (access[k] ?? 'NONE') !== 'NONE';
+    const today = kstDate();
+    const d30 = new Date(`${addDays(today, -29)}T00:00:00+09:00`);
+    const zero = Promise.resolve(0);
+    const [approvals, reviews, comments, notice, sv, open] = await Promise.all([
+      can('approvals')
+        ? this.prisma.approval.count({ where: { status: 'PENDING' } })
+        : zero,
+      can('mkt')
+        ? this.prisma.review.count({
+            where: {
+              replyStatus: { in: TODO },
+              OR: [
+                { writtenAt: { gte: d30 } },
+                { writtenAt: null, firstSeenAt: { gte: d30 } },
+              ],
+            },
+          })
+        : zero,
+      can('mkt')
+        ? this.prisma.comment.count({
+            where: { replyStatus: { in: TODO }, writtenAt: { gte: d30 } },
+          })
+        : zero,
+      can('notice')
+        ? this.prisma.ownerRequest.count({ where: { status: 'open' } })
+        : zero,
+      can('sv')
+        ? this.prisma.inspectionAction.count({
+            where: { doneAt: null, dueAt: { lt: dbDate(today) } },
+          })
+        : zero,
+      can('open')
+        ? this.prisma.lead.count({ where: { stage: 'INQUIRY' } })
+        : zero,
+    ]);
+    const out: Record<string, number> = {
+      approvals,
+      mkt: reviews + comments,
+      notice,
+      sv,
+      open,
+    };
+    return Object.fromEntries(Object.entries(out).filter(([, n]) => n > 0));
+  }
 }

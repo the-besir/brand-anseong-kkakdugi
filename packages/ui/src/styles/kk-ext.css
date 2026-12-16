@@ -292,6 +292,20 @@ html[data-theme='light'] .btn.acc {
   .side-collapsed .side .navlab {
     display: none;
   }
+  /* 접힌 사이드바: 배지 숫자 대신 아이콘 오른쪽 위 점 */
+  .side-collapsed .side .nav {
+    position: relative;
+  }
+  .side-collapsed .side .nav .bd {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    font-size: 0;
+    border-radius: 50%;
+  }
 }
 
 /* 공용 Modal: 내용만 스크롤되고 버튼 줄은 모달 아래에 붙는다 */

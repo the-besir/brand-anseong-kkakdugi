@@ -7,6 +7,7 @@ import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
 import { PHASE2, menuOn } from '@/lib/phase';
 import { Icon, type IconName } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
+import { badgeText, useBadges } from '@/lib/badges';
 
 const SIDE_COLLAPSED = 'hq.sideCollapsed';
 
@@ -40,6 +41,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // 2차 기능 메뉴(발주 · 계약서 · 회계)는 NEXT_PUBLIC_PHASE2=on 일 때만
   const canSee = (k: HqMenuKey) => menuOn(k) && !!me && (me.access[k] ?? 'NONE') !== 'NONE';
   const isDash = view === 'dash';
+  const bd = useBadges();
   const menu = view === 'more' ? null : HQ_MENUS[view];
   const bottom: { key: HqMenuKey | 'more'; label: string; icon: IconName }[] = [
     { key: 'dash', label: '홈', icon: 'dash' },
@@ -98,6 +100,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               >
                 <Icon name={k as IconName} />
                 <span className="navtx">{HQ_MENUS[k].label}</span>
+                {bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
               </Link>
             ))}
           </div>
@@ -143,6 +146,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           >
             <Icon name={b.icon} />
             {b.label}
+            {(() => {
+              // 더보기: 하단바에 없는 메뉴의 건수를 합쳐 보여 준다
+              const n = b.key === 'more' ? Object.entries(bd).filter(([k]) => !bottom.some((x) => x.key === k) && canSee(k as HqMenuKey)).reduce((a, [, v]) => a + v, 0) : bd[b.key] ?? 0;
+              return n ? <span className="bd">{badgeText(n)}</span> : null;
+            })()}
           </button>
         ))}
       </nav>
