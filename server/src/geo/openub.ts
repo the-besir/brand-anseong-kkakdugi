@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { UpstreamException } from './upstream';
-import { KakaoLocal } from './kakao-local';
+import { GeoSearch } from './geo-search';
 import {
   OB_CAT,
   assemble,
@@ -22,7 +22,7 @@ const API = 'https://api.openub.com';
 export class Openub {
   private readonly logger = new Logger(Openub.name);
 
-  constructor(private readonly kakao: KakaoLocal) {}
+  constructor(private readonly geo: GeoSearch) {}
 
   private async post<T>(path: string, body: unknown): Promise<T> {
     const r = await fetch(API + path, {
@@ -75,7 +75,7 @@ export class Openub {
 
   /** 매장 이름 · 주소 → 가장 가까운 건물의 추정 월매출 + 옆 건물 */
   async lookup(q: string): Promise<ObResult> {
-    const hits = await this.kakao.search(q);
+    const hits = await this.geo.search(q);
     const p0 = hits[0];
     if (!p0)
       throw new NotFoundException(

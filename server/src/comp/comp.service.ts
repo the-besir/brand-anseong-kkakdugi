@@ -8,6 +8,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { dbDate, kstDate, ymdOf } from '../common/kst';
 import { KakaoLocal, type KPlace } from '../geo/kakao-local';
+import { GeoSearch } from '../geo/geo-search';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   NEAR_QUERIES,
@@ -39,6 +40,7 @@ export class CompService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly kakao: KakaoLocal,
+    private readonly geo: GeoSearch,
   ) {}
 
   /** 매장마다 가장 최근 검색 결과 */
@@ -72,7 +74,7 @@ export class CompService {
         throw new BadRequestException(
           `${s.name}: 주소가 없어서 찾을 수 없어요. 매장 메뉴에서 주소를 넣어 주세요.`,
         );
-      const [hit] = await this.kakao.search(s.address);
+      const [hit] = await this.geo.search(s.address);
       if (!hit)
         throw new BadRequestException(
           `${s.name}: 주소(${s.address})로 위치를 찾지 못했어요.`,

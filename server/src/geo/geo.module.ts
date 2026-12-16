@@ -2,10 +2,12 @@ import { Module } from '@nestjs/common';
 import { GeoController } from './geo.controller';
 import { KakaoLocal } from './kakao-local';
 import { Openub } from './openub';
+import { NaverLocal } from './naver-local';
+import { GeoSearch } from './geo-search';
 
 @Module({
   controllers: [GeoController],
-  providers: [KakaoLocal, Openub],
-  exports: [KakaoLocal, Openub],
+  providers: [KakaoLocal, NaverLocal, GeoSearch, Openub],
+  exports: [KakaoLocal, GeoSearch, Openub],
 })
 export class GeoModule {}
