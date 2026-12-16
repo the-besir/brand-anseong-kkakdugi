@@ -28,8 +28,9 @@ jobs:
           if [ -z "$APP_YAML" ]; then echo "CLOUDTYPE_APP_YAML 시크릿이 비어 있다"; exit 1; fi
           mkdir -p .cloudtype
           printf '%s\n' "$APP_YAML" > .cloudtype/app.yaml
-          # 시크릿 안의 ${{ github.* }} 는 풀리지 않으므로 여기서 실제 값으로 채운다
-          yq -i '.context.git.url = "git@github.com:" + strenv(GITHUB_REPOSITORY) + ".git" | .context.git.ref = strenv(GITHUB_REF)' .cloudtype/app.yaml
+          # 시크릿 안의 ${{ github.* }} 는 풀리지 않으므로 여기서 실제 값으로 채운다.
+          # 공개 레포라 HTTPS 로 받는다(SSH 는 Cloudtype 배포 키가 레포에 없어 Permission denied 였다)
+          yq -i '.context.git.url = "https://github.com/" + strenv(GITHUB_REPOSITORY) + ".git" | .context.git.ref = strenv(GITHUB_REF)' .cloudtype/app.yaml
           echo "name=$(yq '.name' .cloudtype/app.yaml) app=$(yq '.app' .cloudtype/app.yaml) dockerfile=$(yq '.options.dockerfile' .cloudtype/app.yaml)"
           echo "env: $(yq '[.options.env[].name] | join(",")' .cloudtype/app.yaml)"
           echo "git: $(yq '.context.git.url + " " + .context.git.ref' .cloudtype/app.yaml)"
