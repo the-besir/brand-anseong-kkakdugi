@@ -64,7 +64,7 @@
 | logi | 대부분 | `admin/(console)/logi`, `server/src/orders` | 제때 연동 탭. 점주 PIN 대신 아이디 계정 |
 | notice | 대부분 | `admin/(console)/notice`, `server/src/notices` | 협의 기록 인쇄 · PDF |
 | contract · sign | 콘솔 · 서버 연결됨 (작성 · 저장 · 서명 요청 · 본사 서명 · 폐기 · 삭제 · 문구 복사 · 문자 · 메일) | `admin/(console)/contract`, `server/src/contracts`, `portal/sign/[token]` | 카카오 알림톡 자동 발송(솔라피), 종이 · PDF 보관 계약서 저장 |
-| open | 대부분 | `admin/(console)/open`, `server/src/leads` | |
+| open | 대부분 | `admin/(console)/open`, `server/src/leads` | 홈페이지 창업 문의 → 리드 자동 등록 (2026-12-16) |
 | sv | 대부분 | `admin/(console)/sv`, `server/src/inspections` | |
 | acct | 대부분 | `admin/(console)/acct`, `server/src/billing`, `server/src/acct` | 청구서 인쇄 · 발송 |
 | cal | 대부분 | `admin/(console)/cal`, `server/src/calendar` | 구글 연동은 서버에 서비스 계정을 넣어야 켜진다 |

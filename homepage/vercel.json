@@ -1,5 +1,11 @@
 {
   "framework": null,
   "buildCommand": "",
-  "outputDirectory": "."
+  "outputDirectory": ".",
+  "rewrites": [
+    {
+      "source": "/api/inquiry",
+      "destination": "https://hq.anseongkkakdugi.com/api/public/inquiry"
+    }
+  ]
 }

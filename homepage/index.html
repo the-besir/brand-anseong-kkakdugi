@@ -2256,7 +2256,10 @@ if(/[?&]memo/.test(location.search)) document.body.classList.add('memo');
 </script>
 <script>
 (function(){
-  var ENDPOINT='https://script.google.com/macros/s/AKfycbzypjVo51Ucl62dyl-cYVzTufw3sE5a3cqiJFAbyUhvmTTwGqa-yHt5QoYuisl7xJQO/exec';
+  // 본사 서버(가맹 개설 메뉴)로 보낸다. /api/inquiry 는 vercel.json 이 본사 콘솔 중계로 넘긴다
+  var ENDPOINT='/api/inquiry';
+  // 기존 구글 시트(Apps Script)에도 같이 남긴다. 본사가 새 콘솔로 옮겨 오면 지운다 (homepage/README.md)
+  var SHEET='https://script.google.com/macros/s/AKfycbzypjVo51Ucl62dyl-cYVzTufw3sE5a3cqiJFAbyUhvmTTwGqa-yHt5QoYuisl7xJQO/exec';
   var f=document.getElementById('applyForm'); if(!f) return;
   var msg=document.getElementById('applyMsg'), btn=document.getElementById('applyBtn');
   try{ var q=new URLSearchParams(location.search); var src=(q.get('src')||q.get('utm_source')||'').toLowerCase();
@@ -2269,13 +2272,23 @@ if(/[?&]memo/.test(location.search)) document.body.classList.add('memo');
     if(f.phone.value.replace(/\D/g,'').length<9){ msg.className='apply-msg full err'; msg.textContent='연락처를 다시 확인해주세요.'; return; }
     if(!f.agree.checked){ msg.className='apply-msg full err'; msg.textContent='개인정보 수집 및 이용에 동의해주세요.'; return; }
     btn.disabled=true; btn.textContent='접수 중...';
-    var body=new URLSearchParams(new FormData(f));
-    fetch(ENDPOINT,{method:'POST',mode:'no-cors',body:body}).then(function(){
-      f.classList.add('done'); msg.className='apply-msg full ok';
-      msg.textContent='상담 신청이 접수됐어요. 본사 담당자가 24시간 안에 '+f.phone.value+' 으로 연락드릴게요.';
-    }).catch(function(){
+    var fd=new FormData(f), data={};
+    fd.forEach(function(v,k){ data[k]=String(v); });
+    data.agree=f.agree.checked;
+    var toServer=fetch(ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return {ok:r.ok,status:r.status,message:j&&j.message}; }); })
+      .catch(function(){ return {ok:false,status:0}; });
+    var toSheet=fetch(SHEET,{method:'POST',mode:'no-cors',body:new URLSearchParams(fd)})
+      .then(function(){ return true; },function(){ return false; });
+    Promise.all([toServer,toSheet]).then(function(rs){
+      var s=rs[0];
+      if(s.ok||(rs[1]&&s.status!==400&&s.status!==429)){
+        f.classList.add('done'); msg.className='apply-msg full ok';
+        msg.textContent='상담 신청이 접수됐어요. 본사 담당자가 24시간 안에 '+f.phone.value+' 으로 연락드릴게요.';
+        return;
+      }
       btn.disabled=false; btn.textContent='상담 신청하기'; msg.className='apply-msg full err';
-      msg.textContent='전송에 실패했어요. 잠시 후 다시 시도하시거나 1566-5875로 전화 주세요.';
+      msg.textContent=(s.status===400||s.status===429)&&s.message?[].concat(s.message)[0]:'전송에 실패했어요. 잠시 후 다시 시도하시거나 1566-5875로 전화 주세요.';
     });
   });
 })();
