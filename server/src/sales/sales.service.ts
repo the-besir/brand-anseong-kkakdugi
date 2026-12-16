@@ -5,6 +5,7 @@ import { byStoreCode } from '../common/sort';
 import { dbDate, ymdOf } from '../common/kst';
 import { PrismaService } from '../prisma/prisma.service';
 import type { DailyInputDto } from './sales.dto';
+import { custRow, type CustRow } from './customer-rules';
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const YM = /^\d{4}-\d{2}$/;
@@ -290,5 +291,65 @@ export class SalesService {
       diff: { ...d },
     });
     return { ok: true };
+  }
+
+  /**
+   * 고객 분석 재료 (기존 salesCust). 최근 months 달의 네이버 방문자 리뷰를 한 줄씩(방문 횟수 · 동행 · 목적 · 예약 · 대기)
+   * 나눠 주고, 화면이 매장 · 달로 골라 센다. 영수증 단가는 POS 일매출의 매출 ÷ 주문 수(매장 · 달).
+   */
+  async customers(months: number) {
+    const n = Math.min(Math.max(Math.round(months) || 12, 1), 36);
+    const now = new Date(Date.now() + 9 * 3600_000);
+    const from = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (n - 1), 1),
+    );
+    const stores = await this.brandStores();
+    const ids = stores.map((s) => s.id);
+    const [reviews, tickets] = await Promise.all([
+      this.prisma.review.findMany({
+        where: {
+          source: 'naver_place',
+          storeId: { in: ids },
+          OR: [
+            { visitedAt: { gte: from } },
+            { visitedAt: null, writtenAt: { gte: from } },
+          ],
+        },
+        select: {
+          storeId: true,
+          visitedAt: true,
+          writtenAt: true,
+          visitCount: true,
+          visitTags: true,
+        },
+      }),
+      this.prisma.$queryRaw<
+        { storeId: string; ym: string; total: bigint; orders: bigint }[]
+      >`
+        SELECT "storeId", to_char(date, 'YYYY-MM') AS ym,
+               SUM(total)::bigint AS total, SUM(orders)::bigint AS orders
+        FROM "DailySales"
+        WHERE date >= ${from} AND orders > 0
+        GROUP BY 1, 2`,
+    ]);
+    const rows = reviews.map(custRow).filter((r): r is CustRow => !!r);
+    return {
+      from: from.toISOString().slice(0, 7),
+      months: n,
+      stores: stores
+        .filter((s) => s.status !== 'CLOSED')
+        .map((s) => ({ id: s.id, name: s.name })),
+      /** 방문 정보가 아직 없는 리뷰 수 (수집기가 다시 읽으면 채워진다) */
+      missing: rows.filter((r) => r.vc == null).length,
+      rows,
+      tickets: tickets
+        .filter((t) => ids.includes(t.storeId))
+        .map((t) => ({
+          storeId: t.storeId,
+          ym: t.ym,
+          total: Number(t.total),
+          orders: Number(t.orders),
+        })),
+    };
   }
 }

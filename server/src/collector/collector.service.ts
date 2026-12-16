@@ -48,6 +48,9 @@ interface ReviewIn {
   visitedAt?: string | null;
   writtenAt?: string | null;
   reply?: string | null;
+  visitCount?: number | null;
+  visitTags?: string[] | null;
+  origin?: string | null;
 }
 
 /**
@@ -647,7 +650,8 @@ export class CollectorService {
     return { queued: 1 };
   }
 
-  async enqueueReviews(slot: string) {
+  /** deep: 지난 수집 날짜를 보지 않고 리뷰를 끝까지(더보기 최대 50번) 다시 읽는다. 고객 분석 방문 정보 채우기용 */
+  async enqueueReviews(slot: string, deep = false) {
     if (!this.on) return { status: 'skipped', reason: 'COLLECTOR_TOKEN 없음' };
     if (!(await this.alive()))
       return { status: 'skipped', reason: '수집기 연락 없음' };
@@ -666,8 +670,12 @@ export class CollectorService {
           storeId: s.id,
           placeId,
           since: last?.writtenAt?.toISOString().slice(0, 10) ?? null,
+          ...(deep ? { deep: true } : {}),
         },
-        { dedupeKey: `naver.reviews:${s.id}:${slot}`, maxAttempts: 2 },
+        {
+          dedupeKey: `naver.reviews:${s.id}:${deep ? 'deep:' : ''}${slot}`,
+          maxAttempts: 2,
+        },
       );
       n++;
     }
@@ -846,9 +854,32 @@ export class CollectorService {
           : null,
         replyBody: x.reply?.trim() || null,
         replyStatus: x.reply?.trim() ? 'posted' : 'none',
+        ...visitOf(x),
       })),
       skipDuplicates: true,
     });
+    // 이미 있던 리뷰는 방문 정보(고객 분석)만 채운다. 비어 있는 것만 (수집기 옛 버전 · 붙여넣기로 넣은 리뷰)
+    const withVisit = rows.filter((x) => typeof x.visitCount === 'number');
+    if (withVisit.length) {
+      const empty = await this.prisma.review.findMany({
+        where: {
+          source: 'naver_place',
+          externalId: { in: withVisit.map((x) => String(x.externalId)) },
+          visitCount: null,
+        },
+        select: { id: true, externalId: true },
+      });
+      const by = new Map(withVisit.map((x) => [String(x.externalId), x]));
+      for (const e of empty)
+        await this.prisma.review.update({
+          where: { id: e.id },
+          data: visitOf(by.get(e.externalId)!),
+        });
+      if (empty.length)
+        this.logger.log(
+          `네이버 리뷰 ${empty.length}건 방문 정보 채움 (${storeId})`,
+        );
+    }
     // 우리가 직접 네이버에 답글을 단 리뷰는 상태를 맞춘다
     for (const x of rows.filter((y) => y.reply?.trim()))
       await this.prisma.review.updateMany({
@@ -867,4 +898,15 @@ export class CollectorService {
       this.logger.log(`네이버 리뷰 ${r.count}건 새로 저장 (${storeId})`);
     return { added: r.count, seen: rows.length };
   }
+}
+
+/** 수집기 리뷰 → 방문 정보 칸 (고객 분석) */
+function visitOf(x: ReviewIn) {
+  return {
+    visitCount: typeof x.visitCount === 'number' ? x.visitCount : null,
+    visitTags: Array.isArray(x.visitTags)
+      ? x.visitTags.filter((t) => typeof t === 'string' && t).slice(0, 20)
+      : [],
+    origin: x.origin?.trim() || null,
+  };
 }

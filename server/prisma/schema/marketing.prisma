@@ -88,6 +88,12 @@ model Review {
   repliedAt   DateTime?
   replyStatus String    @default("none") // none, drafting, pending, posted, failed
   firstSeenAt DateTime  @default(now())
+  /// 네이버가 붙인 '몇 번째 방문' (고객 분석)
+  visitCount  Int?
+  /// 방문 키워드: 예약 없이 이용 · 바로 입장 · 데이트 · 연인・배우자 … (고객 분석, sales/customer-rules.ts 가 나눈다)
+  visitTags   String[]  @default([])
+  /// 인증 방식: 영수증 · 결제내역 · 예약
+  origin      String?
 
   @@unique([source, externalId])
   @@index([storeId, replyStatus])

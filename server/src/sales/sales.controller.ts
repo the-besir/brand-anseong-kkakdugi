@@ -2,13 +2,33 @@ import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { CurrentUser, Menu } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { kstDate } from '../common/kst';
+import { CollectorService } from '../collector/collector.service';
 import { DailyInputDto } from './sales.dto';
 import { SalesService } from './sales.service';
 
 @Controller('api/v1/sales')
 @Menu('sales', 'READ')
 export class SalesController {
-  constructor(private readonly sales: SalesService) {}
+  constructor(
+    private readonly sales: SalesService,
+    private readonly collector: CollectorService,
+  ) {}
+
+  /** 고객 분석 재료: 최근 months 달(기본 12, 최대 36) 리뷰 방문 정보 · 영수증 단가 */
+  @Get('customers')
+  customers(@Query('months') months?: string) {
+    return this.sales.customers(Number(months ?? 12));
+  }
+
+  /** 고객 분석: 맥미니가 매장마다 네이버 리뷰를 끝까지 다시 읽어 방문 정보를 채운다 */
+  @Post('customers/refresh')
+  @Menu('sales', 'WRITE')
+  refreshCustomers() {
+    return this.collector.enqueueReviews(
+      new Date().toISOString().slice(0, 13),
+      true,
+    );
+  }
 
   @Get('monthly')
   monthly(@Query('year') year?: string) {

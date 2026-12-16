@@ -6,12 +6,19 @@ import { api } from '@the-besir/web/client';
 import { ymNow, type SalesData, type SetSub, type StoreLite, type Sub } from './sales-data';
 import { K, TypeTag } from './ui';
 
-/* ===== 고객 분석 (기존 salesCust · v12.27). 리뷰 · 영수증 API 가 아직 없어 데이터 없는 상태로 그린다 ===== */
+/* ===== 고객 분석 (기존 salesCust · v12.27). 서버 sales/customers: 네이버 방문자 리뷰의 몇 번째 방문 · 동행 · 목적 · 예약 · 대기, POS 일매출 영수증 단가 ===== */
 const CU_W: [string, string, string][] = [['연인', '연인 · 배우자', '#ef4a2f'], ['친구', '친구', '#2f6bed'], ['동료', '지인 · 동료', '#109a5b'], ['가족', '가족', '#d99a00'], ['혼자', '혼자', '#7a4ce0']];
-/** 영수증 단가 · 카드 유형 구분 (데이터가 생기면 막대 · 범례에 쓴다) */
-export const CU_B: [string, string, string][] = [['~3만', '3만 원 미만', '#9fb7f5'], ['3~6만', '3~6만 원', '#2f6bed'], ['6~10만', '6~10만 원', '#109a5b'], ['10만+', '10만 원 이상', '#ef4a2f']];
-export const CU_C: [string, string, string][] = [['신용', '신용카드', '#2f6bed'], ['체크', '체크카드', '#109a5b'], ['법인', '법인 · 기업카드', '#d99a00'], ['간편', '간편결제', '#7a4ce0'], ['미확인', '확인 안 됨(직접 입력)', '#a3a9b3']];
 const VL = ['1회', '2회', '3회', '4회', '5회+'], VCL = ['#c9ced6', '#9fb7f5', '#2f6bed', '#109a5b', '#ef4a2f'];
+
+interface CustRow { storeId: string; ym: string; vc: number | null; comp: string[]; purp: string[]; res: 'yes' | 'no' | null; wait: 'now' | 'short' | 'long' | null }
+interface CustData {
+  from: string;
+  months: number;
+  stores: { id: string; name: string }[];
+  missing: number;
+  rows: CustRow[];
+  tickets: { storeId: string; ym: string; total: number; orders: number }[];
+}
 
 function cuYms(n: number) {
   const out: string[] = [];
@@ -35,12 +42,72 @@ function CuLegend({ defs }: { defs: [string, string, string][] }) {
     </div>
   );
 }
+/** 가로 누적 막대 (각 칸 비율 · 색) */
+function Stack({ parts }: { parts: { k: string; v: number; c: string; l: string }[] }) {
+  const t = parts.reduce((a, p) => a + p.v, 0);
+  if (!t) return <div className="empty">데이터 없음</div>;
+  return (
+    <div style={{ display: 'flex', height: 26, borderRadius: 6, overflow: 'hidden', marginTop: 6 }}>
+      {parts.filter((p) => p.v).map((p) => (
+        <div key={p.k} title={`${p.l} ${p.v}건 · ${pc(p.v, t)}%`} style={{ width: (p.v / t) * 100 + '%', background: p.c, color: '#fff', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+          {p.v / t >= 0.08 ? pc(p.v, t) + '%' : ''}
+        </div>
+      ))}
+    </div>
+  );
+}
+const pc = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+const bucket = (vc: number) => Math.min(vc, 5) - 1;
+const won = (v: number) => Math.round(v).toLocaleString('ko-KR') + '원';
 
 export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
   const N = Number(sub.cuN || 12);
   const yms = cuYms(N);
   const cs = (sub.cuSt as string) || '';
   const vm = (sub.cuVm as string) || '';
+  const [d, setD] = useState<CustData | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setD(null);
+    setErr('');
+    api<CustData>(`sales/customers?months=${N}`)
+      .then(setD)
+      .catch((e: Error) => setErr(e.message));
+  }, [N]);
+  const refresh = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ queued?: number; status?: string; reason?: string }>('sales/customers/refresh', { method: 'POST' });
+      toast(r.queued != null ? `맥미니에 ${r.queued}개 매장 리뷰 다시 읽기를 맡겼어요. 몇 분 뒤 새로고침해 주세요` : `지금은 못 맡겼어요 (${r.reason ?? r.status})`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inYms = new Set(yms);
+  const R = (d?.rows ?? []).filter((r) => inYms.has(r.ym) && (!cs || r.storeId === cs));
+  const V = R.filter((r) => r.vc != null) as (CustRow & { vc: number })[];
+  const revisit = V.filter((r) => r.vc >= 2).length, loyal = V.filter((r) => r.vc >= 3).length;
+  const compN = (L: CustRow[]) => CU_W.map(([k]) => L.filter((r) => r.comp.includes(k)).length);
+  const cN = compN(R), cTot = cN.reduce((a, v) => a + v, 0);
+  const topC = cTot ? CU_W[cN.indexOf(Math.max(...cN))] : null;
+  const T = (d?.tickets ?? []).filter((t) => inYms.has(t.ym) && (!cs || t.storeId === cs));
+  const tTot = T.reduce((a, t) => a + t.total, 0), tOrd = T.reduce((a, t) => a + t.orders, 0);
+  // 방문 횟수 분포 (달 고르기)
+  const VM = vm ? V.filter((r) => r.ym === vm) : V;
+  const dist = VL.map((_, i) => VM.filter((r) => bucket(r.vc) === i).length);
+  // 목적 · 예약 · 대기
+  const tagged = R.filter((r) => r.comp.length || r.purp.length || r.res || r.wait);
+  const purp = new Map<string, number>();
+  for (const r of tagged) for (const p of new Set(r.purp)) purp.set(p, (purp.get(p) ?? 0) + 1);
+  const purpTop = [...purp].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const resL = R.filter((r) => r.res), waitL = R.filter((r) => r.wait);
+  const name = (id: string) => d?.stores.find((s) => s.id === id)?.name ?? '(매장)';
+  const lastYm = yms[yms.length - 1];
+
   const thead = (first: string) => (
     <tr>
       <th>{first}</th>
@@ -50,6 +117,20 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
       <th></th>
     </tr>
   );
+  const distRow = (label: string, L: (CustRow & { vc: number })[]) => {
+    const b = VL.map((_, i) => L.filter((r) => bucket(r.vc) === i).length);
+    const avg = L.length ? L.reduce((a, r) => a + r.vc, 0) / L.length : 0;
+    return (
+      <tr key={label}>
+        <td>{label}</td>
+        <td className="n">{L.length}</td>
+        {b.map((v, i) => <td key={i} className="n">{L.length ? pc(v, L.length) + '%' : '—'}</td>)}
+        <td className="n">{L.length ? avg.toFixed(1) + '번째' : '—'}</td>
+        <td style={{ width: 120 }}>{L.length ? <Stack parts={b.map((v, i) => ({ k: VL[i], v, c: VCL[i], l: VL[i] }))} /> : null}</td>
+      </tr>
+    );
+  };
+
   return (
     <>
       <div className="card" style={{ marginBottom: 14 }}>
@@ -63,33 +144,46 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
             </div>
           </span>
         </h3>
-        <div className="sm mut">네이버 방문자 리뷰(몇 번째 방문인지, 누구와, 왜 왔는지)와 POS 영수증 · 카드 결제 기록으로 손님을 나눠 봤어요. 성별 · 연령은 POS에 입력되지 않아 리뷰 · 결제 데이터로 추정해요.</div>
+        <div className="sm mut">네이버 방문자 리뷰(몇 번째 방문인지, 누구와, 왜 왔는지)와 POS 일매출(매출 ÷ 주문 수)로 손님을 나눠 봤어요. 성별 · 연령은 POS에 입력되지 않아 리뷰 동행 · 목적으로 짐작해요.</div>
+        <div className="seg" style={{ flexWrap: 'wrap', margin: '10px 0 4px' }}>
+          <button className={cs === '' ? 'on' : ''} onClick={() => set({ cuSt: '' })}>전체</button>
+          {(d?.stores ?? []).filter((s) => d?.rows.some((r) => r.storeId === s.id)).map((s) => (
+            <button key={s.id} className={cs === s.id ? 'on' : ''} onClick={() => set({ cuSt: s.id })}>{s.name}</button>
+          ))}
+        </div>
         <div className="xs mut" style={{ marginTop: 6 }}>
-          기간: {yms[0].replace('-', '.')} ~ {yms[yms.length - 1].replace('-', '.')} · 이번 달은 진행 중 · 갱신 —
+          기간: {yms[0].replace('-', '.')} ~ {lastYm.replace('-', '.')} · 이번 달은 진행 중 · 리뷰 {R.length}건 중 방문 정보 {V.length}건
+          {d && d.missing ? (
+            <>
+              {' '}· 방문 정보가 없는 리뷰 {d.missing}건{' '}
+              <button className="btn sm ghost" disabled={busy} onClick={() => void refresh()}>네이버에서 다시 읽기</button>
+            </>
+          ) : null}
         </div>
       </div>
+      {err ? <div className="card red sm" style={{ marginBottom: 14 }}>{err}</div> : !d ? <div className="empty load">불러오는 중…</div> : null}
       <div className="grid g4" style={{ marginBottom: 14 }}>
-        <K l="재방문 손님 비율" v="0%" s="리뷰 0건 중 2번째 이상 방문" />
-        <K l="단골(3번 이상)" v="0%" s="3번째 이상 방문 리뷰" />
-        <K l="가장 많은 동행" v="—" s="" />
-        <K l="평균 영수증 단가" v="—" s="POS 영수증 0건 기준" />
+        <K l="재방문 손님 비율" v={pc(revisit, V.length) + '%'} s={`리뷰 ${V.length}건 중 2번째 이상 방문`} />
+        <K l="단골(3번 이상)" v={pc(loyal, V.length) + '%'} s="3번째 이상 방문 리뷰" />
+        <K l="가장 많은 동행" v={topC ? topC[1] : '—'} s={topC ? `동행 응답 ${cTot}개 중 ${pc(Math.max(...cN), cTot)}%` : ''} />
+        <K l="평균 영수증 단가" v={tOrd ? won(tTot / tOrd) : '—'} s={tOrd ? `POS 주문 ${tOrd.toLocaleString('ko-KR')}건 기준` : 'POS 주문 수가 있는 매장만'} />
       </div>
       <div className="card" style={{ marginBottom: 14 }}>
         <h3>재방문 비율 <span className="r xs mut">네이버 방문자 리뷰 기준 · 2번째 이상 방문</span></h3>
-        <div className="empty">리뷰 데이터가 없어요</div>
+        {V.length ? <Stack parts={[{ k: 'new', v: V.length - revisit, c: '#c9ced6', l: '처음 방문' }, { k: 're', v: revisit, c: '#2f6bed', l: '재방문' }]} /> : <div className="empty">리뷰 데이터가 없어요</div>}
         <div className="sm b" style={{ marginTop: 16 }}>월별 재방문 비율 추이</div>
-        <div className="seg" style={{ flexWrap: 'wrap', margin: '14px 0 8px' }}>
-          <button className={cs === '' ? 'on' : ''} onClick={() => set({ cuSt: '' })}>전체</button>
-        </div>
         <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', height: 150, paddingTop: 18 }}>
-          {yms.map((ym) => (
-            <div key={ym} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', minWidth: 0 }} title={ym + ' 리뷰 0건 · 재방문 0%'}>
-              <div className="xs b"></div>
-              <div style={{ width: '70%', maxWidth: 34, height: 0, background: 'var(--bg3)', borderRadius: '4px 4px 0 0' }}></div>
-              <div className="xs mut" style={{ marginTop: 4, whiteSpace: 'nowrap' }}>{Number(ym.slice(5))}월</div>
-              <div className="xs mut" style={{ whiteSpace: 'nowrap', fontSize: 10 }}>0건</div>
-            </div>
-          ))}
+          {yms.map((ym) => {
+            const L = V.filter((r) => r.ym === ym), p = pc(L.filter((r) => r.vc >= 2).length, L.length);
+            return (
+              <div key={ym} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', minWidth: 0 }} title={`${ym} 리뷰 ${L.length}건 · 재방문 ${p}%`}>
+                <div className="xs b">{L.length ? p + '%' : ''}</div>
+                <div style={{ width: '70%', maxWidth: 34, height: L.length ? Math.max(p, 2) + '%' : 0, background: L.length >= 10 ? '#2f6bed' : 'var(--bg3)', borderRadius: '4px 4px 0 0' }}></div>
+                <div className="xs mut" style={{ marginTop: 4, whiteSpace: 'nowrap' }}>{Number(ym.slice(5))}월</div>
+                <div className="xs mut" style={{ whiteSpace: 'nowrap', fontSize: 10 }}>{L.length}건</div>
+              </div>
+            );
+          })}
         </div>
         <div className="xs mut" style={{ marginTop: 6 }}>막대 아래 숫자는 그 달 리뷰 수예요. 10건 미만인 달은 회색 막대로 표시했어요(표본이 적어 들쭉날쭉해요).</div>
       </div>
@@ -100,37 +194,72 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
             <button key={v || '__'} className={vm === v ? 'on' : ''} onClick={() => set({ cuVm: v })}>{l}</button>
           ))}
         </div>
-        <div className="empty">이 기간 리뷰가 없어요</div>
-        <div className="sm b" style={{ marginTop: 18 }}>동행 유형별 방문 횟수</div>
-        <div className="tw"><table><tbody>{thead('누구와')}</tbody></table></div>
+        {VM.length ? <Stack parts={dist.map((v, i) => ({ k: VL[i], v, c: VCL[i], l: VL[i] }))} /> : <div className="empty">이 기간 리뷰가 없어요</div>}
         <CuLegend defs={VL.map((l, i) => [l, l, VCL[i]])} />
+        <div className="sm b" style={{ marginTop: 18 }}>동행 유형별 방문 횟수</div>
+        <div className="tw"><table><tbody>
+          {thead('누구와')}
+          {CU_W.map(([k, l]) => distRow(l, VM.filter((r) => r.comp.includes(k))))}
+          {distRow('전체', VM)}
+        </tbody></table></div>
         <div className="xs mut" style={{ marginTop: 6 }}>네이버 리뷰는 작성할 때 그 매장에 몇 번째 왔는지가 함께 기록돼요. 예를 들어 &apos;3회&apos;는 그달에 3번 왔다는 뜻이 아니라, 그 리뷰가 그 손님의 3번째 방문이었다는 뜻이에요. 평균은 리뷰를 쓴 손님이 평균 몇 번째 방문이었는지예요. 카드번호가 가려져 있어 한 달 안의 정확한 방문 횟수는 POS로 셀 수 없어요.</div>
       </div>
       <div className="grid g2" style={{ gap: 14, alignItems: 'start' }}>
         <div className="card" style={{ marginBottom: 14 }}>
-          <h3>누구와 왔나요 <span className="r xs mut">리뷰의 동행 키워드 · 응답한 리뷰 기준</span></h3>
+          <h3>누구와 왔나요 <span className="r xs mut">리뷰의 동행 키워드 · 응답 {cTot}개</span></h3>
+          <Stack parts={CU_W.map(([k, l, c], i) => ({ k, v: cN[i], c, l }))} />
           <CuLegend defs={CU_W} />
           <div className="xs mut" style={{ marginTop: 6 }}>가족 = 가족모임 · 부모님 · 아이 · 친척. 한 리뷰에 여러 개를 고를 수 있어 전체 응답 수 대비 비율로 계산했어요. 연인 비율이 높으면 20~30대 커플 손님이, 가족 · 아이가 높으면 30~40대 가족 손님이 많다고 볼 수 있어요.</div>
         </div>
         <div className="card" style={{ marginBottom: 14 }}>
-          <h3>방문 목적 TOP <span className="r xs mut">리뷰 0건 중 고른 비율</span></h3>
-          <div className="empty">데이터 없음</div>
+          <h3>방문 목적 TOP <span className="r xs mut">리뷰 {tagged.length}건 중 고른 비율</span></h3>
+          {purpTop.length ? (
+            <div className="col" style={{ gap: 6 }}>
+              {purpTop.map(([p, v]) => (
+                <div key={p} className="row sm" style={{ gap: 8 }}>
+                  <span style={{ width: 70 }}>{p}</span>
+                  <div style={{ flex: 1, background: 'var(--bg3)', borderRadius: 4, height: 10 }}>
+                    <div style={{ width: pc(v, tagged.length) + '%', background: '#2f6bed', height: '100%', borderRadius: 4 }}></div>
+                  </div>
+                  <b style={{ width: 40, textAlign: 'right' }}>{pc(v, tagged.length)}%</b>
+                </div>
+              ))}
+            </div>
+          ) : <div className="empty">데이터 없음</div>}
           <div className="row wrap sm" style={{ gap: 16, marginTop: 12 }}>
-            <span>예약 후 방문 <b>0%</b></span>
-            <span>바로 입장 <b>0%</b></span>
-            <span>10분 이상 대기 <b>0%</b></span>
+            <span>예약 후 방문 <b>{pc(resL.filter((r) => r.res === 'yes').length, resL.length)}%</b></span>
+            <span>바로 입장 <b>{pc(waitL.filter((r) => r.wait === 'now').length, waitL.length)}%</b></span>
+            <span>10분 이상 대기 <b>{pc(waitL.filter((r) => r.wait === 'long').length, waitL.length)}%</b></span>
           </div>
         </div>
       </div>
       <div className="card" style={{ marginBottom: 14 }}>
-        <h3>영수증 단가 분포 <span className="r xs mut">POS 영수증 1장 = 한 테이블 결제</span></h3>
-        <div className="empty">POS 데이터가 없어요</div>
-        <div className="xs mut" style={{ marginTop: 6 }}>키움포스 4곳 + 오케이포스 3곳(본점 · 동탄 · 오창). 청주지웰시티점은 POS 연동 전이에요. 3~6만 원은 보통 2인, 6만 원 이상은 3~4인 이상 테이블이에요.</div>
-      </div>
-      <div className="card" style={{ marginBottom: 14 }}>
-        <h3>결제 카드 유형 <span className="r xs mut">키움포스 4곳 · 승인 건수 기준</span></h3>
-        <div className="empty">카드 데이터가 없어요</div>
-        <div className="xs mut" style={{ marginTop: 6 }}>체크카드 비율이 높으면 20대 손님, 법인 · 기업카드는 회식 손님이 많다는 신호예요. &apos;확인 안 됨&apos;은 카드 단말기 연동 없이 POS에 직접 입력한 결제라 카드사를 알 수 없어요. 오케이포스 매장은 카드 종류를 볼 수 없어 빠졌어요.</div>
+        <h3>평균 영수증 단가 <span className="r xs mut">POS 일매출 · 매출 ÷ 주문 수</span></h3>
+        {(() => {
+          const by = new Map<string, { t: number; o: number; lt: number; lo: number }>();
+          for (const t of T) {
+            const x = by.get(t.storeId) ?? { t: 0, o: 0, lt: 0, lo: 0 };
+            x.t += t.total;
+            x.o += t.orders;
+            if (t.ym === lastYm) { x.lt += t.total; x.lo += t.orders; }
+            by.set(t.storeId, x);
+          }
+          const L = [...by].sort((a, b) => b[1].t / b[1].o - a[1].t / a[1].o);
+          return L.length ? (
+            <div className="tw"><table><tbody>
+              <tr><th>매장</th><th className="n">기간 평균</th><th className="n">이번 달</th><th className="n">주문 수</th></tr>
+              {L.map(([id, x]) => (
+                <tr key={id}>
+                  <td>{name(id)}</td>
+                  <td className="n b">{won(x.t / x.o)}</td>
+                  <td className="n">{x.lo ? won(x.lt / x.lo) : '—'}</td>
+                  <td className="n">{x.o.toLocaleString('ko-KR')}</td>
+                </tr>
+              ))}
+            </tbody></table></div>
+          ) : <div className="empty">POS 주문 수가 들어온 매장이 없어요</div>;
+        })()}
+        <div className="xs mut" style={{ marginTop: 6 }}>주문 1건 = 한 테이블 결제로 봤어요. 3~6만 원은 보통 2인, 6만 원 이상은 3~4인 이상 테이블이에요. 영수증 한 장씩의 금액 분포와 결제 카드 유형(신용 · 체크 · 법인 · 간편)은 POS에서 영수증 · 카드 승인 내역을 받아야 볼 수 있어 아직 없어요.</div>
       </div>
     </>
   );
