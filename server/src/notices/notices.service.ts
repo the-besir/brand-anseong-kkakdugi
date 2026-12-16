@@ -98,8 +98,20 @@ export class NoticesService {
       },
       select: { id: true, code: true, name: true, type: true, status: true },
     });
+    const franchise = stores.filter((s) => s.type === 'FRANCHISE');
+    const agreed = n.acks.filter(
+      (a) => a.agreedAt && franchise.some((s) => s.id === a.storeId),
+    ).length;
     return {
       ...this.noticeView(n),
+      consent:
+        n.type === 'CONSENT'
+          ? {
+              ...consentStat(n.consentKind, franchise.length, agreed),
+              franchise: franchise.length,
+              agreed,
+            }
+          : null,
       storeIds: n.allStores ? [] : n.targets.map((t) => t.storeId),
       stores: all.sort(byStoreCode).map((s) => {
         const a = n.acks.find((x) => x.storeId === s.id);

@@ -62,7 +62,7 @@
 | 기존 | 상태 | 우리 쪽 | 빠진 것 |
 |---|---|---|---|
 | logi | 대부분 | `admin/(console)/logi`, `server/src/orders` | 제때 연동 탭. 점주 PIN 대신 아이디 계정 |
-| notice | 대부분 | `admin/(console)/notice`, `server/src/notices` | 협의 기록 인쇄 · PDF |
+| notice | 다 됨 (협의 기록 · 동의 현황 인쇄 · PDF 포함) | `admin/(console)/notice`, `server/src/notices` | — |
 | contract · sign | 콘솔 · 서버 연결됨 (작성 · 저장 · 서명 요청 · 본사 서명 · 폐기 · 삭제 · 문구 복사 · 문자 · 메일) | `admin/(console)/contract`, `server/src/contracts`, `portal/sign/[token]` | 카카오 알림톡 자동 발송(솔라피), 종이 · PDF 보관 계약서 저장 |
 | open | 대부분 | `admin/(console)/open`, `server/src/leads` | (홈페이지 창업 문의 → 리드 자동 등록은 2026-12-16 완료) |
 | sv | 대부분 | `admin/(console)/sv`, `server/src/inspections` | |
@@ -91,7 +91,7 @@
 | 메뉴 배지 | 메뉴마다 건수(`navBadge`) | 같음 (`api/v1/badges`, 권한 있는 메뉴만, 2026-12-16) |
 | 모바일 하단바 | 홈 · 매출 · (가운데) AI · 발주 · 더보기 시트 | 홈 · 매출 · 승인함 · 발주 · 더보기 |
 | 엑셀 | 일매출, 월매출, 채널별, 메뉴, 발주, 리뷰, 실시간 | 같음(.xlsx, 매출 · 대시보드 · 마케팅 화면의 '엑셀 다운로드'). 리뷰 · 댓글은 최근 5,000건. 발주 시트는 2차 기능을 켤 때만. 그 밖에 세금계산서 CSV, 포털 현황, 상권 CSV |
-| 인쇄 | 손익 계산서, 청구서, 계약서, 협의 기록, 동의 현황 | 없음 |
+| 인쇄 | 손익 계산서, 청구서, 계약서, 협의 기록, 동의 현황 | 본사 월 정산서 · 협의 기록 · 동의 현황 됨. 청구서 · 계약서는 2차 |
 | 알림 | 토스트, 배지, 솔라피 알림톡 · 문자 | 모델 · API만 있다. 화면과 솔라피 연동은 없다 |
 | 데이터 원천 | 구글 시트 원장 + 문서 JSON + Aside 수집 | 시트에서 옮긴 정적 데이터. 수집기는 PLAN 4단계 |
 
