@@ -109,11 +109,14 @@ function usePushDevice(loggedIn: boolean) {
 
 export const useMe = () => useContext(MeContext);
 
-/** 본사 · 점주 앱 안인지 (bridge.js 가 window.kkPush 를 넣는다) */
-export const inApp = () => typeof window !== 'undefined' && !!(window as unknown as { kkPush?: unknown }).kkPush;
+/** 본사 · 점주 앱 안인지 (앱이 User-Agent 끝에 'AnseongKkakdugi/hq iOS/1.0.0' 처럼 붙인다) */
+export const inApp = () => typeof navigator !== 'undefined' && /AnseongKkakdugi\//.test(navigator.userAgent);
 
 /** 이 계정의 휴대폰으로 시험 알림을 보내고 결과 문장을 돌려준다 (프로필 메뉴 '알림 시험') */
 export async function testPush(): Promise<string> {
+  // 푸시는 iOS 빌드 7 · Android 버전 6 부터 (bridge.js 가 window.kkPush 를 넣는다)
+  if (!(window as unknown as { kkPush?: unknown }).kkPush)
+    return '이 앱 버전은 푸시 알림이 없어요. TestFlight · Play 테스트에서 최신 버전으로 업데이트해 주세요.';
   try {
     const r = await api<{ ios: boolean; android: boolean; devices: number }>('push/test', { method: 'POST' });
     if (!r.devices) return '이 계정에 등록된 휴대폰이 없어요. 휴대폰 설정에서 이 앱의 알림을 허용했는지 확인한 뒤 앱을 다시 열어 주세요.';
