@@ -631,10 +631,115 @@ html[data-theme='dark'] #toast {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 헤더 알림 종 · 알림 목록 레이어 (본사 콘솔 · 점주 포털 공용) */
+.nbell {
+  position: relative;
+}
+.nbell > .avatar {
+  position: relative;
+}
+.nbell-n {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4a2f;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+.nbell .profile-pop {
+  width: 320px;
+  max-height: min(480px, calc(100vh - 90px));
+  overflow-y: auto;
+}
+.nbell-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.nbell-hd button {
+  border: 0;
+  background: none;
+  color: var(--tx2, inherit);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.nbell-it {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nbell-it:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+.nbell-it .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: transparent;
+}
+.nbell-it.new .dot {
+  background: #ef4a2f;
+}
+.nbell-it .tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+.nbell-it.new .tx b {
+  font-weight: 700;
+}
+.nbell-it .tx b {
+  font-weight: 500;
+}
+.nbell-it .tx small {
+  font-size: 12px;
+  opacity: 0.72;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.nbell-empty {
+  padding: 22px 10px;
+  text-align: center;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
 /* 좁은 화면에서는 레이어가 화면 밖으로 나가지 않게 */
 @media (max-width: 480px) {
   .profile-pop {
     width: min(240px, calc(100vw - 32px));
+  }
+  .nbell .profile-pop {
+    position: fixed;
+    top: 56px;
+    right: 12px;
+    width: calc(100vw - 24px);
   }
 }
 

@@ -7,3 +7,4 @@ export { PasswordInput } from './components/password-input';
 export { Modal } from './components/modal';
 export { ProfileMenu } from './components/profile-menu';
 export { Select, type SelectOption } from './components/select';
+export { NotificationBell, type NotificationItem } from './components/notification-bell';

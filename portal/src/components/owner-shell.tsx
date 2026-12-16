@@ -4,8 +4,11 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { OWNER_TABS, type OwnerTabKey } from '@the-besir/shared';
 import { homeTab, ownerTabs, tabOn } from '@/lib/phase';
-import { ProfileMenu } from '@the-besir/ui';
+import { NotificationBell, ProfileMenu, type NotificationItem } from '@the-besir/ui';
 import { api, logout, useMe } from '@the-besir/web/client';
+
+const loadNotes = () => api<NotificationItem[]>('notifications');
+const readNotes = (ids?: string[]) => api<void>('notifications/read', { body: { ids } });
 
 /**
  * 기존 점주앱 레이아웃: 폭 640px 한 단, 위에 로고 · 매장 이름과 프로필(새로고침 · 비밀번호 · 로그아웃), 그 아래 고정 탭(.otabs).
@@ -35,6 +38,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
           <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
           <b className="owner-store">{storeName}</b>
           <span className="grow" />
+          {me && <NotificationBell load={loadNotes} markRead={readNotes} go={(l) => router.push(l)} />}
           {me && (
             <ProfileMenu
               name={me.user.name}

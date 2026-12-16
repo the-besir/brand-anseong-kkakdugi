@@ -1,7 +1,12 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
+import { NotificationBell, type NotificationItem } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
 import { ProfileMenu } from './profile-menu';
+
+const loadNotes = () => api<NotificationItem[]>('notifications');
+const readNotes = (ids?: string[]) => api<void>('notifications/read', { body: { ids } });
 
 const TABS = [
   { key: 'console', label: '관리자', href: '/' },
@@ -25,6 +30,7 @@ export function TopHeader() {
         ))}
       </nav>
       <span className="grow" />
+      <NotificationBell load={loadNotes} markRead={readNotes} go={(l) => router.push(l)} />
       <ProfileMenu />
     </header>
   );

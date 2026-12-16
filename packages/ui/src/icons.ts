@@ -23,6 +23,7 @@ export const ICONS = {
   up: "<path d=\"M12 19V5M5 12l7-7 7 7\"/>",
   brief: "<path d=\"M4 5h16v14H4z\"/><path d=\"M8 9h8M8 13h8M8 17h5\"/>",
   sv: "<path d=\"M9 11l2 2 4-4\"/><rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/>",
+  bell: "<path d=\"M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9\"/><path d=\"M13.7 21a2 2 0 01-3.4 0\"/>",
   notice: "<path d=\"M4 10v4h3l5 4V6L7 10H4z\"/><path d=\"M16 9a4 4 0 010 6\"/>",
   open: "<path d=\"M3 21h18M5 21V9l7-5 7 5v12\"/><path d=\"M10 21v-6h4v6\"/>",
   comp: "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>",
