@@ -1,6 +1,8 @@
 # 스토어 등록 문구
 
-App Store Connect · Play Console 에 그대로 붙여 넣는 값. Play 의 이름 · 짧은 설명 · 설명 · 연락처 · 아이콘 · 그래픽 이미지는 2026-12-16 API 로 넣었다. 1차(2차 기능 숨김, `packages/shared/src/menus.ts` PHASE2) 화면 기준이다. 2차를 켜면 설명에 발주 · 정산 · 계약을 더해 업데이트한다. 아이콘은 `docs/store/`, 앱 안 아이콘은 `ios/*/Assets.xcassets`, `aos/app/src/*/res`.
+App Store Connect · Play Console 에 그대로 붙여 넣는 값. Play 의 이름 · 짧은 설명 · 설명 · 연락처 · 아이콘 · 그래픽 이미지는 2026-12-16 API 로 넣었다.
+App Store 는 2026-12-16 API(키 N6QBRNT77C, `ios/asc-api-key.p8`)로 버전 1.0.0 + 빌드 4, 저작권, 부제, 설명, 키워드, 지원 · 마케팅 · 개인정보처리방침 URL, 카테고리 비즈니스, 연령 등급(전부 없음), 콘텐츠 권한(제3자 콘텐츠 없음), 심사 연락처(김영진, 1566-5875), 무료, 판매 국가 한국만을 넣었다.
+남은 것: 스크린샷 · 심사용 계정 · 심사 메모(계정 필요), App Store 개인정보 라벨 · Play 앱 콘텐츠 설문(콘솔에서만 입력 가능). 1차(2차 기능 숨김, `packages/shared/src/menus.ts` PHASE2) 화면 기준이다. 2차를 켜면 설명에 발주 · 정산 · 계약을 더해 업데이트한다. 아이콘은 `docs/store/`, 앱 안 아이콘은 `ios/*/Assets.xcassets`, `aos/app/src/*/res`.
 
 ## 공통
 
