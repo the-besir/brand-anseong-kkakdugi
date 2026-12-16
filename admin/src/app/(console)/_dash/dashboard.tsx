@@ -77,22 +77,6 @@ const QUICK: [string, string, string, string][] = [
   ['AI 비서', goHref('ai'), 'ai', 'c8'],
 ];
 
-function ThemeBtn() {
-  const flip = () => {
-    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-    const n = cur === 'dark' ? 'light' : 'dark';
-    try {
-      localStorage.setItem('kk.theme', n);
-    } catch {}
-    document.documentElement.setAttribute('data-theme', n);
-  };
-  return (
-    <button className="themebtn" title="화면 모드" onClick={flip}>
-      <Svg k="moon" s={17} />
-    </button>
-  );
-}
-
 export function DashTopM({ k }: { k: KkData }) {
   const router = useRouter();
   const td = today(),
@@ -131,12 +115,9 @@ export function DashTopM({ k }: { k: KkData }) {
           <div className="m2-title">안성깍두기 본사</div>
         </div>
         <div className="m2-acts">
-          <button className="themebtn" title="브리핑 듣기" onClick={() => router.push('/brief')}>
+          {/* 화면 모드는 프로필 메뉴에, 깍두기 상담은 아래 검색창에 있어 여기서는 브리핑 듣기만 둔다 */}
+          <button className="themebtn" title="브리핑 듣기" aria-label="브리핑 듣기" onClick={() => router.push('/brief')}>
             <Svg k="spk" s={17} />
-          </button>
-          <ThemeBtn />
-          <button className="themebtn" title="깍두기 상담" onClick={() => askAi()}>
-            <Svg k="clip" s={17} />
           </button>
         </div>
       </div>

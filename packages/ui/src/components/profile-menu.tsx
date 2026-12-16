@@ -10,6 +10,7 @@ import { toast } from './toast';
 /**
  * 헤더 우측 프로필 버튼. 누르면 내 정보 · 다크 모드 · 비밀번호 변경 · 로그아웃 · 계정 삭제 요청 레이어가 열린다.
  * 서버 호출은 앱이 넘겨준다(admin · portal 공용).
+ * onSettings 를 주면(본사 앱) 레이어는 이름 · 설정 · 로그아웃만 두고, 나머지는 그 앱의 설정 화면에서 한다.
  */
 export function ProfileMenu({
   name,
@@ -18,15 +19,19 @@ export function ProfileMenu({
   onChangePassword,
   onLogout,
   onDeleteAccount,
+  onSettings,
 }: {
   name: string;
   sub?: string;
   /** 비밀번호 변경 위에 더 넣을 항목 (예: 새로고침) */
   items?: { icon: Parameters<typeof Icon>[0]['name']; label: string; onClick: () => void }[];
-  onChangePassword: (current: string, next: string) => Promise<void>;
+  /** 비밀번호 변경. onSettings 를 쓰는 앱은 설정 화면에서 바꾸므로 안 줘도 된다 */
+  onChangePassword?: (current: string, next: string) => Promise<void>;
   onLogout: () => void;
   /** 계정 삭제 요청 (앱 스토어 정책). 본사가 승인하면 지워진다 */
   onDeleteAccount?: (reason: string) => Promise<void>;
+  /** 개인 설정 화면으로 가기. 주면 레이어가 간단해진다(설정 · 로그아웃) */
+  onSettings?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
@@ -70,11 +75,20 @@ export function ProfileMenu({
             <b>{name}</b>
             {sub && <small className="mut">{sub}</small>}
           </div>
-          <ThemeToggle />
-          {items?.map((i) => item(i.icon, i.label, i.onClick))}
-          {item('lock', '비밀번호 변경', () => setPwOpen(true))}
-          {item('logout', '로그아웃', onLogout)}
-          {onDeleteAccount && (
+          {onSettings ? (
+            <>
+              {item('settings', '설정', onSettings)}
+              {item('logout', '로그아웃', onLogout)}
+            </>
+          ) : (
+            <>
+              <ThemeToggle />
+              {items?.map((i) => item(i.icon, i.label, i.onClick))}
+              {onChangePassword && item('lock', '비밀번호 변경', () => setPwOpen(true))}
+              {item('logout', '로그아웃', onLogout)}
+            </>
+          )}
+          {!onSettings && onDeleteAccount && (
             <button
               className="profile-item mut"
               style={{ fontSize: 12 }}
@@ -88,13 +102,13 @@ export function ProfileMenu({
           )}
         </div>
       )}
-      {pwOpen && <PasswordModal onSave={onChangePassword} onClose={() => setPwOpen(false)} />}
+      {pwOpen && onChangePassword && <PasswordModal onSave={onChangePassword} onClose={() => setPwOpen(false)} />}
       {delOpen && onDeleteAccount && <DeleteAccountModal onSend={onDeleteAccount} onClose={() => setDelOpen(false)} />}
     </div>
   );
 }
 
-function PasswordModal({
+export function PasswordModal({
   onSave,
   onClose,
 }: {
@@ -145,7 +159,7 @@ function PasswordModal({
   );
 }
 
-function DeleteAccountModal({ onSend, onClose }: { onSend: (reason: string) => Promise<void>; onClose: () => void }) {
+export function DeleteAccountModal({ onSend, onClose }: { onSend: (reason: string) => Promise<void>; onClose: () => void }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 

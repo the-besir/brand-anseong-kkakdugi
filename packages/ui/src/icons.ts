@@ -33,6 +33,7 @@ export const ICONS = {
   home: "<path d=\"M3 11l9-7 9 7\"/><path d=\"M5 10v10h14V10\"/>",
   news: "<path d=\"M4 5h16v12H8l-4 3V5z\"/>",
   eye: "<path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  users: "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20a6.5 6.5 0 0113 0\"/><path d=\"M16 4.6a3.5 3.5 0 010 6.8M18 14.2a6.5 6.5 0 013.5 5.8\"/>",
   user: "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0116 0\"/>",
   lock: "<rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 018 0v4\"/>",
   refresh: "<path d=\"M20 11a8 8 0 10-2.3 5.7M20 4v7h-7\"/>",

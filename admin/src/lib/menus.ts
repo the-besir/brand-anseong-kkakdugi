@@ -1,5 +1,6 @@
 import { HQ_MENU_GROUPS, type HqMenuKey } from '@the-besir/shared';
 import { menuOn } from '@/lib/phase';
+import type { IconName } from '@the-besir/ui';
 
 type Access = Record<string, 'NONE' | 'READ' | 'WRITE'>;
 
@@ -15,3 +16,6 @@ export function firstMenu(access: Access | undefined): HqMenuKey | null {
 }
 
 export const menuHref = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
+
+/** 메뉴 아이콘. 계정 메뉴(키 settings)는 톱니 대신 사람 아이콘 — 톱니는 개인 설정(/me)에 쓴다 */
+export const menuIcon = (k: HqMenuKey): IconName => (k === 'settings' ? 'users' : (k as IconName));

@@ -30,7 +30,8 @@ export const HQ_MENUS = {
   conn: { label: '연동', title: '연동', sub: 'POS · 물류 · 네이버 · 인스타 · 카카오 · 구글 계정 연결' },
   approvals: { label: '승인함', title: '승인함', sub: '게시 · 답글 · 발주 입력 · 문자 발송 전 확인' },
   routines: { label: '루틴', title: '루틴', sub: '자동 수집 · 발행 · 리포트 실행 현황' },
-  settings: { label: '설정', title: '설정', sub: '계정 · 권한 · 발주 마감 · 납부일 · 발신 정보' },
+  // 키는 저장된 메뉴 권한 · 주소(/settings)와 맞물려 그대로 둔다. 화면 이름만 '계정'. 개인 설정은 프로필 > 설정(/me)
+  settings: { label: '계정', title: '계정 관리', sub: '본사 · 점주 계정 · 메뉴 권한 · 점주 계정 요청' },
 } as const;
 
 export type HqMenuKey = keyof typeof HQ_MENUS;
@@ -42,7 +43,7 @@ export type HqMenuKey = keyof typeof HQ_MENUS;
  */
 export const HQ_PHASE2: readonly HqMenuKey[] = ['contract', 'acct'];
 
-/** 사이드바 묶음. 기존 GROUPS 에 승인함·루틴·설정을 더했다. */
+/** 사이드바 묶음. 기존 GROUPS 에 승인함·루틴·계정을 더했다. */
 export const HQ_MENU_GROUPS: { label: string; keys: HqMenuKey[] }[] = [
   { label: '', keys: ['dash', 'brief', 'cal'] },
   { label: '운영', keys: ['stores', 'sales', 'logi', 'mkt', 'sv', 'notice'] },

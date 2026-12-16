@@ -8,15 +8,19 @@ import { menuOn } from '@/lib/phase';
 import { Icon, type IconName } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
 import { badgeText, useBadges } from '@/lib/badges';
+import { menuIcon } from '@/lib/menus';
 
 const SIDE_COLLAPSED = 'hq.sideCollapsed';
 
+/** 개인 설정(/me): 메뉴 권한과 상관없이 누구나. 프로필 레이어 > 설정 */
+const ME_MENU = { label: '설정', title: '설정', sub: '내 정보 · 비밀번호 · 화면 모드 · 알림 · AI 연결' };
+
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
-function currentMenu(pathname: string): HqMenuKey | 'more' {
+function currentMenu(pathname: string): HqMenuKey | 'more' | 'me' {
   const seg = pathname.split('/')[1];
   if (!seg) return 'dash';
-  if (seg === 'more') return 'more';
+  if (seg === 'more' || seg === 'me') return seg;
   return (seg in HQ_MENUS ? seg : 'dash') as HqMenuKey;
 }
 
@@ -38,7 +42,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { me } = useMe();
   const view = currentMenu(pathname);
   // 하단 탭을 누르면 화면이 바뀌기 전에 먼저 '선택됨'으로 바꿔 누른 게 바로 보이게 한다. 주소가 바뀌면 원래대로
-  const [tapped, setTapped] = useState<HqMenuKey | 'more' | null>(null);
+  const [tapped, setTapped] = useState<HqMenuKey | 'more' | 'me' | null>(null);
   useEffect(() => setTapped(null), [pathname]);
   const navView = tapped ?? view;
   // 권한이 없는 메뉴는 숨긴다. 서버도 같은 규칙으로 막는다
@@ -46,7 +50,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const canSee = (k: HqMenuKey) => menuOn(k) && !!me && (me.access[k] ?? 'NONE') !== 'NONE';
   const isDash = view === 'dash';
   const bd = useBadges();
-  const menu = view === 'more' ? null : HQ_MENUS[view];
+  const menu = view === 'more' ? null : view === 'me' ? ME_MENU : HQ_MENUS[view];
   const bottom: { key: HqMenuKey | 'more'; label: string; icon: IconName }[] = [
     { key: 'dash', label: '홈', icon: 'dash' },
     { key: 'sales', label: '매출', icon: 'sales' },
@@ -107,7 +111,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 className={`nav ${navView === k ? 'on' : ''}`}
                 title={collapsed ? HQ_MENUS[k].label : undefined}
               >
-                <Icon name={k as IconName} />
+                <Icon name={menuIcon(k)} />
                 <span className="navtx">{HQ_MENUS[k].label}</span>
                 {bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
               </Link>

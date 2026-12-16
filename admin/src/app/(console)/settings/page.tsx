@@ -50,7 +50,7 @@ const ACCESS_LABEL: Record<Access, string> = { NONE: '없음', READ: '보기', W
 const dt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
 
-/** 설정 > 계정 · 권한. 계정 관리는 대표만 (서버도 같은 규칙) */
+/** 계정 메뉴: 본사 · 점주 계정 · 권한 · 계정 요청. 계정 관리는 대표만 (서버도 같은 규칙) */
 export default function SettingsPage() {
   return (
     <Suspense>
@@ -66,8 +66,8 @@ function Settings() {
   const [tab, setTab] = useState<TabKey>(initial);
 
   if (!me) return null;
-  // 내 비밀번호 변경은 헤더 프로필 메뉴로 옮겼다. 여기 남은 건 대표 · 운영자용 계정 관리뿐
-  if (!isAdmin) return <Empty>계정 · 권한 관리는 대표만 할 수 있어요. 내 비밀번호는 오른쪽 위 프로필에서 바꿔요.</Empty>;
+  // 내 비밀번호 · 화면 모드 등 개인 설정은 프로필 > 설정(/me). 여기는 대표 · 운영자용 계정 관리
+  if (!isAdmin) return <Empty>계정 · 권한 관리는 대표만 할 수 있어요. 내 비밀번호는 오른쪽 위 프로필 > 설정에서 바꿔요.</Empty>;
   const current = TABS.some((t) => t.key === tab) ? tab : 'hq';
   return (
     <div className="col" style={{ gap: 14 }}>

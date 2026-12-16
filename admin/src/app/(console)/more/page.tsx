@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { HQ_MENU_GROUPS, HQ_MENUS } from '@the-besir/shared';
-import { canSeeMenu, menuHref } from '@/lib/menus';
-import { Icon, type IconName } from '@the-besir/ui';
+import { canSeeMenu, menuHref, menuIcon } from '@/lib/menus';
+import { Icon } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
 
 /** 모바일 하단바 '더보기': 이 계정이 볼 수 있는 메뉴만. */
@@ -18,12 +18,18 @@ export default function MorePage() {
             {g.label && <h3>{g.label}</h3>}
             {g.keys.map((k) => (
               <Link key={k} href={menuHref(k)} className="nav">
-                <Icon name={k as IconName} />
+                <Icon name={menuIcon(k)} />
                 {HQ_MENUS[k].label}
               </Link>
             ))}
           </div>
         ))}
+      <div className="card">
+        <Link href="/me" className="nav">
+          <Icon name="settings" />
+          설정
+        </Link>
+      </div>
     </div>
   );
 }

@@ -1061,3 +1061,53 @@ html[data-theme='dark'] #toast {
     color: #000;
   }
 }
+
+/* 본사 앱(휴대폰) 헤더 정리: 탭 글자가 두 줄로 꺾이지 않게, 아이콘은 테두리 없이 가볍게 */
+.toptabs button {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .tophdr {
+    gap: 8px;
+    padding: 0 10px 0 14px;
+  }
+  .tophdr .blogo {
+    height: 22px;
+  }
+  .toptabs {
+    margin-left: 2px;
+  }
+  .toptabs button {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .tophdr .avatar {
+    width: 36px;
+    height: 36px;
+    border-color: transparent;
+    background: transparent;
+  }
+}
+/* 상단 헤더가 있는 화면에서는 인사말 줄을 따로 붙여 두지 않는다(띠가 두 겹으로 보임). 본문과 같이 스크롤 */
+@media (max-width: 860px) {
+  html body .with-top .m2-head {
+    position: static !important;
+    margin: 4px 2px 14px !important;
+    padding: 0 !important;
+    background: none !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom: 0;
+    align-items: center;
+  }
+  .with-top .m2-head .m2-title {
+    font-size: 22px;
+  }
+  .with-top .m2-acts .themebtn {
+    width: 38px;
+    height: 38px;
+    border-color: transparent;
+    background: var(--bg2);
+    box-shadow: 0 1px 3px rgba(0, 27, 55, 0.06);
+  }
+}
