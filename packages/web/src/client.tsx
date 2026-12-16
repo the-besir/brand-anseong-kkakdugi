@@ -29,7 +29,8 @@ export async function api<T = unknown>(
     window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
   }
   if (!r.ok) {
-    let msg = '요청을 처리하지 못했어요.';
+    // 서버 메시지가 없으면(중계 시간 초과 · 배포 중 등) 상태 코드라도 보여 준다
+    let msg = `요청을 처리하지 못했어요. (${r.status})`;
     try {
       const j = (await r.json()) as { message?: string | string[] };
       if (j.message) msg = Array.isArray(j.message) ? j.message[0] : j.message;
