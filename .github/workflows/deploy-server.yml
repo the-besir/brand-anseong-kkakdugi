@@ -1,6 +1,7 @@
-# main 에 서버 관련 변경이 push 되면 Cloudtype(server)에 배포한다.
-# 서비스 설정 · 환경변수는 GitHub 시크릿 CLOUDTYPE_APP_YAML 에 있다(Cloudtype CLI 탭의 yaml 블록 원문).
-# 환경변수를 바꿀 때는 이 시크릿을 고친다. Cloudtype 화면에서만 바꾸면 다음 배포 때 시크릿 값으로 덮인다.
+# main 에 서버 관련 변경이 push 되면 Cloudtype(server)을 새 코드로 다시 빌드한다.
+# 환경변수는 Cloudtype 콘솔에서만 관리한다. 이 워크플로는 설정을 보내지 않고, 콘솔의 마지막 배포 설정 그대로
+# "다시 빌드"(restore latest + rebuild)만 요청한다. 그래서 콘솔에서 넣은 환경변수가 배포 때 덮이지 않는다.
+# 서비스 이름은 시크릿 CLOUDTYPE_APP_YAML 의 name 을 쓴다(환경변수 값은 쓰지 않는다).
 name: Deploy server to Cloudtype
 on:
   push:
@@ -21,23 +22,17 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Write app.yaml from secret
+      - name: Rebuild with console settings
         env:
           APP_YAML: ${{ secrets.CLOUDTYPE_APP_YAML }}
+          TOKEN: ${{ secrets.CLOUDTYPE_TOKEN }}
+          BASE: https://api.cloudtype.io/project/the-besir/anseong-kkakdugi/stage/main/deployment
         run: |
-          if [ -z "$APP_YAML" ]; then echo "CLOUDTYPE_APP_YAML 시크릿이 비어 있다"; exit 1; fi
-          mkdir -p .cloudtype
-          printf '%s\n' "$APP_YAML" > .cloudtype/app.yaml
-          # 시크릿 안의 ${{ github.* }} 는 풀리지 않으므로 여기서 실제 값으로 채운다.
-          # 공개 레포라 HTTPS 로 받는다(SSH 는 Cloudtype 배포 키가 레포에 없어 Permission denied 였다)
-          yq -i '.context.git.url = "https://github.com/" + strenv(GITHUB_REPOSITORY) + ".git" | .context.git.ref = strenv(GITHUB_REF)' .cloudtype/app.yaml
-          echo "name=$(yq '.name' .cloudtype/app.yaml) app=$(yq '.app' .cloudtype/app.yaml) dockerfile=$(yq '.options.dockerfile' .cloudtype/app.yaml)"
-          echo "env: $(yq '[.options.env[].name] | join(",")' .cloudtype/app.yaml)"
-          echo "git: $(yq '.context.git.url + " " + .context.git.ref' .cloudtype/app.yaml)"
-      - name: Deploy
-        uses: cloudtype-github-actions/deploy@v1
-        with:
-          token: ${{ secrets.CLOUDTYPE_TOKEN }}
-          project: the-besir/anseong-kkakdugi
-          stage: main
-          file: .cloudtype/app.yaml
+          set -euo pipefail
+          NAME=$(printf '%s\n' "${APP_YAML:-}" | yq '.name // ""')
+          if [ -z "$NAME" ] || [ "$NAME" = "null" ]; then echo "서비스 이름을 찾지 못했다 (CLOUDTYPE_APP_YAML 의 name)"; exit 1; fi
+          echo "service=$NAME ref=$GITHUB_REF sha=$GITHUB_SHA"
+          code=$(curl -sS -o res.txt -w '%{http_code}' -X PUT "$BASE/$NAME/restore/latest" \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"rebuild":true}')
+          echo "HTTP $code"; head -c 500 res.txt; echo
+          case "$code" in 2*) echo "다시 빌드 요청 완료 (환경변수는 콘솔 값 그대로)";; *) exit 1;; esac
