@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CONN_KINDS, CONN_STATUS_LABEL, type ConnKind, type ConnStatus } from '@the-besir/shared';
 import { Card, Empty, Modal, PasswordInput, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { AI_CONNECT } from '../_dash/ui';
 
 interface Conn {
   id: string;
@@ -212,7 +213,7 @@ export default function ConnPage() {
         )}
       </Card>
 
-      <AiConnCard />
+      {AI_CONNECT && <AiConnCard />}
 
       <Card title="바로가기">
         <div className="col" style={{ gap: 10 }}>

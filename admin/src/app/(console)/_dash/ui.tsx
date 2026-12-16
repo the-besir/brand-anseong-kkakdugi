@@ -28,11 +28,15 @@ export function Html({ html, as: Tag = 'div', className, style }: { html: string
 
 export const soon = () => toast('준비 중이에요');
 
+/** AI 연결(MCP 커넥터) 화면을 켤지. 지금은 쓰지 않아 기본 꺼짐 (admin NEXT_PUBLIC_AI_CONNECT=on 으로 켬) */
+export const AI_CONNECT = process.env.NEXT_PUBLIC_AI_CONNECT === 'on';
+
 /**
  * 깍두기 상담: 브랜드의 Claude(또는 ChatGPT) 앱에서 질문을 연다. 그 앱에 '안성깍두기 본사' 커넥터(MCP)를 붙여 두면
  * AI 가 우리 데이터를 읽고 답한다. 대화는 브랜드 AI 계정(구독)으로 돈다. NEXT_PUBLIC_AI_APP=chatgpt 면 ChatGPT.
  */
 export function askAi(q = '') {
+  if (!AI_CONNECT) return soon();
   const t = q.trim();
   const text = t ? `안성깍두기 본사 커넥터로 확인해서 답해줘: ${t}` : '';
   const chatgpt = process.env.NEXT_PUBLIC_AI_APP === 'chatgpt';

@@ -1761,7 +1761,7 @@ $('omSend').addEventListener('click', async () => {
     const o = await r.json();
     if (o.ok) {
       $('omText').value = ''; ATT.om = []; attRender('om');
-      msg.textContent = '접수됐어요! 연결된 AI(Claude · ChatGPT)에게 "업무 지시 처리해줘"라고 하면 시작해요'; msg.className = '';
+      msg.textContent = '접수됐어요'; msg.className = '';
       setTimeout(() => $('om').classList.remove('on'), 1300); liveLoad();
     } else if (o.error === 'token') { show($('omView'), true); msg.textContent = '전용 링크가 아니에요'; msg.className = 'err'; }
     else { msg.textContent = '보내지 못했어요 (' + (o.error || '오류') + ')'; msg.className = 'err'; }
@@ -2011,7 +2011,7 @@ $('rsSend').addEventListener('click', async () => {
       ATT.rs = []; attRender('rs');
       LV.comments = LV.comments || {}; (LV.comments[t.id] = LV.comments[t.id] || []).push({ at: new Date().toISOString().replace('T', ' '), by: curWho() || '대표님', text: text || '(첨부파일)', files, me: true });
       if (LV.data) LV.data.comments = LV.comments; LV.remoteComments = LV.comments;
-      rsThread(); $('rsCmt').value = ''; msg.textContent = work ? '남겼어요! 다음에 AI가 업무 지시를 처리할 때 반영해요' : '남겼어요'; msg.className = ''; liveLoad();
+      rsThread(); $('rsCmt').value = ''; msg.textContent = '남겼어요'; msg.className = ''; liveLoad();
     } else { msg.textContent = o.error === 'token' ? '전용 링크가 아니에요' : '보내지 못했어요 (' + (o.error || '오류') + ')'; msg.className = 'err'; }
   } catch (err) { msg.textContent = /첨부|전용|15MB/.test(err.message || '') ? err.message : '인터넷 연결을 확인해 주세요'; msg.className = 'err'; }
   $('rsSend').disabled = false;

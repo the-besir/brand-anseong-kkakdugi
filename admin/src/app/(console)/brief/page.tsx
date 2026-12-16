@@ -6,7 +6,7 @@ import { toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { addDays, addYm, DOW, greeting, kstHour, man, sum, today, ymNow } from '../_dash/kk';
 import { brandSales, dailySum, heroSales, okOrder, useKkData, type KkData, type OrderRow } from '../_dash/data';
-import { askAi, goHref, Pc, Svg } from '../_dash/ui';
+import { AI_CONNECT, askAi, goHref, Pc, Svg } from '../_dash/ui';
 import { speakText, speakingTitle, stopSpeak, useVoice } from '../_dash/voice';
 import { alertsList } from '../_dash/dashboard';
 import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing } from './build';
@@ -282,11 +282,11 @@ function BriefView() {
         </div>
       ) : null}
 
-      <AiNoteCard
+      {AI_CONNECT && <AiNoteCard
         kind={tab === 'd' ? 'brief.day' : 'brief.month'}
         date={tab === 'd' ? td : `${tab === 'p' ? addYm(ymNow(), -1) : ymNow()}-01`}
         ask={tab === 'd' ? '오늘 브리핑 써서 본사 화면에 남겨줘' : tab === 'p' ? '저번 달 브리핑 써서 본사 화면에 남겨줘' : '이번 달 브리핑 써서 본사 화면에 남겨줘'}
-      />
+      />}
 
       <div className="bf-grid">
         {secs.map((s, i) => {
