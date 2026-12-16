@@ -224,14 +224,33 @@ export function DashTopM({ k }: { k: KkData }) {
           ) : null}
         </div>
         <div>
-          {/* 최근 리뷰: 네이버 리뷰 수집이 붙으면 기존처럼 카드 8개 */}
+          {/* 최근 리뷰: 네이버 플레이스 최근 8개 (부정은 빨간 테두리) */}
           <div className="m2-sec">
             <b>최근 리뷰</b>
             <a onClick={() => router.push(goHref('mkt', 'naver'))}>
               전체보기 <Svg k="chev" s={13} />
             </a>
           </div>
-          <div className="empty">리뷰 데이터가 아직 없어요</div>
+          {k.ins?.reviews.recent.length ? (
+            <div className="m2-car">
+              {k.ins.reviews.recent.map((r) => (
+                <div key={r.id} className={`m2-rv${r.s === 'neg' ? ' neg' : ''}`} onClick={() => router.push(goHref('mkt', 'reply'))}>
+                  <div className="m2-rvh">
+                    <b>{r.store}</b>
+                    {r.rating != null ? <span className="m2-star">★ {r.rating}</span> : r.s === 'neg' ? <span className="tag red">부정</span> : null}
+                  </div>
+                  <div className="m2-rvt">{r.body || '(사진 · 키워드 리뷰)'}</div>
+                  <div className="m2-rvd">
+                    {Number(r.at.slice(5, 7))}/{Number(r.at.slice(8))}
+                    {r.author ? ' · ' + r.author : ''}
+                    {r.replied ? ' · 답글 완료' : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty">{k.ins ? '아직 모은 리뷰가 없어요' : '리뷰를 불러오지 못했어요'}</div>
+          )}
         </div>
       </div>
       <div className="m2-sec">
@@ -253,17 +272,32 @@ export function LiveCard({ k, onReload }: { k: KkData; onReload: () => void }) {
     });
   const ye = Object.entries(yb).sort((a, b) => b[1] - a[1]);
   const yt = ye.reduce((a, b) => a + b[1], 0);
+  const L = k.ins?.live;
+  const at = L ? new Date(L.at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' }) : '';
   return (
     <div className="card live-c" style={{ marginBottom: 16 }}>
       <div className="row wrap" style={{ gap: 6 }}>
         <span className="live-dot" />
         <b>오늘 실시간 매출</b>
-        <span className="xs mut">{kstHour() < 10 ? '10시부터 10분마다 POS에서 가져와요' : '데이터를 기다리는 중이에요'}</span>
+        <span className="xs mut">{L ? at + ' 기준 · ' + L.stores.length + '곳' : kstHour() < 10 ? '10시부터 10분마다 POS에서 가져와요' : '데이터를 기다리는 중이에요'}</span>
         <span className="grow" />
         <button className="btn sm ghost" onClick={onReload}>
           새로고침
         </button>
       </div>
+      {L ? (
+        <div style={{ marginTop: 8 }}>
+          <b style={{ fontSize: 22 }}>{fmt(Math.round(L.total / 1000) / 10, 1)}만</b>{' '}
+          <span className="sm mut">
+            {L.orders}건 ·{' '}
+            {L.stores
+              .slice(0, 3)
+              .map((x) => x.name.replace(/점$/, '') + ' ' + fmt(Math.round(x.total / 1000) / 10, 1) + '만')
+              .join(' · ')}
+            {L.stores.length > 3 ? ' 외 ' + (L.stores.length - 3) + '곳' : ''}
+          </span>
+        </div>
+      ) : null}
       {yt ? (
         <div className="sm" style={{ marginTop: 8 }}>
           어제 최종 <b>{fmt(Math.round(yt * 10) / 10, 1)}만</b>{' '}
@@ -287,6 +321,8 @@ interface Alert {
   t: string;
   s: string;
   go: string;
+  /** 매장 하나에 대한 일이면 그 매장 이름 (브리핑 '챙길 매장' 수) */
+  store?: string;
 }
 export function alertsList(k: KkData): Alert[] {
   const A: Alert[] = [];
@@ -298,15 +334,25 @@ export function alertsList(k: KkData): Alert[] {
     if (cur != null && prev) {
       const p = cur / prev - 1;
       if (p <= -0.2)
-        A.push({ c: 'red', t: `${s.name} 매출 전년비 ${pctS(p)}`, s: `${Number(ym.slice(5))}월 ${man(cur)} (작년 ${man(prev)})`, go: goHref('sales', 'month') });
+        A.push({ c: 'red', t: `${s.name} 매출 전년비 ${pctS(p)}`, s: `${Number(ym.slice(5))}월 ${man(cur)} (작년 ${man(prev)})`, go: goHref('sales', 'month'), store: s.name });
     }
     if (s.contractEnd) {
       const d = daysBetween(td, s.contractEnd);
-      if (d <= 90) A.push({ c: d < 0 ? 'red' : 'yel', t: `${s.name} 가맹계약 ${d < 0 ? '만료됨' : '만료 D-' + d}`, s: s.contractEnd, go: menuOn('contract') ? goHref('contract') : goHref('stores') });
+      if (d <= 90) A.push({ c: d < 0 ? 'red' : 'yel', t: `${s.name} 가맹계약 ${d < 0 ? '만료됨' : '만료 D-' + d}`, s: s.contractEnd, go: menuOn('contract') ? goHref('contract') : goHref('stores'), store: s.name });
     }
   });
   const noRoy = openStores(k).filter((s) => s.type === 'FRANCHISE' && (!s.royaltyType || s.royaltyType === 'NONE')).length;
   if (noRoy && PHASE2) A.push({ c: 'yel', t: `가맹점 ${noRoy}곳 로열티 조건 미입력`, s: '회계 › 로열티에서 입력하면 매월 청구액이 계산됩니다', go: goHref('acct', 'royset') });
+  const I = k.ins;
+  if (I) {
+    I.reviews.neg7.forEach((x) => A.push({ c: 'red', t: `${x.name} 부정 리뷰 ${x.n}건`, s: '최근 7일 · 답글과 매장 확인이 필요해요', go: goHref('mkt', 'reply'), store: x.name }));
+    I.todo.overdueActions.forEach((x) => A.push({ c: 'red', t: `${x.name} 개선 요청 ${x.n}건 기한 지남`, s: '매장 점검 › 개선 요청', go: goHref('sv'), store: x.name }));
+    if (I.reviews.todo30) A.push({ c: 'yel', t: `답글 안 단 리뷰 ${I.reviews.todo30}건`, s: '최근 30일 네이버 플레이스', go: goHref('mkt', 'reply') });
+    if (I.todo.ownerRequests) A.push({ c: 'yel', t: `점주 요청 ${I.todo.ownerRequests}건 답변 대기`, s: '점주 소통 › 점주 요청', go: goHref('notice', 'req') });
+    if (I.todo.approvals) A.push({ c: 'yel', t: `승인 대기 ${I.todo.approvals}건`, s: '게시 · 답글 · 발송 전 확인', go: goHref('approvals') });
+    if (I.todo.newLeads) A.push({ c: 'blu', t: `새 창업 문의 ${I.todo.newLeads}건`, s: '최근 7일 · 상담 전 단계', go: goHref('open') });
+    if (I.reviews.lastSync?.status === 'FAILED') A.push({ c: 'yel', t: '네이버 리뷰 수집 실패', s: I.reviews.lastSync.error?.slice(0, 60) || '맥미니 수집기를 확인해 주세요', go: goHref('routines') });
+  }
   return A;
 }
 
@@ -363,7 +409,7 @@ export function DashBase({ k }: { k: KkData }) {
   const yoy = ssP ? ssC / ssP - 1 : prev && cur != null ? cur / prev - 1 : null,
     mm = mom && cur != null ? cur / mom - 1 : null;
   const notOrd = op.filter((s) => !ordered.has(s.id)).length;
-  const R7 = 0; // 리뷰 수집 전
+  const R7 = k.ins?.reviews.d7.n ?? 0;
   const HS = heroSales(k);
   const ic = (key: string) => (
     <span className="ki">
@@ -734,11 +780,12 @@ export function DashExtra({ k }: { k: KkData }) {
     { n: '직영', v: dv, c: '#38bdf8' },
     { n: '가맹', v: fv, c: '#ff8a3d' },
   ];
-  // 3. 리뷰 감성 (30일) — 리뷰 수집 전
+  // 3. 리뷰 감성 (30일)
+  const RV = k.ins?.reviews;
   const p3: Part[] = [
-    { n: '긍정', v: 0, c: '#34d399' },
-    { n: '중립', v: 0, c: '#94a3b8' },
-    { n: '부정', v: 0, c: '#ff5c5c' },
+    { n: '긍정', v: RV?.d30.pos ?? 0, c: '#34d399' },
+    { n: '중립', v: RV?.d30.neu ?? 0, c: '#94a3b8' },
+    { n: '부정', v: RV?.d30.neg ?? 0, c: '#ff5c5c' },
   ];
   // 4. 매장별 전년 비교 막대
   const PY = (() => {
@@ -757,7 +804,11 @@ export function DashExtra({ k }: { k: KkData }) {
   const mx = Math.max(1, ...rows.map((r) => Math.max(r.c || 0, r.p || 0)));
   // 6. 히트맵
   const months = Array.from({ length: 12 }, (_, j) => addYm(ym, j - 11));
-  // 7. 마케팅 스냅샷 — SNS 수집 전
+  // 7. 마케팅 스냅샷 (최근 수집값 합계, 7일 증가)
+  const SN = k.ins?.sns;
+  const sv0 = (x: { value: number } | null | undefined) => (x ? fmt(x.value) : '—');
+  const d7s = (x: { d7: number | null; n: number } | null | undefined, unit: string, base: string) =>
+    x ? (x.d7 != null ? `7일 ${x.d7 >= 0 ? '+' : ''}${fmt(x.d7)}${unit} · ${base}` : `${base} · 7일 증가 쌓이는 중`) : '아직 수집 전';
   const mk = (cls: string, t: string, v: string, s: string, go2: string) => (
     <div key={cls} className={`card mk ${cls}`} style={{ cursor: 'pointer' }} onClick={() => router.push(goHref('mkt', go2))}>
       <div className="mkh">
@@ -797,19 +848,19 @@ export function DashExtra({ k }: { k: KkData }) {
         </div>
         <div className="card" style={{ cursor: 'pointer' }} onClick={() => router.push(goHref('mkt', 'reply'))}>
           <h3>리뷰 감성 · 최근 30일</h3>
-          <Html className="dxw" html={donutSVG(p3, 150, 20, '<b>0</b><span>새 리뷰</span>') + dxLegend(p3, (v) => v + '건')} />
+          <Html className="dxw" html={donutSVG(p3, 150, 20, '<b>' + fmt(RV?.d30.n ?? 0) + '</b><span>새 리뷰</span>') + dxLegend(p3, (v) => v + '건')} />
           <div className="dxs">
             <span className="sm mut">답글 필요</span>
-            <b className="grn">0건</b>
+            <b className={RV?.todo30 ? 'red' : 'grn'}>{RV ? RV.todo30 + '건' : '—'}</b>
           </div>
         </div>
       </div>
       <div className="grid g4" style={{ marginTop: 16 }}>
         {[
-          mk('nv', '네이버 방문자 리뷰', '—', '7일 증가 쌓이는 중', 'naver'),
-          mk('ig', '인스타 팔로워', '—', '본사 + 매장 계정 합계', 'insta'),
-          mk('th', '스레드 팔로워 · 조회', '— · —', '본사 @ggagdugi.official', 'threads'),
-          mk('kk', '카카오톡 친구', '—', '매장 채널 합계', 'kakao'),
+          mk('nv', '네이버 방문자 리뷰', sv0(SN?.naverReviews), d7s(SN?.naverReviews, '건', (SN?.naverReviews?.n ?? 0) + '곳 합계'), 'naver'),
+          mk('ig', '인스타 팔로워', sv0(SN?.instagram), d7s(SN?.instagram, '명', '본사 + 매장 계정 ' + (SN?.instagram?.n ?? 0) + '개'), 'insta'),
+          mk('th', '스레드 팔로워 · 조회', sv0(SN?.threads) + ' · ' + sv0(SN?.threadsViews), d7s(SN?.threads, '명', '조회는 최근 게시물 합계'), 'threads'),
+          mk('kk', '카카오톡 친구', sv0(SN?.kakao), d7s(SN?.kakao, '명', '매장 채널 ' + (SN?.kakao?.n ?? 0) + '개'), 'kakao'),
         ]}
       </div>
       <div className="grid g2" style={{ marginTop: 16, gridTemplateColumns: '1.4fr 1fr' }}>
@@ -855,7 +906,34 @@ export function DashExtra({ k }: { k: KkData }) {
               </Link>
             </span>
           </h3>
-          <div className="empty">POS 메뉴 판매 데이터가 아직 없어요</div>
+          {k.ins?.menu.items.length ? (
+            <>
+              {k.ins.menu.items.map((x, i) => {
+                const mx0 = k.ins!.menu.items[0].qty || 1;
+                return (
+                  <div key={x.name} className="gb">
+                    <span className="sm gn">
+                      {i + 1}. {x.name}
+                    </span>
+                    <div className="gbars">
+                      <i className="cur" style={{ width: ((x.qty / mx0) * 100).toFixed(1) + '%' }} />
+                    </div>
+                    <b className="sm" style={{ width: 64, textAlign: 'right' }}>
+                      {fmt(x.qty)}개
+                    </b>
+                    <span className="xs mut" style={{ width: 54, textAlign: 'right' }}>
+                      {man(Math.round(x.amount / 1000) / 10)}
+                    </span>
+                  </div>
+                );
+              })}
+              <div className="xs mut" style={{ marginTop: 6 }}>
+                {Number(k.ins.menu.month.slice(5))}월{k.ins.menu.month === ymNow() ? ' (진행 중)' : ''} · POS 연동 매장 · 수량 순
+              </div>
+            </>
+          ) : (
+            <div className="empty">POS 메뉴 판매 데이터가 아직 없어요</div>
+          )}
         </div>
       </div>
       <div className="card" style={{ marginTop: 16 }}>

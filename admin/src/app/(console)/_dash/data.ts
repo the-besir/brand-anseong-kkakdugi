@@ -23,6 +23,42 @@ export interface Dashboard {
   ordersToday: number;
   pendingApprovals: number;
 }
+interface ReviewCount {
+  n: number;
+  pos: number;
+  neu: number;
+  neg: number;
+}
+interface Snap {
+  value: number;
+  d7: number | null;
+  n: number;
+}
+interface StoreN {
+  storeId: string;
+  name: string;
+  n: number;
+}
+/** dashboard/insights: 리뷰 · SNS 숫자 · 메뉴 TOP 5 · 오늘 실시간 · 챙길 일 */
+export interface Insights {
+  today: string;
+  reviews: {
+    yesterday: number;
+    yesterdayBy: StoreN[];
+    d7: ReviewCount;
+    d30: ReviewCount;
+    month: ReviewCount;
+    prevMonth: ReviewCount;
+    todo30: number;
+    neg7: StoreN[];
+    recent: { id: string; store: string; author: string | null; rating: number | null; body: string; at: string; s: 'pos' | 'neu' | 'neg'; replied: boolean }[];
+    lastSync: { status: 'DONE' | 'FAILED'; at: string | null; error: string | null } | null;
+  };
+  sns: { naverReviews: Snap | null; instagram: Snap | null; threads: Snap | null; threadsViews: Snap | null; kakao: Snap | null };
+  menu: { month: string; items: { name: string; group: string; qty: number; amount: number; share: number | null }[] };
+  live: { at: string; total: number; orders: number; stores: { name: string; total: number }[] } | null;
+  todo: { approvals: number; ownerRequests: number; newLeads: number; overdueActions: StoreN[] };
+}
 export interface StoreRow {
   id: string;
   code: string;
@@ -73,6 +109,8 @@ export const okOrder = (o: OrderRow) => o.status !== 'CANCELED' && o.status !== 
 
 export interface KkData {
   dash: Dashboard | null;
+  /** 리뷰 · SNS · 메뉴 · 실시간 · 챙길 일. 못 불러오면 null (해당 칸은 비워 둔다) */
+  ins: Insights | null;
   stores: StoreRow[];
   daily: DayRow[];
   /** 연도 → 매장명 → 12개월 (만원). 이번 달은 기존처럼 월매출에서 뺀다(일매출 누적으로 따로 보여 줌) */
@@ -87,7 +125,7 @@ export interface KkData {
 const settle = <T,>(p: Promise<T>) => p.then((v) => v).catch(() => null);
 
 export function useKkData(opts: { orders?: boolean } = {}) {
-  const [data, setData] = useState<KkData>({ dash: null, stores: [], daily: [], sales: {}, years: [], orders: null, loading: true, error: '', at: 0 });
+  const [data, setData] = useState<KkData>({ dash: null, ins: null, stores: [], daily: [], sales: {}, years: [], orders: null, loading: true, error: '', at: 0 });
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
@@ -106,8 +144,9 @@ export function useKkData(opts: { orders?: boolean } = {}) {
       Promise.all(months.map((m) => settle(api<DailyResp>(`sales/daily?month=${m}`)))),
       Promise.all(years.map((yy) => settle(api<MonthlyResp>(`sales/monthly?year=${yy}`)))),
       opts.orders === false || !PHASE2 ? Promise.resolve(null) : settle(api<{ orders: OrderRow[] }>(`orders?from=${addYm(ym, -1)}-01&to=${td}`)),
+      settle(api<Insights>('dashboard/insights')),
     ])
-      .then(([dash, stores, dailies, monthlies, orders]) => {
+      .then(([dash, stores, dailies, monthlies, orders, ins]) => {
         if (!alive) return;
         const daily: DayRow[] = [];
         for (const d of dailies) {
@@ -134,6 +173,7 @@ export function useKkData(opts: { orders?: boolean } = {}) {
           .sort();
         setData({
           dash,
+          ins,
           stores: (stores ?? []).filter((s) => s.type !== 'PARTNER'),
           daily,
           sales,

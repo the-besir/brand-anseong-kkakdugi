@@ -64,13 +64,13 @@
 | logi | 대부분 | `admin/(console)/logi`, `server/src/orders` | 제때 연동 탭. 점주 PIN 대신 아이디 계정 |
 | notice | 대부분 | `admin/(console)/notice`, `server/src/notices` | 협의 기록 인쇄 · PDF |
 | contract · sign | 콘솔 · 서버 연결됨 (작성 · 저장 · 서명 요청 · 본사 서명 · 폐기 · 삭제 · 문구 복사 · 문자 · 메일) | `admin/(console)/contract`, `server/src/contracts`, `portal/sign/[token]` | 카카오 알림톡 자동 발송(솔라피), 종이 · PDF 보관 계약서 저장 |
-| open | 대부분 | `admin/(console)/open`, `server/src/leads` | 홈페이지 창업 문의 → 리드 자동 등록 (2026-12-16) |
+| open | 대부분 | `admin/(console)/open`, `server/src/leads` | (홈페이지 창업 문의 → 리드 자동 등록은 2026-12-16 완료) |
 | sv | 대부분 | `admin/(console)/sv`, `server/src/inspections` | |
 | acct | 대부분 | `admin/(console)/acct`, `server/src/billing`, `server/src/acct` | 청구서 인쇄 · 발송 |
 | cal | 대부분 | `admin/(console)/cal`, `server/src/calendar` | 구글 연동은 서버에 서비스 계정을 넣어야 켜진다 |
 | area | 대부분 | `admin/(console)/area`, `server/src/areas` | 주소 검색 · 오픈업 매출 조회 |
 | sales | 일부 | `admin/(console)/sales`, `server/src/sales` | 고객 분석(원천 데이터 확인 전), POS 연동 탭 일부 |
-| dash · brief | 일부 | `admin/(console)/page.tsx`, `brief`, `server/src/dashboard` | 리뷰 감성 · 히트맵 · 챙길 일 일부, 뉴스 · 축제 |
+| dash · brief | 대부분 | `admin/(console)/page.tsx`, `brief`, `server/src/dashboard` (`dashboard/insights`: 최근 리뷰 · 감성 · 답글 필요, 네이버 리뷰 · 인스타 · 스레드 · 카카오 숫자, 메뉴 TOP 5, 오늘 실시간, 챙길 일 · 챙길 매장, 브리핑 리뷰 문장 — 2026-12-16) | 뉴스 · 축제, 브리핑 일정(캘린더), 깍두기 상담(AI) |
 | mkt | 대부분 | `admin/(console)/mkt`, `server/src/mkt`, `server/src/files` | 연결: 네이버 리뷰 · 댓글 관리, 전 매장 게시물(미디어 저장소 · 임시 저장 · 승인 · 예약 · 인스타/스레드 올리기 · 다시 올리기 · AI 글), 인스타 · 스레드 분석(공식 API 수집, 댓글 → 수신함), 계정 · 로그인(아이디 · 비밀번호 · API 토큰), 매장 링크. 남음: 카카오톡 채널 친구 수 수집, 네이버 자동 수집(브라우저 처리기), 인스타 위치 태그 |
 | conn | 다름 | `admin/(console)/conn`, `server/src/connections` | 솔라피, 시트 재동기화, 바로가기 |
 | comp | 없음 | 화면만 | 서버 없음 (카카오 로컬 API 반경 검색 예정) |

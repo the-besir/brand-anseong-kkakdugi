@@ -134,6 +134,10 @@ export default function NoticePage() {
   const { me } = useMe();
   const canWrite = me?.access.notice === 'WRITE';
   const [tab, setTab] = useState<'list' | 'req'>('list');
+  // ?tab=req 로 들어오면 점주 요청부터 (대시보드 '챙길 일')
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'req') setTab('req');
+  }, []);
   const [rows, setRows] = useState<NoticeRow[] | null>(null);
   const [reqs, setReqs] = useState<Req[] | null>(null);
   const [stores, setStores] = useState<Store[]>([]);

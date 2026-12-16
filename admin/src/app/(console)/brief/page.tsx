@@ -5,9 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
 import { addDays, addYm, DOW, greeting, kstHour, man, sum, today, ymNow } from '../_dash/kk';
-import { brandSales, dailySum, heroSales, okOrder, openStores, salesOf, useKkData, type KkData, type OrderRow } from '../_dash/data';
+import { brandSales, dailySum, heroSales, okOrder, useKkData, type KkData, type OrderRow } from '../_dash/data';
 import { goHref, Pc, Svg } from '../_dash/ui';
 import { speakText, speakingTitle, stopSpeak, useVoice } from '../_dash/voice';
+import { alertsList } from '../_dash/dashboard';
 import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing } from './build';
 import { PHASE2 } from '@/lib/phase';
 
@@ -182,6 +183,7 @@ function BriefView() {
   const lwS = dailySum(k, addDays(yd, -7));
   const ydPct = ydS && lwS && lwS.tot ? ydS.tot / lwS.tot - 1 : null;
   const ordY: OrderRow[] = (k.orders ?? []).filter((o) => o.orderDate === yd && okOrder(o));
+  const careStores = [...new Set(alertsList(k).map((a) => a.store).filter((x): x is string => !!x))];
   const kp = (l: string, v: React.ReactNode, x: React.ReactNode) => (
     <div className="card" key={l}>
       <div className="l">{l}</div>
@@ -267,10 +269,16 @@ function BriefView() {
               '아직 안 들어왔어요'
             ),
           )}
-          {kp('오늘 매출', '—', '10시부터 집계')}
+          {k.ins?.live
+            ? kp('오늘 매출', man(Math.round(k.ins.live.total / 1000) / 10), k.ins.live.stores.length + '곳 · 실시간')
+            : kp('오늘 매출', '—', '10시부터 집계')}
           {PHASE2 && kp('어제 발주', ordY.length ? man(Math.round(sum(ordY.map((o) => o.total || 0)) / 1e4)) : '0', ordY.length + '건')}
-          {kp('어제 새 리뷰', '—', '네이버 플레이스')}
-          {kp('챙길 매장', '—', '매장 진단 준비 중')}
+          {kp(
+            '어제 새 리뷰',
+            k.ins ? k.ins.reviews.yesterday + '건' : '—',
+            k.ins?.reviews.neg7.length ? <span className="red">최근 7일 부정 {sum(k.ins.reviews.neg7.map((x) => x.n))}건</span> : '네이버 플레이스',
+          )}
+          {kp('챙길 매장', careStores.length + '곳', careStores.length ? careStores.slice(0, 2).join(' · ') + (careStores.length > 2 ? ' 외' : '') : '없어요')}
         </div>
       ) : null}
 
@@ -315,38 +323,43 @@ const dLabelLong = (td: string) => {
   return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`;
 };
 
+/** 아이콘: 챙길 일이 가리키는 메뉴로 고른다 */
+const TODO_IC: [string, string, string, string][] = [
+  ['/sales', 'sales', '#fff1ec', '#ef4a2f'],
+  ['/mkt', 'star', '#fff7e0', '#d99a00'],
+  ['/sv', 'sv', '#eaf7f0', '#109a5b'],
+  ['/notice', 'notice', '#eef3ff', '#2f6bed'],
+  ['/open', 'area', '#e9f6fb', '#1287b5'],
+];
+
 /**
  * 오늘 챙길 일 (기존: 매장 진단 · 법정 일정 · SV 개선 요청 · 점주 요청 · 창업 문의).
- * 지금 있는 데이터로는 전년 대비 크게 떨어진 매장만 잡는다. 하나도 없으면 기존처럼 카드를 숨긴다.
+ * 대시보드 '챙길 일'과 같은 목록이다. 하나도 없으면 기존처럼 카드를 숨긴다.
  */
 function TodoCard({ k }: { k: KkData }) {
   const router = useRouter();
-  const pm = addYm(ymNow(), -1);
-  const it = openStores(k)
-    .map((s) => {
-      const c = salesOf(k, s.name, pm),
-        p = salesOf(k, s.name, addYm(pm, -12));
-      return c != null && p ? { s, d: c / p - 1 } : null;
-    })
-    .filter((x): x is { s: (typeof k.stores)[number]; d: number } => !!x && x.d <= -0.2)
-    .slice(0, 4);
+  const it = alertsList(k).slice(0, 6);
   if (!it.length) return null;
   return (
     <div className="card" style={{ marginTop: 16 }}>
       <h3>
         오늘 챙길 일 <span className="r xs mut">{it.length}개</span>
       </h3>
-      {it.map(({ s, d }) => (
-        <div key={s.id} className="bf-todo" onClick={() => router.push(goHref('sales', 'health'))}>
-          <span className="bf-ic" style={{ background: '#fff1ec', color: '#ef4a2f' }}>
-            <Svg k="sales" s={17} />
-          </span>
-          <span className="tx">
-            {s.name} {Number(pm.slice(5))}월 매출 전년비 {Math.round(d * 100)}%<small>작년 같은 달보다 크게 줄었어요</small>
-          </span>
-          <span className="mut">›</span>
-        </div>
-      ))}
+      {it.map((a, i) => {
+        const [, ic, bg, fg] = TODO_IC.find(([p]) => a.go.startsWith(p)) ?? ['', 'brief', '#f0f2f5', '#4b5563'];
+        return (
+          <div key={i} className="bf-todo" onClick={() => router.push(a.go)}>
+            <span className="bf-ic" style={{ background: bg, color: fg }}>
+              <Svg k={ic} s={17} />
+            </span>
+            <span className="tx">
+              {a.t}
+              <small>{a.s}</small>
+            </span>
+            <span className="mut">›</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

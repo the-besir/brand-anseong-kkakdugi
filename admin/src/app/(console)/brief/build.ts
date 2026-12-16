@@ -1,6 +1,6 @@
 /**
  * 브리핑 문장 만들기 (기존 buildDayBriefing · buildMonthBriefing · buildPrevMonthBriefing).
- * 일매출 · 월매출 · 물류 발주는 실제 값. 리뷰 · 뉴스 · 일정처럼 아직 수집하지 않는 것은 "연동 전" 한 줄로 둔다.
+ * 일매출 · 월매출 · 물류 발주 · 리뷰(네이버 플레이스)는 실제 값. 뉴스 · 일정처럼 아직 수집하지 않는 것은 "연동 전" 한 줄로 둔다.
  */
 import { addDays, addYm, DOW, kstHour, speakMan, sum, today, ymNow } from '../_dash/kk';
 import { brandSales, dailySum, okOrder, openStores, salesOf, type KkData } from '../_dash/data';
@@ -52,7 +52,7 @@ export function buildDayBriefing(k: KkData, ceo: string) {
     }
   }
 
-  out.push('리뷰: 리뷰 수집 연동 전이라 아직 집계하지 못해요.');
+  out.push(reviewDay(k));
 
   // 물류: 어제 발주 기준
   if (k.orders) {
@@ -176,7 +176,7 @@ export function buildMonthBriefing(k: KkData) {
     }
   }
   if (k.orders) out.push('물류: 이번 달 ' + bfOrd(k, mo));
-  out.push('리뷰: 리뷰 수집 연동 전이라 아직 집계하지 못해요.');
+  out.push(reviewMonth(k, 'month'));
   out.push('오늘 추가 업무가 있다면 음성으로 말해주세요.');
   return out.join('\n');
 }
@@ -230,8 +230,36 @@ export function buildPrevMonthBriefing(k: KkData) {
     }
   }
   if (k.orders) out.push('물류: ' + m + '월 ' + bfOrd(k, pm));
-  out.push('리뷰: 리뷰 수집 연동 전이라 아직 집계하지 못해요.');
+  out.push(reviewMonth(k, 'prevMonth'));
   out.push('이번 달 브리핑도 이어서 들으시려면 말씀해 주세요.');
   return out.join('\n');
 }
 
+
+// ───────── 리뷰 (dashboard/insights, 네이버 플레이스)
+
+const NO_REVIEWS = '리뷰: 리뷰를 불러오지 못했어요.';
+
+/** 오늘 브리핑: 어제 새 리뷰 · 최근 7일 부정 · 답글 안 단 리뷰 */
+export function reviewDay(k: KkData) {
+  const R = k.ins?.reviews;
+  if (!R) return NO_REVIEWS;
+  let t = R.yesterday
+    ? `리뷰: 어제 네이버 플레이스 새 리뷰는 ${R.yesterday}건이에요.` +
+      (R.yesterdayBy.length > 1 ? ` ${R.yesterdayBy.slice(0, 3).map((x) => `${x.name} ${x.n}건`).join(', ')}이에요.` : '')
+    : '리뷰: 어제는 새 리뷰가 없었어요.';
+  t += ` 최근 7일은 ${R.d7.n}건이고`;
+  t += R.neg7.length ? `, 부정 리뷰가 ${R.neg7.map((x) => `${x.name} ${x.n}건`).join(', ')} 있어요.` : ' 부정 리뷰는 없어요.';
+  if (R.todo30) t += ` 답글을 안 단 리뷰가 ${R.todo30}건 있어요.`;
+  return t;
+}
+
+/** 이번 달 · 저번 달 브리핑: 새 리뷰 수와 긍정 · 부정 */
+export function reviewMonth(k: KkData, which: 'month' | 'prevMonth') {
+  const R = k.ins?.reviews;
+  if (!R) return NO_REVIEWS;
+  const c = R[which];
+  const label = which === 'month' ? '이번 달' : Number(addYm(ymNow(), -1).slice(5)) + '월';
+  if (!c.n) return `리뷰: ${label} 새 리뷰는 아직 없어요.`;
+  return `리뷰: ${label} 새 리뷰는 ${c.n}건이에요. 긍정 ${c.pos}건, 부정 ${c.neg}건이에요.`;
+}
