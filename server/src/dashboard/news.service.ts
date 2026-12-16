@@ -95,7 +95,10 @@ export class NewsService {
             headers,
             signal: AbortSignal.timeout(8000),
           });
-          if (!r.ok) throw new Error(`네이버 뉴스 ${r.status}`);
+          if (!r.ok) {
+            const body = (await r.text().catch(() => '')).slice(0, 200);
+            throw new Error(`네이버 뉴스 ${r.status} ${body}`.trim());
+          }
           const j = (await r.json()) as { items?: NaverNewsItem[] };
           return pickNews(t.label, j.items ?? [], now);
         }),
@@ -104,8 +107,20 @@ export class NewsService {
       this.newsCache = { at: now, v };
       return v;
     } catch (e) {
-      this.logger.warn(`뉴스를 못 가져왔어요: ${(e as Error).message}`);
-      return { ok: false, reason: '뉴스를 가져오지 못했어요', items: [] };
+      const msg = (e as Error).message;
+      this.logger.warn(`뉴스를 못 가져왔어요: ${msg}`);
+      const code = /네이버 뉴스 (\d{3})/.exec(msg)?.[1];
+      const why =
+        code === '401' || code === '403'
+          ? ' (키 권한: NAVER API HUB 앱에 검색 API가 켜져 있는지 확인)'
+          : code === '429'
+            ? ' (하루 호출 한도 초과)'
+            : code
+              ? ` (네이버 ${code})`
+              : (e as Error).name === 'TimeoutError'
+                ? ' (응답 시간 초과)'
+                : '';
+      return { ok: false, reason: `뉴스를 가져오지 못했어요${why}`, items: [] };
     }
   }
 
