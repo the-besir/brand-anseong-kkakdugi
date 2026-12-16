@@ -70,7 +70,7 @@ const QUICK: [string, string, string, string][] = [
   ['일매출', goHref('sales', 'daily'), 'sales', 'c1'],
   ['매출 순위', goHref('sales', 'rank'), 'trophy', 'c2'],
   ['메뉴 판매', goHref('sales', 'menu'), 'menu', 'c3'],
-  PHASE2 ? ['물류 발주', goHref('logi'), 'logi', 'c4'] : ['매장 점검', goHref('sv'), 'sv', 'c4'],
+  ['물류 발주', goHref('logi'), 'logi', 'c4'],
   ['네이버 리뷰', goHref('mkt', 'naver'), 'star', 'c5'],
   ['인스타', goHref('mkt', 'insta'), 'insta', 'c6'],
   PHASE2 ? ['계약서', goHref('contract'), 'contract', 'c7'] : ['상권 분석', goHref('area'), 'area', 'c7'],
@@ -360,7 +360,7 @@ export function alertsList(k: KkData): Alert[] {
 
 const CHIPS = PHASE2
   ? ['오늘 브리핑 해줘', '어제 리뷰 몇 개 달렸어?', '오늘 발주 안 한 매장 어디야?', '이번 달 미수금 얼마야?', '요즘 프랜차이즈 뉴스 있어?']
-  : ['오늘 브리핑 해줘', '어제 리뷰 몇 개 달렸어?', '이번 달 매출 어때?', '요즘 프랜차이즈 뉴스 있어?'];
+  : ['오늘 브리핑 해줘', '어제 리뷰 몇 개 달렸어?', '오늘 발주 안 한 매장 어디야?', '이번 달 매출 어때?', '요즘 프랜차이즈 뉴스 있어?'];
 
 export function DashBase({ k }: { k: KkData }) {
   const router = useRouter();
@@ -567,7 +567,7 @@ export function DashBase({ k }: { k: KkData }) {
           </div>
         ) : null}
         <div className="sum">
-          {PHASE2 ? (open ? `오늘 발주 ${nOrders}건 · 미발주 ${notOrd}곳 · 마감까지 ${remain()} · ` : `오늘 발주 마감 · ${nOrders}건 접수 · `) : ''}최근 7일 리뷰 {R7}건 · 챙길 일 {A.length}건
+          {open ? `오늘 발주 ${nOrders}건 · 미발주 ${notOrd}곳 · 마감까지 ${remain()} · ` : `오늘 발주 마감 · ${nOrders}건 접수 · `}최근 7일 리뷰 {R7}건 · 챙길 일 {A.length}건
         </div>
         <div className="cmd">
           <input
@@ -636,7 +636,6 @@ export function DashBase({ k }: { k: KkData }) {
             직영 {dir} · 가맹 {op.length - dir} · 폐업 {k.stores.length - op.length}
           </div>
         </div>
-        {PHASE2 && (<>
         <div className="card kpi" style={{ cursor: 'pointer' }} onClick={() => router.push(goHref('logi', 'today'))}>
           <div className="l">
             {ic('logi')}오늘 물류 발주
@@ -658,6 +657,7 @@ export function DashBase({ k }: { k: KkData }) {
             )}
           </div>
         </div>
+        {PHASE2 && (
         <div className="card kpi" style={{ cursor: 'pointer' }} onClick={() => router.push(goHref('contract'))}>
           <div className="l">
             {ic('contract')}계약서
@@ -667,10 +667,10 @@ export function DashBase({ k }: { k: KkData }) {
           </div>
           <div className="s mut">계약서 연동 전</div>
         </div>
-        </>)}
+        )}
       </div>
 
-      <div className="grid g2" style={{ marginTop: 16, gridTemplateColumns: PHASE2 ? '1.6fr 1fr' : '1fr' }}>
+      <div className="grid g2" style={{ marginTop: 16, gridTemplateColumns: '1.6fr 1fr' }}>
         <div className="card">
           <h3>
             월 브랜드 매출 추이<span className="r mut sm">단위 만원 · 구글 시트 &apos;매장 월 매출 현황&apos;</span>
@@ -683,7 +683,7 @@ export function DashBase({ k }: { k: KkData }) {
             </div>
           ) : null}
         </div>
-        {PHASE2 && (<div className="card">
+        {(<div className="card">
           <h3>
             오늘 발주 현황{' '}
             <span className="r">

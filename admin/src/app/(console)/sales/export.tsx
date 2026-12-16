@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
-import { PHASE2 } from '@/lib/phase';
 import { addDays, salesOf, today, ymNow, type DayRec, type LiveRec, type MenuResp, type Monthly, type OrderLite, type StoreLite } from './sales-data';
 
 /* ===== 엑셀(.xlsx) 다운로드 (기존 exportModal · xlsRows) · 서버 데이터를 그대로 내보냄 ===== */
@@ -65,7 +64,7 @@ const ALL_SETS: Record<string, [string, string]> = {
   live: ['오늘 실시간 매출', '지금 시점 매장별 매출'],
 };
 /** 발주 · 물류는 2차 기능이라 꺼져 있으면 목록에서 뺀다 */
-export const XLS_SETS: Record<string, [string, string]> = Object.fromEntries(Object.entries(ALL_SETS).filter(([k]) => PHASE2 || k !== 'orders'));
+export const XLS_SETS: Record<string, [string, string]> = ALL_SETS;
 
 /** 마케팅 수신함 한 줄 (mkt/inbox) */
 interface InboxRow {

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
-import { PHASE2, menuOn } from '@/lib/phase';
+import { menuOn } from '@/lib/phase';
 import { Icon, type IconName } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
 import { badgeText, useBadges } from '@/lib/badges';
@@ -38,7 +38,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { me } = useMe();
   const view = currentMenu(pathname);
   // 권한이 없는 메뉴는 숨긴다. 서버도 같은 규칙으로 막는다
-  // 2차 기능 메뉴(발주 · 계약서 · 회계)는 NEXT_PUBLIC_PHASE2=on 일 때만
+  // 2차 기능 메뉴(계약서 · 회계)는 NEXT_PUBLIC_PHASE2=on 일 때만
   const canSee = (k: HqMenuKey) => menuOn(k) && !!me && (me.access[k] ?? 'NONE') !== 'NONE';
   const isDash = view === 'dash';
   const bd = useBadges();
@@ -47,7 +47,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { key: 'dash', label: '홈', icon: 'dash' },
     { key: 'sales', label: '매출', icon: 'sales' },
     { key: 'approvals', label: '승인함', icon: 'approvals' },
-    PHASE2 ? { key: 'logi', label: '발주', icon: 'logi' } : { key: 'mkt', label: '마케팅', icon: 'mkt' },
+    { key: 'logi', label: '발주', icon: 'logi' },
     { key: 'more', label: '더보기', icon: 'more' },
   ];
   const inBottom = bottom.some((b) => b.key === view);

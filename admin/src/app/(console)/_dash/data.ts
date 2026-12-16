@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@the-besir/web/client';
 import { addDays, addYm, sum, today, ymNow } from './kk';
-import { PHASE2 } from '@/lib/phase';
 
 /**
  * 대시보드 · 브리핑이 쓰는 데이터를 한 번에 모은다.
@@ -143,7 +142,7 @@ export function useKkData(opts: { orders?: boolean } = {}) {
       settle(api<StoreRow[]>('stores')),
       Promise.all(months.map((m) => settle(api<DailyResp>(`sales/daily?month=${m}`)))),
       Promise.all(years.map((yy) => settle(api<MonthlyResp>(`sales/monthly?year=${yy}`)))),
-      opts.orders === false || !PHASE2 ? Promise.resolve(null) : settle(api<{ orders: OrderRow[] }>(`orders?from=${addYm(ym, -1)}-01&to=${td}`)),
+      opts.orders === false ? Promise.resolve(null) : settle(api<{ orders: OrderRow[] }>(`orders?from=${addYm(ym, -1)}-01&to=${td}`)),
       settle(api<Insights>('dashboard/insights')),
     ])
       .then(([dash, stores, dailies, monthlies, orders, ins]) => {

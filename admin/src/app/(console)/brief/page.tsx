@@ -121,7 +121,7 @@ function BriefView() {
       <div className="bf-hero">
         <div className="d">{dLabelLong(td)}</div>
         <div className="t">{k.error ? '브리핑을 만들지 못했어요' : '오늘의 브리핑을 만드는 중…'}</div>
-        <div className="s">{k.error || PHASE2 ? '매출 · 리뷰 · 발주 · 계약 · 뉴스를 모으고 있어요' : '매출 · 리뷰 · 뉴스를 모으고 있어요'}</div>
+        <div className="s">{k.error || (PHASE2 ? '매출 · 리뷰 · 발주 · 계약 · 뉴스를 모으고 있어요' : '매출 · 리뷰 · 발주 · 뉴스를 모으고 있어요')}</div>
       </div>
     );
   }
@@ -289,7 +289,7 @@ function BriefView() {
           {k.ins?.live
             ? kp('오늘 매출', man(Math.round(k.ins.live.total / 1000) / 10), k.ins.live.stores.length + '곳 · 실시간')
             : kp('오늘 매출', '—', '10시부터 집계')}
-          {PHASE2 && kp('어제 발주', ordY.length ? man(Math.round(sum(ordY.map((o) => o.total || 0)) / 1e4)) : '0', ordY.length + '건')}
+          {kp('어제 발주', ordY.length ? man(Math.round(sum(ordY.map((o) => o.total || 0)) / 1e4)) : '0', ordY.length + '건')}
           {kp(
             '어제 새 리뷰',
             k.ins ? k.ins.reviews.yesterday + '건' : '—',
@@ -328,7 +328,7 @@ function BriefView() {
       {tab === 'd' && <NewsCard n={news} />}
 
       <div className="row" style={{ marginTop: 12 }}>
-        <span className="xs mut grow">{dtLabel(k.at)} 기준 · 시트 매출 · POS · 리뷰 · {PHASE2 ? '발주 · 계약 · ' : ''}뉴스</span>
+        <span className="xs mut grow">{dtLabel(k.at)} 기준 · 시트 매출 · POS · 리뷰 · 발주 · {PHASE2 ? '계약 · ' : ''}뉴스</span>
         <button
           className="btn sm ghost"
           onClick={() => {
