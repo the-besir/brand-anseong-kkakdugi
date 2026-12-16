@@ -603,8 +603,21 @@ export class MktService implements OnModuleInit {
       select: { id: true },
     });
     if (!s) throw new NotFoundException('매장을 찾을 수 없어요.');
+    // 수집기가 네이버 ID 로 이미 넣은 리뷰도 작성자 · 본문이 같으면 같은 리뷰로 본다
+    const norm = (a: string | null | undefined, b: string) =>
+      `${(a ?? '').trim()}|${b.replace(/\s+/g, ' ').trim()}`;
+    const seen = new Set(
+      (
+        await this.prisma.review.findMany({
+          where: { storeId: d.storeId, source: 'naver_place' },
+          select: { author: true, body: true },
+        })
+      ).map((x) => norm(x.author, x.body)),
+    );
     let added = 0;
     for (const r of d.rows) {
+      if (seen.has(norm(r.author, r.body))) continue;
+      seen.add(norm(r.author, r.body));
       const externalId =
         r.externalId?.trim() ||
         `h:${createHash('sha256')
