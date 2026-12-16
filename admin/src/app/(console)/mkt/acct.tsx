@@ -155,21 +155,9 @@ function useAcctModel(S: Store[], C: Conns) {
 }
 
 function AllCard({ S, C, mac, onMac }: { S: Store[]; C: Conns; mac: { alive: boolean; profiles: string[] } | null; onMac: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [ch, setCh] = useState<Ch | 'all'>('all');
+  const [open, setOpen] = useState<{ id: string; k: Ch } | null>(null);
   const M = useAcctModel(S, C);
-  const go = (k: Ch, id?: string) => {
-    setCh(k);
-    if (id) setTimeout(() => document.getElementById(`aa-${k}-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
-  };
-  const saveAll = async () => {
-    setBusy(true);
-    const n = await C.save(M.rows.flatMap((r) => (['naver_place', 'instagram', 'kakao_channel'] as Kind[]).map((k) => [r.id, k] as [string, Kind])));
-    setBusy(false);
-    toast(n ? `${n}개 계정을 저장했어요` : '바뀐 계정이 없어요');
-  };
-  const dirty = M.rows.some((r) => (['naver_place', 'instagram', 'kakao_channel'] as Kind[]).some((k) => C.val(r.id, k).u !== undefined || C.val(r.id, k).p));
-  const meta = CH.find((x) => x.k === ch);
+  const row = open && M.rows.find((r) => r.id === open.id);
 
   return (
     <div className="card aa" id="acAll">
@@ -179,95 +167,110 @@ function AllCard({ S, C, mac, onMac }: { S: Store[]; C: Conns; mac: { alive: boo
           네이버 플레이스 · 인스타 · 스레드 · 카카오톡 채널
         </span>
       </h3>
-      <div className="acs" style={{ marginTop: 6 }}>
-        <button className={ch === 'all' ? 'on' : ''} onClick={() => setCh('all')}>
-          전체 현황
-        </button>
-        {CH.map((x) => {
-          const n = M.count(x.k);
-          return (
-            <button key={x.k} className={ch === x.k ? 'on' : ''} onClick={() => setCh(x.k)}>
-              <span className={`aa-lg ${x.cls}`} style={{ width: 18, height: 18, fontSize: 9, marginRight: 6, verticalAlign: -4 }}>
-                {x.lg}
-              </span>
-              {x.name} {n.ok}/{n.all}
-              {n.bad ? <span className="aa-bad">{n.bad}</span> : null}
-            </button>
-          );
-        })}
+      <div className="xs mut" style={{ margin: '-2px 0 12px' }}>
+        칸을 누르면 상세 창에서 아이디 · 비밀번호 · 토큰을 넣고 고쳐요. <b className="grn">초록</b> 연결 · <b className="yel">노랑</b> 확인 전 · <b className="red">빨강</b> 넣어야
+        하거나 오류 · 회색 해당 없음
       </div>
-
-      {ch === 'all' ? (
-        <>
-          <div className="xs mut" style={{ margin: '0 0 10px' }}>
-            칸을 누르면 그 채널 · 매장으로 가요. <b className="grn">초록</b> 연결 · <b className="yel">노랑</b> 확인 전 · <b className="red">빨강</b> 넣어야 하거나 오류 · 회색 해당 없음
-          </div>
-          <div className="aa-ovw">
-            <div className="aa-ov aa-ovh">
-              <span>매장</span>
-              {CH.map((x) => (
-                <span key={x.k}>
-                  <span className={`aa-lg ${x.cls}`}>{x.lg}</span>
-                  {x.name}
+      <div className="aa-ovw">
+        <div className="aa-ov aa-ovh">
+          <span>매장</span>
+          {CH.map((x) => {
+            const n = M.count(x.k);
+            return (
+              <span key={x.k}>
+                <span className={`aa-lg ${x.cls}`}>{x.lg}</span>
+                {x.name}
+                <span className="aa-n2">
+                  {n.ok}/{n.all}
                 </span>
-              ))}
-            </div>
-            {M.rows.map((r) => (
-              <div key={r.id} className={`aa-ov${r.id === 'hq' ? ' hq' : ''}`}>
-                <b className="sm">{r.name}</b>
-                {CH.map((x) => {
-                  const v = M.cell(r, x.k);
-                  return (
-                    <button key={x.k} className={`aa-pill ${v.cls}`} onClick={() => go(x.k, r.id)} title={`${r.name} · ${x.name}`}>
-                      {v.label}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </>
-      ) : (
-        meta && (
-          <>
-            <div className="xs mut" style={{ margin: '0 0 10px' }}>
-              {meta.use}
-            </div>
-            {ch === 'instagram' && <IgCoverage M={M} S={S} />}
-            <div className="aa-h aa-g3">
-              <span>매장</span>
-              <span>{ch === 'threads' ? '공식 토큰' : ch === 'instagram' ? '공식 토큰 · 로그인' : '아이디 · 비밀번호'}</span>
-              <span>상태</span>
-            </div>
-            {M.rows.map((r) => (
-              <ChRow key={`${ch}-${r.id}`} r={r} k={ch} M={M} C={C} mac={mac} onMac={onMac} />
-            ))}
-          </>
-        )
-      )}
-
-      {ch !== 'threads' && (
-        <div className="aa-f">
-          <button className="btn acc" onClick={saveAll} disabled={busy || !dirty}>
-            {busy ? '저장 중…' : '아이디 · 비밀번호 모두 저장'}
-          </button>
-          <span className="aa-cnt">
+              </span>
+            );
+          })}
+        </div>
+        {M.rows.map((r) => (
+          <div key={r.id} className={`aa-ov${r.id === 'hq' ? ' hq' : ''}`}>
+            <b className="sm">{r.name}</b>
             {CH.map((x) => {
-              const n = M.count(x.k);
+              const v = M.cell(r, x.k);
               return (
-                <span key={x.k} style={{ marginLeft: 10 }}>
-                  {x.name.split(' ')[0]} <b>{n.ok}</b>/{n.all}
-                </span>
+                <button key={x.k} className={`aa-pill ${v.cls}`} onClick={() => setOpen({ id: r.id, k: x.k })} title={`${r.name} · ${x.name} 상세`}>
+                  {v.label}
+                </button>
               );
             })}
-          </span>
-        </div>
-      )}
-      <div className="xs mut" style={{ marginTop: 10, lineHeight: 1.55 }}>
+          </div>
+        ))}
+      </div>
+      <div className="xs mut" style={{ marginTop: 12, lineHeight: 1.55 }}>
         🔒 비밀번호 · 토큰은 서버 키로 암호화해 저장하고 화면 · 기록에는 내보내지 않아요. 저장된 비밀번호는 바꿀 때만 넣어요. 인스타 · 스레드 60일 토큰은 매주 자동으로
         연장해요. 처음 로그인하면 점주님 휴대폰에 승인 알림이 갈 수 있어요.
       </div>
+      {open && row && <ChModal r={row} k={open.k} M={M} S={S} C={C} mac={mac} onMac={onMac} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+/** 칸을 눌렀을 때: 그 매장 · 채널의 상세 (입력 · 상태 · 맥미니 로그인 · 토큰 · 위치 태그) */
+function ChModal({
+  r,
+  k,
+  M,
+  S,
+  C,
+  mac,
+  onMac,
+  onClose,
+}: {
+  r: Row;
+  k: Ch;
+  M: AcctModel;
+  S: Store[];
+  C: Conns;
+  mac: { alive: boolean; profiles: string[] } | null;
+  onMac: () => void;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const meta = CH.find((x) => x.k === k)!;
+  const v = C.val(r.id, k);
+  const hasIdPw = k !== 'threads' && !(k === 'instagram' && shared(r.s));
+  const dirty = v.u !== undefined || !!v.p;
+  const save = async () => {
+    setBusy(true);
+    const n = await C.save([[r.id, k]]);
+    setBusy(false);
+    if (n) toast('저장했어요');
+  };
+  return (
+    <Modal
+      title={
+        <span className="row" style={{ gap: 8, alignItems: 'center' }}>
+          <span className={`aa-lg ${meta.cls}`}>{meta.lg}</span>
+          {r.name} · {meta.name}
+        </span>
+      }
+      onClose={onClose}
+      footer={
+        <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end', width: '100%' }}>
+          <button className="btn" onClick={onClose}>
+            닫기
+          </button>
+          {hasIdPw && (
+            <button className="btn acc" onClick={save} disabled={busy || !dirty}>
+              {busy ? '저장 중…' : '아이디 · 비밀번호 저장'}
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div className="xs mut" style={{ marginBottom: 12 }}>
+        {meta.use}
+      </div>
+      {k === 'instagram' && <IgCoverage M={M} S={S} />}
+      <div className="aa-modal">
+        <ChRow r={r} k={k} M={M} C={C} mac={mac} onMac={onMac} />
+      </div>
+    </Modal>
   );
 }
 type AcctModel = ReturnType<typeof useAcctModel>;
