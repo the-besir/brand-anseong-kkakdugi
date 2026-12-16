@@ -71,8 +71,8 @@ export function GoogleCard({ onChange }: { onChange: () => void }) {
     <div className="card" style={{ marginTop: 14 }}>
       <h3>
         구글 캘린더 연결{' '}
-        <span className={`tag ${s.google && s.calendarId && !s.error ? 'grn' : s.google ? 'yel' : ''}`}>
-          {s.google ? (s.calendarId && !s.error ? '연결됨' : '캘린더 고르기 필요') : '연결 전'}
+        <span className={`tag ${!s.google ? '' : s.error ? 'red' : s.calendarId ? 'grn' : 'yel'}`}>
+          {!s.google ? '연결 전' : s.error ? '연결 오류' : s.calendarId ? '연결됨' : '캘린더 고르기 필요'}
         </span>
       </h3>
       {!s.google ? (
@@ -124,6 +124,14 @@ export function GoogleCard({ onChange }: { onChange: () => void }) {
               </button>
               <button className="btn sm ghost" disabled={busy} onClick={disconnect}>
                 연결 끊기
+              </button>
+            </div>
+          )}
+          {s.mode === 'sa' && s.canConnect && (
+            <div className="row wrap" style={{ gap: 8 }}>
+              <span className="sm mut grow">지금은 예비 방식(서비스 계정)으로 붙어 있어요. 구글 계정으로 연결하면 그쪽을 써요.</span>
+              <button className="btn pri" disabled={busy} onClick={goGoogle}>
+                구글 계정 연결
               </button>
             </div>
           )}

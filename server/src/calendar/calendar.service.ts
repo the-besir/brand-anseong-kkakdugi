@@ -91,6 +91,7 @@ export class CalendarService {
       };
     const who = await this.google.who();
     try {
+      await this.google.check();
       const [calendarId, calendars] = await Promise.all([
         this.google.calendarId(),
         this.google.calendars(),

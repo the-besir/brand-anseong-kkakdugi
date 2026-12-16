@@ -288,6 +288,11 @@ export class GoogleCalendar {
 
   // ── 접근 토큰 ─────────────────────────────────────
 
+  /** 연결 확인: 구글에서 접근 토큰을 실제로 받아 본다 (키가 지워졌거나 토큰이 끊겼으면 여기서 오류) */
+  async check() {
+    await this.accessToken();
+  }
+
   private async accessToken() {
     const a = await this.auth();
     if (!a) throw new Error('구글 캘린더가 연결되지 않았어요.');
