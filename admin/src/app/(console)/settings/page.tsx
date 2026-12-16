@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
+import { HQ_MENU_GROUPS, HQ_MENUS, HQ_ROLE_SPLIT, type HqMenuKey } from '@the-besir/shared';
 import { menuOn } from '@/lib/phase';
 import { Card, Empty, Select, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
@@ -62,7 +62,7 @@ export default function SettingsPage() {
 function Settings() {
   const { me } = useMe();
   const initial = (useSearchParams().get('tab') as TabKey | null) ?? 'hq';
-  const isAdmin = me?.user.kind === 'OPERATOR' || me?.user.hqRole === 'ADMIN';
+  const isAdmin = !!me?.user.full || me?.user.kind === 'OPERATOR' || me?.user.hqRole === 'ADMIN';
   const [tab, setTab] = useState<TabKey>(initial);
 
   if (!me) return null;
@@ -264,6 +264,11 @@ function HqUserEditor({ user, self, onSaved }: { user: UserRow; self: boolean; o
       {isStaff ? (
         <>
           <label>메뉴 권한</label>
+          {!HQ_ROLE_SPLIT && (
+            <div className="xs mut" style={{ margin: '2px 0 6px' }}>
+              지금은 권한을 나누지 않아 모든 본사 계정이 대표와 같은 메뉴 · 기능을 써요. 여기 설정은 저장만 되고, 권한을 나눌 때부터 적용돼요.
+            </div>
+          )}
           <table>
             <tbody>
               {HQ_MENU_GROUPS.flatMap((g) => g.keys).filter(menuOn).map((k: HqMenuKey) => (

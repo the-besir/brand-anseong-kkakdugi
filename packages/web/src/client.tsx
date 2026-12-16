@@ -52,6 +52,8 @@ export interface Me {
     username: string | null;
     hqRole: 'ADMIN' | 'STAFF' | null;
     canApprove: boolean;
+    /** 대표와 같은 전체 권한 (권한을 아직 나누지 않았으면 모든 본사 계정) */
+    full?: boolean;
   };
   access: Record<string, 'NONE' | 'READ' | 'WRITE'>;
   stores: { id: string; code: string; name: string }[];

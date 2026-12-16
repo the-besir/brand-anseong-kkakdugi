@@ -9,6 +9,8 @@ export interface AuthUser {
   canApprove: boolean;
   /** 메뉴별 권한. 대표·운영자는 전부 WRITE */
   access: Record<string, Access>;
+  /** 대표와 같은 전체 권한 (isHqFull). 없으면 hqRole 로 판단 */
+  full?: boolean;
   /** 점주가 연결된 매장 id */
   storeIds: string[];
 }

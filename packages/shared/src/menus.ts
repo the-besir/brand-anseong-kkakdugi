@@ -1,4 +1,14 @@
 /**
+ * 본사 권한 나누기. false(지금)면 본사 계정은 직원도 대표와 같은 메뉴 · 기능을 쓴다
+ * (메뉴 권한 · 승인 · 계정 관리 모두). 설정에 저장된 직원 권한은 지우지 않고 true 로 바꾸면 다시 쓰인다.
+ */
+export const HQ_ROLE_SPLIT = false;
+
+/** 대표와 같은 전체 권한인지: 운영자, 대표, 또는 권한을 아직 나누지 않았을 때의 모든 본사 계정 */
+export const isHqFull = (u: { kind: string; hqRole?: string | null }) =>
+  u.kind === 'OPERATOR' || (u.kind === 'HQ' && (!HQ_ROLE_SPLIT || u.hqRole === 'ADMIN'));
+
+/**
  * 본사 콘솔(admin) 메뉴. 이름과 설명은 기존 본사앱(app.anseongkkakdugi.com v12.27)을 따른다.
  * AI 비서(ai)는 2차라 목록에서 뺐다.
  */

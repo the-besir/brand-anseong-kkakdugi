@@ -1,3 +1,4 @@
+import { HQ_ROLE_SPLIT } from '@the-besir/shared';
 import { createHash, randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
@@ -279,13 +280,17 @@ describe('AI 커넥터 연결 (MCP · OAuth)', () => {
     const live = await mcp.callTool({ name: 'sales_live', arguments: {} });
     expect(live.isError).toBeFalsy();
     expect(JSON.stringify(live.content)).toContain('123000');
-    // 매출만 볼 수 있는 계정은 대시보드 도구가 막힌다
+    // 매출만 볼 수 있는 계정은 대시보드 도구가 막힌다 (본사 권한을 나눴을 때만. 지금은 직원도 대표와 같다)
     const dash = await mcp.callTool({
       name: 'dashboard_summary',
       arguments: {},
     });
-    expect(dash.isError).toBe(true);
-    expect(JSON.stringify(dash.content)).toContain('권한이 없어요');
+    if (HQ_ROLE_SPLIT) {
+      expect(dash.isError).toBe(true);
+      expect(JSON.stringify(dash.content)).toContain('권한이 없어요');
+    } else {
+      expect(JSON.stringify(dash.content)).not.toContain('권한이 없어요');
+    }
     await mcp.close();
 
     // 콘솔 API 용 토큰으로는 쓸 수 없다 (다른 키로 서명)

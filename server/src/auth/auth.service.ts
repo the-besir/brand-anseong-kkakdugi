@@ -235,6 +235,7 @@ export class AuthService {
         username: u.username,
         hqRole: u.hqRole,
         canApprove: user.canApprove,
+        full: !!user.full,
       },
       access: user.access,
       stores: u.stores.map((s) => s.store),

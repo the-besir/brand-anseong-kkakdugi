@@ -1,5 +1,5 @@
 import type { Access } from '@prisma/client';
-import { HQ_MENUS } from '@the-besir/shared';
+import { HQ_MENUS, isHqFull } from '@the-besir/shared';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from './auth.types';
 
@@ -13,7 +13,7 @@ export async function loadAuthUser(
     include: { permissions: true, stores: true },
   });
   if (!u || !u.active) return null;
-  const full = u.kind === 'OPERATOR' || u.hqRole === 'ADMIN';
+  const full = isHqFull(u);
   const access: Record<string, Access> = {};
   for (const k of Object.keys(HQ_MENUS)) {
     access[k] = full
@@ -25,6 +25,7 @@ export async function loadAuthUser(
     kind: u.kind,
     name: u.name,
     hqRole: u.hqRole,
+    full,
     canApprove: full || u.canApprove,
     access: u.kind === 'OWNER' ? {} : access,
     storeIds: u.stores.map((s) => s.storeId),

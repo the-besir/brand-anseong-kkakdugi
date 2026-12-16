@@ -61,7 +61,7 @@ export class AuthGuard implements CanActivate {
 
   private allowed(u: AuthUser, rule: Rule | undefined): boolean {
     const isOwner = u.kind === 'OWNER';
-    const isAdmin = u.kind === 'OPERATOR' || u.hqRole === 'ADMIN';
+    const isAdmin = !!u.full || u.kind === 'OPERATOR' || u.hqRole === 'ADMIN';
     switch (rule?.type) {
       case 'any':
         return true;
