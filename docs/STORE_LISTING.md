@@ -98,9 +98,9 @@ The headquarters confirms the request and deletes the account. Web: https://land
 
 ## 스크린샷 (앱마다)
 
-- App Store: iPhone 6.9형 1320×2868 (시뮬레이터 iPhone 17 Pro Max 에서 `xcrun simctl io booted screenshot`), 3~5장
+- App Store: iPhone 1206×2622 (2026-12-16 App Store Connect 업로드 화면이 "15.5cm 또는 15.9cm 디스플레이"용으로 받은 크기. 1179×2556, 2622×1206 도 됨. 1320×2868 은 오류), 3~5장
 - Play: 휴대폰 1080×2400 이상 2~8장, 그래픽 이미지 1024×500 1장 (`docs/store/*-feature-1024x500.png`, 2026-12-16 Play 에 올림)
 - 본사 (심사 계정 화면): 점주 소통(시험 공지 목록), 상권 분석(저장한 상권 관리), 경쟁 · 배달의 경쟁 브랜드, 캘린더 위쪽 달력
 - 점주: 공지 목록, 요청 보내기, 내 계정 메뉴(계정 삭제 요청)
 - 시험 매장 데이터로 찍는다. 실제 매장 이름 · 손님 리뷰 · 금액 · 점주 연락처가 나오면 안 된다. 본사 계정에서 마케팅(리뷰) · 매장 점검 · 캘린더 아래쪽 계약 목록 · 경쟁 · 배달의 "우리 매장 주변 경쟁점"은 실제 매장 이름이 나와 스크린샷에 쓰지 않는다.
-- 1320×2868 로 찍으려면 뷰포트 660×1434, 배율 2, 페이지 `zoom: 1.5` (브라우저 캡처가 2배율까지라서). 시뮬레이터 `xcrun simctl io booted screenshot` 도 된다.
+- 1206×2622 로 찍으려면 뷰포트 603×1311, 배율 2, 페이지 `zoom: 1.3705` (브라우저 캡처가 2배율까지라서). 시뮬레이터 `xcrun simctl io booted screenshot` 도 된다 (기기 해상도가 1206×2622 인 iPhone 17 Pro 등).
