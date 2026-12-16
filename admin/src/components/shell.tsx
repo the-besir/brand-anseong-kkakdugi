@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
 import { badgeText, useBadges } from '@/lib/badges';
 import { menuIcon } from '@/lib/menus';
+import { openConsult } from './consult-panel';
 
 const SIDE_COLLAPSED = 'hq.sideCollapsed';
 
@@ -79,6 +80,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+  // AI 비서는 기존 앱처럼 펼쳐서 '깍두기 문의' · '깍두기 상담'을 보인다. 기본은 AI 비서 화면일 때만 펼침
+  const [aiNav, setAiNav] = useState<boolean | null>(null);
+  const aiOpen = aiNav ?? view === 'ai';
+
   const toggleSide = () => {
     const next = !collapsed;
     setCollapsed(next);
@@ -104,18 +109,50 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {HQ_MENU_GROUPS.filter((g) => g.keys.some(canSee)).map((g) => (
           <div key={g.label || 'top'}>
             {g.label && <div className="navlab">{g.label}</div>}
-            {g.keys.filter(canSee).map((k) => (
-              <Link
-                key={k}
-                href={href(k)}
-                className={`nav ${navView === k ? 'on' : ''}`}
-                title={collapsed ? HQ_MENUS[k].label : undefined}
-              >
-                <Icon name={menuIcon(k)} />
-                <span className="navtx">{HQ_MENUS[k].label}</span>
-                {bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
-              </Link>
-            ))}
+            {g.keys.filter(canSee).map((k) =>
+              k === 'ai' ? (
+                <div key={k}>
+                  <Link
+                    href={href(k)}
+                    className={`nav ${navView === k ? 'on' : ''}`}
+                    title={collapsed ? HQ_MENUS[k].label : undefined}
+                    onClick={() => setAiNav(!aiOpen)}
+                  >
+                    <Icon name={menuIcon(k)} />
+                    <span className="navtx">{HQ_MENUS[k].label}</span>
+                    {bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
+                    {!collapsed && (
+                      <span className="mut" style={{ marginLeft: 'auto', fontSize: 11 }}>
+                        {aiOpen ? '▲' : '▼'}
+                      </span>
+                    )}
+                  </Link>
+                  {aiOpen && (
+                    <>
+                      <Link href="/ai?focus=1" className="nav navsub" title={collapsed ? '깍두기 문의' : undefined}>
+                        <Icon name="ask" />
+                        <span className="navtx">깍두기 문의</span>
+                      </Link>
+                      <button type="button" className="nav navsub" title={collapsed ? '깍두기 상담' : undefined} onClick={() => openConsult()}>
+                        <Icon name="consult" />
+                        <span className="navtx">깍두기 상담</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <Link
+                  key={k}
+                  href={href(k)}
+                  className={`nav ${navView === k ? 'on' : ''}`}
+                  title={collapsed ? HQ_MENUS[k].label : undefined}
+                >
+                  <Icon name={menuIcon(k)} />
+                  <span className="navtx">{HQ_MENUS[k].label}</span>
+                  {bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
+                </Link>
+              ),
+            )}
           </div>
         ))}
         <div className="sidefoot" />

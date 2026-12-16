@@ -42,6 +42,9 @@ export const ICONS = {
   chevD: "<path d=\"M6 9l6 6 6-6\"/>",
   check: "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>",
   eyeOff: "<path d=\"M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-2.6 3.5M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 005.4-1.6\"/><path d=\"M9.9 9.9a3 3 0 004.2 4.2\"/><path d=\"M3 3l18 18\"/>",
+  // AI 비서 하위 메뉴 (기존 앱 IC.ask · IC.consult)
+  ask: "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M21 21l-4.3-4.3\"/>",
+  consult: "<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/>",
 } as const;
 
 export type IconName = keyof typeof ICONS;

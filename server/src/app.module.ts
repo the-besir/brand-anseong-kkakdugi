@@ -28,6 +28,7 @@ import { JobsModule } from './jobs/jobs.module';
 import { AiModule } from './ai/ai.module';
 import { McpModule } from './mcp/mcp.module';
 import { ChatModule } from './chat/chat.module';
+import { ConsultModule } from './consult/consult.module';
 import { ConnectionsModule } from './connections/connections.module';
 import { PosModule } from './pos/pos.module';
 import { JetteModule } from './jette/jette.module';
@@ -67,6 +68,7 @@ import { CompModule } from './comp/comp.module';
     RoutinesModule,
     AiModule,
     ChatModule,
+    ConsultModule,
     McpModule,
     ConnectionsModule,
     PosModule,

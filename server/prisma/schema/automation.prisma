@@ -190,3 +190,20 @@ model AiChat {
 
   @@index([userId, createdAt])
 }
+
+// ── 깍두기 상담 (기존 본사앱 kkConsult) ─────────────────────────
+// 프랜차이즈 실무 · 법률 자문. 질문 하나와 답 하나가 한 줄, 주제(topic)마다 따로 이어진다
+model AiConsult {
+  id        String    @id @default(uuid(7))
+  userId    String
+  topic     String // 일반 · 특허·상표 · 법적 이슈 · 가맹점 분쟁 · 서브브랜드 · 계약서 검토 · 기타
+  text      String
+  files     Json? // 첨부 [{ id, key, name, mime, size }] (비공개 저장소 consult/)
+  status    String    @default("RUNNING") // RUNNING · DONE · FAILED
+  answer    String?
+  sources   Json? // [{ title, url }]
+  createdAt DateTime  @default(now())
+  doneAt    DateTime?
+
+  @@index([userId, topic, createdAt])
+}

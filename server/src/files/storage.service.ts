@@ -102,6 +102,21 @@ export class StorageService {
     return out;
   }
 
+  /** 비공개 파일 내려받기 (서버가 읽을 때: 깍두기 상담 첨부를 Claude 에게 보여 줄 때) */
+  async download(key: string, bucket = this.privateBucket): Promise<Buffer> {
+    if (!this.enabled)
+      throw new ServiceUnavailableException('파일 저장소가 설정되지 않았어요.');
+    const r = await fetch(
+      `${this.base}/storage/v1/object/${bucket}/${encodePath(key)}`,
+      { headers: { authorization: `Bearer ${this.key}`, apikey: this.key } },
+    );
+    if (!r.ok)
+      throw new ServiceUnavailableException(
+        `첨부파일을 읽지 못했어요 (${r.status})`,
+      );
+    return Buffer.from(await r.arrayBuffer());
+  }
+
   publicUrl(key: string) {
     return `${this.base}/storage/v1/object/public/${this.bucket}/${encodePath(key)}`;
   }

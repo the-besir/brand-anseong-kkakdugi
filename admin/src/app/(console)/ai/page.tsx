@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatAction, ChatItem } from '@the-besir/shared';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
+import { openConsult } from '@/components/consult-panel';
 import { PHASE2 } from '@/lib/phase';
 import { Svg } from '../_dash/ui';
 
@@ -50,7 +51,9 @@ export default function AiPage() {
 /** AI 비서: 대화 · 승인 대기 (기존 앱의 음성 설정 탭은 뺐다) */
 function AiChat() {
   const router = useRouter();
-  const q = useSearchParams().get('q');
+  const sp = useSearchParams();
+  const q = sp.get('q');
+  const focus = sp.get('focus');
   const [tab, setTab] = useState<'chat' | 'review'>('chat');
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [text, setText] = useState('');
@@ -96,6 +99,14 @@ function AiChat() {
     },
     [],
   );
+
+  // 사이드바 '깍두기 문의': 입력창에 바로 적게
+  useEffect(() => {
+    if (!focus) return;
+    setTab('chat');
+    router.replace('/ai');
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, [focus, router]);
 
   // 홈의 '깍두기에게 물어보세요'에서 넘어온 말(?q=)은 한 번만 보낸다
   const sentQ = useRef(false);
@@ -150,6 +161,10 @@ function AiChat() {
           <div className="nm">깍두기</div>
           <div className="st">{running ? '답을 쓰고 있어요…' : '매출 · 발주 · 리뷰 · 일정, 적으면 바로 답해요'}</div>
         </div>
+        <button className="btn sm" title="글 · 사진 · PDF로 상담" onClick={() => openConsult()}>
+          <Svg k="consult" s={15} />
+          깍두기 상담
+        </button>
       </div>
       <div className="tabs">
         <button className={`tab ${tab === 'chat' ? 'on' : ''}`} onClick={() => setTab('chat')}>

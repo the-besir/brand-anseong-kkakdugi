@@ -1,4 +1,5 @@
 import { MeProvider } from '@the-besir/web/client';
+import { ConsultPanel } from '@/components/consult-panel';
 import { Shell } from '@/components/shell';
 import { TopHeader } from '@/components/top-header';
 import { VoicePlayer } from './_dash/voice';
@@ -9,6 +10,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
       <TopHeader />
       <Shell>{children}</Shell>
       <VoicePlayer />
+      <ConsultPanel />
     </MeProvider>
   );
 }
