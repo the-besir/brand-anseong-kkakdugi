@@ -126,12 +126,36 @@ export class CollectorService {
     if (!placeId) return { skip: '매장 플레이스 주소가 없어요' };
     return {
       placeId,
-      // 본사 네이버 계정 하나로 모든 매장 스마트플레이스를 관리한다
-      profile: 'naver/hq',
+      profile: await this.smartplaceProfile(r.storeId),
       author: r.author,
       original: r.body.slice(0, 300),
       writtenAt: r.writtenAt ? kstDate(r.writtenAt) : null,
       body: p.body ?? r.replyBody ?? '',
+    };
+  }
+
+  /**
+   * 이 매장 스마트플레이스에 들어갈 로그인 프로필.
+   * 매장 네이버 계정(점주 계정)을 넣어 뒀으면 그 계정, 아니면 본사 계정 하나로 모든 매장을 관리한다고 본다
+   */
+  async smartplaceProfile(storeId: string) {
+    const own = await this.prisma.externalAccount.findUnique({
+      where: { kind_scope: { kind: 'naver_place', scope: storeId } },
+      select: { username: true },
+    });
+    return own?.username ? `naver/${storeId}` : 'naver/hq';
+  }
+
+  /** 본사 계정 화면: 맥미니에 로그인돼 있는 프로필 (살아 있는 수집기 기준) */
+  async profiles() {
+    const s = await this.prisma.setting.findUnique({ where: { key: WORKERS } });
+    const all = (s?.value ?? {}) as unknown as Workers;
+    const alive = Object.values(all).filter(
+      (w) => (minutesSince(w.at) ?? Infinity) <= DOWN_MIN,
+    );
+    return {
+      alive: alive.length > 0,
+      profiles: [...new Set(alive.flatMap((w) => w.profiles ?? []))],
     };
   }
 

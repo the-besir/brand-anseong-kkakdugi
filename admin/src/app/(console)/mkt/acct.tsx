@@ -311,6 +311,32 @@ function BulkModal({ S, C, onClose }: { S: Store[]; C: Conns; onClose: () => voi
   );
 }
 
+/** 맥미니 수집기에 로그인돼 있는 프로필 (스마트플레이스 답글 등록에 쓴다) */
+function useMacProfiles() {
+  const [v, setV] = useState<{ alive: boolean; profiles: string[] } | null>(null);
+  useEffect(() => {
+    api<{ alive: boolean; profiles: string[] }>('collector/profiles')
+      .then(setV)
+      .catch(() => setV(null));
+  }, []);
+  return v;
+}
+
+/** 네이버 카드: 답글 등록에 어느 계정을 쓰는지, 맥미니에 로그인돼 있는지 */
+function MacLogin({ scope, own, mac }: { scope: string; own: boolean; mac: { alive: boolean; profiles: string[] } | null }) {
+  if (!mac) return null;
+  if (scope !== 'hq' && !own) return <span className="tag">답글은 본사 네이버 계정으로 등록</span>;
+  const prof = `naver/${scope}`;
+  if (!mac.alive) return <span className="tag red">맥미니 수집기 꺼짐</span>;
+  return mac.profiles.includes(prof) ? (
+    <span className="tag grn">맥미니 로그인됨</span>
+  ) : (
+    <span className="tag yel" title={`맥미니에서: npm run login -- <브랜드>/${prof} https://new.smartplace.naver.com`}>
+      맥미니 로그인 필요
+    </span>
+  );
+}
+
 const KINDS = [
   ['naver_place', '네이버', 'nv', 'N', '네이버 아이디', '스마트플레이스 리뷰 답글'],
   ['instagram', '인스타그램', 'ig', 'IG', '인스타 아이디', '댓글 · 답글 · 팔로워'],
@@ -321,6 +347,7 @@ const KINDS = [
 export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: boolean; onBulk: (on: boolean) => void }) {
   const S = openStores(rows);
   const C = useConns();
+  const mac = useMacProfiles();
   const [sc, setSc] = useState('hq');
   const st = sc === 'hq' ? undefined : S.find((s) => s.id === sc);
   const [busy, setBusy] = useState(false);
@@ -376,6 +403,7 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
               <div className="row wrap" style={{ gap: 8, marginBottom: 12, alignItems: 'flex-start' }}>
                 <St c={c} empty="아직 저장된 계정이 없어요" />
                 {c?.hasToken && <span className="tag blu">API 토큰 있음</span>}
+                {kind === 'naver_place' && <MacLogin scope={sc} own={!!c?.username} mac={mac} />}
               </div>
               <label className="xs mut">아이디</label>
               <input

@@ -55,6 +55,13 @@ export class CollectorController {
     return this.svc.heartbeat(d.worker, d.version, d.profiles);
   }
 
+  /** 본사 계정 화면: 맥미니에 로그인된 계정 */
+  @Get('profiles')
+  @Menu('mkt', 'READ')
+  profiles() {
+    return this.svc.profiles();
+  }
+
   /** 본사 화면: 수집기 상태 */
   @Get('status')
   @Menu('routines', 'READ')
