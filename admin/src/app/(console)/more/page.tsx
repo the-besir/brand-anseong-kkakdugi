@@ -5,6 +5,7 @@ import { HQ_MENU_GROUPS, HQ_MENUS } from '@the-besir/shared';
 import { canSeeMenu, menuHref, menuIcon } from '@/lib/menus';
 import { Icon, type IconName } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
+import { openConsult } from '@/components/consult-panel';
 
 /** 모바일 하단바 '더보기': 이 계정이 볼 수 있는 메뉴만. */
 /** 마케팅 하위 메뉴 (사이드바 SUB_MENUS 와 같은 순서) */
@@ -38,6 +39,19 @@ export default function MorePage() {
                       {l}
                     </Link>
                   ))}
+                {/* AI 비서 하위 메뉴 (사이드바와 같은 것) */}
+                {k === 'ai' && (
+                  <>
+                    <Link href="/ai?focus=1" className="nav navsub">
+                      <Icon name="ask" />
+                      깍두기 문의
+                    </Link>
+                    <button type="button" className="nav navsub" onClick={() => openConsult()}>
+                      <Icon name="consult" />
+                      깍두기 상담
+                    </button>
+                  </>
+                )}
               </div>
             ))}
           </div>
