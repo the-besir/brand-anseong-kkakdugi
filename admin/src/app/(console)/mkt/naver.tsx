@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, SkChart, SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import {
@@ -223,6 +223,126 @@ function RvGrowth({ scope, sel, onPick }: { scope: Store[]; sel: string; onPick:
   );
 }
 
+interface ReviewAi {
+  at: string;
+  days: number;
+  total: number;
+  stats: { n: number; pos: number; neg: number; mix: number; neu: number; topics: Record<string, [number, number]> };
+  summary: string;
+  praise: string[];
+  complaints: { text: string; n: number }[];
+  actions: string[];
+}
+
+/** AI 리뷰 분석 카드: 매장(또는 전체) 최근 30일 칭찬 · 불만 · 할 일. 서버가 매일 06:30 에 일주일 지난 것을 다시 만든다 */
+function AiAnalysis({ storeId, name }: { storeId: string; name?: string }) {
+  const [d, setD] = useState<{ data: ReviewAi | null; running: boolean } | null>(null);
+  const q = storeId ? `?storeId=${storeId}` : '';
+  const load = useCallback(() => {
+    api<{ data: ReviewAi | null; running: boolean }>(`mkt/review-analysis${q}`)
+      .then(setD)
+      .catch(() => setD({ data: null, running: false }));
+  }, [q]);
+  useEffect(() => {
+    setD(null);
+    load();
+  }, [load]);
+  // 만드는 중이면 5초마다 다시 읽는다
+  useEffect(() => {
+    if (!d?.running) return;
+    const t = setTimeout(load, 5000);
+    return () => clearTimeout(t);
+  }, [d, load]);
+  const start = async () => {
+    try {
+      await api('mkt/review-analysis', { method: 'POST', body: storeId ? { storeId } : {} });
+      toast('AI 가 리뷰를 읽고 있어요. 1~2분 걸려요');
+      setD((x) => ({ data: x?.data ?? null, running: true }));
+      setTimeout(load, 3000);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  const a = d?.data;
+  const st = a?.stats;
+  const pct = (v: number) => (st?.n ? Math.round((v / st.n) * 100) : 0);
+  const topics = st
+    ? Object.entries(st.topics)
+        .sort((x, y) => y[1][0] - x[1][0])
+        .slice(0, 10)
+    : [];
+  return (
+    <div className="card" style={{ marginBottom: 14 }}>
+      <h3>
+        AI 리뷰 분석 · {name ?? '전체 매장'}{' '}
+        <span className="r">
+          {a && <span className="xs mut" style={{ marginRight: 8 }}>최근 {a.days}일 리뷰 {a.total}건 · {new Date(a.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}
+          <button className="btn sm" disabled={!d || d.running} onClick={() => void start()}>
+            {d?.running ? '분석하는 중…' : a ? '다시 분석' : '지금 분석'}
+          </button>
+        </span>
+      </h3>
+      {!d ? (
+        <SkList rows={3} avatar={false} title={false} card={false} />
+      ) : !a ? (
+        <div className="empty">{d.running ? 'AI 가 리뷰를 읽고 있어요…' : '아직 분석이 없어요. [지금 분석]을 누르거나 내일 아침 06:30 에 자동으로 만들어져요.'}</div>
+      ) : (
+        <>
+          <div className="sm" style={{ marginBottom: 10, lineHeight: 1.6 }}>{a.summary}</div>
+          {st && st.n > 0 && (
+            <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>
+              <span className="tag grn">긍정 {st.pos} ({pct(st.pos)}%)</span>
+              <span className="tag yel">아쉬움 {st.mix} ({pct(st.mix)}%)</span>
+              <span className="tag red">부정 {st.neg} ({pct(st.neg)}%)</span>
+              <span className="tag">중립 {st.neu}</span>
+            </div>
+          )}
+          <div className="grid g3">
+            <div>
+              <b className="sm grn">칭찬</b>
+              <ul className="sm" style={{ margin: '6px 0 0 16px' }}>
+                {a.praise.length ? a.praise.map((x) => <li key={x}>{x}</li>) : <li className="mut">—</li>}
+              </ul>
+            </div>
+            <div>
+              <b className="sm red">불만 · 아쉬움</b>
+              <ul className="sm" style={{ margin: '6px 0 0 16px' }}>
+                {a.complaints.length ? (
+                  a.complaints.map((x) => (
+                    <li key={x.text}>
+                      {x.text}
+                      {x.n ? <span className="mut"> · {x.n}건</span> : null}
+                    </li>
+                  ))
+                ) : (
+                  <li className="mut">반복되는 불만이 없어요</li>
+                )}
+              </ul>
+            </div>
+            <div>
+              <b className="sm blu">해 볼 일</b>
+              <ul className="sm" style={{ margin: '6px 0 0 16px' }}>
+                {a.actions.length ? a.actions.map((x) => <li key={x}>{x}</li>) : <li className="mut">—</li>}
+              </ul>
+            </div>
+          </div>
+          {topics.length > 0 && (
+            <div className="row wrap" style={{ gap: 6, marginTop: 12 }}>
+              <span className="xs mut">주제</span>
+              {topics.map(([t, [n, bad]]) => (
+                <span key={t} className={`tag ${bad * 2 >= n ? 'red' : ''}`} title={`언급 ${n}건 · 불만 ${bad}건`}>
+                  {t} <b>{n}</b>
+                  {bad ? <span className="red"> · {bad}</span> : null}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 /** 리뷰 분석 (기존 mktAnalysis + rvSentView) */
 function Analysis({ stores, all, per, onTab }: { stores: Store[]; all: Store[]; per: MktStoreRow[]; onTab: (t: string) => void }) {
   const [mode, setMode] = useState<'day' | 'month' | 'year'>('month');
@@ -270,9 +390,8 @@ function Analysis({ stores, all, per, onTab }: { stores: Store[]; all: Store[]; 
             </option>
           ))}
         </select>
-        <span className="grow" />
-        <span className="xs mut">AI 리뷰 분석은 2차 기능이에요</span>
       </div>
+      <AiAnalysis storeId={sf} name={sfName} />
       <div className="grid g2" style={{ gridTemplateColumns: '1.5fr 1fr' }}>
         <div className="card">
           <h3>

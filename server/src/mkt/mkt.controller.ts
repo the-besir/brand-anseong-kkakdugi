@@ -21,9 +21,11 @@ import {
   MetricQueryDto,
   MktSettingsDto,
   ReplyDto,
+  ReviewAnalysisDto,
   SocialAccountDto,
 } from './mkt.dto';
 import { MktService } from './mkt.service';
+import { ReviewAnalysisService } from './review-analysis.service';
 import { SnsService } from './sns.service';
 
 /** 본사: 마케팅 메뉴 (리뷰 · 댓글 수신함, 답글 승인, 지표, SNS 계정) */
@@ -32,7 +34,22 @@ export class MktController {
   constructor(
     private readonly mkt: MktService,
     private readonly sns: SnsService,
+    private readonly analysis: ReviewAnalysisService,
   ) {}
+
+  /** AI 리뷰 분석 (매장 · 전체). running 이면 지금 만드는 중 */
+  @Get('review-analysis')
+  @Menu('mkt', 'READ')
+  reviewAnalysis(@Query() q: ReviewAnalysisDto) {
+    return this.analysis.get(q.storeId || null);
+  }
+
+  /** 다시 분석: 뒤에서 돌리고 바로 돌려준다 */
+  @Post('review-analysis')
+  @Menu('mkt', 'WRITE')
+  analyzeReviews(@Body() d: ReviewAnalysisDto) {
+    return this.analysis.start(d.storeId || null);
+  }
 
   /** 인스타 · 스레드 탭 */
   @Get('sns/:platform')

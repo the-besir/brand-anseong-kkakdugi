@@ -10,6 +10,7 @@ export type AiTask =
   | 'briefing.summary'
   | 'report.summary'
   | 'post.caption'
+  | 'review.analysis'
   | 'chat';
 
 export interface AiRequest {

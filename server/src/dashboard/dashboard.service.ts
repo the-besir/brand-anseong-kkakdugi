@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { dbDate, kstDate, ymdOf } from '../common/kst';
-import { sentiment } from '../mkt/sentiment';
+import { reviewSentiment } from '../mkt/sentiment';
 import { PrismaService } from '../prisma/prisma.service';
 import { SalesService } from '../sales/sales.service';
 import { addDays, snapshot, topMenus, type MetricRow } from './insights';
@@ -66,6 +66,7 @@ export class DashboardService {
           writtenAt: true,
           firstSeenAt: true,
           replyStatus: true,
+          aiSent: true,
         },
       }),
       this.prisma.review.findMany({
@@ -111,7 +112,7 @@ export class DashboardService {
       .map((r) => ({
         ...r,
         day: kstDate(r.writtenAt ?? r.firstSeenAt),
-        s: sentiment(r.body, r.rating).s,
+        s: reviewSentiment(r).s,
       }));
     const count = (L: typeof R) => ({
       n: L.length,
@@ -193,7 +194,7 @@ export class DashboardService {
             rating: r.rating,
             body: r.body,
             at: kstDate(r.writtenAt ?? r.firstSeenAt),
-            s: sentiment(r.body, r.rating).s,
+            s: reviewSentiment(r).s,
             replied: r.replyStatus === 'posted',
           })),
         lastSync: lastJob

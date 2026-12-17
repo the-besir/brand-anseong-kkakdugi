@@ -89,3 +89,8 @@ export class IgLocationDto {
   @IsOptional() @IsBoolean() off?: boolean;
   @IsOptional() @IsString() @MaxLength(60) storeId?: string;
 }
+
+export class ReviewAnalysisDto {
+  /** 비우면 전체 매장 */
+  @IsOptional() @IsString() @MaxLength(60) storeId?: string;
+}

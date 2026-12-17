@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { OrderStatus } from '@prisma/client';
 import { isHqFull } from '@the-besir/shared';
 import { dbDate, kstDate } from '../common/kst';
-import { sentiment } from '../mkt/sentiment';
+import { reviewSentiment } from '../mkt/sentiment';
 import {
   NotificationsService,
   type NewNotification,
@@ -223,11 +223,11 @@ export class BriefingRoutines {
   private async reviews(from: string, to: string): Promise<ReviewCount> {
     const L = await this.prisma.review.findMany({
       where: { firstSeenAt: { gte: kstStart(from), lt: kstStart(to) } },
-      select: { body: true, rating: true },
+      select: { body: true, rating: true, aiSent: true },
     });
     return {
       n: L.length,
-      neg: L.filter((r) => sentiment(r.body, r.rating).s === 'neg').length,
+      neg: L.filter((r) => reviewSentiment(r).s === 'neg').length,
     };
   }
 

@@ -71,3 +71,18 @@ export function sentiment(
   if (pos.length) return { s: 'pos', pos, neg };
   return { s: 'neu', pos, neg };
 }
+
+/**
+ * 리뷰 감성: AI 분류(Review.aiSent)가 있으면 그걸 쓰고, 없으면 표현 사전으로.
+ * '아쉬움'(mix: 만족 속 작은 불만)은 부정으로 세지 않고 중립으로 둔다 (화면은 따로 '아쉬움'으로 보여 줌)
+ */
+export function reviewSentiment(r: {
+  body: string;
+  rating: number | null;
+  aiSent?: string | null;
+}): { s: Sentiment; pos: string[]; neg: string[] } {
+  const k = sentiment(r.body, r.rating);
+  if (r.aiSent === 'pos' || r.aiSent === 'neg') return { ...k, s: r.aiSent };
+  if (r.aiSent === 'mix' || r.aiSent === 'neu') return { ...k, s: 'neu' };
+  return k;
+}

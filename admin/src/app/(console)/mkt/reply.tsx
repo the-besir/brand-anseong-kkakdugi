@@ -60,7 +60,8 @@ function Item({ x, store, onChanged }: { x: InboxItem; store?: Store; onChanged:
           {x.author ?? '익명'}
           {x.rating ? ` · ★${x.rating}` : ''} · {x.at ? new Date(x.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
         </span>
-        {x.sent === 'neg' && <span className="tag red">부정</span>}
+        {x.sent === 'neg' && <span className="tag red" title={x.aiNote ?? undefined}>부정{x.aiNote ? ` · ${x.aiNote}` : ''}</span>}
+        {x.ai === 'mix' && <span className="tag yel" title="만족했지만 아쉬운 점이 있는 리뷰 (AI 분류)">아쉬움{x.aiNote ? ` · ${x.aiNote}` : ''}</span>}
         {x.needsHq && <span className="tag yel">본사 확인 필요</span>}
         <span className="grow" />
         <span className={`tag ${c}`}>{l}</span>

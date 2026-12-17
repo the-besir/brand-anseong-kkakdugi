@@ -96,6 +96,12 @@ model Review {
   visitTags   String[]  @default([])
   /// 인증 방식: 영수증 · 결제내역 · 예약
   origin      String?
+  /// AI 분류 (mkt/review-analysis): pos · neg · mix(만족 속 아쉬움) · neu. 없으면 표현 사전(sentiment.ts)으로
+  aiSent      String?
+  /// AI 가 고른 주제 (맛 · 양 · 가격 · 친절 · 대기 …)
+  aiTopics    String[]  @default([])
+  /// neg · mix 일 때 불만 요지
+  aiNote      String?
 
   @@unique([source, externalId])
   @@index([storeId, replyStatus])

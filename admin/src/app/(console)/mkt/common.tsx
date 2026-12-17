@@ -136,6 +136,10 @@ export interface InboxItem {
   neg: string[];
   needsHq: boolean;
   note: string | null;
+  /** AI 분류: pos · neg · mix(만족 속 아쉬움) · neu. 아직 없으면 null */
+  ai?: string | null;
+  /** AI 가 뽑은 불만 요지 */
+  aiNote?: string | null;
 }
 
 /** 마케팅 첫 화면 숫자 (탭끼리 같이 쓴다) */

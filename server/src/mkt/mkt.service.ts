@@ -37,7 +37,7 @@ import {
   draftPromptInput,
   type DraftChannel,
 } from './reply-draft';
-import { sentiment } from './sentiment';
+import { reviewSentiment, sentiment } from './sentiment';
 
 const DAY = 86_400_000;
 const TODO = ['none', 'drafting', 'failed'];
@@ -81,6 +81,10 @@ export interface InboxItem {
   neg: string[];
   needsHq: boolean;
   note: string | null; // 반려 사유 등
+  /** AI 분류: pos · neg · mix(만족 속 아쉬움) · neu, 없으면 null */
+  ai: string | null;
+  /** AI 가 뽑은 불만 요지 (neg · mix) */
+  aiNote: string | null;
 }
 
 /** 마케팅: 리뷰 · 댓글 수신함, 답글 승인, 지표, SNS 계정 (기존 본사앱 viewMkt) */
@@ -177,6 +181,7 @@ export class MktService implements OnModuleInit {
             firstSeenAt: true,
             replyStatus: true,
             replyBody: true,
+            aiSent: true,
           },
         }),
         this.prisma.comment.findMany({
@@ -205,7 +210,7 @@ export class MktService implements OnModuleInit {
     const per = stores.map((s) => {
       const R = reviews.filter((r) => r.storeId === s.id);
       const R30 = R.filter((r) => at(r) >= d30);
-      const S = R30.map((r) => sentiment(r.body, r.rating).s);
+      const S = R30.map((r) => reviewSentiment(r).s);
       const M = metrics.filter((m) => m.storeId === s.id);
       const last = M.at(-1);
       const lastM = (last?.metrics ?? {}) as Record<string, number>;
@@ -272,7 +277,7 @@ export class MktService implements OnModuleInit {
     const R7 = reviews.filter((r) => at(r) >= d7);
     const C7 = comments.filter((c) => c.writtenAt >= d7);
     const R30 = reviews.filter((r) => at(r) >= d30);
-    const S30 = R30.map((r) => sentiment(r.body, r.rating).s);
+    const S30 = R30.map((r) => reviewSentiment(r).s);
     const hqAccts = [...accts.values()]
       .filter((a) => !a.storeIds.length)
       .map((a) => a.id);
@@ -355,7 +360,7 @@ export class MktService implements OnModuleInit {
   }
 
   private reviewItem(r: Review, note: string | null): InboxItem {
-    const s = sentiment(r.body, r.rating);
+    const s = reviewSentiment(r);
     return {
       id: `r:${r.id}`,
       ch: 'nv',
@@ -373,6 +378,8 @@ export class MktService implements OnModuleInit {
       neg: s.neg,
       needsHq: false,
       note,
+      ai: r.aiSent,
+      aiNote: r.aiNote,
     };
   }
 
@@ -399,6 +406,8 @@ export class MktService implements OnModuleInit {
       neg: s.neg,
       needsHq: c.needsHq,
       note,
+      ai: null,
+      aiNote: null,
     };
   }
 
