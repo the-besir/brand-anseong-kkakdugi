@@ -27,6 +27,8 @@ const VP = {
   voiceName: '',
   src: '',
   groups: null as Group[] | null,
+  /** 깍두기 화면이 가사처럼 보여 줄 때: 오른쪽 아래 읽기 창은 띄우지 않는다 */
+  inline: false,
 };
 let TTSA: HTMLAudioElement | null = null;
 /** 깍두기 부를 때 효과음 (읽어주기와 따로) */
@@ -104,6 +106,8 @@ export const useVoice = () =>
   );
 export const speaking = () => !!VP.parts.length && !VP.done && !VP.paused;
 export const speakingTitle = () => (VP.parts.length && !VP.done ? VP.title : '');
+/** 지금 읽는 문장들과 위치 (깍두기 화면 가사) */
+export const speechLines = () => ({ parts: VP.parts, idx: VP.idx, loading: VP.loading, done: VP.done });
 
 // ───────── 설정 (기존 D.settings 대신 이 기기 localStorage)
 function ttsSet<T>(k: string, def: T): T {
@@ -451,7 +455,7 @@ function vpPlay(k: number): void {
 }
 
 /** 글을 읽어 준다 (기존 speakText) */
-export async function speakText(txt: string, title: string, o: { device?: boolean } = {}) {
+export async function speakText(txt: string, title: string, o: { device?: boolean; inline?: boolean } = {}) {
   stopSpeak();
   const my = ++TTSN;
   const parts = ttsChunks(txt);
@@ -470,6 +474,7 @@ export async function speakText(txt: string, title: string, o: { device?: boolea
     voiceName: '',
     src: '',
     groups: null,
+    inline: !!o.inline,
   });
   emit();
   // 빠른 대답: AI 목소리를 기다리지 않고 기기 목소리로. 기기 목소리가 없으면(안드로이드 앱 웹뷰) AI 목소리로
@@ -512,7 +517,7 @@ export async function speakText(txt: string, title: string, o: { device?: boolea
 }
 
 /** 읽어 주고 다 읽거나 멈출 때까지 기다린다 (깍두기 호출이 대답 뒤 다음 차례를 정할 때) */
-export function speakWait(txt: string, title: string, o: { device?: boolean } = {}): Promise<'done' | 'stop'> {
+export function speakWait(txt: string, title: string, o: { device?: boolean; inline?: boolean } = {}): Promise<'done' | 'stop'> {
   void speakText(txt, title, o);
   const parts = VP.parts;
   if (!parts.length) return Promise.resolve('done');
@@ -774,7 +779,7 @@ export function VoicePlayer() {
     listRef.current?.querySelector('.vp-line.on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [i]);
   useEffect(() => stopSpeak, []);
-  if (!P.length) return null;
+  if (!P.length || VP.inline) return null;
 
   const cur = P[i] || '';
   const c0 = vpCat(cur);

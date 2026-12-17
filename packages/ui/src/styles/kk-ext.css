@@ -1765,3 +1765,13 @@ html[data-theme='dark'] .seg button.on {
     min-width: 0;
   }
 }
+/* 깍두기가 말하는 중: 가사처럼 지금 문장이 가운데, 위는 한 말 · 아래는 할 말 */
+.wk3d .wk-lyrics{position:relative;width:min(560px,100%);height:clamp(150px,27vh,230px);margin-top:22px;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent)}
+.wk3d .wk-lys{display:flex;flex-direction:column;gap:14px;padding:0 6px;transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+.wk3d .wk-ly{margin:0;font-size:17px;font-weight:700;line-height:1.45;color:#fff;opacity:.35;word-break:keep-all;transition:opacity .4s,font-size .4s,transform .4s;transform:scale(.96)}
+.wk3d .wk-ly.on{font-size:clamp(20px,5.4vw,25px);font-weight:800;opacity:1;transform:none}
+.wk3d .wk-ly.far{opacity:0}
+.kcube.xl.say .kc{animation:kspin 4s linear infinite}
+.wk3d.st-say .wk-float{animation:wk3float 3.4s ease-in-out infinite,wk3talk .5s ease-in-out infinite}
+@keyframes wk3talk{0%,100%{scale:1}50%{scale:1.035}}
+.wk3d.st-say .wk-glow{animation-duration:1s}

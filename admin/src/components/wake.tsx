@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChatItem } from '@the-besir/shared';
 import { getDevicePerms, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
@@ -15,8 +15,10 @@ import {
   prefetchShort,
   speaking,
   speakWait,
+  speechLines,
   stopSpeak,
   unlockAudio,
+  useVoice,
 } from '@/app/(console)/_dash/voice';
 import {
   canRecord,
@@ -61,7 +63,7 @@ import {
  * 켜고 끄기는 이 기기에 기억한다(kk.wake). 마이크 권한이 이미 있으면 다음에 열 때 바로 듣는다.
  */
 
-type Stage = '' | 'hello' | 'listen' | 'follow' | 'think' | 'idle';
+type Stage = '' | 'hello' | 'listen' | 'follow' | 'think' | 'idle' | 'say';
 const PREF = 'kk.wake';
 /** 불렀을 때 첫 대답 */
 const GREET = '네, 말씀하세요';
@@ -100,6 +102,8 @@ const WK = {
   srFail: false,
   lastStt: 0,
   pgT0: 0,
+  /** 말하는 중인 대답 (짧은 말은 한 줄, 긴 말은 읽기 문장들) */
+  sayText: '',
 };
 let router: ReturnType<typeof useRouter> | null = null;
 
@@ -901,7 +905,9 @@ async function run(text: string) {
 /** 대답을 읽어 주고, 되묻는 말이면 한 번 더 듣고 아니면 닫는다 */
 async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   const my = WK.gen;
-  hide();
+  // 말하는 동안에도 깍두기 화면에: 지금 말하는 문장을 가운데, 한 말은 위 · 할 말은 아래 (가사처럼)
+  WK.sayText = text;
+  show('say', '', '');
   if (!/^잘 못/.test(text)) WK.lastSay = text;
   // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서, 닫고 스피커로 바뀔 틈을 둔 뒤 말한다 (“네, 말씀하세요”와 같게)
   if (isIOS()) {
@@ -915,7 +921,7 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   if (text.length <= 40) {
     const g = await playShort(text);
     if (!g.ok && my === WK.gen) show('hello', text, `소리를 못 냈어요: ${g.err || ''}`);
-  } else r = await speakWait(text, '깍두기');
+  } else r = await speakWait(text, '깍두기', { inline: true });
   if (my !== WK.gen) return;
   if (r === 'stop') return end();
   const ask = !o.end && (o.ask || !!WK.pending || asksBack(text));
@@ -963,6 +969,38 @@ const Cube = ({ cls = '' }: { cls?: string }) => (
     </div>
   </div>
 );
+
+/** 말하는 중: 음악 앱 가사처럼 지금 문장이 가운데(또렷), 위는 한 말 · 아래는 할 말(흐리게) */
+function Lyrics() {
+  useVoice();
+  const box = useRef<HTMLDivElement>(null);
+  const v = speechLines();
+  // 긴 대답은 읽기 문장들을 따라가고, 짧은 말(잘 못 들었어요 · 되묻기)은 한 줄
+  const lines = v.parts.length ? v.parts : WK.sayText ? [WK.sayText] : [];
+  const idx = v.parts.length ? Math.max(0, Math.min(v.idx, lines.length - 1)) : 0;
+  const [y, setY] = useState(0);
+  useEffect(() => {
+    const b = box.current;
+    const on = b?.querySelector<HTMLElement>('.wk-ly.on');
+    if (!b || !on) return;
+    setY(b.clientHeight / 2 - (on.offsetTop + on.offsetHeight / 2));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idx, lines.length, lines[idx]]);
+  return (
+    <div className="wk-lyrics" ref={box} aria-live="polite">
+      <div className="wk-lys" style={{ transform: `translateY(${y}px)` }}>
+        {lines.map((t, k) => (
+          <p
+            key={k}
+            className={`wk-ly ${k === idx ? 'on' : k < idx ? 'past' : 'next'} ${Math.abs(k - idx) > 1 ? 'far' : ''}`}
+          >
+            {t}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Progress() {
   useEffect(() => {
@@ -1186,8 +1224,14 @@ export function WakeLayer() {
               <Cube cls={`xl ${S}`} />
             </div>
             <div className="wk-shadow" />
-            <div className="wk-t">{WK.title}</div>
-            <div className="wk-s">{WK.sub}</div>
+            {S === 'say' ? (
+              <Lyrics />
+            ) : (
+              <>
+                <div className="wk-t">{WK.title}</div>
+                <div className="wk-s">{WK.sub}</div>
+              </>
+            )}
             {S === 'think' && <Progress />}
             {!srMode() && (S === 'listen' || S === 'follow') && (
               <div className="lvl" id="wklvl">
@@ -1196,7 +1240,9 @@ export function WakeLayer() {
                 ))}
               </div>
             )}
-            <div className="wk-h">{WK.heard ? `“${WK.heard}”` : ''}</div>
+            {S !== 'say' && (
+              <div className="wk-h">{WK.heard ? `“${WK.heard}”` : ''}</div>
+            )}
             {/* 목소리 등록 · “깍두기야” 듣기가 아직이면 깍두기 아래에서 바로 설정 */}
             <WakeSetupHint
               on={WK.on}
