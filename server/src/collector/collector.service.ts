@@ -96,8 +96,9 @@ export class CollectorService {
     routines.define({
       key: 'collector.openub',
       label: '오픈업 로그인 유지 (맥미니)',
-      desc: '하루 한 번 맥미니가 오픈업을 열어 로그인 토큰을 새로 받는다. 풀려 있으면 본사 관리자에게 다시 로그인하라고 알린다 (오픈업 계정은 모든 브랜드 공용)',
-      schedule: '0 9 * * *',
+      // 오픈업 로그인 토큰은 하루를 못 버틴다(12-16 17:35 쓴 뒤 다음 날 09:00 에 이미 풀림). 2시간마다 새로 받아 둔다
+      desc: '2시간마다 맥미니가 오픈업을 열어 로그인 토큰을 새로 받는다. 풀려 있으면 본사 관리자에게 다시 로그인하라고 알린다 (오픈업 계정은 모든 브랜드 공용)',
+      schedule: '10 */2 * * *',
       run: (c) => this.enqueueOpenubKeepalive(c.slot),
     });
     routines.define({
