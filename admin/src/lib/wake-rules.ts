@@ -153,6 +153,7 @@ export type VoiceFix = { from: string; to: string; at?: string };
 const BASE_FIX: [RegExp, string][] = [
   [/주꾸미|쭈구미|주구미|쭈꾸 미/g, '쭈꾸미'],
   [/발추/g, '발주'],
+  [/배출/g, '매출'],
   [/로얄티|로얄 티/g, '로열티'],
   [/부리핑|브리 핑/g, '브리핑'],
   [/감행\s?계약서|가맹\s계약서/g, '가맹계약서'],
