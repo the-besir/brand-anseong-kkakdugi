@@ -1146,11 +1146,17 @@ html[data-theme='light'] .btn:not(.pri):not(.acc):not(.brand):not(.ghost):hover 
 html[data-theme='light'] .btn.dan:not(.pri):not(.acc) {
   color: var(--red) !important;
 }
+/* 어두운 테마: 카드(5% 밝기) 위에서도 버튼 모양이 보이게 바탕 14% · 테두리 26%, 글자는 밝게 */
 html:not([data-theme='light']) .btn:not(.pri):not(.acc):not(.brand):not(.ghost) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  color: #f2f2f4 !important;
+  box-shadow: none !important;
 }
 html:not([data-theme='light']) .btn:not(.pri):not(.acc):not(.brand):not(.ghost):hover {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
+}
+html:not([data-theme='light']) .btn.dan:not(.pri):not(.acc) {
+  color: #ff7a7a !important;
 }
