@@ -164,7 +164,19 @@ function useAcctModel(S: Store[], C: Conns) {
   return { rows, hqIg, hqCovers, igOf, handle, cell, count };
 }
 
-function AllCard({ S, C, mac, onMac }: { S: Store[]; C: Conns; mac: { alive: boolean; profiles: string[] } | null; onMac: () => void }) {
+function AllCard({
+  S,
+  C,
+  mac,
+  onMac,
+  onLink,
+}: {
+  S: Store[];
+  C: Conns;
+  mac: { alive: boolean; profiles: string[] } | null;
+  onMac: () => void;
+  onLink: SetLink;
+}) {
   const [open, setOpen] = useState<{ id: string; k: Ch } | null>(null);
   const M = useAcctModel(S, C);
   const row = open && M.rows.find((r) => r.id === open.id);
@@ -215,12 +227,70 @@ function AllCard({ S, C, mac, onMac }: { S: Store[]; C: Conns; mac: { alive: boo
         🔒 비밀번호 · 토큰은 서버 키로 암호화해 저장하고 화면 · 기록에는 내보내지 않아요. 저장된 비밀번호는 바꿀 때만 넣어요. 인스타 · 스레드 60일 토큰은 매주 자동으로
         연장해요. 처음 로그인하면 점주님 휴대폰에 승인 알림이 갈 수 있어요.
       </div>
-      {open && row && <ChModal r={row} k={open.k} M={M} S={S} C={C} mac={mac} onMac={onMac} onClose={() => setOpen(null)} />}
+      {open && row && <ChModal r={row} k={open.k} M={M} S={S} C={C} mac={mac} onMac={onMac} onLink={onLink} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
 /** 칸을 눌렀을 때: 그 매장 · 채널의 상세 (입력 · 상태 · 맥미니 로그인 · 토큰 · 위치 태그) */
+type LinkKey = 'place' | 'insta' | 'threads' | 'kakao';
+const LINK_OF: Record<Ch, LinkKey> = { naver_place: 'place', instagram: 'insta', threads: 'threads', kakao_channel: 'kakao' };
+const LINK_PH: Record<LinkKey, string> = {
+  place: 'https://m.place.naver.com/restaurant/…',
+  insta: 'https://www.instagram.com/아이디/ 또는 @아이디',
+  threads: 'https://www.threads.net/@아이디 또는 @아이디',
+  kakao: 'https://pf.kakao.com/_xxxx',
+};
+/** '@아이디' · '아이디'만 넣어도 주소로 바꾼다 (인스타 · 스레드) */
+function normLink(k: LinkKey, v: string) {
+  const t = v.trim();
+  if (!t || /^https?:\/\//i.test(t)) return t;
+  const h = t.replace(/^@/, '').replace(/\/+$/, '');
+  if (k === 'insta' && /^[A-Za-z0-9._]+$/.test(h)) return `https://www.instagram.com/${h}/`;
+  if (k === 'threads' && /^[A-Za-z0-9._]+$/.test(h)) return `https://www.threads.net/@${h}`;
+  return t;
+}
+type SetLink = (s: Store, k: LinkKey, v: string) => Promise<boolean>;
+
+/** 매장 링크 (매장 정보의 links). 인스타 · 스레드는 이 아이디로 토큰이 다루는 계정과 짝지어진다 */
+function LinkEdit({ s, k, onSave }: { s: Store; k: Ch; onSave: SetLink }) {
+  const lk = LINK_OF[k];
+  const cur = s.links?.[lk] ?? '';
+  const [v, setV] = useState(cur);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setV(cur), [cur]);
+  const next = normLink(lk, v);
+  const save = async () => {
+    setBusy(true);
+    if (await onSave(s, lk, next)) toast(next ? '링크를 저장했어요' : '링크를 지웠어요');
+    setBusy(false);
+  };
+  return (
+    <div className="aa-link">
+      <label className="xs b">매장 {k === 'instagram' ? '인스타' : k === 'threads' ? '스레드' : k === 'kakao_channel' ? '카카오톡 채널' : '플레이스'} 링크</label>
+      <div className="aa-tk">
+        <input value={v} placeholder={LINK_PH[lk]} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && next !== cur && save()} />
+        <button className="btn sm" disabled={busy || next === cur} onClick={save}>
+          {busy ? '저장 중…' : '링크 저장'}
+        </button>
+      </div>
+      <div className="xs mut">
+        {cur ? (
+          <>
+            지금:{' '}
+            <a href={cur} target="_blank" rel="noreferrer">
+              {cur}
+            </a>
+          </>
+        ) : (
+          '아직 링크가 없어요'
+        )}
+        {k === 'instagram' && ` · 본사 인스타를 같이 쓰면 @${HQ_IG}`}
+      </div>
+    </div>
+  );
+}
+
 function ChModal({
   r,
   k,
@@ -229,6 +299,7 @@ function ChModal({
   C,
   mac,
   onMac,
+  onLink,
   onClose,
 }: {
   r: Row;
@@ -238,6 +309,7 @@ function ChModal({
   C: Conns;
   mac: { alive: boolean; profiles: string[] } | null;
   onMac: () => void;
+  onLink: SetLink;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -276,6 +348,7 @@ function ChModal({
       <div className="xs mut" style={{ marginBottom: 12 }}>
         {meta.use}
       </div>
+      {r.s && <LinkEdit s={r.s} k={k} onSave={onLink} />}
       {k === 'instagram' && <IgCoverage M={M} S={S} />}
       <div className="aa-modal">
         <ChRow r={r} k={k} M={M} C={C} mac={mac} onMac={onMac} />
@@ -748,8 +821,23 @@ function IgLocation({ handle, scope }: { handle: string; scope: string }) {
 }
 
 export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: boolean; onBulk: (on: boolean) => void }) {
-  const S = openStores(rows);
+  // 상세 창에서 고친 매장 링크는 바로 표에 반영 (매장 목록을 다시 받지 않음)
+  const [ed, setEd] = useState<Record<string, Store['links']>>({});
+  const S = openStores(rows).map((s) => (s.id in ed ? { ...s, links: ed[s.id] } : s));
   const C = useConns();
+  const setLink: SetLink = async (s, k, v) => {
+    const links = { ...(s.links ?? {}) } as Record<string, string>;
+    if (v) links[k] = v;
+    else delete links[k];
+    try {
+      await api(`stores/${s.id}`, { method: 'PATCH', body: { links } });
+      setEd((x) => ({ ...x, [s.id]: links }));
+      return true;
+    } catch (e) {
+      toast((e as Error).message);
+      return false;
+    }
+  };
   const [macKey, setMacKey] = useState(0);
   const mac = useMacProfiles(macKey);
 
@@ -758,7 +846,7 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
   return (
     <>
       <SyncBar onReload={C.load} />
-      <AllCard S={S} C={C} mac={mac} onMac={() => setMacKey((x) => x + 1)} />
+      <AllCard S={S} C={C} mac={mac} onMac={() => setMacKey((x) => x + 1)} onLink={setLink} />
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
         <button className="btn sm" onClick={() => onBulk(true)}>
           매장 카드로 넣기 (네이버 · 인스타 · 제때)
