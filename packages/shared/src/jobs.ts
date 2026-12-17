@@ -21,6 +21,11 @@ export const JOB_KINDS = [
   'openub.keepalive',
   'openub.comp',
   'account.check',
+  // 맥미니 구독 AI(로컬 AI 작업자)가 가져가는 일. AI_VIA=local 일 때만 쌓인다
+  'ai.chat',
+  'ai.consult',
+  'ai.office',
+  'ai.text',
 ] as const;
 
 export type JobKind = (typeof JOB_KINDS)[number];

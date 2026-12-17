@@ -14,9 +14,15 @@ import type {
   ChatStatus,
 } from '@the-besir/shared';
 import { ClaudeClient } from '../ai/claude.client';
+import {
+  aiViaLocal,
+  LOCAL_NOTE,
+  LocalAiService,
+  type LocalToolSpec,
+} from '../ai/local-ai.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
-import { ACCESS_RANK } from '../auth/load-user';
+import { ACCESS_RANK, loadAuthUser } from '../auth/load-user';
 import { CalendarService } from '../calendar/calendar.service';
 import { kstDateTime } from '../calendar/cal-time';
 import { kstDate } from '../common/kst';
@@ -52,6 +58,14 @@ const SYSTEM = `너는 안성깍두기(주식회사 푸름에프엔비, 쭈꾸�
 - 화면을 원하면("일매출 화면 열어줘") open_screen 으로 버튼을 달고 한 줄로 답한다.
 - 권한이 없다는 도구 결과가 오면 그 메뉴 권한이 없다고 그대로 알린다.`;
 
+/** AI 본사 업무 지시: 시킨 일을 끝까지 해 결과를 남긴다 */
+const OFFICE = `너는 안성깍두기(쭈꾸미 프랜차이즈 본사)의 'AI 본사' 직원이다. 본사 사람이 남긴 업무 지시를 받아 끝까지 처리하고 결과 보고를 쓴다.
+
+- 본사 데이터는 도구로 읽고, 바깥 정보는 web_search 로 찾는다. 숫자는 도구 · 검색 결과에 있는 것만 쓴다.
+- 결과 보고는 한국어 존댓말. 첫 줄에 결론, 아래에 근거 · 표 · 다음 할 일을 짧게. 마크다운 목록은 써도 된다.
+- 발주 · 게시 · 답글 · 메일처럼 바깥에 쓰는 일은 하지 않는다. 필요하면 '제안'으로 적고 사람이 그 화면에서 하게 한다.
+- 지시가 모호하면 가장 그럴듯한 뜻으로 처리하고, 무엇을 가정했는지 첫 줄 아래에 적는다.`;
+
 @Injectable()
 export class ChatService {
   private readonly logger = new Logger(ChatService.name);
@@ -63,7 +77,31 @@ export class ChatService {
     private readonly orders: OrdersService,
     private readonly cal: CalendarService,
     private readonly audit: AuditService,
-  ) {}
+    private readonly local: LocalAiService,
+  ) {
+    local.register('ai.chat', {
+      build: (p) => this.buildLocal(String(p.chatId)),
+      tool: (p, name, input) => this.toolLocal(String(p.chatId), name, input),
+      finish: (p, out) => this.finishLocal(String(p.chatId), out.text),
+      failed: (p, err) => this.failLocal(String(p.chatId), err),
+      usage: (p) => ({
+        task: 'chat',
+        refType: 'AiChat',
+        refId: String(p.chatId),
+      }),
+    });
+    local.register('ai.office', {
+      build: (p) => this.buildOffice(String(p.taskId)),
+      tool: (p, name, input) => this.toolOffice(String(p.taskId), name, input),
+      finish: (p, out) => this.finishOffice(String(p.taskId), out.text),
+      failed: (p, err) => this.failOffice(String(p.taskId), err),
+      usage: (p) => ({
+        task: 'office',
+        refType: 'OfficeTask',
+        refId: String(p.taskId),
+      }),
+    });
+  }
 
   async list(user: AuthUser): Promise<ChatItem[]> {
     const rows = await this.prisma.aiChat.findMany({
@@ -97,9 +135,13 @@ export class ChatService {
     const row = await this.prisma.aiChat.create({
       data: { userId: user.id, text: t.slice(0, 2000) },
     });
-    void this.answer(user, row.id).catch((e: Error) =>
-      this.logger.error(`AI 비서 답 실패 ${row.id}: ${e.message}`),
-    );
+    if (aiViaLocal())
+      // 맥미니 구독 AI 가 가져가 답한다 (화면은 그대로 몇 초마다 다시 읽는다)
+      await this.local.enqueue('ai.chat', { chatId: row.id, userId: user.id });
+    else
+      void this.answer(user, row.id).catch((e: Error) =>
+        this.logger.error(`AI 비서 답 실패 ${row.id}: ${e.message}`),
+      );
     return view(row);
   }
 
@@ -301,6 +343,177 @@ export class ChatService {
     );
   }
 
+  // ───────── 맥미니 구독 AI (AI_VIA=local)
+
+  /** 대화 한 턴을 Claude Code 에 넘길 모양으로: 지시 + 앞 대화를 글로 + 이번 말 */
+  private async buildLocal(chatId: string) {
+    const me = await this.prisma.aiChat.findUnique({ where: { id: chatId } });
+    // 끊겨 실패로 정리됐거나 지워졌으면 하지 않는다
+    if (!me || me.status !== 'RUNNING' || isStale(me.status, me.createdAt))
+      return null;
+    const user = await loadAuthUser(this.prisma, me.userId);
+    if (!user) {
+      await this.failLocal(chatId, '계정을 쓸 수 없어요.');
+      return null;
+    }
+    const recent = await this.prisma.aiChat.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    const history = pickHistory(recent, chatId);
+    const prompt = [
+      ...(history.length
+        ? [
+            '앞 대화 (짧게 이어 말하면 이 주제 · 기간을 이어받는다):',
+            ...history.map((h) => `사람: ${h.text}\n깍두기: ${h.answer}`),
+            '',
+            '이번 말:',
+          ]
+        : []),
+      me.text,
+    ].join('\n');
+    return {
+      system: `${SYSTEM}\n\n${await this.context(user)}${LOCAL_NOTE}`,
+      prompt,
+      tools: toolSpecs(this.tools.specs(user)),
+      webSearch: true,
+      effort: 'medium' as const,
+    };
+  }
+
+  private async toolLocal(chatId: string, name: string, input: unknown) {
+    const me = await this.prisma.aiChat.findUnique({ where: { id: chatId } });
+    if (!me) return { text: '대화를 찾지 못했어요.', error: true };
+    const user = await loadAuthUser(this.prisma, me.userId);
+    if (!user) return { text: '계정을 쓸 수 없어요.', error: true };
+    // 승인 대기 일 · 화면 링크는 대화 줄에 바로 남긴다 (도구 부름이 요청마다 따로 와서)
+    const st: ChatTurnState = {
+      action: (me.action as unknown as ChatAction | null) ?? null,
+      link: me.link,
+    };
+    const before = JSON.stringify(st);
+    const r = await this.tools.call(user, name, input, st);
+    if (JSON.stringify(st) !== before)
+      await this.prisma.aiChat.update({
+        where: { id: chatId },
+        data: {
+          action: st.action ?? undefined,
+          link: st.link,
+        },
+      });
+    return r;
+  }
+
+  private async finishLocal(chatId: string, text: string) {
+    const me = await this.prisma.aiChat.findUnique({ where: { id: chatId } });
+    if (!me || me.status !== 'RUNNING') return { ignored: true };
+    const action = me.action as unknown as ChatAction | null;
+    const answer =
+      text.trim() ||
+      (action
+        ? `${action.title}, 진행할까요?`
+        : '대답을 만들지 못했어요. 다시 말씀해 주세요.');
+    await this.prisma.aiChat.update({
+      where: { id: chatId },
+      data: {
+        status: action ? 'REVIEW' : 'DONE',
+        answer,
+        doneAt: action ? null : new Date(),
+      },
+    });
+    return { status: action ? 'REVIEW' : 'DONE' };
+  }
+
+  private async failLocal(chatId: string, error: string) {
+    await this.prisma.aiChat.updateMany({
+      where: { id: chatId, status: 'RUNNING' },
+      data: {
+        status: 'FAILED',
+        answer: `맥미니 AI 가 답하지 못했어요: ${error.slice(0, 300)}`,
+        doneAt: new Date(),
+      },
+    });
+  }
+
+  // ───────── AI 본사 업무 지시 (맥미니 구독 AI)
+
+  private async buildOffice(taskId: string) {
+    const o = await this.prisma.officeTask.findUnique({
+      where: { id: taskId },
+    });
+    if (!o || !['QUEUED', 'RUNNING'].includes(o.status)) return null;
+    const user = o.byId ? await loadAuthUser(this.prisma, o.byId) : null;
+    if (!user) {
+      await this.failOffice(taskId, '지시한 계정을 쓸 수 없어요.');
+      return null;
+    }
+    await this.prisma.officeTask.update({
+      where: { id: taskId },
+      data: {
+        status: 'RUNNING',
+        worker: '맥미니 AI',
+        startedAt: o.startedAt ?? new Date(),
+      },
+    });
+    const files = Array.isArray(o.files) ? o.files.length : 0;
+    return {
+      system: `${OFFICE}\n\n${await this.context(user)}${LOCAL_NOTE}`,
+      prompt: [
+        `업무 지시 (${o.by}님${o.team ? ` · ${o.team}` : ''}${o.role ? ` · ${o.role}` : ''}):`,
+        o.text,
+        ...(files
+          ? [
+              `(첨부 ${files}개는 아직 읽을 수 없다. 필요하면 결과에 그렇다고 적는다)`,
+            ]
+          : []),
+      ].join('\n'),
+      // 업무 지시는 승인 대기 일을 올리지 않는다(올릴 곳이 없다): 읽는 도구만
+      tools: toolSpecs(this.tools.specs(user)).filter(
+        (t) => !t.name.startsWith('propose_'),
+      ),
+      webSearch: true,
+      effort: 'high' as const,
+    };
+  }
+
+  private async toolOffice(taskId: string, name: string, input: unknown) {
+    if (name.startsWith('propose_'))
+      return {
+        text: '업무 지시에서는 승인 대기 일을 올리지 않아요. 결과에 제안으로 적어 주세요.',
+        error: true,
+      };
+    const o = await this.prisma.officeTask.findUnique({
+      where: { id: taskId },
+    });
+    const user = o?.byId ? await loadAuthUser(this.prisma, o.byId) : null;
+    if (!user) return { text: '지시한 계정을 쓸 수 없어요.', error: true };
+    return this.tools.call(user, name, input, { action: null, link: null });
+  }
+
+  private async finishOffice(taskId: string, text: string) {
+    await this.prisma.officeTask.updateMany({
+      where: { id: taskId, status: { in: ['QUEUED', 'RUNNING'] } },
+      data: {
+        status: 'DONE',
+        result: (text.trim() || '결과를 만들지 못했어요.').slice(0, 8000),
+        doneAt: new Date(),
+      },
+    });
+  }
+
+  private async failOffice(taskId: string, error: string) {
+    // 사람이 보고 다시 시키게 '확인 필요'로
+    await this.prisma.officeTask.updateMany({
+      where: { id: taskId, status: { in: ['QUEUED', 'RUNNING'] } },
+      data: {
+        status: 'REVIEW',
+        result: `맥미니 AI 가 처리하지 못했어요: ${error.slice(0, 300)}`,
+        doneAt: new Date(),
+      },
+    });
+  }
+
   /** 바뀌는 안내: 지금 시각, 말하는 사람, 매장 목록 */
   private async context(user: AuthUser) {
     const stores = await this.prisma.store.findMany({
@@ -368,4 +581,19 @@ function view(r: AiChat): ChatItem {
     createdAt: r.createdAt.toISOString(),
     doneAt: r.doneAt?.toISOString() ?? null,
   };
+}
+
+/** 도구 정의를 작업자에게 넘길 모양으로 (웹 검색처럼 서버 쪽 도구는 뺀다) */
+function toolSpecs(specs: Anthropic.Beta.BetaToolUnion[]): LocalToolSpec[] {
+  return specs.flatMap((t) =>
+    'input_schema' in t
+      ? [
+          {
+            name: t.name,
+            description: t.description,
+            input_schema: t.input_schema,
+          },
+        ]
+      : [],
+  );
 }

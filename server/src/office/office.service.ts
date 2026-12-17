@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { OfficeTaskStatus, Prisma } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
+import { aiViaLocal, LocalAiService } from '../ai/local-ai.service';
 import type { AuthUser } from '../auth/auth.types';
 import { kstDate } from '../common/kst';
 import { StorageService } from '../files/storage.service';
@@ -87,6 +88,7 @@ export class OfficeService {
     private readonly prisma: PrismaService,
     private readonly routines: RoutinesService,
     private readonly storage: StorageService,
+    private readonly local: LocalAiService,
   ) {}
 
   /** 서명 주소 보관: 화면이 몇 초마다 읽어도 저장소에 매번 묻지 않게 (6일 보관, 주소는 7일 유효) */
@@ -404,6 +406,13 @@ export class OfficeService {
         byId: actor.id,
       },
     });
+    // 맥미니 구독 AI 가 가져가 처리한다 (아니면 연결된 AI 커넥터가 office_work 로 가져간다)
+    if (aiViaLocal())
+      await this.local.enqueue(
+        'ai.office',
+        { taskId: o.id },
+        { maxAttempts: 2 },
+      );
     return { ok: true, id: o.id };
   }
 

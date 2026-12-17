@@ -13,6 +13,7 @@ import {
   type ConsultItem,
 } from '@the-besir/shared';
 import { ClaudeClient } from '../ai/claude.client';
+import { aiViaLocal, LOCAL_NOTE, LocalAiService } from '../ai/local-ai.service';
 import type { AuthUser } from '../auth/auth.types';
 import { collectSources } from '../chat/chat-rules';
 import { kstDate } from '../common/kst';
@@ -56,7 +57,20 @@ export class ConsultService {
     private readonly prisma: PrismaService,
     private readonly claude: ClaudeClient,
     private readonly storage: StorageService,
-  ) {}
+    private readonly local: LocalAiService,
+  ) {
+    local.register('ai.consult', {
+      build: (p) => this.buildLocal(String(p.consultId)),
+      file: (_p, f) => this.storage.download(f.key, this.storage.privateBucket),
+      finish: (p, out) => this.finishLocal(String(p.consultId), out.text),
+      failed: (p, err) => this.failLocal(String(p.consultId), err),
+      usage: (p) => ({
+        task: 'consult',
+        refType: 'AiConsult',
+        refId: String(p.consultId),
+      }),
+    });
+  }
 
   async list(user: AuthUser): Promise<ConsultItem[]> {
     const rows = await this.prisma.aiConsult.findMany({
@@ -178,6 +192,15 @@ export class ConsultService {
   // ───────── 답 쓰기
 
   private kick(user: AuthUser, id: string) {
+    if (aiViaLocal()) {
+      // 맥미니 구독 AI 가 가져가 답한다 (첨부는 작업자가 받아 Read 로 읽는다)
+      void this.local
+        .enqueue('ai.consult', { consultId: id, userId: user.id })
+        .catch((e: Error) =>
+          this.logger.error(`깍두기 상담 맡기기 실패 ${id}: ${e.message}`),
+        );
+      return;
+    }
     void this.answer(user, id).catch((e: Error) =>
       this.logger.error(`깍두기 상담 답 실패 ${id}: ${e.message}`),
     );
@@ -296,6 +319,77 @@ export class ConsultService {
     } finally {
       await this.record(id, model, usage);
     }
+  }
+
+  // ───────── 맥미니 구독 AI (AI_VIA=local)
+
+  private async buildLocal(id: string) {
+    const me = await this.prisma.aiConsult.findUnique({ where: { id } });
+    if (!me || me.status !== 'RUNNING' || isStale(me.status, me.createdAt))
+      return null;
+    const rows = await this.prisma.aiConsult.findMany({
+      where: { userId: me.userId, topic: me.topic },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    const myFiles = filesOf(me.files);
+    const { history, reattach } = pickThread(
+      rows.map((r) => ({ ...r, files: filesOf(r.files) })),
+      id,
+      myFiles.length > 0,
+    );
+    // 이번 첨부 + (이번에 없으면) 앞 대화에서 다시 볼 첨부
+    const again = reattach
+      ? (history.find((h) => h.id === reattach)?.files ?? [])
+      : [];
+    const files = [...myFiles, ...again];
+    const prompt = [
+      ...(history.length
+        ? [
+            '앞 상담 (같은 주제):',
+            ...history.map((h) => {
+              const names = h.files.length
+                ? `[첨부: ${h.files.map((f) => f.name).join(', ')}] `
+                : '';
+              return `질문: ${names}${h.text}\n답: ${h.answer}`;
+            }),
+            '',
+            '이번 질문:',
+          ]
+        : []),
+      (myFiles.length
+        ? `[첨부: ${myFiles.map((f) => f.name).join(', ')}] `
+        : '') + me.text,
+    ].join('\n');
+    return {
+      system: `${SYSTEM}\n\n${await this.context(me.topic, files.length > 0)}${LOCAL_NOTE}`,
+      prompt,
+      files: files.map((f) => ({ name: f.name, mime: f.mime, key: f.key })),
+      webSearch: true,
+      effort: effortOf(me.topic),
+    };
+  }
+
+  private async finishLocal(id: string, text: string) {
+    await this.prisma.aiConsult.updateMany({
+      where: { id, status: 'RUNNING' },
+      data: {
+        status: 'DONE',
+        answer: text.trim() || '답변을 받지 못했어요.',
+        doneAt: new Date(),
+      },
+    });
+  }
+
+  private async failLocal(id: string, error: string) {
+    await this.prisma.aiConsult.updateMany({
+      where: { id, status: 'RUNNING' },
+      data: {
+        status: 'FAILED',
+        answer: `답변을 가져오지 못했어요: 맥미니 AI ${error.slice(0, 300)}`,
+        doneAt: new Date(),
+      },
+    });
   }
 
   /** 첨부 → Claude 입력 블록 (PDF 는 문서, 사진은 이미지, 텍스트는 글 문서) */

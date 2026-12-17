@@ -38,7 +38,7 @@
 1. **외부로 나가는 행동은 전부 승인함을 거친다.** 게시물 발행, 리뷰·댓글 답글, 제때 발주 입력, 문자·알림톡 발송. 루틴 설정에서 "자동 승인"을 켠 종류만 예외.
 2. **수집·입력은 server 가 한다 (2026-12-14 결정, 맥미니 없음).** 외부 계정 비밀번호는 서버 DB 에 암호화해 두고 작업 처리기만 푼다(7.4). 기존 점주 동의서는 "본사 업무용 컴퓨터에서만"이라고 약속했으므로 **점주 계정을 쓰기 전에 동의서 문구를 바꿔 다시 동의를 받는다.**
 3. **외부가 원본인 데이터는 집계만 저장한다.** POS는 일·시간대·메뉴별 집계, 리뷰·댓글은 본문과 답글 상태까지만.
-4. **AI는 Claude 하나만 쓰고 server 가 직접 부른다(7.5).** 부르는 쪽은 `AiService` 하나만 쓴다. 1차에는 정의만 하고 쓰지 않는다.
+4. **AI는 Claude 하나만 쓴다(7.5).** 2026-12-17부터 맥미니에서 브랜드 구독으로 로그인한 Claude Code 가 서버의 AI 작업 대기열을 가져가 처리한다(`AI_VIA=local`). 서버가 Claude API 를 직접 부르는 길은 예비로 남긴다.
 5. **서버와 DB는 외부 서비스를 쓴다.** server(작업 처리기 포함)는 Cloudtype, DB는 Supabase, admin·portal·homepage는 Vercel.
 6. **화면은 기존 본사앱 UI를 그대로 쓴다.** 기존 CSS·아이콘·테마(밝게·어둡게·자동)를 `packages/ui`로 옮겨 admin·portal이 같이 쓴다. 새 디자인 시스템(shadcn 등)은 쓰지 않는다.
 
@@ -551,18 +551,27 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
 - 점주 계정은 바뀐 동의서에 동의한 매장만 쓴다. 동의를 철회하면 바로 지운다.
 - Meta OAuth 토큰처럼 공식 API 토큰은 `ExternalAccount.oauth` 에 같은 방식으로 암호화해 둔다.
 
-### 7.5 AI 실행 (Claude)
-- server 의 `AiService` → `ClaudeClient` 가 Claude API 를 직접 부르고 사용량을 `AiUsage` 에 남긴다. 요청·결과 타입은 `packages/shared/src/ai.ts`.
-- 인증은 브랜드 Claude Console 조직의 API 키(`ANTHROPIC_API_KEY`). 브랜드 구독(Max·Team)을 그 Console 조직에 연결하면 구독에 포함된 월 API 크레딧이 먼저 쓰인다.
-- 구독 로그인 토큰(`claude setup-token`, `CLAUDE_CODE_OAUTH_TOKEN`)이나 Claude Code CLI 를 서버에서 돌리는 방식은 쓰지 않는다. 개발사가 만든 시스템을 구독 로그인으로 돌리는 것은 Anthropic 이 허용하지 않는다.
-- 모델은 `AI_MODEL`(기본 claude-opus-5-5). 답글 초안처럼 가벼운 일은 더 작은 모델로 낮출 수 있다.
-- 대화 · 브리핑 요약 · AI 본사 업무 지시는 서버가 AI 를 부르지 않고, 브랜드 AI 계정(구독)에 우리 MCP 서버를 커넥터로 붙여 쓴다(7.6).
+### 7.5 AI 실행 (Claude, 2026-12-17 결정: 맥미니 구독 AI)
+- **기본은 맥미니 구독 AI(`AI_VIA=local`).** 쓴 만큼 내는 API 대신 브랜드 구독으로 비용을 고정한다. 서버는 Claude 를 부르지 않고, 할 일을 작업 대기열에 `ai.*` 작업으로 쌓는다.
+  - `ai.chat`(AI 비서 대화) · `ai.text`(게시물 AI 글쓰기처럼 한 번 묻고 답 받기, 화면은 55초까지 기다림: 콘솔 /api 중계가 60초에 끊는다) · `ai.consult`(깍두기 상담, 첨부 포함) · `ai.office`(AI 본사 업무 지시). 처리 순서도 이 순서다(priority).
+  - 맥미니의 로컬 AI 작업자(`the-besir-collector` 의 `pnpm ai`)가 1~3초마다 `POST /api/v1/collector/ai/lease` 로 가져간다. 그리고 **브랜드 구독으로 로그인한 Claude Code**(`claude -p`)로 처리해 `ai/jobs/:id/done` 으로 답을 돌려준다. 키는 수집기와 같은 `COLLECTOR_TOKEN`. 규격은 `the-besir-collector/docs/CONTRACT.md` 'AI 작업'.
+  - 본사 데이터는 작업자가 `ai/jobs/:id/tool` 로 묻는다. 서버가 **그 일을 시킨 계정의 메뉴 권한으로** AI 비서 도구(`server/src/chat/chat.tools.ts`)를 실행한다. 발주 · 일정 제안은 대화 줄에 바로 남아 승인 대기로 간다. 업무 지시에서는 제안 도구를 빼고 읽는 도구만 쓴다.
+  - 서버 코드: `server/src/ai/local-ai.service.ts`(대기열 · 작업 종류별 처리) · `local-ai.controller.ts`. 각 기능(chat · consult · AiService)이 자기 일 종류를 등록한다.
+  - 화면은 그대로다. 대화 · 상담은 원래도 '쓰는 중'으로 저장하고 몇 초마다 다시 읽는다.
+  - 맥미니가 꺼져 있으면 대화는 5분(상담 10분) 뒤 '끊겼어요'로 바뀌고, 글쓰기는 55초 뒤 '맥미니 AI 가 답하지 않았어요'를 띄운다. 구독 한도에 걸리면 작업자가 10분 쉬고, 그동안 대화는 실패로 알린다.
+  - 사용량은 `AiUsage`(executor `local`, 모델 · 토큰)에 그대로 남는다.
+  - 브랜드마다 서버 1 : 구독 1 : 맥미니(또는 맥 사용자 계정) 1. 구독은 구독자 본인 사용이 기준이라, 점주 대화까지 열기 전에 Anthropic 약관을 확인한다.
+- `AI_VIA` 를 비우면 예전처럼 server 의 `AiService` · `ClaudeClient` 가 Claude API 를 직접 부른다(예비 경로). 인증은 브랜드 Claude Console 조직의 API 키(`ANTHROPIC_API_KEY`). 모델은 `AI_MODEL`(기본 claude-opus-5-5) · 대화만 `AI_CHAT_MODEL`.
+- 구독 로그인 토큰(`claude setup-token`, `CLAUDE_CODE_OAUTH_TOKEN`)을 **클라우드 서버**에 넣어 부르는 방식은 쓰지 않는다. 구독 AI 는 브랜드 맥미니에서만 돈다.
+- 7.6 의 MCP 커넥터(브랜드가 자기 Claude 앱에 붙여 쓰기)는 쓰지 않는다. 같은 도구를 로컬 AI 작업자가 쓴다.
 - **목소리(읽어주기·받아쓰기)만 예외.** Claude 에는 음성 기능이 없어서 Gemini 또는 OpenAI 를 쓴다(기존 본사앱도 목소리는 Gemini).
   - 화면은 공급자를 모른다. 읽어주기 팝업(`admin/src/app/(console)/_dash/voice.tsx`)은 `POST /tts` 에서 WAV 만 받는다.
   - 서버 `TtsService` 가 `TTS_PROVIDER`(gemini | openai)로 공급자를 고른다. 비우면 키가 있는 쪽(Gemini 먼저). 공급자 코드는 `server/src/ai/tts.providers.ts`.
   - 목소리는 기존 본사앱 이름(Autonoe 등)으로 받고 공급자마다 가까운 목소리로 바꾼다. 키가 없거나 실패하면 기기 목소리로 읽는다.
 
-### 7.6 AI 연결 (MCP 커넥터, 2026-12-16)
+### 7.6 AI 연결 (MCP 커넥터, 2026-12-16 · 쓰지 않음)
+> 2026-12-17: 쓰지 않는다. AI 는 7.5 의 맥미니 구독 AI 로 돈다. 아래는 코드에 남아 있는 커넥터 설명이다.
+
 - 브랜드가 자기 Claude · ChatGPT 계정(구독)에 `안성깍두기 본사` 커넥터를 붙인다. 커넥터 주소는 `${MCP_URL}/mcp`. 대화는 그 AI 앱에서, 브랜드 구독으로 돈다. 서버는 AI 를 부르지 않는다.
   - 서버에 구독 로그인 토큰을 넣어 대신 부르는 방식은 쓰지 않는다(7.5). 이 방식은 브랜드가 자기 AI 앱에서 직접 쓰는 것이다.
 - 서버가 OAuth 인가 서버를 겸한다(`server/src/mcp`, MCP SDK `mcpAuthRouter`): 동적 등록(`/register`) → `/authorize` 가 서버 로그인 화면 → 본사 계정(이메일 + 비밀번호, 점주 불가)으로 로그인(`/oauth/login`) → 코드(5분, 한 번) → `/token`(PKCE). 접근 토큰 1시간, 연결(갱신 토큰) 90일 · 쓸 때마다 바꿈.
