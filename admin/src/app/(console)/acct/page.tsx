@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Kpi, Modal, Select, toast } from '@the-besir/ui';
+import { Card, Empty, Kpi, Modal, Select, toast, SkTable, SkForm } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { won } from '@/lib/format';
 import { ExpTab, LogiProfTab, RoysetTab } from './extra-tabs';
@@ -239,7 +239,7 @@ function RoyaltyTab({ canWrite, tick, onChanged, onOpen }: TabProps) {
       </div>
       <Card>
         {!d ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={6} cols={6} title={false} card={false} />
         ) : !d.rows.length ? (
           <Empty>가맹점이 없어요</Empty>
         ) : (
@@ -332,7 +332,7 @@ function SupplyTab({ canWrite, tick, onChanged, onOpen }: TabProps) {
       </div>
       <Card>
         {!d ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={6} cols={5} title={false} card={false} />
         ) : (
           <div className="tw">
             <table>
@@ -495,7 +495,7 @@ function OpenTab({ canWrite, tick, onChanged, onOpen }: TabProps) {
       </Card>
       <Card title="오픈비 청구 내역">
         {!list ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={3} cols={4} title={false} card={false} />
         ) : !list.length ? (
           <Empty>아직 오픈비 청구서가 없어요</Empty>
         ) : (
@@ -562,7 +562,7 @@ function ArTab({ tick, onOpen }: { tick: number; onOpen: (id: string) => void })
         }
       >
         {!list ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={6} cols={6} title={false} card={false} />
         ) : !list.length ? (
           <Empty>해당 청구서가 없어요</Empty>
         ) : (
@@ -690,7 +690,7 @@ function TaxTab() {
       {missing > 0 && <div className="note yel">사업자등록번호가 없는 매장이 {missing}곳 있어요. 매장 메뉴 → 정보 → 사업자 정보에 넣으면 CSV에 같이 들어가요.</div>}
       <Card>
         {!d ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={6} cols={6} title={false} card={false} />
         ) : !d.rows.length ? (
           <Empty>이 달 발행한 청구서가 없어요</Empty>
         ) : (
@@ -746,11 +746,7 @@ function SettingsTab({ canWrite, onSaved }: { canWrite: boolean; onSaved: () => 
       .catch((e: Error) => toast(e.message));
   }, []);
   if (!s)
-    return (
-      <Card>
-        <Empty>불러오는 중…</Empty>
-      </Card>
-    );
+    return <SkForm fields={6} label="청구 설정을 불러오는 중" />;
   const save = async () => {
     try {
       setS(await api<Settings>('billing/settings', { method: 'PUT', body: s }));

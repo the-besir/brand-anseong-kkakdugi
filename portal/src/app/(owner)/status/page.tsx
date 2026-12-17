@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { SkChart, SkChips, SkKpis, SkList, SkWrap } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { addDays, addMonths, manK, won } from '@/lib/format';
 
@@ -73,7 +74,16 @@ export default function StatusTab() {
   }, []);
 
   if (err) return <div className="card red">불러오지 못했어요: {err}</div>;
-  if (!D) return <div className="card mut">발주 기록을 불러오는 중…</div>;
+  // 받기 전: 일 · 월 · 년 칸 → 발주 · 평균 칸 → 그래프 → 품목 목록 모양
+  if (!D)
+    return (
+      <SkWrap className="sk-page">
+        <SkChips n={3} />
+        <SkKpis n={2} />
+        <SkChart h={160} title={false} />
+        <SkList rows={5} avatar={false} />
+      </SkWrap>
+    );
 
   const O = D.orders;
   const td = D.today;

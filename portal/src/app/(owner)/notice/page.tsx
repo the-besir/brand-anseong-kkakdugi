@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { SignaturePad, type SignaturePadHandle } from '@/components/signature-pad';
 import { dlx, dtx, useNoticeData, type OwnerNotice } from '@/lib/notices';
@@ -12,7 +12,7 @@ const CONSENT_TAG: Record<string, string> = { AD: '광고 동의 요청', PROMO:
 export default function NoticeTab() {
   const { data, err, load } = useNoticeData();
   if (err) return <div className="card red">불러오지 못했어요: {err}</div>;
-  if (!data) return <div className="card mut">불러오는 중…</div>;
+  if (!data) return <SkList rows={4} avatar={false} />; // 공지 카드 모양
   if (!data.notices.length) return <div className="card mut">본사 공지가 아직 없어요</div>;
   return (
     <div className="owner-pg">

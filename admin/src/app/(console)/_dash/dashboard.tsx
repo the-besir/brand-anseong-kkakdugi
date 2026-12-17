@@ -41,6 +41,7 @@ import {
 } from './data';
 import { askAi, Delta, goHref, Html, Pc, Svg } from './ui';
 import { PHASE2, menuOn } from '@/lib/phase';
+import { SkList } from '@the-besir/ui';
 
 const typeTag = (t: StoreRow['type']) => (t === 'DIRECT' ? <span className="tag blu">직영</span> : <span className="tag">가맹</span>);
 const statusTag = (s: StoreRow['status']) =>
@@ -230,7 +231,11 @@ export function DashTopM({ k }: { k: KkData }) {
               ))}
             </div>
           ) : (
-            <div className="empty">{k.ins ? '아직 모은 리뷰가 없어요' : k.insLoading ? '불러오는 중…' : '리뷰를 불러오지 못했어요'}</div>
+            k.insLoading && !k.ins ? (
+              <SkList rows={3} title={false} card={false} />
+            ) : (
+              <div className="empty">{k.ins ? '아직 모은 리뷰가 없어요' : '리뷰를 불러오지 못했어요'}</div>
+            )
           )}
         </div>
       </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { igHandle, openStores, today, type Store } from './common';
 
@@ -566,7 +566,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
           </button>
         </div>
         {no.length > 0 && (
-          <div className="xs" style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(255,138,61,.12)', color: '#c2410c' }}>
+          <div className="xs note-or" style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10 }}>
             인스타 계정이 아직 없는 매장: {no.map((s) => s.name).join(', ')} ·{' '}
             <a href="#" onClick={(e) => (e.preventDefault(), onTab('acct'))} style={{ color: 'inherit', textDecoration: 'underline' }}>
               계정 · 로그인
@@ -668,7 +668,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
           </span>
         </h3>
         {posts == null ? (
-          <div className="empty">불러오는 중…</div>
+          <SkList rows={4} title={false} card={false} />
         ) : !posts.length ? (
           <div className="empty">아직 만든 게시물이 없어요</div>
         ) : (

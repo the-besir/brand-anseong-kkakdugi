@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { SkBlock, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 
 interface CalChoice {
@@ -35,12 +35,14 @@ export async function goGoogle() {
 /** 구글 캘린더 연결: 구글 로그인으로 계정 연결 → 쓸 캘린더 (자동으로 고르고, 애매하면 여기서 고른다) */
 export function GoogleCard({ onChange }: { onChange: () => void }) {
   const [s, setS] = useState<GStatus | null>(null);
+  const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패하면 지금처럼 카드를 숨긴다)
   const [busy, setBusy] = useState(false);
 
   const load = () =>
     api<GStatus>('calendar/status')
       .then(setS)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
   useEffect(() => {
     void load();
   }, []);
@@ -63,7 +65,12 @@ export function GoogleCard({ onChange }: { onChange: () => void }) {
     confirm('구글 캘린더 연결을 끊을까요? 이미 가져온 일정은 본사 콘솔에 남아요.') &&
     run(() => api<GStatus>('calendar/google', { method: 'DELETE' }), '연결을 끊었어요');
 
-  if (!s) return null;
+  if (!s)
+    return ready ? null : (
+      <div className="card" style={{ marginTop: 14 }}>
+        <SkBlock lines={2} />
+      </div>
+    );
   const cur = s.calendars.find((c) => c.id === s.calendarId);
   const writable = s.calendars.filter((c) => c.writable).sort((a, b) => Number(b.matched) - Number(a.matched) || Number(b.primary) - Number(a.primary));
 

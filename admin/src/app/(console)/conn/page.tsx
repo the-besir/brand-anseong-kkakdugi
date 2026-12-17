@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { CONN_KINDS, CONN_STATUS_LABEL, connLabels, type ConnKind, type ConnStatus } from '@the-besir/shared';
-import { Card, Empty, Modal, PasswordInput, Select, toast } from '@the-besir/ui';
+import { Card, Empty, Modal, PasswordInput, Select, toast, SkTable } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 interface Conn {
@@ -145,7 +145,7 @@ export default function ConnPage() {
 
       <Card>
         {!rows ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={6} cols={6} title={false} card={false} />
         ) : rows.length === 0 ? (
           <Empty>아직 저장된 계정이 없어요. ‘계정 추가’로 POS · 물류 계정을 넣어 주세요.</Empty>
         ) : (

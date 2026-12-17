@@ -8,3 +8,4 @@ export { Modal } from './components/modal';
 export { DeleteAccountModal, PasswordModal, ProfileMenu } from './components/profile-menu';
 export { Select, type SelectOption } from './components/select';
 export { NotificationBell, type NotificationItem } from './components/notification-bell';
+export { Sk, SkWrap, SkLines, SkKpis, SkChart, SkTable, SkList, SkCards, SkChips, SkForm, SkCal, SkChat, SkMap, SkBlock, SkPage, type SkKind } from './components/skeleton';

@@ -3,7 +3,7 @@
 import { PHASE2 } from '@/lib/phase';
 
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { Modal, toast } from '@the-besir/ui';
+import { Modal, SkCal, SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { GoogleCard } from './google-card';
 import {
@@ -65,11 +65,15 @@ export default function CalPage() {
   const [evs, setEvs] = useState<CalEv[]>([]);
   const [gInfo, setGInfo] = useState<{ google: boolean; warning: string | null } | null>(null);
   const [rev, setRev] = useState(0);
+  // 첫 불러오기가 끝났는지 (실패해도 끝): 그 전에는 달력 · 법정 일정 자리에 뼈대
+  const [evReady, setEvReady] = useState(false);
+  const [stReady, setStReady] = useState(false);
 
   useEffect(() => {
     api<CalStore[]>('stores')
       .then(setStores)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setStReady(true));
     // 로열티 납부일은 정산 설정에서 (정산 권한이 없으면 기본 10일)
     if (PHASE2)
       api<{ royaltyDueDay?: number }>('billing/settings')
@@ -90,7 +94,8 @@ export default function CalPage() {
         setEvs(r.events);
         setGInfo({ google: r.google, warning: r.warning });
       })
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setEvReady(true));
   }, [vym, rev]);
   const reload = () => setRev((n) => n + 1);
 
@@ -402,12 +407,16 @@ export default function CalPage() {
           ))}
         </div>
       </div>
-      {body}
+      {evReady && stReady ? body : <SkCal />}
       <div style={{ marginTop: 14 }}>
-        <LawCard
-          stores={stores}
-          onStore={(s) => setStores((L) => L.map((x) => (x.id === s.id ? { ...x, contractStart: s.contractStart, contractEnd: s.contractEnd } : x)))}
-        />
+        {stReady ? (
+          <LawCard
+            stores={stores}
+            onStore={(s) => setStores((L) => L.map((x) => (x.id === s.id ? { ...x, contractStart: s.contractStart, contractEnd: s.contractEnd } : x)))}
+          />
+        ) : (
+          <SkList rows={4} avatar={false} />
+        )}
       </div>
       {gInfo?.warning && <div className="note yel">구글 캘린더를 읽지 못해 저장해 둔 일정만 보여요 · {gInfo.warning}</div>}
       <GoogleCard onChange={reload} />

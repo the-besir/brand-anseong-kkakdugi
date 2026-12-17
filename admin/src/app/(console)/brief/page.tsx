@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { toast } from '@the-besir/ui';
+import { toast, SkCards, SkKpis, SkWrap } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { addDays, addYm, DOW, greeting, kstHour, man, sum, today, ymNow } from '../_dash/kk';
 import { brandSales, dailySum, heroSales, okOrder, useKkData, type KkData, type OrderRow } from '../_dash/data';
@@ -119,11 +119,19 @@ function BriefView() {
   const td = today();
   if (!texts) {
     return (
-      <div className="bf-hero">
-        <div className="d">{dLabelLong(td)}</div>
-        <div className="t">{k.error ? '브리핑을 만들지 못했어요' : '오늘의 브리핑을 만드는 중…'}</div>
-        <div className="s">{k.error || (PHASE2 ? '매출 · 리뷰 · 발주 · 계약 · 뉴스를 모으고 있어요' : '매출 · 리뷰 · 발주 · 뉴스를 모으고 있어요')}</div>
-      </div>
+      <>
+        <div className="bf-hero">
+          <div className="d">{dLabelLong(td)}</div>
+          <div className="t">{k.error ? '브리핑을 만들지 못했어요' : '오늘의 브리핑을 만드는 중…'}</div>
+          <div className="s">{k.error || (PHASE2 ? '매출 · 리뷰 · 발주 · 계약 · 뉴스를 모으고 있어요' : '매출 · 리뷰 · 발주 · 뉴스를 모으고 있어요')}</div>
+        </div>
+        {!k.error && (
+          <SkWrap label="브리핑을 만드는 중" className="sk-page" >
+            <SkKpis n={4} />
+            <SkCards n={4} cols={2} lines={4} />
+          </SkWrap>
+        )}
+      </>
     );
   }
 

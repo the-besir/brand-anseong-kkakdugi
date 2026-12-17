@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { PasswordInput, Select, toast } from '@the-besir/ui';
+import { PasswordInput, Select, toast, SkChart, SkKpis, SkWrap } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { ymNow, type SalesData, type SetSub, type StoreLite, type Sub } from './sales-data';
 import { K, TypeTag } from './ui';
@@ -165,7 +165,17 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
           ) : null}
         </div>
       </div>
-      {err ? <div className="card red sm" style={{ marginBottom: 14 }}>{err}</div> : !d ? <div className="empty load">불러오는 중…</div> : null}
+      {err ? <div className="card red sm" style={{ marginBottom: 14 }}>{err}</div> : null}
+      {!d && !err ? (
+        <SkWrap label="고객 분석을 불러오는 중" className="sk-page">
+          <SkKpis n={4} />
+          <div className="grid sk-g2">
+            <SkChart h={180} bars={10} />
+            <SkChart h={180} bars={10} />
+          </div>
+        </SkWrap>
+      ) : (
+      <>
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <K l="재방문 손님 비율" v={pc(revisit, V.length) + '%'} s={`리뷰 ${V.length}건 중 2번째 이상 방문`} />
         <K l="단골(3번 이상)" v={pc(loyal, V.length) + '%'} s="3번째 이상 방문 리뷰" />
@@ -337,6 +347,8 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
           </>
         );
       })()}
+      </>
+      )}
     </>
   );
 }

@@ -7,7 +7,7 @@ import {
   CONSULT_TOPICS,
   type ConsultItem,
 } from '@the-besir/shared';
-import { toast } from '@the-besir/ui';
+import { toast, SkChat } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 /** 어디서든 깍두기 상담 패널 열기 (사이드바 · AI 비서 화면). q 를 주면 입력창에 넣어 둔다 */
@@ -297,9 +297,7 @@ export function ConsultPanel() {
         </div>
         <div className="cs-body" ref={bodyRef}>
           {!items ? (
-            <div className="cs-wel">
-              <p>불러오는 중…</p>
-            </div>
+            <SkChat n={2} label="상담 기록을 불러오는 중" />
           ) : thread.length ? (
             thread.map((t) => (
               <div key={t.id} className="col" style={{ gap: 14 }}>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { CONN_STATUS_LABEL, type ConnStatus } from '@the-besir/shared';
-import { Modal, toast } from '@the-besir/ui';
+import { Modal, SkTable, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { SyncBar, igHandle, openStores, type Store } from './common';
 
@@ -30,11 +30,13 @@ const ST_CLS: Record<string, string> = { connected: 'grn', login_failed: 'red', 
 /** 저장된 계정 목록 + 칸 입력값 + 저장 */
 function useConns() {
   const [list, setList] = useState<Conn[]>([]);
+  const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
   const [inp, setInp] = useState<Record<string, { u?: string; p?: string; t?: string }>>({});
   const load = useCallback(() => {
     api<Conn[]>('connections')
       .then(setList)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
   }, []);
   useEffect(load, [load]);
   const get = (scope: string, kind: Kind) => list.find((c) => c.scope === scope && c.kind === kind);
@@ -76,7 +78,7 @@ function useConns() {
       toast((e as Error).message);
     }
   };
-  return { list, get, val, set, save, saveToken, load };
+  return { list, ready, get, val, set, save, saveToken, load };
 }
 type Conns = ReturnType<typeof useConns>;
 
@@ -751,6 +753,8 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
   const [macKey, setMacKey] = useState(0);
   const mac = useMacProfiles(macKey);
 
+  // 저장된 계정을 받기 전에는 계정 표 모양 뼈대 (빈 칸을 '연결 안 됨'으로 잘못 보이지 않게)
+  if (!C.ready) return <SkTable rows={8} cols={5} />;
   return (
     <>
       <SyncBar onReload={C.load} />

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Empty, toast } from '@the-besir/ui';
+import { Empty, SkChart, SkKpis, SkWrap, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import {
   addYm,
@@ -157,7 +157,11 @@ export function HqPlTab() {
         <span className="sm mut">단위 만원</span>
       </div>
       {loading ? (
-        <div className="empty load">불러오는 중…</div>
+        <SkWrap label="본사 손익을 불러오는 중" className="sk-page">
+          <SkKpis n={4} />
+          <SkKpis n={4} />
+          <SkChart h={220} bars={12} />
+        </SkWrap>
       ) : (
         <>
           <div className="grid g4">

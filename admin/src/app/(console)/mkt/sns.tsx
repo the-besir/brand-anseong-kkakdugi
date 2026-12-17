@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
-import { Delta, IG_HQ, KpiBox, SNS_MODES, Stacking, StoreSeg, SyncBar, TrendCard, addDays, fmt, igHandle, nUrl, openStores, today, type Store } from './common';
+import { Delta, IG_HQ, KpiBox, MktSkel, SNS_MODES, Stacking, StoreSeg, SyncBar, TrendCard, addDays, fmt, igHandle, nUrl, openStores, today, type Store } from './common';
 
 /* 인스타 · 스레드 · 카카오톡 분석 (기존 mktInsta2 · mktThreads · mktKakao2).
  * 인스타 · 스레드 숫자는 서버 루틴 sns.collect 가 공식 API 로 모은다(api/v1/mkt/sns/:platform). 카카오톡 친구 수는 맥미니 수집기(mkt/metrics kakaoFriends). */
@@ -73,11 +73,13 @@ type Num = Exclude<keyof Snap, 'date'>;
 
 function useSns(platform: 'instagram' | 'threads') {
   const [d, setD] = useState<SnsView | null>(null);
+  const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     api<SnsView>(`mkt/sns/${platform}`)
       .then(setD)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
   }, [platform]);
   useEffect(load, [load]);
   const sync = async () => {
@@ -92,7 +94,7 @@ function useSns(platform: 'instagram' | 'threads') {
       setBusy(false);
     }
   };
-  return { d, busy, sync };
+  return { d, ready, busy, sync };
 }
 
 /** 그 날짜(포함) 이전 마지막 값 */
@@ -202,7 +204,7 @@ function RecentTable({ L, showViews, names }: { L: (Recent & { acc: string })[];
 export function InstaTab({ rows, onTab }: { rows: Store[] | null; onTab?: (t: string) => void }) {
   const [sel, setSel] = useState('');
   const [mode, setMode] = useState<Mode>('day');
-  const { d, busy, sync } = useSns('instagram');
+  const { d, ready, busy, sync } = useSns('instagram');
   const open = openStores(rows);
   const E = igEntities(open);
   const accOf = (e: Ent) => d?.accounts.find((a) => a.handle === igHandle(e.url));
@@ -218,6 +220,7 @@ export function InstaTab({ rows, onTab }: { rows: Store[] | null; onTab?: (t: st
     .flatMap((e) => (accOf(e)?.recent ?? []).map((m) => ({ ...m, acc: short(e.name) })))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 20);
+  if (!ready) return <MktSkel />;
   return (
     <>
       <SnsBar v={d} busy={busy} onSync={sync} onTab={onTab} />
@@ -324,7 +327,7 @@ const thHandle = (u?: string | null) => ((String(u || '').match(/threads\.(?:net
 export function ThreadsTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: string) => void }) {
   const [sel, setSel] = useState('');
   const [mode, setMode] = useState<Mode>('day');
-  const { d, busy, sync } = useSns('threads');
+  const { d, ready, busy, sync } = useSns('threads');
   const E: Ent[] = [{ sid: 'hq', name: '본사 공식 (@ggagdugi.official)', url: 'https://www.threads.com/@ggagdugi.official', shares: [] }];
   openStores(rows).forEach((s) => {
     const u = s.links?.threads;
@@ -343,6 +346,7 @@ export function ThreadsTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: s
     .flatMap((e) => (accOf(e)?.recent ?? []).map((m) => ({ ...m, acc: short(e.name) })))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 20);
+  if (!ready) return <MktSkel />;
   return (
     <>
       <SnsBar v={d} busy={busy} onSync={sync} onTab={onTab} />
@@ -442,12 +446,14 @@ function Spark({ v }: { v: (number | null)[] }) {
 export function KakaoTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: string) => void }) {
   const [mode, setMode] = useState<Mode>('day');
   const [M, setM] = useState<MetricRow[] | null>(null);
+  const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
   const [hq, setHq] = useState<{ id: string; handle: string } | null>(null);
   const td = today();
   const load = useCallback(() => {
     api<MetricRow[]>(`mkt/metrics?from=${addDays(td, -400)}&to=${td}`)
       .then((r) => setM(r.filter((x) => typeof x.metrics?.kakaoFriends === 'number')))
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
     api<{ id: string; platform: string; handle: string; storeIds: string[] }[]>('mkt/accounts')
       .then((L) => setHq(L.find((a) => a.platform === 'kakao_channel' && !a.storeIds.length) ?? null))
       .catch(() => setHq(null));
@@ -469,6 +475,7 @@ export function KakaoTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
   const last = (M ?? []).map((r) => r.date).sort().pop();
   const live = E.filter((e) => (kkAt(e, td) ?? 0) >= 1).length;
   const d14 = Array.from({ length: 14 }, (_, i) => addDays(td, i - 13));
+  if (!ready) return <MktSkel />;
   return (
     <>
       <SyncBar

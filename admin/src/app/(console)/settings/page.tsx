@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { HQ_MENU_GROUPS, HQ_MENUS, HQ_ROLE_SPLIT, type HqMenuKey } from '@the-besir/shared';
 import { menuOn } from '@/lib/phase';
-import { Card, Empty, Select, toast } from '@the-besir/ui';
+import { Card, Empty, Select, toast, SkTable } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type Access = 'NONE' | 'READ' | 'WRITE';
@@ -122,7 +122,7 @@ function HqUsers({ selfId }: { selfId: string }) {
           />
         )}
         {!rows ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={4} cols={5} title={false} card={false} />
         ) : (
           <table>
             <thead>
@@ -449,7 +449,7 @@ function OwnerUsers() {
         </div>
       )}
       {!rows ? (
-        <Empty>불러오는 중…</Empty>
+        <SkTable rows={5} cols={6} title={false} card={false} />
       ) : rows.length === 0 ? (
         <Empty>아직 점주 계정이 없어요. 점주를 추가하고 아이디 · 비밀번호를 전달해 주세요.</Empty>
       ) : (
@@ -632,7 +632,7 @@ function AccountRequests({ onGoOwner }: { onGoOwner: () => void }) {
           에서 하면 돼요.
         </div>
         {!rows ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={3} cols={6} title={false} card={false} />
         ) : rows.length === 0 ? (
           <Empty>요청이 없어요.</Empty>
         ) : (

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { toast, SkTable } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { addYm, fmt, KpiC, type RoyRowLite, sumOf, type SupRowLite, useLocal, YmNav, ymLabel, ymNow } from './shared';
 
@@ -88,7 +88,7 @@ export function OwnerPlTab() {
           매장별 점주 손익 <span className="r xs mut">인건비 · 임대료를 넣으면 정확해져요</span>
         </h3>
         {!rows ? (
-          <div className="empty load">불러오는 중…</div>
+          <SkTable rows={6} cols={7} title={false} card={false} />
         ) : !rows.length ? (
           <div className="empty">가맹점이 없어요</div>
         ) : (

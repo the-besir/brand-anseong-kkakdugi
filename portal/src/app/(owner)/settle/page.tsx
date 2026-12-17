@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SkKpis, SkList, SkWrap } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { manK, won } from '@/lib/format';
 
@@ -59,7 +60,14 @@ export default function SettleTab() {
   }, []);
 
   if (err) return <div className="card red">불러오지 못했어요: {err}</div>;
-  if (!d) return <div className="card mut">정산 내역을 불러오는 중…</div>;
+  // 받기 전: 로열티 · 미입금 칸 → 청구서 목록 모양
+  if (!d)
+    return (
+      <SkWrap className="sk-page">
+        <SkKpis n={2} />
+        <SkList rows={4} avatar={false} />
+      </SkWrap>
+    );
 
   const cur = d.months[0];
   const rate = d.royaltyType === 'RATE' ? `${d.royaltyValue}%` : d.royaltyType === 'FIXED' ? '정액' : null;

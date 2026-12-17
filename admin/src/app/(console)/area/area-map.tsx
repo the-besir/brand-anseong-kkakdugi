@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { Sk, SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { AreaEdit } from './area-edit';
 import { obWon, OpenubResult, type ObResult } from './area-openub';
@@ -709,7 +709,11 @@ export function AreaMap({
               ))}
             </div>
           </div>
-          <div id="map" ref={mapEl} className={`map${drawing ? ' drawing' : ''}`} />
+          <div style={{ position: 'relative' }}>
+            <div id="map" ref={mapEl} className={`map${drawing ? ' drawing' : ''}`} />
+            {/* 지도를 띄우기 전에는 지도 자리에 뼈대 */}
+            {!mapOk && <Sk h="100%" r={12} style={{ position: 'absolute', inset: 0 }} />}
+          </div>
           <div className="xs mut" style={{ marginTop: 6 }}>
             기본 지도(OpenStreetMap) 사용 중 · 연동 › 네이버 지도에 Client ID를 넣으면 네이버 지도로 바뀌어요
           </div>
@@ -765,7 +769,8 @@ const histAt = (s: string) => {
 /** 오픈업 조회 기록: 누르면 그때 결과를 다시 연다 */
 function ObHistory({ list, onOpen }: { list: ObHist[] | null; onOpen: (h: ObHist) => void }) {
   const [all, setAll] = useState(false);
-  if (!list?.length) return null;
+  if (list === null) return <SkList rows={3} avatar={false} />;
+  if (!list.length) return null;
   const L = all ? list : list.slice(0, 5);
   return (
     <div className="card">

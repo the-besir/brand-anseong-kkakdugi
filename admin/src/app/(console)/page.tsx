@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMe } from '@the-besir/web/client';
 import { canSeeMenu, firstMenu, menuHref } from '@/lib/menus';
-import { Card, Empty } from '@the-besir/ui';
+import { Card, Empty, SkPage } from '@the-besir/ui';
 import { ExportModal } from './sales/export';
 import { useKkData } from './_dash/data';
 import { DashBase, DashExtra, DashTopM, LiveCard } from './_dash/dashboard';
@@ -23,7 +23,7 @@ export default function DashboardPage() {
     if (first) router.replace(menuHref(first));
   }, [first, router]);
 
-  if (!me) return <Card><Empty>불러오는 중…</Empty></Card>;
+  if (!me) return <SkPage kind="dash" />;
   if (noDash) return <Card><Empty>{first ? '이동하는 중…' : '볼 수 있는 메뉴가 없어요. 대표에게 권한을 요청해 주세요.'}</Empty></Card>;
   return <Dashboard />;
 }
@@ -33,7 +33,7 @@ function Dashboard() {
   const [xls, setXls] = useState(false);
 
   if (k.error) return <Card><Empty>{k.error}</Empty></Card>;
-  if (k.loading) return <Card><Empty>불러오는 중…</Empty></Card>;
+  if (k.loading) return <SkPage kind="dash" />;
 
   return (
     <>

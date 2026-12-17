@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, toast } from '@the-besir/ui';
+import { Modal, SkChart, SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import {
   CountChart,
@@ -17,6 +17,7 @@ import {
   placeUrl,
   snsDates,
   today,
+  MktSkel,
   useMktSummary,
   type InboxItem,
   type MktStoreRow,
@@ -277,7 +278,9 @@ function Analysis({ stores, all, per, onTab }: { stores: Store[]; all: Store[]; 
           <h3>
             리뷰 수 · 긍정/부정 <span className="r mut sm">수집된 리뷰 {L.length}건 기준</span>
           </h3>
-          {keys.length ? (
+          {items === null ? (
+            <SkChart h={190} title={false} />
+          ) : keys.length ? (
             <CountChart
               labels={keys.map((k) => (mode === 'day' ? k.slice(5).replace('-', '/') : mode === 'month' ? `${Number(k.slice(5))}월` : k))}
               series={[
@@ -294,7 +297,9 @@ function Analysis({ stores, all, per, onTab }: { stores: Store[]; all: Store[]; 
         </div>
         <div className="card">
           <h3>자주 나온 표현</h3>
-          {top.length ? (
+          {items === null ? (
+            <SkList rows={4} avatar={false} title={false} card={false} />
+          ) : top.length ? (
             <div className="row wrap" style={{ gap: 6 }}>
               {top.map(([w, c]) => (
                 <span key={w} className="tag">
@@ -389,7 +394,9 @@ function Analysis({ stores, all, per, onTab }: { stores: Store[]; all: Store[]; 
               ? '긍정 표현(맛있 · 친절 · 깔끔 등)이 들어 있는 리뷰예요. 초록 글자가 걸린 표현이에요.'
               : '긍정 · 부정 표현이 없는 짧은 리뷰예요.'}
         </div>
-        {per2(sent).length ? (
+        {items === null ? (
+          <SkList rows={4} avatar={false} title={false} card={false} />
+        ) : per2(sent).length ? (
           per2(sent)
             .slice(0, 60)
             .map((x) => (
@@ -415,8 +422,8 @@ export function NaverTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
   const [sel, setSel] = useState('');
   const [mode, setMode] = useState<'table' | 'day' | 'week' | 'year'>('table');
   const [imp, setImp] = useState(false);
-  const { d, reload } = useMktSummary();
-  const [recent, setRecent] = useState<InboxItem[]>([]);
+  const { d, ready, reload } = useMktSummary();
+  const [recent, setRecent] = useState<InboxItem[] | null>(null); // null: 아직 못 받음
   const open = openStores(rows);
   const S = open.filter((s) => placeIdOf(s) || d?.stores.some((p) => p.storeId === s.id && p.total));
   const scope = sel ? S.filter((s) => s.id === sel) : S;
@@ -449,6 +456,7 @@ export function NaverTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
     }
   const sname = (id: string | null) => S.find((s) => s.id === id)?.name ?? '';
 
+  if (!ready) return <MktSkel />;
   return (
     <>
       <SyncBar sync={d?.lastSync} onReload={reload} />
@@ -632,7 +640,9 @@ export function NaverTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
             </a>
           </span>
         </h3>
-        {recent.length ? (
+        {recent === null ? (
+          <SkList rows={4} avatar={false} title={false} card={false} />
+        ) : recent.length ? (
           recent.map((x) => (
             <div key={x.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
               <div className="xs mut">

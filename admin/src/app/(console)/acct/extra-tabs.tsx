@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { toast, SkTable, SkBlock } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { won } from '@/lib/format';
 import { addYm, fmt, KpiC, LOGI_FEE0, logiProfit, type LogiResp, type RoyRowLite, sumOf, useLocal, YmNav, ymLabel, ymNow } from './shared';
@@ -50,7 +50,7 @@ export function RoysetTab({ onGoRoy }: { onGoRoy: () => void }) {
       </div>
       <div className="card">
         {!d ? (
-          <div className="empty load">불러오는 중…</div>
+          <SkTable rows={6} cols={6} title={false} card={false} />
         ) : !rows.length ? (
           <div className="empty">가맹점이 없어요</div>
         ) : (
@@ -185,7 +185,7 @@ export function LogiProfTab() {
         <div className="card">
           <h3>월별 물류 수익 (최근 6개월)</h3>
           {!d ? (
-            <div className="empty load">불러오는 중…</div>
+            <SkTable rows={6} cols={5} title={false} card={false} />
           ) : (
             <div className="tw">
               <table>
@@ -470,7 +470,7 @@ export function ExpTab() {
         <div className="card">
           <h3>항목별</h3>
           {!rows ? (
-            <div className="empty load">불러오는 중…</div>
+            <SkBlock lines={5} />
           ) : !L.length ? (
             <div className="empty">이 달 비용 입력이 없어요. 넣으면 본사 손익의 순이익이 계산됩니다.</div>
           ) : (

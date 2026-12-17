@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { themeInitScript } from '@the-besir/ui';
 import '@the-besir/ui/styles/kk-owner.css';
 import '@the-besir/ui/styles/kk-ext.css';
+import '@the-besir/ui/styles/kk-skel.css';
+import '@the-besir/ui/styles/kk-dark.css';
 
 export const metadata: Metadata = {
   title: '안성깍두기 점주',

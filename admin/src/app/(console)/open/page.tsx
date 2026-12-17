@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Kpi, toast } from '@the-besir/ui';
+import { Kpi, SkKpis, SkList, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { META_FALLBACK, dLabel, kd, type Brief, type Meta, type Summary } from './lead';
 import { LeadForm } from './lead-form';
@@ -15,6 +15,9 @@ export default function OpenPage() {
   const [rows, setRows] = useState<Brief[] | null>(null);
   const [f, setF] = useState<string>('act');
   const [edit, setEdit] = useState<string | 'new' | null>(null);
+  // 첫 불러오기가 끝났는지 (실패해도 끝): 그 전에는 숫자 칸 · 문의 카드 자리에 뼈대
+  const [sumReady, setSumReady] = useState(false);
+  const [rowsReady, setRowsReady] = useState(false);
 
   useEffect(() => {
     api<Meta>('leads/meta')
@@ -24,10 +27,12 @@ export default function OpenPage() {
   const reload = useCallback(() => {
     api<Summary>('leads/summary')
       .then(setSum)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setSumReady(true));
     api<Brief[]>(`leads?stage=${encodeURIComponent(f)}`)
       .then(setRows)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setRowsReady(true));
   }, [f]);
   useEffect(() => {
     reload();
@@ -42,12 +47,18 @@ export default function OpenPage() {
 
   return (
     <>
-      <div className="grid g4" style={{ marginBottom: 14 }}>
-        <Kpi label="진행 중인 문의" value={`${sum?.active ?? 0}건`} sub="오픈 · 보류 제외" />
-        <Kpi label="이번 달 새 문의" value={`${sum?.newThisMonth ?? 0}건`} />
-        <Kpi label="계약 대기" value={`${sum?.waiting ?? 0}건`} sub="정보공개서 제공 후 숙려 기간" />
-        <Kpi label="오픈 준비" value={`${sum?.opening ?? 0}곳`} sub="계약 ~ 교육" />
-      </div>
+      {!sumReady ? (
+        <div style={{ marginBottom: 14 }}>
+          <SkKpis n={4} />
+        </div>
+      ) : (
+        <div className="grid g4" style={{ marginBottom: 14 }}>
+          <Kpi label="진행 중인 문의" value={`${sum?.active ?? 0}건`} sub="오픈 · 보류 제외" />
+          <Kpi label="이번 달 새 문의" value={`${sum?.newThisMonth ?? 0}건`} />
+          <Kpi label="계약 대기" value={`${sum?.waiting ?? 0}건`} sub="정보공개서 제공 후 숙려 기간" />
+          <Kpi label="오픈 준비" value={`${sum?.opening ?? 0}곳`} sub="계약 ~ 교육" />
+        </div>
+      )}
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
         <div className="seg" style={{ overflowX: 'auto', maxWidth: '100%', flexWrap: 'nowrap' }}>
           {segs.map(([k, l]) => (
@@ -102,6 +113,8 @@ export default function OpenPage() {
             </div>
           );
         })
+      ) : !rowsReady ? (
+        <SkList rows={4} title={false} />
       ) : rows ? (
         <div className="empty">
           {total

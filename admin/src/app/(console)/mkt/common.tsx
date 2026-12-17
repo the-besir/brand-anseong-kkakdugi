@@ -2,7 +2,7 @@
 
 import { placeIdOf as sharedPlaceIdOf } from '@the-besir/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { toast } from '@the-besir/ui';
+import { Sk, SkChart, SkChips, SkKpis, SkTable, SkWrap, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 
 /* 마케팅 화면 공용: 기존 본사앱(viewMkt)의 마크업을 같은 클래스로 옮긴 것. 마케팅 API 가 아직 없어 숫자는 비어 있다. */
@@ -141,13 +141,28 @@ export interface InboxItem {
 /** 마케팅 첫 화면 숫자 (탭끼리 같이 쓴다) */
 export function useMktSummary() {
   const [d, setD] = useState<MktSummary | null>(null);
+  const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
   const reload = useCallback(() => {
     api<MktSummary>('mkt/summary')
       .then(setD)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
   }, []);
   useEffect(reload, [reload]);
-  return { d, reload };
+  return { d, ready, reload };
+}
+
+/** 마케팅 탭 첫 불러오기 뼈대: 수집 줄 · 매장 칩 → 숫자 칸 → 그래프 → 표 */
+export function MktSkel({ kpis = 4, table = true }: { kpis?: number; table?: boolean }) {
+  return (
+    <SkWrap className="sk-page">
+      <Sk w={260} h={12} />
+      <SkChips n={5} />
+      <SkKpis n={kpis} />
+      <SkChart h={190} />
+      {table && <SkTable rows={6} cols={5} />}
+    </SkWrap>
+  );
 }
 
 const dtShort = (iso: string | null | undefined) =>

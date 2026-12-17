@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, toast } from '@the-besir/ui';
+import { Card, Empty, toast, SkCards } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type Status = 'PENDING' | 'APPROVED' | 'EXECUTED' | 'FAILED' | 'REJECTED' | 'EXPIRED';
@@ -77,9 +77,7 @@ export default function ApprovalsPage() {
         ))}
       </div>
       {!rows ? (
-        <Card>
-          <Empty>불러오는 중…</Empty>
-        </Card>
+        <SkCards n={3} cols={1} lines={3} label="결재를 불러오는 중" />
       ) : rows.length === 0 ? (
         <Card>
           <Empty>

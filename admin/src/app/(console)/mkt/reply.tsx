@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, toast } from '@the-besir/ui';
+import { Modal, SkKpis, SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { KpiBox, Seg, StPill, StoreSeg, SyncBar, openStores, placeUrl, useMktSummary, type InboxItem, type Store } from './common';
 
@@ -101,7 +101,7 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
   const [ch, setCh] = useState<'all' | 'nv' | 'ig' | 'th'>('all');
   const [f, setF] = useState<'todo' | 'ok' | 'done' | 'all'>('todo');
   const [toneEdit, setToneEdit] = useState(false);
-  const { d, reload } = useMktSummary();
+  const { d, ready, reload } = useMktSummary();
   const [items, setItems] = useState<InboxItem[] | null>(null);
   const k = d?.kpi;
   const st = d?.settings;
@@ -132,12 +132,16 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
   return (
     <>
       <SyncBar sync={d?.lastSync} onReload={changed} />
-      <div className="grid g4">
-        <KpiBox l="새 리뷰 · 댓글 (7일)" v={`${(k?.new7.nv ?? 0) + (k?.new7.ig ?? 0) + (k?.new7.th ?? 0)}건`} s={`네이버 ${k?.new7.nv ?? 0} · 인스타 ${k?.new7.ig ?? 0} · 스레드 ${k?.new7.th ?? 0}`} />
-        <KpiBox l="답글 필요" v={<span className={k?.todo ? 'red' : ''}>{k?.todo ?? 0}건</span>} s={`초안 없음 ${k?.noDraft ?? 0}건`} />
-        <KpiBox l="초안 · 승인 대기" v={`${k?.drafts ?? 0} · ${k?.waiting ?? 0}`} s={`등록 대기 ${k?.queued ?? 0}건`} />
-        <KpiBox l="응답률 (30일)" v={k?.total30 ? `${Math.round((k.posted30 / k.total30) * 100)}%` : '—'} s={`네이버 답글 게시 ${k?.posted30 ?? 0} / ${k?.total30 ?? 0}`} />
-      </div>
+      {!ready ? (
+        <SkKpis n={4} />
+      ) : (
+        <div className="grid g4">
+          <KpiBox l="새 리뷰 · 댓글 (7일)" v={`${(k?.new7.nv ?? 0) + (k?.new7.ig ?? 0) + (k?.new7.th ?? 0)}건`} s={`네이버 ${k?.new7.nv ?? 0} · 인스타 ${k?.new7.ig ?? 0} · 스레드 ${k?.new7.th ?? 0}`} />
+          <KpiBox l="답글 필요" v={<span className={k?.todo ? 'red' : ''}>{k?.todo ?? 0}건</span>} s={`초안 없음 ${k?.noDraft ?? 0}건`} />
+          <KpiBox l="초안 · 승인 대기" v={`${k?.drafts ?? 0} · ${k?.waiting ?? 0}`} s={`등록 대기 ${k?.queued ?? 0}건`} />
+          <KpiBox l="응답률 (30일)" v={k?.total30 ? `${Math.round((k.posted30 / k.total30) * 100)}%` : '—'} s={`네이버 답글 게시 ${k?.posted30 ?? 0} / ${k?.total30 ?? 0}`} />
+        </div>
+      )}
       <div className="card" style={{ marginTop: 14, padding: '12px 16px' }}>
         <div className="row wrap" style={{ gap: 12 }}>
           <label className="sw">
@@ -248,7 +252,7 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
         </button>
       </div>
       {!items ? (
-        <div className="card empty load">불러오는 중…</div>
+        <SkList rows={5} />
       ) : !items.length ? (
         <div className="card empty">해당하는 리뷰 · 댓글이 없어요</div>
       ) : (

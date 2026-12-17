@@ -2,7 +2,7 @@
 
 import { toast } from '@the-besir/ui';
 import { addYm, costRows, dtLabel, fmt, man, pctS, storeOrder, sum, ymNow, type MenuResp, type SalesData, type SetSub, type Sub } from './sales-data';
-import { K } from './ui';
+import { K, SalesSk } from './ui';
 
 /* ===================== 메뉴 판매 (기존 salesMenu · POS 상품별 매출) ===================== */
 
@@ -51,7 +51,7 @@ export function SalesMenu({ data, sub, set }: { data: SalesData; sub: Sub; set: 
         </div>
       </div>
     );
-  if (!M) return <div className="card"><div className="empty">메뉴 판매 데이터를 불러오는 중…</div></div>;
+  if (!M) return <SalesSk table label="메뉴 판매 데이터를 불러오는 중" />;
   const months = M.months;
   if (!months.length) return <div className="card"><div className="empty">메뉴 판매 데이터가 아직 없어요</div></div>;
   const cur = ymNow();

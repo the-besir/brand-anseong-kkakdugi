@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { SkKpis, SkTable, SkWrap, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import type { Area, AreaStore } from './area-geo';
 import { AreaMap } from './area-map';
@@ -12,6 +12,7 @@ export default function AreaPage() {
   const [tab, setTab] = useState<'map' | 'manage'>('map');
   const [stores, setStores] = useState<AreaStore[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
+  const [ready, setReady] = useState(false); // 저장한 상권 첫 불러오기가 끝났는지 (실패해도 끝)
   // 상권 그리기를 바로 시작하라는 요청 (관리 탭의 "+ 새 상권 그리기")
   const [drawReq, setDrawReq] = useState(0);
   // 관리 탭에서 "지도에서 보기"를 누른 상권
@@ -20,7 +21,8 @@ export default function AreaPage() {
   const loadAreas = useCallback(() => {
     api<Area[]>('areas')
       .then(setAreas)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
   }, []);
   useEffect(() => {
     api<AreaStore[]>('stores')
@@ -47,7 +49,13 @@ export default function AreaPage() {
           </button>
         </div>
       </div>
-      {tab === 'manage' ? (
+      {tab === 'manage' && !ready ? (
+        // 저장한 상권을 받기 전: 요약 칸 + 상권 표 모양
+        <SkWrap className="sk-page">
+          <SkKpis n={4} />
+          <SkTable rows={6} cols={5} />
+        </SkWrap>
+      ) : tab === 'manage' ? (
         <AreaManage
           areas={areas}
           stores={stores}

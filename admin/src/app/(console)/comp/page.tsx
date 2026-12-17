@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Kpi, toast } from '@the-besir/ui';
+import { Kpi, SkList, SkTable, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 interface Store {
@@ -47,13 +47,15 @@ export default function CompPage() {
   const { me } = useMe();
   const [tab, setTab] = useState<Tab>('brand');
   const [stores, setStores] = useState<Store[]>([]);
+  const [ready, setReady] = useState(false); // 매장 목록 첫 불러오기가 끝났는지 (실패해도 끝)
   // 배달 탭에는 매장별 매출 금액이 나오므로 매출 메뉴 보기 권한이 있어야 본다 (서버도 같은 규칙)
   const tabs = TABS.filter(([k]) => k !== 'dlv' || (me?.access.sales ?? 'NONE') !== 'NONE');
 
   useEffect(() => {
     api<Store[]>('stores')
       .then(setStores)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
   }, []);
 
   // 운영 매장 (폐업 · 거래처 제외)
@@ -70,7 +72,16 @@ export default function CompPage() {
           ))}
         </div>
       </div>
-      {tab === 'brand' ? <CompBrand /> : tab === 'near' ? <CompNear op={op} /> : tabs.some(([k]) => k === 'dlv') ? <CompDlv op={op} /> : null}
+      {tab === 'brand' ? (
+        <CompBrand />
+      ) : !ready ? (
+        // 매장 목록을 받기 전: 주변 경쟁점은 매장 카드 목록, 배달은 매장 표 모양
+        tab === 'near' ? (
+          <SkList rows={5} />
+        ) : (
+          <SkTable rows={8} cols={8} />
+        )
+      ) : tab === 'near' ? <CompNear op={op} /> : tabs.some(([k]) => k === 'dlv') ? <CompDlv op={op} /> : null}
     </>
   );
 }
@@ -185,6 +196,7 @@ function CompNear({ op }: { op: Store[] }) {
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [all, setAll] = useState<{ i: number; n: number } | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [ready, setReady] = useState(false); // 찾은 기록 첫 불러오기가 끝났는지 (실패해도 끝)
 
   useEffect(() => {
     api<{ radius: number; scans: Scan[] }>('comp/near')
@@ -192,7 +204,8 @@ function CompNear({ op }: { op: Store[] }) {
         setRadius(r.radius);
         setScans(Object.fromEntries(r.scans.map((x) => [x.storeId, x])));
       })
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
   }, []);
 
   const scan = async (s: Store, quiet = false) => {
@@ -236,6 +249,7 @@ function CompNear({ op }: { op: Store[] }) {
     toast(`${ok} / ${op.length}개 매장을 찾았어요`);
   };
 
+  if (!ready) return <SkList rows={5} />;
   return (
     <>
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
@@ -338,11 +352,13 @@ const man = (v: number) => `${fmt(Math.round(v / 10000))}만`;
 /** 매장별 최근 30일 배달 · 포장 (POS 일별 상세) + 배민 · 쿠팡이츠 평점 기록 */
 function CompDlv({ op }: { op: Store[] }) {
   const [d, setD] = useState<{ from: string; to: string; rows: Record<string, DlvRow> } | null>(null);
+  const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
 
   useEffect(() => {
     api<{ from: string; to: string; rows: DlvRow[] }>('comp/dlv')
       .then((r) => setD({ ...r, rows: Object.fromEntries(r.rows.map((x) => [x.storeId, x])) }))
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
   }, []);
 
   const save = async (s: Store, key: 'baemin' | 'coupang', raw: string) => {
@@ -369,6 +385,7 @@ function CompDlv({ op }: { op: Store[] }) {
       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
     />
   );
+  if (!ready) return <SkTable rows={8} cols={8} />;
   return (
     <div className="card">
       <h3>

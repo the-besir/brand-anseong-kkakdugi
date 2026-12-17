@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { dailyOf, storeOrder, ymNow, addYm, type SalesData, type SetSub } from './sales-data';
+import { SkChart, SkKpis, SkTable, SkWrap } from '@the-besir/ui';
 
 /** 기존 앱 kpi(): 카드 한 칸 */
 export function K({ l, v, s, cls }: { l: ReactNode; v: ReactNode; s?: ReactNode; cls?: string }) {
@@ -51,5 +52,16 @@ export function Seg({ k, opts, cur, set, scroll }: { k: string; opts: [string, s
         </button>
       ))}
     </div>
+  );
+}
+
+/** 매출 화면 첫 불러오기 뼈대: 숫자 칸 + 그래프 (+ 표) */
+export function SalesSk({ table = false, label = '매출을 불러오는 중' }: { table?: boolean; label?: string }) {
+  return (
+    <SkWrap label={label} className="sk-page">
+      <SkKpis n={4} />
+      <SkChart h={220} bars={12} />
+      {table && <SkTable rows={7} cols={5} />}
+    </SkWrap>
   );
 }

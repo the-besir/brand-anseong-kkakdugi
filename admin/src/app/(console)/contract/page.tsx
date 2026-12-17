@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { toast } from '@the-besir/ui';
+import { SkList, SkTable, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { ArchiveForm } from './archive-form';
 import { ContractDetail } from './contract-detail';
@@ -36,12 +36,16 @@ export default function ContractPage() {
   const [tab, setTab] = useState<Tab>('가맹');
   const [stores, setStores] = useState<CStore[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
+  // 첫 불러오기가 끝났는지 (실패해도 끝): 그 전에는 목록 · 만료 현황 자리에 뼈대
+  const [cReady, setCReady] = useState(false);
+  const [sReady, setSReady] = useState(false);
   // 카카오 알림톡(솔라피) 연결 전
   const kakaoReady = false;
   const load = useCallback(() => {
     api<SrvContract[]>('contracts')
       .then((r) => setContracts(r.map(fromServer)))
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setCReady(true));
   }, []);
   useEffect(load, [load]);
   const [form, setForm] = useState<Contract | null>(null);
@@ -75,7 +79,8 @@ export default function ContractPage() {
           })
           .catch((e: Error) => toast(e.message));
       })
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setSReady(true));
   }, [router]);
 
   const list = contracts.filter((c) => tabOf(c) === tab);
@@ -121,7 +126,11 @@ export default function ContractPage() {
         ))}
       </div>
 
-      {tab === 'expiry' ? (
+      {tab === 'expiry' && !(sReady && cReady) ? (
+        <SkTable rows={7} cols={7} title={false} />
+      ) : tab !== 'expiry' && !cReady ? (
+        <SkList rows={5} title={false} />
+      ) : tab === 'expiry' ? (
         <Expiry stores={stores} contracts={contracts} onInfo={() => router.push('/stores')} onWrite={(id) => open('franchise', id)} />
       ) : list.length ? (
         list.map((c, i) => {

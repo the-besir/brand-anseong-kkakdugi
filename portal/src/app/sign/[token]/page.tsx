@@ -1,7 +1,7 @@
 'use client';
 
 import { use, useEffect, useRef, useState } from 'react';
-import { Modal, toast } from '@the-besir/ui';
+import { Modal, SkBlock, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { ContractDoc } from '@/components/contract-doc';
 import { SignaturePad, type SignaturePadHandle } from '@/components/signature-pad';
@@ -76,7 +76,14 @@ export default function SignPage({ params }: { params: Promise<{ token: string }
         <div className="card red">{err}</div>
       </Shell>
     );
-  if (!peek) return <Shell><div className="card mut">불러오는 중…</div></Shell>;
+  if (!peek)
+    return (
+      <Shell>
+        <div className="card">
+          <SkBlock lines={4} />
+        </div>
+      </Shell>
+    );
 
   if (!doc)
     return (

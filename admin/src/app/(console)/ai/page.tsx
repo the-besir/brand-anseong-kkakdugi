@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatAction, ChatItem } from '@the-besir/shared';
-import { toast } from '@the-besir/ui';
+import { toast, SkChat } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { openConsult } from '@/components/consult-panel';
 import { PHASE2 } from '@/lib/phase';
@@ -222,7 +222,7 @@ function AiChat() {
     <div className="chatwrap">
       {head}
       {!items ? (
-        <div className="empty">불러오는 중…</div>
+        <SkChat n={2} label="대화를 불러오는 중" />
       ) : I.length ? (
         <div className="chat">
           {I.map((t) => {

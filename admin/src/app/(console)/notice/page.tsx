@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, Empty, Kpi, Modal, Select, toast } from '@the-besir/ui';
+import { Card, Empty, Kpi, Modal, Select, toast, SkCards } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { PORTAL_URL, copyText } from '@/lib/urls';
 
@@ -219,7 +219,7 @@ export default function NoticePage() {
 
       {tab === 'list' ? (
         !rows ? (
-          <div className="empty load">점주 소통 기록을 불러오는 중…</div>
+          <SkCards n={4} cols={1} lines={2} label="점주 소통 기록을 불러오는 중" />
         ) : !rows.length ? (
           <Empty>아직 보낸 공지가 없어요</Empty>
         ) : (
@@ -812,11 +812,7 @@ function Requests({ reqs, canWrite, onChanged }: { reqs: Req[] | null; canWrite:
     }
   };
   if (!reqs)
-    return (
-      <Card>
-        <Empty>불러오는 중…</Empty>
-      </Card>
-    );
+    return <SkCards n={3} cols={1} lines={2} label="점주 요청을 불러오는 중" />;
   if (!reqs.length) return <Empty>점주 요청이 아직 없어요. 점주 앱 요청 탭에서 요청을 보내면 여기에 쌓여요.</Empty>;
   return (
     <>

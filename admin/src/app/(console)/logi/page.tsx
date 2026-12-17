@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, Empty, Kpi, Modal, Select, toast } from '@the-besir/ui';
+import { Card, Empty, Kpi, Modal, Select, toast, SkKpis, SkTable, SkWrap } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { dayLabel, man, won } from '@/lib/format';
 import { downloadCsv } from '@/lib/download';
@@ -432,9 +432,10 @@ function MonthTab({ stores }: { stores: Store[] }) {
         ))}
       </div>
       {!all ? (
-        <Card>
-          <Empty>불러오는 중…</Empty>
-        </Card>
+        <SkWrap label="발주 현황을 불러오는 중" className="sk-page">
+          <SkKpis n={4} />
+          <SkTable rows={8} cols={6} />
+        </SkWrap>
       ) : (
         <>
           <div className="grid g4">
@@ -638,9 +639,10 @@ function TodayTab({
 }) {
   if (!orders || !cutoff)
     return (
-      <Card>
-        <Empty>불러오는 중…</Empty>
-      </Card>
+      <SkWrap label="오늘 발주를 불러오는 중" className="sk-page">
+        <SkKpis n={3} />
+        <SkTable rows={6} cols={4} />
+      </SkWrap>
     );
   const os = orders.filter((o) => o.orderDate === cutoff.today);
   const live = os.filter((o) => !DEAD.includes(o.status));
@@ -737,12 +739,7 @@ function HistTab({
     const d = new Date(Date.now() - 14 * 86_400_000);
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(d);
   });
-  if (!orders)
-    return (
-      <Card>
-        <Empty>불러오는 중…</Empty>
-      </Card>
-    );
+  if (!orders) return <SkTable rows={10} cols={6} label="발주 기록을 불러오는 중" />;
   const os = orders.filter((o) => o.orderDate >= from && (!store || o.storeId === store));
   const shown = os.slice(0, 200);
   return (

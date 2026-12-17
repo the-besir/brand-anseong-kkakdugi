@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Kpi, toast } from '@the-besir/ui';
+import { Kpi, SkKpis, SkList, SkWrap, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { SvForm } from './sv-form';
 import { SvView } from './sv-view';
@@ -15,12 +15,14 @@ export default function SvPage() {
   const [tpl, setTpl] = useState<TplGroup[]>(SV_FALLBACK);
   const [form, setForm] = useState<{ storeId: string; name: string; rec?: Inspection } | null>(null);
   const [view, setView] = useState<string | null>(null);
+  const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
   const td = kstToday();
 
   const reload = useCallback(() => {
     api<Overview>('inspections/overview')
       .then(setOv)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => toast(e.message))
+      .finally(() => setReady(true));
   }, []);
   useEffect(() => {
     reload();
@@ -41,6 +43,14 @@ export default function SvPage() {
       })
       .catch((e: Error) => toast(e.message));
 
+  // 받기 전: 숫자 칸 + 매장별 점검 카드 모양
+  if (!ready)
+    return (
+      <SkWrap className="sk-page">
+        <SkKpis n={4} />
+        <SkList rows={5} title={false} />
+      </SkWrap>
+    );
   return (
     <>
       <div className="grid g4" style={{ marginBottom: 14 }}>

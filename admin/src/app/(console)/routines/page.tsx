@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Modal, toast } from '@the-besir/ui';
+import { Card, Empty, Modal, toast, SkTable } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 
 interface Run {
@@ -115,7 +115,7 @@ export default function RoutinesPage() {
       )}
       <Card title="루틴">
         {!rows ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={8} cols={5} title={false} card={false} />
         ) : !rows.length ? (
           <Empty>등록된 루틴이 없어요</Empty>
         ) : (

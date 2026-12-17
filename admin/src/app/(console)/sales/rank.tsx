@@ -7,6 +7,7 @@ import {
 } from './sales-data';
 import { menuModel } from './menu';
 import { K, Seg } from './ui';
+import { SkTable } from '@the-besir/ui';
 
 type Amt = Record<string, number>;
 
@@ -135,7 +136,7 @@ function RkStores({ data, unit, from, to, label, partial, pName }: { data: Sales
   const [pf, pt] = rkShift(unit, from, to, -1);
   const prev = rkAmt(data, pf, pt);
   const yo = unit === 'year' ? null : unit === 'day' ? rkAmt(data, addDays(from, -364), addDays(to, -364)) : rkAmt(data, ...rkShift('year', from, to, -1));
-  if (!cur || !prev || yo === undefined) return <div className="card"><div className="empty">불러오는 중…</div></div>;
+  if (!cur || !prev || yo === undefined) return <SkTable rows={8} cols={4} label="매장 순위를 불러오는 중" />;
   const rows = Object.entries(cur).sort((a, b) => b[1] - a[1]);
   if (!rows.length) return <div className="card"><div className="empty">{label}에 기록된 매출이 없어요</div></div>;
   const prk: Record<string, number> = {};
@@ -207,7 +208,8 @@ function RkStores({ data, unit, from, to, label, partial, pName }: { data: Sales
 function RkMenus({ data, sub, set, unit, k: key, from, to, label, partial, pName0 }: { data: SalesData; sub: Sub; set: SetSub; unit: string; k: string; from: string; to: string; label: string; partial: boolean; pName0: string }) {
   let pName = pName0;
   const M = menuModel(data);
-  if (!M) return <div className="card"><div className="empty">{M === null ? '메뉴 데이터를 읽지 못했어요: 서버 응답 오류' : '메뉴 판매 데이터를 불러오는 중…'}</div></div>;
+  if (M === undefined) return <SkTable rows={8} cols={4} label="메뉴 판매 데이터를 불러오는 중" />;
+  if (!M) return <div className="card"><div className="empty">메뉴 데이터를 읽지 못했어요: 서버 응답 오류</div></div>;
   const st = (sub.rkSt as string) || '전체';
   const grp = (sub.rkG as string) || '';
   const by = (sub.rkBy as string) || 'a';

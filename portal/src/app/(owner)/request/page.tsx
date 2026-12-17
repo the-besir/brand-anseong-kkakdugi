@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { dtx, useNoticeData } from '@/lib/notices';
 
@@ -59,7 +59,7 @@ export default function RequestTab() {
       {err ? (
         <div className="card red">불러오지 못했어요: {err}</div>
       ) : !data ? (
-        <div className="card mut">불러오는 중…</div>
+        <SkList rows={3} avatar={false} title={false} />
       ) : !data.requests.length ? (
         <div className="card mut">보낸 요청이 아직 없어요</div>
       ) : (

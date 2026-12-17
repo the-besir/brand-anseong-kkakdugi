@@ -1,7 +1,8 @@
 'use client';
 
 import { fmt, man, monthTot, pctS, sum, ymNow, type Monthly, type SalesData, type SetSub, type Sub } from './sales-data';
-import { K, StoreChips, TypeTag, salesStoresAll } from './ui';
+import { K, SalesSk, StoreChips, TypeTag, salesStoresAll } from './ui';
+import { SkTable } from '@the-besir/ui';
 
 const thisYear = () => Number(ymNow().slice(0, 4));
 
@@ -11,6 +12,7 @@ export function SalesMonthView({ data, sub, set }: { data: SalesData; sub: Sub; 
   const stf = (sub.dsSt as string) || '';
   const yNow = thisYear(), mNow = Number(ymNow().slice(5, 7));
   const MM = data.monthly(cy), PP = data.monthly(cy - 1);
+  if (MM === undefined) return <SalesSk label="월매출을 불러오는 중" />;
   const M = Array.from({ length: 12 }, (_, i) => monthTot(MM, cy, i, stf));
   const P = Array.from({ length: 12 }, (_, i) => monthTot(PP, cy - 1, i, stf));
   const vals = M.map((x) => (x ? x.tot : 0));
@@ -119,10 +121,16 @@ export function SalesMonthTable({ data, sub }: { data: SalesData; sub: Sub }) {
   const y = Number(sub.dsY || thisYear());
   const S = data.monthly(y);
   const PS = data.monthly(y - 1);
+  if (S === undefined)
+    return (
+      <div style={{ marginTop: 16 }}>
+        <SkTable rows={8} cols={6} label="매장별 월매출을 불러오는 중" />
+      </div>
+    );
   if (!S || !S.rows.length)
     return (
       <div className="card" style={{ marginTop: 16 }}>
-        <div className="empty">{S === undefined ? '불러오는 중…' : y + '년은 매장별 월매출 표가 없어요 (키움포스 일매출만 있어요)'}</div>
+        <div className="empty">{y + '년은 매장별 월매출 표가 없어요 (키움포스 일매출만 있어요)'}</div>
       </div>
     );
   const w = (v: number | null) => (v == null ? null : v / 10_000);
@@ -255,7 +263,11 @@ export function SalesYearView({ data, sub, set }: { data: SalesData; sub: Sub; s
           <div className="xs mut" style={{ marginTop: 10 }}>연도를 누르면 그 해 월매출로 이동해요 · 월 기록이 없는 달(예: 이번 달)은 일매출 합계로 계산</div>
         </>
       ) : (
-        <div className="card empty">{ys.length && [...map.values()].some((v) => v === undefined) ? '불러오는 중…' : '연도별 기록이 없어요'}</div>
+        data.monthly(thisYear()) === undefined || [...map.values()].some((v) => v === undefined) ? (
+          <SalesSk label="연매출을 불러오는 중" />
+        ) : (
+          <div className="card empty">연도별 기록이 없어요</div>
+        )
       )}
     </>
   );

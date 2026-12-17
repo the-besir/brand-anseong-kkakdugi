@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { SkForm, SkTable, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
-import { type Store } from './common';
+import { MktSkel, type Store } from './common';
 import { ExportModal } from '../sales/export';
 import { NaverTab } from './naver';
 import { InstaTab, KakaoTab, ThreadsTab } from './sns';
@@ -56,7 +56,10 @@ export default function MktPage() {
   useEffect(() => {
     api<Store[]>('stores')
       .then(setRows)
-      .catch((e: Error) => toast(e.message));
+      .catch((e: Error) => {
+        toast(e.message);
+        setRows([]); // 탭들은 null 을 빈 목록으로 다뤄서 같은 화면, 뼈대만 걷힌다
+      });
   }, []);
 
   return (
@@ -73,14 +76,16 @@ export default function MktPage() {
           </button>
         ))}
       </div>
-      {tab === 'naver' && <NaverTab rows={rows} onTab={setTab} />}
-      {tab === 'insta' && <InstaTab rows={rows} onTab={setTab} />}
-      {tab === 'threads' && <ThreadsTab rows={rows} onTab={setTab} />}
-      {tab === 'post' && <PostTab rows={rows} onTab={setTab} />}
-      {tab === 'reply' && <ReplyTab rows={rows} onTab={setTab} />}
-      {tab === 'kakao' && <KakaoTab rows={rows} onTab={setTab} />}
-      {tab === 'acct' && <AcctTab rows={rows} bulk={bulk} onBulk={setBulk} />}
-      {tab === 'links' && <LinksTab rows={rows} />}
+      {/* 매장 목록을 받기 전에는 탭 모양 뼈대 (계정 · 링크 탭은 표) */}
+      {rows === null && (tab === 'acct' || tab === 'links' ? <SkTable rows={8} cols={5} /> : tab === 'post' ? <SkForm fields={6} /> : <MktSkel />)}
+      {rows !== null && tab === 'naver' && <NaverTab rows={rows} onTab={setTab} />}
+      {rows !== null && tab === 'insta' && <InstaTab rows={rows} onTab={setTab} />}
+      {rows !== null && tab === 'threads' && <ThreadsTab rows={rows} onTab={setTab} />}
+      {rows !== null && tab === 'post' && <PostTab rows={rows} onTab={setTab} />}
+      {rows !== null && tab === 'reply' && <ReplyTab rows={rows} onTab={setTab} />}
+      {rows !== null && tab === 'kakao' && <KakaoTab rows={rows} onTab={setTab} />}
+      {rows !== null && tab === 'acct' && <AcctTab rows={rows} bulk={bulk} onBulk={setBulk} />}
+      {rows !== null && tab === 'links' && <LinksTab rows={rows} />}
       {xls && <ExportModal def="mkt" stores={rows ?? []} onClose={() => setXls(false)} />}
     </>
   );

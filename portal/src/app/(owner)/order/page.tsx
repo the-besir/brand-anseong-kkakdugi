@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { Sk, SkChips, SkList, SkWrap, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { dLabel, won } from '@/lib/format';
 
@@ -84,7 +84,15 @@ export default function OrderTab() {
         </button>
       </div>
     );
-  if (!S) return <div className="card mut">불러오는 중…</div>;
+  // 받기 전: 마감 안내 줄 → 품목 묶음 칩 → 품목 목록 모양
+  if (!S)
+    return (
+      <SkWrap className="sk-page">
+        <Sk h={58} r={14} />
+        <SkChips n={5} />
+        <SkList rows={7} title={false} />
+      </SkWrap>
+    );
 
   const msLeft = new Date(S.cutoff.closeAt).getTime() - Date.now();
   const open = S.cutoff.open && msLeft > 0;

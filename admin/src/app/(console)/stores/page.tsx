@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Modal, Select, toast } from '@the-besir/ui';
+import { Card, Empty, Modal, Select, toast, SkTable } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type StoreType = 'DIRECT' | 'FRANCHISE' | 'PARTNER';
@@ -88,7 +88,7 @@ export default function StoresPage() {
 
       <Card>
         {!rows ? (
-          <Empty>불러오는 중…</Empty>
+          <SkTable rows={8} cols={7} title={false} card={false} />
         ) : list.length === 0 ? (
           <Empty>해당하는 매장이 없어요.</Empty>
         ) : (

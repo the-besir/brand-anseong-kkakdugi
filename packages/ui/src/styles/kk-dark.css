@@ -1,0 +1,63 @@
+/* 어두운 화면에서 밝은 화면용 색이 그대로 남아 안 보이거나 튀던 곳 (본사 · 점주 공용, 다른 스타일 뒤에 불러온다) */
+
+/* 하단 토스트: 어두운 화면에서는 어두운 알약이 바탕에 묻혀 안 보였다. 밝은 알약 + 검은 글자로 뒤집는다 */
+html[data-theme='dark'] #toast {
+  background: rgba(244, 244, 246, 0.96) !important;
+  color: #111114 !important;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7);
+}
+
+/* 휴대폰 대시보드: 바로가기 아이콘 · 순위 배지 · 막대 (밝은 파스텔 바탕이 그대로였다) */
+html[data-theme='dark'] .m2-qi { filter: none; }
+html[data-theme='dark'] .m2-qi.c1 { background: rgba(229, 67, 47, 0.18); color: #ff7a62; }
+html[data-theme='dark'] .m2-qi.c2 { background: rgba(242, 181, 68, 0.16); color: #f2b544; }
+html[data-theme='dark'] .m2-qi.c3 { background: rgba(49, 130, 246, 0.18); color: #6aa8ff; }
+html[data-theme='dark'] .m2-qi.c4 { background: rgba(14, 159, 90, 0.18); color: #3ecf8e; }
+html[data-theme='dark'] .m2-qi.c5 { background: rgba(3, 169, 78, 0.18); color: #34d17a; }
+html[data-theme='dark'] .m2-qi.c6 { background: rgba(214, 41, 118, 0.18); color: #ff6aa9; }
+html[data-theme='dark'] .m2-qi.c7 { background: rgba(110, 86, 248, 0.2); color: #a796ff; }
+html[data-theme='dark'] .m2-qi.c8 { background: rgba(255, 255, 255, 0.08); color: #c9ced6; }
+html[data-theme='dark'] .m2-rk { background: rgba(255, 255, 255, 0.08); color: #c9ced6; }
+html[data-theme='dark'] .m2-rk.r1 { background: #f4f4f6; color: #111114; }
+html[data-theme='dark'] .m2-rk.r2 { background: rgba(255, 255, 255, 0.62); color: #111114; }
+html[data-theme='dark'] .m2-rk.r3 { background: rgba(255, 255, 255, 0.36); color: #111114; }
+html[data-theme='dark'] .m2-bars i { background: rgba(229, 67, 47, 0.3); }
+html[data-theme='dark'] .m2-bars i.on { background: #e5432f; }
+html[data-theme='dark'] .m2-bars i.e { background: var(--line2); }
+html[data-theme='dark'] .m2-d.up { color: #3ecf8e; }
+html[data-theme='dark'] .m2-d.dn { color: #ff6b6b; }
+
+/* 매출 점심 · 저녁 글자: 어두운 바탕에서 어둡게 가라앉던 주황 · 빨강을 밝게 */
+html[data-theme='dark'] .ldtag.l,
+html[data-theme='dark'] td.ldl,
+html[data-theme='dark'] b.ldl,
+html[data-theme='dark'] span.ldl,
+html[data-theme='dark'] .ldt tr.tot td.ldl { color: #f2b544; }
+html[data-theme='dark'] .ldtag.d,
+html[data-theme='dark'] td.ldd,
+html[data-theme='dark'] b.ldd,
+html[data-theme='dark'] span.ldd,
+html[data-theme='dark'] .ldt tr.tot td.ldd { color: #ff6a4d; }
+
+/* 깍두기 상담: 첨부 칩 · 단계 칸 · 오류 글자 */
+html[data-theme='dark'] .cs-fc img,
+html[data-theme='dark'] .cs-fc > b { background: rgba(232, 82, 46, 0.18); color: #ff7a5c; }
+html[data-theme='dark'] .cs-steps > div { background: rgba(255, 255, 255, 0.05); }
+html[data-theme='dark'] .cs-steps .ok { background: rgba(62, 207, 142, 0.14); }
+html[data-theme='dark'] .cs-steps .ok b { color: #3ecf8e; }
+html[data-theme='dark'] .cs-steps .todo { background: rgba(229, 67, 47, 0.16); }
+html[data-theme='dark'] .cs-steps .todo b { color: #ff7a62; }
+html[data-theme='dark'] .cs-m.ai .cs-b.err { color: #ff6b5c; }
+html[data-theme='dark'] .cs-tw td.rk3 { color: #ff6b6b; }
+html[data-theme='dark'] .cs-tw td.rk1 { color: #3ecf8e; }
+
+/* 점주 앱 상태 태그 (발주 현황 · 공지 · 정산 · 요청 · 서명) */
+html[data-theme='dark'] .ot-tag.y { background: rgba(242, 181, 68, 0.16); color: #f2b544; }
+html[data-theme='dark'] .ot-tag.b { background: rgba(90, 169, 255, 0.16); color: #7cb8ff; }
+html[data-theme='dark'] .ot-tag.g { background: rgba(62, 207, 142, 0.15); color: #3ecf8e; }
+html[data-theme='dark'] .ot-tag.r { background: rgba(229, 67, 47, 0.17); color: #ff7a62; }
+
+/* 주황 안내 띠 (게시물 작성의 '인스타 계정이 없는 매장' 등) */
+.note-or { background: rgba(255, 138, 61, 0.12); color: #c2410c; }
+html[data-theme='dark'] .note-or { background: rgba(255, 138, 61, 0.14); color: #ffa066; }

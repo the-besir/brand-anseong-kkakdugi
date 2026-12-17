@@ -2,6 +2,7 @@
 
 import { addYm, costRows, fmt, salesOf, sum, today, ymNow, type SalesData } from './sales-data';
 import { K } from './ui';
+import { SkCards, SkKpis, SkWrap } from '@the-besir/ui';
 
 /* ===== 매장 진단 (기존 salesHealth): 같은 매장 전년 대비 · 발주/매출(원가율) · 발주 간격 · 매출 규모로 위험 매장을 먼저 찾기 ===== */
 export function SalesHealth({ data }: { data: SalesData }) {
@@ -14,7 +15,13 @@ export function SalesHealth({ data }: { data: SalesData }) {
   yms.forEach((ym) => data.days(ym));
   const loading = years.map((y) => data.monthly(y)).some((m) => m === undefined) || !data.stores || orders === undefined;
   const open = (data.stores || []).filter((s) => s.status !== 'CLOSED');
-  if (loading) return <div className="empty">불러오는 중…</div>;
+  if (loading)
+    return (
+      <SkWrap label="매장 진단을 불러오는 중" className="sk-page">
+        <SkKpis n={4} />
+        <SkCards n={4} cols={1} lines={2} />
+      </SkWrap>
+    );
   const CR: Record<string, { sales: number; cost: number }> = {};
   yms.forEach((ym) => costRows(data, ym).rows.forEach((r) => { const x = (CR[r.s.id] = CR[r.s.id] || { sales: 0, cost: 0 }); x.sales += r.sales || 0; x.cost += r.cost || 0; }));
   const tot = Object.values(CR).filter((x) => x.sales > 0);

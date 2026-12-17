@@ -1,13 +1,13 @@
 'use client';
 
 import { useRef, useState, type ReactNode } from 'react';
-import { toast } from '@the-besir/ui';
+import { toast, SkBlock, SkChart } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import {
   DOW, HR_FROM, addDays, addYm, dLabel, dailyOf, dayxOf, dow, fmt, hrsOf, kstHour, liveAgo, liveToday, man, storeOrder, sum, today, ymNow,
   type Hrs, type SalesData, type SetSub, type Sub,
 } from './sales-data';
-import { K } from './ui';
+import { K, SalesSk } from './ui';
 
 /* ===== 오늘 실시간 매출 (기존 liveCard) ===== */
 export function LiveCard({ data }: { data: SalesData }) {
@@ -18,6 +18,12 @@ export function LiveCard({ data }: { data: SalesData }) {
   );
   const yd = addDays(today(), -1);
   const yRows = dailyOf(data, yd.slice(0, 7)).filter((r) => r.date === yd && !r.live);
+  if (data.live() === undefined)
+    return (
+      <div className="card live-c" style={{ marginBottom: 16 }}>
+        <SkBlock lines={3} label="실시간 매출을 불러오는 중" />
+      </div>
+    );
   if (!x) {
     const yb: Record<string, number> = {};
     yRows.forEach((r) => { yb[r.store] = (yb[r.store] || 0) + r.amount; });
@@ -192,6 +198,7 @@ export function SalesDayView({ data, sub, set }: { data: SalesData; sub: Sub; se
       setSaving(false);
     }
   };
+  if (data.days(cur) === undefined) return <SalesSk table label="일매출을 불러오는 중" />;
 
   return (
     <>
@@ -402,13 +409,15 @@ function HourCard({ data, sel, stf, cur, sub, set }: { data: SalesData; sel: str
     return (
       <div className="card hcard" style={{ marginTop: 16 }}>
         {head}
+        {loading && !rows.length && cur >= HR_FROM ? (
+          <SkChart h={160} bars={18} title={false} label="시간대 매출을 불러오는 중" />
+        ) : (
         <div className="empty">
-          {loading && !rows.length && cur >= HR_FROM
-            ? '시간대 매출을 불러오는 중…'
-            : stf === '청주지웰시티점'
+          {stf === '청주지웰시티점'
               ? '청주지웰시티점은 POS 연동 전이라 시간대 매출이 없어요'
               : '이 날은 시간대 매출 기록이 없어요 (2026년 9월 1일부터 있어요)'}
         </div>
+        )}
       </div>
     );
   const XX = X;
@@ -685,15 +694,15 @@ export function LdCard({ kind, data, sub, set }: { kind: 'd' | 'm' | 'y'; data: 
       <h3>
         {title} <span className="xs mut" style={{ fontWeight: 500 }}>{stf || 'POS 7곳'} · 단위 만원</span>
       </h3>
-      {inner || (
+      {inner || (loading && !HR.length ? (
+        <SkChart h={140} bars={14} title={false} label="점심 · 저녁 매출을 불러오는 중" />
+      ) : (
         <div className="empty">
-          {loading && !HR.length
-            ? '점심 · 저녁 매출을 불러오는 중…'
-            : stf === '청주지웰시티점'
+          {stf === '청주지웰시티점'
               ? '청주지웰시티점은 POS 연동 전이라 시간대 매출이 없어요'
               : '이 기간은 시간대 매출 기록이 없어요 (2026년 9월 1일부터 있어요)'}
         </div>
-      )}
+      ))}
       <div className="xs mut" style={{ marginTop: 10 }}>
         점심 = 16시 전 결제 · 저녁 = 16시부터 마감까지 결제. POS 시간대 리포트(2026년 9월 1일부터) 기준이라 위 일매출 · 월매출 합계와 조금 다를 수 있어요. 청주지웰시티점은 빠져요. 줄을 누르면 위 달력도 그 날짜(달)로 바뀌어요.
       </div>
