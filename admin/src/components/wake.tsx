@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ChatItem } from '@the-besir/shared';
-import { askDevicePerm, toast } from '@the-besir/ui';
+import { getDevicePerms, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { learn, loadTpl, score, threshold } from '@/lib/kws';
 import { openWakeSetup, WakeSetupHint, WakeSetupSheet } from './wake-setup';
@@ -63,6 +63,9 @@ const PREF = 'kk.wake';
 /** 불렀을 때 첫 대답 */
 const GREET = '네, 말씀하세요';
 /** 켜 두었는지. 앱에서는 한 번도 끈 적이 없으면 켜진 것으로 본다 */
+/** 앱: 마이크를 연 적이 있음(예전 앱 버전은 권한 상태를 몰라 이것으로) · 열 때 한 번 물어봤음 */
+const MIC_OK = 'kk.micOk';
+const MIC_ASKED = 'kk.micAsked';
 const prefOn = () => {
   const v = localStorage.getItem(PREF);
   return v === '1' || (v === null && inApp());
@@ -72,6 +75,8 @@ const ANSWER_WAIT = 120_000;
 
 const WK = {
   on: false,
+  /** 비서를 눌러 마이크로 들은 적이 있음 (앱을 열 때 못 켠 듣기를 닫을 때 켠다) */
+  micUsed: false,
   busy: false,
   gen: 0,
   stage: '' as Stage,
@@ -271,10 +276,20 @@ const micBlocked = (e: unknown) =>
   /NotAllowed|Permission|denied|not-allowed/i.test(
     String((e as Error)?.name ?? '') + String((e as Error)?.message ?? e),
   );
-function micHelp() {
-  // 앱이면 휴대폰 설정의 이 앱 마이크 화면으로 바로 보낸다 (설정 › 휴대폰 권한과 같은 길)
-  if (askDevicePerm('mic'))
-    return toast('휴대폰 설정에서 마이크를 켜고 돌아와 주세요.', 5000);
+/**
+ * 마이크가 막혔을 때. go: 사람이 누른 때(비서 · 켜기)만 휴대폰 설정을 연다 — 뒤에서 듣다가 막힌 때는 안내만.
+ * 앱: 다시 물을 수 있는 상태면 안내만(다음에 비서를 누르면 앱이 다시 묻는다), 휴대폰이 더는 묻지 못하면(거절 고정) 설정의 마이크 화면으로
+ */
+function micHelp(go = true) {
+  if (inApp() && (window as unknown as { kkPerm?: unknown }).kkPerm) {
+    void getDevicePerms().then((p) => {
+      if (go && p?.mic === 'denied') {
+        (window as unknown as { kkPerm: (a: string, n: string) => void }).kkPerm('settings', 'mic');
+        toast('휴대폰 설정에서 마이크를 켜고 돌아와 주세요.', 5000);
+      } else toast('마이크를 허용해야 깍두기가 들을 수 있어요. 비서를 다시 누르면 다시 물어봐요.', 4500);
+    });
+    return;
+  }
   toast(
     isIOS()
       ? '마이크가 막혀 있어요. 설정 › 깍두기 본사(또는 Safari) › 마이크를 허용해 주세요.'
@@ -310,10 +325,14 @@ export async function wakeStart(quiet = false) {
     } catch (e) {
       WK.on = false;
       emit();
+      if (micBlocked(e)) localStorage.removeItem(MIC_OK);
+      // 앱을 열 때 저절로 켜다 막힌 것은 조용히 (비서를 누를 때 다시 묻는다)
+      if (quiet) return;
       return micBlocked(e)
         ? micHelp()
         : toast('마이크를 열지 못했어요: ' + (e as Error).message);
     }
+    localStorage.setItem(MIC_OK, '1');
   }
   if (!quiet) toast('이제 “깍두기야” 하고 부르시면 바로 대답할게요', 3500);
   wakeLoop();
@@ -415,7 +434,7 @@ function wakeLoop() {
     } catch (e) {
       wakeStop(true);
       return micBlocked(e)
-        ? micHelp()
+        ? micHelp(false)
         : toast('마이크를 열지 못했어요: ' + (e as Error).message);
     } finally {
       WK.hear = false;
@@ -755,6 +774,7 @@ function listen(follow: boolean) {
           });
         },
       });
+      WK.micUsed = true;
     } catch (e) {
       if (micBlocked(e)) micHelp();
       return finish('');
@@ -895,7 +915,11 @@ function end(user?: string) {
   }
   // 효과음이 끝난 뒤 다시 듣는다 (마이크를 열면 효과음이 묻힌다)
   if (WK.on) setTimeout(wakeLoop, shown ? 700 : 300);
-  else micClose();
+  else {
+    micClose();
+    // 앱: 열 때 마이크가 허용 안 돼 듣기를 못 켰다가, 비서를 눌러 허용했으면 이제 “깍두기야” 듣기를 켠다
+    if (inApp() && prefOn() && WK.micUsed) setTimeout(() => !WK.on && void wakeStart(true), shown ? 700 : 300);
+  }
 }
 
 /** AI 비서 화면이 열려 있으면 다시 읽게 */
@@ -979,9 +1003,18 @@ export function WakeLayer() {
         ).state;
       } catch {}
       if (gone || WK.on) return;
-      // 앱은 마이크 권한을 앱이 주므로 바로 (오디오 처리가 멈춰 있으면 첫 터치 때 깨운다)
-      if ((st === 'granted' && srMode()) || (inApp() && !srMode()))
-        void wakeStart(true);
+      // 앱: 마이크를 이미 허용했으면 바로 듣는다 (오디오 처리가 멈춰 있으면 첫 터치 때 깨운다).
+      // 아직이면 앱을 처음 열 때 한 번만 묻고, 그 뒤로는 열 때 묻지 않는다 — 비서를 누르면 그때 묻는다
+      if (inApp() && !srMode()) {
+        const mic = (await getDevicePerms())?.mic;
+        if (gone || WK.on) return;
+        const ok = mic ? mic === 'granted' : localStorage.getItem(MIC_OK) === '1';
+        if (ok) return void wakeStart(true);
+        if (localStorage.getItem(MIC_ASKED)) return;
+        localStorage.setItem(MIC_ASKED, '1');
+        return void wakeStart(true);
+      }
+      if (st === 'granted' && srMode()) void wakeStart(true);
       else wait();
     })();
     return () => {

@@ -41,6 +41,26 @@ export function askDevicePerm(name: PermKey): boolean {
   return true;
 }
 
+/** 앱이 알려 주는 권한 상태를 한 번 받는다. 앱이 아니거나 예전 앱 버전이면 null */
+export function getDevicePerms(timeout = 1200): Promise<PermState['items'] | null> {
+  const w = typeof window === 'undefined' ? undefined : (window as W);
+  if (!w?.kkPerm) return Promise.resolve(null);
+  return new Promise((done) => {
+    const on = (e: Event) => {
+      clearTimeout(t);
+      off();
+      done((e as CustomEvent<PermState>).detail?.items ?? null);
+    };
+    const off = () => window.removeEventListener('kk-perm', on);
+    const t = setTimeout(() => {
+      off();
+      done(w.__kkPermLast?.items ?? null);
+    }, timeout);
+    window.addEventListener('kk-perm', on);
+    w.kkPerm!('get');
+  });
+}
+
 export function DevicePerms() {
   const [mounted, setMounted] = useState(false);
   const [st, setSt] = useState<PermState | null>(null);
