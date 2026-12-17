@@ -1793,3 +1793,10 @@ html[data-theme='dark'] .seg button.on {
 .msg.ai.speaking .mini{box-shadow:0 0 0 4px rgba(255,106,61,.25),0 0 22px rgba(255,106,61,.55);animation:wk3glow 1.2s ease-in-out infinite}
 .msg.ai.speaking>:not(.mini){box-shadow:0 0 0 1px rgba(255,122,92,.45);border-radius:18px;transition:box-shadow .3s}
 @media (prefers-reduced-motion:reduce){.wkov.wk3d.wk-leave,.wkov.wk3d.wk-leave .wk-float{animation-duration:.01s}}
+/* 3D 깍두기 아래: 받아쓰기가 적은 글 그대로 (듣는 중 실시간 · 못 적었으면 이유) */
+.wk3d .wk-said{margin-top:14px;max-width:92%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 16px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.wk3d .wk-said-l{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.55);letter-spacing:.02em}
+.wk3d .wk-said b{font-size:18px;font-weight:700;color:#fff;line-height:1.4;word-break:keep-all}
+.wk3d .wk-said i{font-style:normal;font-size:14px;color:#ffb199}
+.wk3d .wk-said.none{border-color:rgba(255,122,92,.35)}
+.wkov.wk3d.wk-leave .wk-said{transition:opacity .2s;opacity:0}

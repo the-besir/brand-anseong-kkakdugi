@@ -89,6 +89,9 @@ const WK = {
   title: '',
   sub: '',
   heard: '',
+  /** 받아쓰기가 내 말을 어떤 글로 적었는지 (3D 깍두기 아래에 그대로 보여 준다). 못 적었으면 saidNote 에 이유 */
+  said: '',
+  saidNote: '',
   /** 떠 있는 버튼 옆에 잠깐 보이는 '들은 말' */
   hint: '',
   hear: false,
@@ -335,8 +338,17 @@ async function stt(pcm: Float32Array, mode: 'wake' | 'cmd') {
     const r = await api<{ text: string }>('ai/stt', {
       body: { audio: wavB64(pcm), mime: 'audio/wav', mode },
     });
+    if (mode === 'cmd') {
+      WK.said = (r.text || '').trim();
+      WK.saidNote = !WK.said ? '아무 글도 안 나왔어요' : sttJunk(r.text) ? '말이 아닌 소리로 보고 버렸어요' : '';
+    }
     return sttJunk(r.text) ? '' : r.text.trim();
-  } catch {
+  } catch (e) {
+    if (mode === 'cmd') {
+      const m = String((e as Error)?.message || e);
+      WK.said = '';
+      WK.saidNote = /503|Unavailable|받아쓰기/i.test(m) || m.length > 60 ? '서버 받아쓰기가 안 돼요 (서버 받아쓰기 엔진 없음)' : '서버 받아쓰기 실패: ' + m;
+    }
     return '';
   }
 }
@@ -699,6 +711,8 @@ async function onWake(rest: string) {
 function listen(follow: boolean) {
   WK.busy = true;
   const my = ++WK.gen;
+  WK.said = '';
+  WK.saidNote = '';
   show(
     follow ? 'follow' : 'listen',
     '듣고 있어요',
@@ -706,7 +720,11 @@ function listen(follow: boolean) {
   );
   const finish = (raw: string) => {
     if (my !== WK.gen) return;
-    if (!raw.trim()) logVoice({ kind: 'empty' });
+    if (!raw.trim()) {
+      logVoice({ kind: 'empty' });
+      if (!WK.said && !WK.saidNote) WK.saidNote = '아무 말도 못 들었어요';
+      emit();
+    }
     const t = raw.trim() ? heardFix(stripWake(raw)) : '';
     if (t.length >= 2 || isYes(t)) return void run(t);
     if (follow) {
@@ -756,6 +774,8 @@ function listen(follow: boolean) {
         .join(' ')
         .trim();
       WK.heard = stripWake(txt);
+      WK.said = txt;
+      WK.saidNote = '';
       emit();
     };
     r.onerror = (e) => {
@@ -772,7 +792,20 @@ function listen(follow: boolean) {
         clearTimeout(guard);
         WK.rec = null;
         listen(follow);
-      } else if (native && e.error === 'not-allowed') micHelp();
+      } else {
+        if (native && e.error === 'not-allowed') micHelp();
+        const why: Record<string, string> = {
+          'no-speech': '말소리가 안 들렸어요',
+          'not-allowed': '음성 인식 · 마이크 권한이 꺼져 있어요',
+          'audio-capture': '마이크를 못 열었어요',
+          aborted: '',
+        };
+        const w = why[e.error] ?? '음성 인식 오류: ' + e.error;
+        if (w && !WK.said) {
+          WK.saidNote = w;
+          emit();
+        }
+      }
     };
     r.onend = () => {
       if (ended) return;
@@ -977,6 +1010,8 @@ function end(user?: string) {
   WK.pending = '';
   WK.inChat = false;
   chatFocus(null);
+  WK.said = '';
+  WK.saidNote = '';
   abortRec();
   hide();
   if (user && user !== 'orb') stopSpeak();
@@ -1281,8 +1316,15 @@ export function WakeLayer() {
                 ))}
               </div>
             )}
-            {S !== 'say' && (
+            {S !== 'say' && !(WK.said || WK.saidNote) && (
               <div className="wk-h">{WK.heard ? `“${WK.heard}”` : ''}</div>
+            )}
+            {/* 받아쓰기가 내 말을 어떤 글로 적었는지 그대로 (듣는 중엔 실시간, 못 적었으면 이유) */}
+            {(WK.said || WK.saidNote) && (
+              <div className={`wk-said${WK.said ? '' : ' none'}`}>
+                <span className="wk-said-l">받아 적은 말</span>
+                {WK.said ? <b>{WK.said}</b> : <i>{WK.saidNote}</i>}
+              </div>
             )}
             {/* 목소리 등록 · “깍두기야” 듣기가 아직이면 깍두기 아래에서 바로 설정 */}
             <WakeSetupHint
