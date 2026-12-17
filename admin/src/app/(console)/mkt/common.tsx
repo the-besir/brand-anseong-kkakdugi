@@ -200,7 +200,7 @@ export function SyncBar({ sync, onReload, note }: { sync?: MktSummary['lastSync'
 /** 기존 mktStoreSeg(): 전체 + 매장 버튼 */
 export function StoreSeg({ list, cur, onPick }: { list: [string, string][]; cur: string; onPick: (id: string) => void }) {
   return (
-    <div className="seg" style={{ flexWrap: 'wrap' }}>
+    <div className="seg seg-scroll">
       {([['', '전체']] as [string, string][]).concat(list).map(([id, n]) => (
         <button key={id || 'all'} className={cur === id ? 'on' : ''} onClick={() => onPick(id)}>
           {n}
