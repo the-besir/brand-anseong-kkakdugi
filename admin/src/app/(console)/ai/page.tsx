@@ -74,6 +74,19 @@ function AiChat() {
     return () => window.removeEventListener('kk-ai-chat', f);
   }, [load]);
   useWake();
+  // 깍두기 호출 → 대화로 넘어옴: 대화 탭으로, 맨 아래로 부드럽게, 읽는 중인 대답 말풍선 표시 (wake.tsx chatFocus)
+  const [speakId, setSpeakId] = useState<string | null>(null);
+  useEffect(() => {
+    const f = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string | null; speaking: boolean }>).detail;
+      setSpeakId(d.speaking ? d.id : null);
+      if (!d.id) return;
+      setTab('chat');
+      setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 80);
+    };
+    window.addEventListener('kk-ai-focus', f);
+    return () => window.removeEventListener('kk-ai-focus', f);
+  }, []);
   const [canVoice, setCanVoice] = useState(false);
   useEffect(() => setCanVoice(wakeAvailable()), []);
   const wk = canVoice && wakeOn();
@@ -106,8 +119,12 @@ function AiChat() {
   useEffect(() => {
     if (!items || tab !== 'chat') return;
     if (items.length !== lastLen.current) {
+      // 처음 열 때는 바로, 그 뒤 새 말은 부드럽게
+      const first = lastLen.current === 0;
       lastLen.current = items.length;
-      requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+      requestAnimationFrame(() =>
+        window.scrollTo({ top: document.body.scrollHeight, behavior: first ? 'auto' : 'smooth' }),
+      );
     }
   }, [items, tab]);
 
@@ -295,7 +312,7 @@ function AiChat() {
                     <div className="tx">{t.text}</div>
                   </div>
                 </div>
-                <div className="msg ai">
+                <div className={`msg ai${speakId === t.id ? ' speaking' : ''}`}>
                   <span className="mini" />
                   <Answer t={t} busy={busy === t.id} onRun={run} onEdit={edit} onDel={del} onCopy={copy} />
                 </div>

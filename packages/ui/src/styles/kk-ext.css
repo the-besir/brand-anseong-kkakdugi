@@ -1775,3 +1775,13 @@ html[data-theme='dark'] .seg button.on {
 .wk3d.st-say .wk-float{animation:wk3float 3.4s ease-in-out infinite,wk3talk .5s ease-in-out infinite}
 @keyframes wk3talk{0%,100%{scale:1}50%{scale:1.035}}
 .wk3d.st-say .wk-glow{animation-duration:1s}
+/* 깍두기 3D 화면 → AI 비서 대화로 넘어갈 때: 바탕은 걷히고 깍두기는 아래(하단 구슬 쪽)로 작아지며 빠져나간다 */
+.wkov.wk3d.wk-leave{animation:wk3out .48s cubic-bezier(.4,0,.2,1) forwards;pointer-events:none}
+.wkov.wk3d.wk-leave .wk-float{animation:wk3fly .48s cubic-bezier(.5,0,.75,0) forwards}
+.wkov.wk3d.wk-leave .wk-t,.wkov.wk3d.wk-leave .wk-s,.wkov.wk3d.wk-leave .wk-h,.wkov.wk3d.wk-leave .wk-foot,.wkov.wk3d.wk-leave .wk-shadow{transition:opacity .2s;opacity:0}
+@keyframes wk3out{0%{opacity:1}55%{opacity:.9}100%{opacity:0}}
+@keyframes wk3fly{to{transform:translateY(38vh) scale(.22);opacity:.4}}
+/* 깍두기가 읽는 중인 대답 말풍선 */
+.msg.ai.speaking .mini{box-shadow:0 0 0 4px rgba(255,106,61,.25),0 0 22px rgba(255,106,61,.55);animation:wk3glow 1.2s ease-in-out infinite}
+.msg.ai.speaking>:not(.mini){box-shadow:0 0 0 1px rgba(255,122,92,.45);border-radius:18px;transition:box-shadow .3s}
+@media (prefers-reduced-motion:reduce){.wkov.wk3d.wk-leave,.wkov.wk3d.wk-leave .wk-float{animation-duration:.01s}}

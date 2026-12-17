@@ -104,6 +104,11 @@ const WK = {
   pgT0: 0,
   /** 말하는 중인 대답 (짧은 말은 한 줄, 긴 말은 읽기 문장들) */
   sayText: '',
+  /** AI 비서 대화로 넘어감: 3D 화면 없이 대화 화면에서 대답을 읽는다 (다시 들을 때 3D 화면) */
+  inChat: false,
+  chatId: '',
+  /** 3D 화면이 대화로 빠져나가는 중 */
+  leaving: false,
 };
 let router: ReturnType<typeof useRouter> | null = null;
 
@@ -255,12 +260,31 @@ export const wakeOn = () => WK.on;
 
 function show(stage: Stage, title: string, sub = '', heard = '') {
   if (stage === 'think' && WK.stage !== 'think') WK.pgT0 = performance.now();
+  WK.leaving = false;
+  if (stage !== 'say') WK.inChat = false;
   Object.assign(WK, { stage, title, sub, heard });
   emit();
 }
 function hide() {
   WK.stage = '';
+  WK.leaving = false;
   emit();
+}
+/** AI 비서 대화 화면에 알린다: 대화 탭으로, 맨 아래로 부드럽게, 읽는 중인 대답 표시 (ai/page.tsx) */
+const chatFocus = (id: string | null, speaking = false) =>
+  window.dispatchEvent(new CustomEvent('kk-ai-focus', { detail: { id, speaking } }));
+/** 3D 깍두기 화면 → AI 비서 대화로: 화면을 옮기고 깍두기가 아래(구슬)로 작아지며 빠져나간다 */
+async function toChat(id: string) {
+  const my = WK.gen;
+  if (location.pathname !== '/ai') router?.push('/ai');
+  chatFocus(id);
+  WK.leaving = true;
+  emit();
+  await sleep(480);
+  if (my !== WK.gen) return;
+  WK.inChat = true;
+  hide();
+  chatFocus(id);
 }
 let hintT: ReturnType<typeof setTimeout> | undefined;
 function setHint(t: string) {
@@ -867,6 +891,11 @@ async function run(text: string) {
   try {
     it = await api<ChatItem>('ai/chat', { body: { text: t } });
     chatChanged();
+    if (my !== WK.gen) return;
+    // 대답은 AI 비서 대화 화면에서: 3D 화면이 대화로 부드럽게 넘어가고, 대답이 오면 그 말풍선을 보며 듣는다
+    WK.chatId = it.id;
+    await toChat(it.id);
+    if (my !== WK.gen) return;
     const t0 = Date.now();
     while (it.status === 'RUNNING' && Date.now() - t0 < ANSWER_WAIT) {
       await sleep(1500);
@@ -905,9 +934,12 @@ async function run(text: string) {
 /** 대답을 읽어 주고, 되묻는 말이면 한 번 더 듣고 아니면 닫는다 */
 async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   const my = WK.gen;
-  // 말하는 동안에도 깍두기 화면에: 지금 말하는 문장을 가운데, 한 말은 위 · 할 말은 아래 (가사처럼)
+  const chat = WK.inChat;
   WK.sayText = text;
-  show('say', '', '');
+  // AI 비서 대화로 넘어왔으면 3D 화면 없이 대화 말풍선을 보며 듣는다.
+  // 아니면 깍두기 화면에서: 지금 말하는 문장을 가운데, 한 말은 위 · 할 말은 아래 (가사처럼)
+  if (chat) chatFocus(WK.chatId, true);
+  else show('say', '', '');
   if (!/^잘 못/.test(text)) WK.lastSay = text;
   // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서, 닫고 스피커로 바뀔 틈을 둔 뒤 말한다 (“네, 말씀하세요”와 같게)
   if (isIOS()) {
@@ -920,8 +952,12 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   let r: 'done' | 'stop' = 'done';
   if (text.length <= 40) {
     const g = await playShort(text);
-    if (!g.ok && my === WK.gen) show('hello', text, `소리를 못 냈어요: ${g.err || ''}`);
+    if (!g.ok && my === WK.gen) {
+      if (chat) toast(`소리를 못 냈어요: ${g.err || ''}`, 3500);
+      else show('hello', text, `소리를 못 냈어요: ${g.err || ''}`);
+    }
   } else r = await speakWait(text, '깍두기', { inline: true });
+  if (chat) chatFocus(null);
   if (my !== WK.gen) return;
   if (r === 'stop') return end();
   const ask = !o.end && (o.ask || !!WK.pending || asksBack(text));
@@ -939,6 +975,8 @@ function end(user?: string) {
   WK.gen++;
   WK.busy = false;
   WK.pending = '';
+  WK.inChat = false;
+  chatFocus(null);
   abortRec();
   hide();
   if (user && user !== 'orb') stopSpeak();
@@ -1212,7 +1250,7 @@ export function WakeLayer() {
       )}
       {S && (
         <div
-          className={`wkov wk3d st-${S}`}
+          className={`wkov wk3d st-${S}${WK.leaving ? ' wk-leave' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-label="깍두기"
