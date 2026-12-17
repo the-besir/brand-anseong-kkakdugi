@@ -65,6 +65,7 @@ type Stage = '' | 'hello' | 'listen' | 'follow' | 'think' | 'idle';
 const PREF = 'kk.wake';
 /** 불렀을 때 첫 대답 */
 const GREET = '네, 말씀하세요';
+const MISS = '잘 못 들었어요. 한 번만 더 말씀해 주세요.';
 /** 켜 두었는지. 앱에서는 한 번도 끈 적이 없으면 켜진 것으로 본다 */
 /** 앱: 마이크를 연 적이 있음(예전 앱 버전은 권한 상태를 몰라 이것으로) · 열 때 한 번 물어봤음 */
 const MIC_OK = 'kk.micOk';
@@ -690,7 +691,7 @@ function listen(follow: boolean) {
       return;
     }
     if (++WK.miss >= 2) return end();
-    void say('잘 못 들었어요. 한 번만 더 말씀해 주세요.', { ask: true });
+    void say(MISS, { ask: true });
   };
 
   // 앱은 휴대폰 자체 음성 인식으로 명령을 받아 적는다 (서버 받아쓰기 대신). 마이크는 앱이 쓰게 놓아 준다
@@ -902,9 +903,19 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   const my = WK.gen;
   hide();
   if (!/^잘 못/.test(text)) WK.lastSay = text;
-  if (isIOS()) micClose();
-  // 대답도 AI 목소리(Google Cloud TTS, 무료 범위)로. 기기 목소리는 AI 목소리를 못 받을 때만
-  const r = await speakWait(text, '깍두기');
+  // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서, 닫고 스피커로 바뀔 틈을 둔 뒤 말한다 (“네, 말씀하세요”와 같게)
+  if (isIOS()) {
+    micClose();
+    await new Promise((r) => setTimeout(r, 250));
+    if (my !== WK.gen) return;
+  }
+  // 대답도 AI 목소리(Google Cloud TTS, 무료 범위)로. 짧은 말(잘 못 들었어요 · 되묻기)은 “네, 말씀하세요”와 같은 길로:
+  // 미리 받아 둔 AI 목소리, 재생을 못 하면 기기 목소리, 어떻게든 끝나고 돌아온다. 긴 대답은 읽기 창으로
+  let r: 'done' | 'stop' = 'done';
+  if (text.length <= 40) {
+    const g = await playShort(text);
+    if (!g.ok && my === WK.gen) show('hello', text, `소리를 못 냈어요: ${g.err || ''}`);
+  } else r = await speakWait(text, '깍두기');
   if (my !== WK.gen) return;
   if (r === 'stop') return end();
   const ask = !o.end && (o.ask || !!WK.pending || asksBack(text));
@@ -1096,7 +1107,7 @@ export function WakeLayer() {
   }, []);
   // 첫 대답 목소리를 미리 받아 둔다 (한 번 받으면 기기에 남아 다음부터 바로 나온다)
   useEffect(() => {
-    if (allowed) prefetchShort(GREET);
+    if (allowed) [GREET, MISS].forEach(prefetchShort);
   }, [allowed]);
   useEffect(() => {
     if (!allowed) return;
