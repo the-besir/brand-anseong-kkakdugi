@@ -327,7 +327,9 @@ export class SnsService {
             shares: v('shares'),
           };
           recent.push(r);
-          if (r.comments > 0) {
+          // 답글은 글마다 늘 읽는다: 스레드 통계(replies)는 늦게 잡히거나 실패해 0 으로 오는 일이 있어
+          // 그 숫자만 보고 건너뛰면 새 댓글을 놓친다
+          {
             const rs = await get<{
               data?: {
                 id: string;
@@ -338,6 +340,7 @@ export class SnsService {
             }>(
               `${TH}/${p.id}/replies?fields=id,text,username,timestamp&access_token=${tk}`,
             ).catch(() => ({ data: [] }));
+            r.comments = Math.max(r.comments, rs.data?.length ?? 0);
             comments += await this.saveComments(
               acc.id,
               'th',
