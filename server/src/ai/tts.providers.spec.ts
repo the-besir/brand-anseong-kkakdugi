@@ -1,4 +1,11 @@
-import { geminiAudioToWav, geminiTtsBody, GeminiTts } from './tts.providers';
+import {
+  geminiAudioToWav,
+  geminiTtsBody,
+  GeminiTts,
+  googleTiersFor,
+  googleVoiceName,
+  ttsChars,
+} from './tts.providers';
 
 describe('Gemini 목소리', () => {
   it('3.x: 글은 그대로, 말투는 speech_metadata, 목소리는 voiceConfig.voice', () => {
@@ -70,5 +77,35 @@ describe('Gemini 목소리', () => {
     expect(out).toEqual(wav);
     expect(calls).toHaveLength(2);
     expect(calls[1]).toContain('gemini-3.8-flash-tts');
+  });
+});
+
+describe('Google Cloud 목소리', () => {
+  it('목소리 이름: WaveNet · Neural2 · Standard 는 여성 A · B, Chirp 3 HD 는 같은 이름', () => {
+    expect(googleVoiceName('wavenet', 'Autonoe')).toBe('ko-KR-Wavenet-A');
+    expect(googleVoiceName('neural2', 'Aoede')).toBe('ko-KR-Neural2-B');
+    expect(googleVoiceName('standard', 'Leda')).toBe('ko-KR-Standard-B');
+    expect(googleVoiceName('chirp3', 'Sulafat')).toBe(
+      'ko-KR-Chirp3-HD-Sulafat',
+    );
+  });
+
+  it('무료 범위 95% 에 닿으면 다음 종류로 (WaveNet → Neural2 → Chirp 3 HD → Standard)', () => {
+    expect(googleTiersFor({}, 100)[0]).toBe('wavenet');
+    expect(googleTiersFor({ wavenet: 3_799_950 }, 100)).toEqual([
+      'neural2',
+      'chirp3',
+      'standard',
+    ]);
+    expect(
+      googleTiersFor(
+        { wavenet: 4e6, neural2: 1e6, chirp3: 1e6, standard: 4e6 },
+        1,
+      ),
+    ).toEqual([]);
+  });
+
+  it('글자 수는 한글도 한 글자씩', () => {
+    expect(ttsChars('안녕 하세요\n')).toBe(7);
   });
 });

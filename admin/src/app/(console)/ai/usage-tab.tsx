@@ -28,6 +28,7 @@ interface Usage {
   jobs: { done: number; failed: number; queued: number };
   limit: { n: number; last: string | null; pausedNow: boolean; until: string | null };
   lastLocal: string | null;
+  tts?: { on: boolean; month: string; tiers: { tier: string; label: string; free: number; used: number }[] };
 }
 
 const TASK: Record<string, string> = {
@@ -152,6 +153,8 @@ export function UsageTab() {
         </div>
       </div>
 
+      {d.tts && <TtsCard t={d.tts} />}
+
       <UsageTable title="사람별" rows={d.byUser} label={(k) => d.byUser.find((x) => x.key === k)?.name ?? k} won={won} total={d.total.usd} mob={mob} />
       <UsageTable title="일 종류별" rows={d.byTask} label={(k) => TASK[k] ?? k} won={won} total={d.total.usd} mob={mob} />
       <UsageTable title="모델별" rows={d.byModel} label={(k) => k} won={won} total={d.total.usd} mob={mob} />
@@ -230,6 +233,45 @@ function UsageTable({
             )}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+/** 읽어주기 Google 목소리: 이번 달 종류별 글자 · 무료 범위 (95% 에서 다음 종류로) */
+function TtsCard({ t }: { t: NonNullable<Usage['tts']> }) {
+  const now = t.tiers.find((x) => x.used + 1 <= x.free * 0.95);
+  return (
+    <div className="card">
+      <div className="row" style={{ alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
+        <b className="grow">읽어주기 목소리 (Google · {t.month})</b>
+        <span className="xs mut">
+          {!t.on ? 'Google 키가 없어 Gemini 목소리로 읽어요' : now ? `지금 ${now.label}` : '무료 범위를 다 써서 Gemini 목소리로 읽어요'}
+        </span>
+      </div>
+      <div className="col" style={{ gap: 10, marginTop: 10 }}>
+        {t.tiers.map((x) => {
+          const p = Math.min(100, (x.used / x.free) * 100);
+          return (
+            <div key={x.tier}>
+              <div className="row sm" style={{ marginBottom: 4 }}>
+                <span className="grow">
+                  {x.label}
+                  {now?.tier === x.tier ? <span className="tag grn" style={{ marginLeft: 6 }}>사용 중</span> : null}
+                </span>
+                <span className="mut">
+                  {fmt(x.used)} / {fmt(x.free)}자 · {p.toFixed(p < 10 ? 1 : 0)}%
+                </span>
+              </div>
+              <div style={{ height: 6, borderRadius: 3, background: 'var(--line)' }}>
+                <div style={{ width: `${p}%`, height: '100%', borderRadius: 3, background: p >= 95 ? 'var(--red)' : 'var(--acc2)' }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="xs mut" style={{ marginTop: 8 }}>
+        매달 무료 범위 안에서 WaveNet → Neural2 → Chirp 3 HD → Standard 순서로 쓰고, 95%에 닿으면 다음으로 넘어가요. 매달 1일(미국 시간)에 다시 WaveNet부터.
       </div>
     </div>
   );

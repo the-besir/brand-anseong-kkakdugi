@@ -3,7 +3,7 @@
  * 화면은 공급자를 모르고 /tts 에서 WAV 만 받는다. 브랜드마다 TTS_PROVIDER 와 그 키만 넣으면 된다.
  * 목소리는 기존 본사앱 이름(Autonoe 등)으로 받고, 공급자마다 가까운 목소리로 바꿔 부른다.
  */
-export type TtsProviderKey = 'gemini' | 'openai';
+export type TtsProviderKey = 'gemini' | 'openai' | 'google';
 
 /** 화면에서 고르는 목소리 (기존 본사앱 설정과 같은 이름) */
 export const TTS_VOICES = {
@@ -124,6 +124,85 @@ export class GeminiTts implements TtsProvider {
       return geminiAudioToWav(d.data, d.mimeType);
     }
     throw last ?? new TtsError('목소리 모델이 없어요');
+  }
+}
+
+/**
+ * Google Cloud Text-to-Speech. 목소리 종류마다 매달 무료 글자 수가 따로 있어서(가격표 2026-12),
+ * 서버가 이번 달 쓴 글자를 세다가 95% 에 닿으면 다음 종류로 넘어간다 (tts.service.ts).
+ * 순서: WaveNet → Neural2 → Chirp 3 HD → Standard. 다 쓰면 Gemini · 기기 목소리.
+ */
+export type GoogleTier = 'wavenet' | 'neural2' | 'chirp3' | 'standard';
+export const GOOGLE_TIERS: { tier: GoogleTier; label: string; free: number }[] =
+  [
+    { tier: 'wavenet', label: 'WaveNet', free: 4_000_000 },
+    { tier: 'neural2', label: 'Neural2', free: 1_000_000 },
+    { tier: 'chirp3', label: 'Chirp 3 HD', free: 1_000_000 },
+    { tier: 'standard', label: 'Standard', free: 4_000_000 },
+  ];
+/** 무료 범위의 이만큼까지만 쓴다 (Google 이 세는 방식과 조금 달라도 넘지 않게) */
+export const GOOGLE_FREE_USE = 0.95;
+
+/** 화면 목소리 → 한국어 여성 목소리. A · B 가 여성(WaveNet · Neural2 · Standard). Chirp 3 HD 는 같은 이름이 있다 */
+const KO_FEMALE: Record<TtsVoice, 'A' | 'B'> = {
+  Autonoe: 'A',
+  Laomedeia: 'A',
+  Zephyr: 'A',
+  Leda: 'B',
+  Aoede: 'B',
+  Sulafat: 'B',
+};
+export function googleVoiceName(tier: GoogleTier, voice: TtsVoice) {
+  if (tier === 'chirp3') return `ko-KR-Chirp3-HD-${voice}`;
+  const kind = { wavenet: 'Wavenet', neural2: 'Neural2', standard: 'Standard' }[
+    tier
+  ];
+  return `ko-KR-${kind}-${KO_FEMALE[voice]}`;
+}
+
+/** 이번 달 쓴 글자로 이 글을 무료로 읽을 수 있는 첫 종류들 (순서대로) */
+export function googleTiersFor(
+  used: Partial<Record<GoogleTier, number>>,
+  len: number,
+): GoogleTier[] {
+  return GOOGLE_TIERS.filter(
+    (t) => (used[t.tier] ?? 0) + len <= t.free * GOOGLE_FREE_USE,
+  ).map((t) => t.tier);
+}
+
+/** 글자 수 (Google 은 글자 단위로 센다. 띄어쓰기 · 줄바꿈 포함) */
+export const ttsChars = (text: string) => [...text].length;
+
+export class GoogleTts {
+  readonly key = 'google';
+
+  constructor(private readonly apiKey: string) {}
+
+  async speak(text: string, voice: TtsVoice, tier: GoogleTier) {
+    const r = await fetch(
+      'https://texttospeech.googleapis.com/v1/text:synthesize',
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-goog-api-key': this.apiKey,
+        },
+        body: JSON.stringify({
+          input: { text },
+          voice: { languageCode: 'ko-KR', name: googleVoiceName(tier, voice) },
+          // LINEAR16 은 WAV 머리가 붙어 온다
+          audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000 },
+        }),
+      },
+    );
+    if (!r.ok)
+      throw new TtsError(
+        `google ${tier}: ${(await r.text()).slice(0, 300)}`,
+        r.status,
+      );
+    const j = (await r.json()) as { audioContent?: string };
+    if (!j.audioContent) throw new TtsError(`google ${tier}: 빈 응답`);
+    return geminiAudioToWav(j.audioContent);
   }
 }
 

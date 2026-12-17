@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { kstDate } from '../common/kst';
 import { PrismaService } from '../prisma/prisma.service';
 import { costOf, monthProjection } from './ai-usage';
+import { TtsService } from './tts.service';
 
 /** 구독 한도에 걸린 기록은 AiUsage 에 task='limit' 로 남긴다 (local-ai.service fail) */
 export const LIMIT_TASK = 'limit';
@@ -32,7 +33,10 @@ const zero = (): Sum => ({
 /** AI 비서 > 사용량: 맥미니 구독 AI 를 얼마나 쓰는지, API 로 바꾸면 얼마인지 */
 @Injectable()
 export class AiUsageService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tts: TtsService,
+  ) {}
 
   async report(days: number) {
     const now = new Date();
@@ -175,6 +179,8 @@ export class AiUsageService {
         until: until?.toISOString() ?? null,
       },
       lastLocal: lastLocal?.toISOString() ?? null,
+      // 읽어주기 Google 목소리: 이번 달 종류별 글자 · 무료 범위
+      tts: await this.tts.googleUsage(),
     };
   }
 }
