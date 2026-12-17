@@ -227,6 +227,8 @@ class MainActivity : AppCompatActivity() {
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = true
             allowFileAccess = false
+            // 읽어주기는 AI 목소리를 받아 온 뒤에 재생한다: 누른 순간이 지나도 소리가 나게
+            mediaPlaybackRequiresUserGesture = false
             // 웹에서 앱인지 알 수 있게 붙인다. 예: "AnseongKkakdugi/hq Android/1.0.0"
             userAgentString = "$userAgentString AnseongKkakdugi/${BuildConfig.FLAVOR} Android/${BuildConfig.VERSION_NAME}"
         }

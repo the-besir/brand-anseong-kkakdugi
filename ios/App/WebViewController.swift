@@ -21,6 +21,8 @@ final class WebViewController: UIViewController {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
+        // 읽어주기는 AI 목소리를 받아 온 뒤에 재생한다: 누른 순간이 지나도 소리가 나게
+        config.mediaTypesRequiringUserActionForPlayback = []
         config.applicationNameForUserAgent = "Mobile/15E148 \(AppConfig.userAgentSuffix)"
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
 

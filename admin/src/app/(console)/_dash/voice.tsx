@@ -415,11 +415,11 @@ export async function speakText(txt: string, title: string, o: { device?: boolea
     groups: null,
   });
   emit();
-  if (o.device) {
-    // 빠른 대답: AI 목소리를 기다리지 않고 기기 목소리로
+  // 빠른 대답: AI 목소리를 기다리지 않고 기기 목소리로. 기기 목소리가 없으면(안드로이드 앱 웹뷰) AI 목소리로
+  if (o.device && typeof speechSynthesis !== 'undefined') {
     VP.loading = false;
-    VP.mode = typeof speechSynthesis !== 'undefined' ? 'synth' : 'none';
-    VP.voiceName = VP.mode === 'synth' ? (femaleVoice(true) ? '기기 여성 목소리' : '기기 목소리') : '음성 없음';
+    VP.mode = 'synth';
+    VP.voiceName = femaleVoice(true) ? '기기 여성 목소리' : '기기 목소리';
     return vpPlay(0);
   }
   const voice = ttsVoice();
@@ -449,7 +449,8 @@ export async function speakText(txt: string, title: string, o: { device?: boolea
   // AI 목소리를 못 받으면 기기 여성 목소리로 끝까지 읽는다
   VP.mode = typeof speechSynthesis !== 'undefined' ? 'synth' : 'none';
   VP.voiceName = VP.mode === 'synth' ? (femaleVoice(true) ? '기기 여성 목소리' : '기기 목소리') : '음성 없음';
-  if (/429|quota|RESOURCE_EXHAUSTED/i.test(G[0].err || '')) toast('오늘 AI 목소리 사용량을 다 써서 기기 목소리로 끝까지 읽어요', 4000);
+  if (VP.mode === 'none') toast(`AI 목소리를 받지 못했고 이 기기에는 기기 목소리가 없어 읽을 수 없어요${G[0].err ? ` (${G[0].err})` : ''}`, 5000);
+  else if (/429|quota|RESOURCE_EXHAUSTED/i.test(G[0].err || '')) toast('오늘 AI 목소리 사용량을 다 써서 기기 목소리로 끝까지 읽어요', 4000);
   vpPlay(0);
 }
 

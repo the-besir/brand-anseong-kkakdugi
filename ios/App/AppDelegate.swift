@@ -1,9 +1,14 @@
+import AVFoundation
 import UIKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         PushCenter.shared.start()
+        // 읽어주기 · 깍두기 대답 소리: 기본(앰비언트)이면 무음 스위치를 켠 아이폰에서 웹 소리가 안 난다.
+        // 유튜브처럼 '재생' 소리로 낸다. 다른 앱 음악은 끄지 않고 같이 난다
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
         return true
     }
 
