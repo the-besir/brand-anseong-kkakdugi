@@ -1131,3 +1131,26 @@ html body .seg.seg-scroll {
   flex: none;
   white-space: nowrap;
 }
+
+/* 일반 버튼(.btn)이 카드 · 바탕과 같은 색이라 안 보이던 것: 밝은 테마는 흰 바탕에 옅은 테두리(#e3e6ea)뿐이라 흰 카드 위에서 묻혔고,
+   어두운 테마도 6% 밝기라 묻혔다. 연한 회색 바탕 + 또렷한 테두리로. 강조(.pri · .acc · .brand) · 고스트는 그대로 */
+html[data-theme='light'] .btn:not(.pri):not(.acc):not(.brand):not(.ghost) {
+  background: #eef0f3 !important;
+  box-shadow: inset 0 0 0 1px #cdd2d9 !important;
+  color: #1f2530 !important;
+}
+html[data-theme='light'] .btn:not(.pri):not(.acc):not(.brand):not(.ghost):hover {
+  background: #e3e6eb !important;
+  box-shadow: inset 0 0 0 1px #b9c0ca !important;
+}
+html[data-theme='light'] .btn.dan:not(.pri):not(.acc) {
+  color: var(--red) !important;
+}
+html:not([data-theme='light']) .btn:not(.pri):not(.acc):not(.brand):not(.ghost) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+html:not([data-theme='light']) .btn:not(.pri):not(.acc):not(.brand):not(.ghost):hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.28);
+}
