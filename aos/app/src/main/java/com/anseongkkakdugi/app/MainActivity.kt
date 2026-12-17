@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
     fun withPermission(perm: String, then: (Boolean) -> Unit) {
         if (ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED) return then(true)
         permCallback = then
+        DevicePerms.markAsked(this, perm)
         permLauncher.launch(perm)
     }
 
@@ -249,13 +250,14 @@ class MainActivity : AppCompatActivity() {
 
     // ───────── 푸시 알림: 로그인한 웹이 window.kkPush() 를 부르면 권한을 묻고 FCM 토큰을 돌려준다
 
-    private fun askPush() {
+    fun askPush() {
         // app/google-services.json 없이 만든 빌드는 푸시가 없다
         if (FirebaseApp.getApps(this).isEmpty()) return
         PushService.channel(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            DevicePerms.markAsked(this, Manifest.permission.POST_NOTIFICATIONS)
             notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
@@ -279,6 +281,8 @@ class MainActivity : AppCompatActivity() {
         webView.onResume()
         // 앱을 보고 있을 때는 항상 듣기 서비스가 쉬고 웹 화면이 직접 듣는다
         WakeFeature.onVisible(this, true)
+        // 휴대폰 설정에서 권한을 바꾸고 돌아오면 웹(설정 › 휴대폰 권한)에 새 상태를 알린다
+        root.postDelayed({ DevicePerms.send(this) }, 500)
     }
 
     override fun onPause() {
@@ -354,6 +358,7 @@ class MainActivity : AppCompatActivity() {
             "theme" -> if (view === webView) applyTheme(o.optString("value") == "dark")
             "push" -> if (view === webView) askPush()
             "wake" -> if (view === webView) WakeFeature.onMessage(this, o)
+            "perm" -> if (view === webView) DevicePerms.onMessage(this, o)
         }
     }
 
@@ -473,6 +478,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     micRequest?.deny()
                     micRequest = request
+                    DevicePerms.markAsked(this@MainActivity, Manifest.permission.RECORD_AUDIO)
                     micPermission.launch(Manifest.permission.RECORD_AUDIO)
                 }
             }

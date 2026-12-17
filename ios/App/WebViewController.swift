@@ -1,5 +1,7 @@
+import AVFoundation
 import SafariServices
 import UIKit
+import UserNotifications
 import WebKit
 
 /// 앱 화면 전체. admin(본사) 또는 portal(점주)을 웹뷰로 띄운다.
@@ -65,6 +67,10 @@ final class WebViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         PushCenter.shared.web = self
+        // 휴대폰 설정에서 권한을 바꾸고 돌아오면 웹(설정 › 휴대폰 권한)에 새 상태를 알린다
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.sendPerms()
+        }
         // 알림을 눌러 앱이 켜졌으면 그 화면부터
         let first = PushCenter.shared.pendingLink ?? AppConfig.startURL
         PushCenter.shared.pendingLink = nil
@@ -365,9 +371,88 @@ extension WebViewController: WKScriptMessageHandler {
                 PushCenter.shared.web = self
                 PushCenter.shared.request()
             }
+        case "perm":
+            guard message.webView === webView else { return }
+            let name = body["name"] as? String ?? ""
+            switch body["action"] as? String ?? "get" {
+            case "request": DevicePerms.request(name) { [weak self] in self?.sendPerms() }
+            case "settings": DevicePerms.openSettings(name)
+            default: sendPerms()
+            }
         default:
             break
         }
+    }
+}
+
+extension WebViewController {
+    /// 휴대폰 권한 상태를 웹에 보낸다 (bridge.js 의 window.__kkPermState)
+    func sendPerms() {
+        DevicePerms.state { items in
+            let payload: [String: Any] = ["platform": "ios", "items": items]
+            guard let data = try? JSONSerialization.data(withJSONObject: payload), let json = String(data: data, encoding: .utf8) else { return }
+            DispatchQueue.main.async { self.runScript("window.__kkPermState && window.__kkPermState(\(json))") }
+        }
+    }
+}
+
+/// 휴대폰 권한 (웹의 설정 › 휴대폰 권한). 알림은 두 앱 모두, 마이크 · 카메라는 본사 앱만 쓴다.
+/// 'granted' 허용 · 'ask' 아직 안 물음(앱이 물을 수 있음) · 'denied' 거절함(iOS 설정에서만 바꿀 수 있음)
+enum DevicePerms {
+    static func state(_ done: @escaping ([String: String]) -> Void) {
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            var r: [String: String] = [:]
+            switch s.authorizationStatus {
+            case .authorized, .provisional, .ephemeral: r["notify"] = "granted"
+            case .denied: r["notify"] = "denied"
+            default: r["notify"] = "ask"
+            }
+            if AppConfig.flavor == "hq" {
+                r["mic"] = av(.audio)
+                r["camera"] = av(.video)
+            }
+            done(r)
+        }
+    }
+
+    private static func av(_ t: AVMediaType) -> String {
+        switch AVCaptureDevice.authorizationStatus(for: t) {
+        case .authorized: return "granted"
+        case .notDetermined: return "ask"
+        default: return "denied"
+        }
+    }
+
+    /// 물어볼 수 있으면 묻고, 이미 정해졌으면(허용 · 거절) iOS 설정의 이 앱 화면을 연다
+    static func request(_ name: String, done: @escaping () -> Void) {
+        state { s in
+            DispatchQueue.main.async {
+                guard s[name] == "ask" else {
+                    openSettings(name)
+                    return done()
+                }
+                switch name {
+                case "notify":
+                    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                        DispatchQueue.main.async {
+                            if granted { UIApplication.shared.registerForRemoteNotifications() }
+                            done()
+                        }
+                    }
+                case "mic": AVCaptureDevice.requestAccess(for: .audio) { _ in done() }
+                case "camera": AVCaptureDevice.requestAccess(for: .video) { _ in done() }
+                default: done()
+                }
+            }
+        }
+    }
+
+    /// iOS 설정 › 이 앱 (알림은 iOS 16 부터 알림 설정 화면으로 바로)
+    static func openSettings(_ name: String) {
+        var link = UIApplication.openSettingsURLString
+        if name == "notify", #available(iOS 16.0, *) { link = UIApplication.openNotificationSettingsURLString }
+        guard let u = URL(string: link) else { return }
+        UIApplication.shared.open(u)
     }
 }
 

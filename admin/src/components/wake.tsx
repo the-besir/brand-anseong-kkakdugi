@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ChatItem } from '@the-besir/shared';
-import { toast } from '@the-besir/ui';
+import { askDevicePerm, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { learn, loadTpl, score, threshold } from '@/lib/kws';
 import { cer, deviceTag } from '@/lib/voice-metrics';
@@ -271,6 +271,8 @@ const micBlocked = (e: unknown) =>
     String((e as Error)?.name ?? '') + String((e as Error)?.message ?? e),
   );
 function micHelp() {
+  // 앱이면 휴대폰 설정의 이 앱 마이크 화면으로 바로 보낸다 (설정 › 휴대폰 권한과 같은 길)
+  if (askDevicePerm('mic')) return toast('휴대폰 설정에서 마이크를 켜고 돌아와 주세요.', 5000);
   toast(
     isIOS()
       ? '마이크가 막혀 있어요. 설정 › 깍두기 본사(또는 Safari) › 마이크를 허용해 주세요.'

@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { DeleteAccountModal, Icon, PasswordModal, ThemeToggle, toast } from '@the-besir/ui';
+import { DeleteAccountModal, DevicePerms, Icon, PasswordModal, ThemeToggle, toast } from '@the-besir/ui';
 import { api, inApp, logout, testPush, useMe } from '@the-besir/web/client';
 
 /**
- * 마이: 휴대폰 하단 탭 '마이'. 위 프로필 레이어에 있던 것(내 정보 · 다크 모드 · 새로고침 · 알림 시험 · 비밀번호 변경 · 로그아웃 · 계정 삭제 요청)을 한 화면에 나열한다.
+ * 마이: 휴대폰 하단 탭 '마이'. 위 프로필 레이어에 있던 것(내 정보 · 다크 모드 · 새로고침 · 알림 시험 · 비밀번호 변경 · 로그아웃 · 계정 삭제 요청)과 휴대폰 권한(알림)을 한 화면에 나열한다.
  */
 export default function MyPage() {
   const { me } = useMe();
@@ -42,6 +42,11 @@ export default function MyPage() {
           <Icon name="lock" size={16} />
           비밀번호 변경
         </button>
+      </div>
+
+      <div className="card">
+        <h3>휴대폰 권한</h3>
+        <DevicePerms />
       </div>
 
       <div className="card my-list">

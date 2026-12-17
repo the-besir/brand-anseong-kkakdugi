@@ -11,7 +11,12 @@
  *  7. 깍두기 항상 듣기(안드로이드 본사 앱): window.kkWakeApp('get' | 'on' | 'off' | 'overlay' | 'model' | 'battery') → 앱이
  *     window.__kkWakeState({ supported, on, running, engine, overlay, mic, problem }) 로 돌려준다 → 'kk-wake' 이벤트
  *     앱이 "깍두기야"를 듣거나 시리 · 제어 센터로 부르면 웹의 window.kkWakeNow() 를 부른다(없으면 /ai?voice=1 로 연다)
- * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' } | { type: 'wake', action }
+ *  8. 휴대폰 권한(설정 › 휴대폰 권한): window.kkPerm('get' | 'request' | 'settings', name?) → 앱이
+ *     window.__kkPermState({ platform, items: { notify, mic, camera, overlay, battery } }) 로 돌려준다 → 'kk-perm' 이벤트.
+ *     값은 'granted'(허용) | 'ask'(앱이 물어볼 수 있음) | 'denied'(휴대폰 설정에서만 바꿀 수 있음). 앱에 없는 권한은 빠진다.
+ *     request 는 물어볼 수 있으면 묻고, 이미 거절했거나 설정에서만 바뀌는 것이면 휴대폰 설정의 그 화면을 연다. settings 는 바로 설정을 연다.
+ *     앱으로 돌아오면(설정에서 바꾸고 온 때) 앱이 상태를 다시 보낸다
+ * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' } | { type: 'wake', action } | { type: 'perm', action, name }
  */
 (function () {
   if (window.__kkApp) return;
@@ -105,6 +110,17 @@
     window.__kkWakeLast = s;
     try {
       window.dispatchEvent(new CustomEvent('kk-wake', { detail: s }));
+    } catch (e) {}
+  };
+
+  // 8. 휴대폰 권한
+  window.kkPerm = function (action, name) {
+    post({ type: 'perm', action: action || 'get', name: name || '' });
+  };
+  window.__kkPermState = function (s) {
+    window.__kkPermLast = s;
+    try {
+      window.dispatchEvent(new CustomEvent('kk-perm', { detail: s }));
     } catch (e) {}
   };
 

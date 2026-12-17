@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Card, DeleteAccountModal, PasswordModal, toast } from '@the-besir/ui';
+import { Card, DeleteAccountModal, DevicePerms, PasswordModal, toast } from '@the-besir/ui';
 import { api, inApp, logout, testPush, useMe } from '@the-besir/web/client';
 import { AiConnCard } from '@/components/ai-conn-card';
 import { ROLE } from '@/components/profile-menu';
@@ -60,6 +60,10 @@ export default function MySettingsPage() {
             비밀번호 변경
           </button>
         </div>
+      </Card>
+
+      <Card title="휴대폰 권한">
+        <DevicePerms />
       </Card>
 
       <Card title="알림">

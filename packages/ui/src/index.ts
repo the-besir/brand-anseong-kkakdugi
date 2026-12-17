@@ -10,3 +10,4 @@ export { Select, type SelectOption } from './components/select';
 export { ChipBar } from './components/chip-bar';
 export { NotificationBell, type NotificationItem } from './components/notification-bell';
 export { Sk, SkWrap, SkLines, SkKpis, SkChart, SkTable, SkList, SkCards, SkChips, SkForm, SkCal, SkChat, SkMap, SkBlock, SkPage, type SkKind } from './components/skeleton';
+export { DevicePerms, askDevicePerm, type PermKey } from './components/device-perms';

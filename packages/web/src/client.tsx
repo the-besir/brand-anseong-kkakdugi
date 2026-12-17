@@ -121,7 +121,15 @@ export async function testPush(): Promise<string> {
     return '이 앱 버전은 푸시 알림이 없어요. TestFlight · Play 테스트에서 최신 버전으로 업데이트해 주세요.';
   try {
     const r = await api<{ ios: boolean; android: boolean; devices: number }>('push/test', { method: 'POST' });
-    if (!r.devices) return '이 계정에 등록된 휴대폰이 없어요. 휴대폰 설정에서 이 앱의 알림을 허용했는지 확인한 뒤 앱을 다시 열어 주세요.';
+    if (!r.devices) {
+      // 알림 권한이 없으면 앱이 묻거나(처음) 휴대폰 설정의 알림 화면을 연다 (설정 › 휴대폰 권한과 같은 길)
+      const w = window as unknown as { kkPerm?: (a: string, n?: string) => void };
+      if (w.kkPerm) {
+        w.kkPerm('request', 'notify');
+        return '이 휴대폰이 아직 알림에 등록되지 않았어요. 알림을 허용한 뒤 다시 시험해 주세요.';
+      }
+      return '이 계정에 등록된 휴대폰이 없어요. 휴대폰 설정에서 이 앱의 알림을 허용했는지 확인한 뒤 앱을 다시 열어 주세요.';
+    }
     if (!r.ios && !r.android) return '서버에 푸시 키가 아직 없어요.';
     return `시험 알림을 보냈어요 (휴대폰 ${r.devices}대). 몇 초 안에 오지 않으면 알려 주세요.`;
   } catch (e) {
