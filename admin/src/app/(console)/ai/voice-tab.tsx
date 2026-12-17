@@ -23,7 +23,6 @@ import {
   ttsRate,
   ttsVoice,
   useVoice,
-  voiceFast,
   VOICES,
 } from '../_dash/voice';
 
@@ -152,27 +151,6 @@ export function VoiceTab() {
             checked={ttsBright()}
             onChange={(e) => setTts('ttsBright', e.target.checked)}
           />
-        </label>
-        <label className="set-row">
-          <span className="set-l">
-            <b>“깍두기야” 대답</b>
-            <small>기기 목소리는 바로, AI 목소리는 3~5초 더 걸려요</small>
-          </span>
-          <select
-            value={voiceFast() ? '1' : '0'}
-            onChange={(e) => {
-              setTts('voiceFast', e.target.value === '1');
-              toast(
-                e.target.value === '1'
-                  ? '깍두기야 대화는 기기 목소리로 바로 대답해요'
-                  : '깍두기야 대화도 AI 목소리로 대답해요 (3~5초 더 걸려요)',
-                3000,
-              );
-            }}
-          >
-            <option value="1">빠르게 (기기 목소리)</option>
-            <option value="0">AI 목소리 (조금 느림)</option>
-          </select>
         </label>
         <div className="ai-acts">
           <button

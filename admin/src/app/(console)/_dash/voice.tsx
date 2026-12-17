@@ -117,10 +117,8 @@ function ttsSet<T>(k: string, def: T): T {
 export const ttsRate = () => Number(ttsSet('ttsRate', 1.2)) || 1.2;
 export const ttsBright = () => ttsSet<boolean>('ttsBright', true) !== false;
 export const ttsVoice = () => ttsSet('ttsVoice', 'Autonoe');
-/** 깍두기 호출 대답: 기본은 빠르게(기기 목소리), 끄면 AI 목소리 (기존 D.settings.voiceFast) */
-export const voiceFast = () => ttsSet<boolean>('voiceFast', true) !== false;
 /** 음성 설정 탭에서 바꾼다 (이 기기) */
-export function setTts(k: 'ttsRate' | 'ttsBright' | 'ttsVoice' | 'voiceFast', v: number | boolean | string) {
+export function setTts(k: 'ttsRate' | 'ttsBright' | 'ttsVoice', v: number | boolean | string) {
   try {
     localStorage.setItem('kk.' + k, JSON.stringify(v));
   } catch {}
