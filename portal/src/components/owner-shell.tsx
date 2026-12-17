@@ -21,7 +21,7 @@ const TAB_ICON: Record<OwnerTabKey, IconName> = {
 
 /**
  * 점주 앱 레이아웃: 웹에서도 휴대폰처럼 폭 480px 한 단(.op-frame, kk-owner-phone.css).
- * 위에 붙는 앱 바(로고 · 매장 이름 · 알림), 화면 큰 제목, 아래 탭(.bnav2). 프로필 기능(새로고침 · 비밀번호 · 로그아웃 …)은 '마이'(/my) 화면.
+ * 위에 붙는 앱 바(로고 · 매장 이름 · 알림), 아래 탭(.bnav2). 화면 이름은 아래 탭에 있어 위 큰 제목은 두지 않는다. 프로필 기능(새로고침 · 비밀번호 · 로그아웃 …)은 '마이'(/my) 화면.
  */
 export function OwnerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -74,7 +74,6 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
           <span className="grow" />
           {me && <NotificationBell load={loadNotes} markRead={readNotes} go={(l) => router.push(l)} />}
         </header>
-        <h1 className="op-title">{isMy ? '마이' : OWNER_TABS[tab]}</h1>
         {isMy || tabOn(tab) ? (
           children
         ) : (

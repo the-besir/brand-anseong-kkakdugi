@@ -143,7 +143,11 @@ html[data-theme='dark'] body.op-body {
   font-weight: 700;
   color: var(--mut);
 }
-/* 화면 큰 제목 (발주 · 현황 · 공지 …) */
+/* 화면 이름은 아래 탭에 있으므로 큰 제목 대신 앱 바 아래 간격만 둔다 */
+.op-appbar {
+  margin-bottom: 8px;
+}
+/* 화면 큰 제목 (더는 쓰지 않음) */
 .op-title {
   margin: 6px 2px 14px;
   font-size: 26px;
@@ -226,9 +230,12 @@ html[data-theme='dark'] body.op-body {
   transform: scale(0.97);
 }
 
-/* 발주 합계 · 발주하기 줄: 아래 탭 위에 붙는다 */
-.op-frame .op-bar {
+/* 발주 합계 · 발주하기 줄: 아래 탭 위에 붙는다.
+   홈 인디케이터 여백은 아래 탭이 이미 가지므로 여기서는 빼서 합계 아래가 비지 않게 한다 */
+.op-frame .op-bar,
+.op-frame .owner-pg .op-bar {
   bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+  padding: 10px 0 !important;
 }
 
 /* 창 · 시트 · 토스트도 휴대폰 칸 폭으로 */
