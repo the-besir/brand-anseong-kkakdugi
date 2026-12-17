@@ -10,6 +10,16 @@ import { asksHq } from './sns-rules';
 
 const RECENT = 12;
 
+/** 수집 결과: newComments 는 이번에 새로 들어온 인스타 · 스레드 댓글 수 */
+type Collected = {
+  instagram:
+    | { skipped: string }
+    | { error: string }
+    | { accounts: number; comments: number; errors: string[] };
+  threads: { scope: string; ok: boolean; message: string; comments?: number }[];
+  newComments: number;
+};
+
 export interface RecentPost {
   id: string;
   at: string;
@@ -170,17 +180,38 @@ export class SnsService {
       .catch(() => undefined);
   }
 
-  async collect() {
-    const ig = await this.collectInstagram().catch((e: Error) => ({
-      error: e.message,
-    }));
-    const th = await this.collectThreads();
-    return { instagram: ig, threads: th };
+  /** 돌고 있는 수집 (루틴 · 새로고침이 겹치면 같은 결과를 기다린다) */
+  private running: Promise<Collected> | null = null;
+  private last: { at: number; r: Collected } | null = null;
+
+  /** 인스타 · 스레드 수집. 동시에 두 번 돌지 않고, 30초 안에 다시 부르면 직전 결과를 돌려준다 */
+  async collect(): Promise<Collected> {
+    if (this.running) return this.running;
+    if (this.last && Date.now() - this.last.at < 30_000) return this.last.r;
+    this.running = (async () => {
+      const ig = await this.collectInstagram().catch((e: Error) => ({
+        error: e.message,
+      }));
+      const th = await this.collectThreads();
+      const igN = 'comments' in ig ? ig.comments : 0;
+      const thN = th.reduce((a, x) => a + (x.comments ?? 0), 0);
+      return { instagram: ig, threads: th, newComments: igN + thN };
+    })();
+    try {
+      const r = await this.running;
+      this.last = { at: Date.now(), r };
+      return r;
+    } finally {
+      this.running = null;
+    }
   }
 
   // ───────── 인스타
 
-  private async collectInstagram() {
+  private async collectInstagram(): Promise<
+    | { skipped: string }
+    | { accounts: number; comments: number; errors: string[] }
+  > {
     const conns = await this.igConns();
     if (!conns.length) return { skipped: '인스타 토큰 없음' };
     let comments = 0;
@@ -275,7 +306,12 @@ export class SnsService {
     const L = await this.prisma.externalAccount.findMany({
       where: { kind: 'threads' },
     });
-    const out: { scope: string; ok: boolean; message: string }[] = [];
+    const out: {
+      scope: string;
+      ok: boolean;
+      message: string;
+      comments?: number;
+    }[] = [];
     for (const a of L) {
       const t = await this.token('threads', a.scope);
       if (!t) continue;
@@ -375,7 +411,12 @@ export class SnsService {
           true,
           `@${me.username} 수집 · 새 댓글 ${comments}`,
         );
-        out.push({ scope: a.scope, ok: true, message: `@${me.username}` });
+        out.push({
+          scope: a.scope,
+          ok: true,
+          message: `@${me.username}`,
+          comments,
+        });
       } catch (e) {
         const msg = (e as Error).message.slice(0, 300);
         await this.mark('threads', a.scope, false, msg);

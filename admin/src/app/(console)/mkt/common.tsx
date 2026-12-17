@@ -169,7 +169,18 @@ const dtShort = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
 /** 기존 mktSyncBar(): 수집 상태 줄. 네이버 리뷰 수집은 서버 작업 처리기(브라우저)가 붙으면 돈다 */
-export function SyncBar({ sync, onReload, note }: { sync?: MktSummary['lastSync']; onReload?: () => void; note?: string }) {
+export function SyncBar({
+  sync,
+  onReload,
+  note,
+  busy,
+}: {
+  sync?: MktSummary['lastSync'];
+  onReload?: () => void;
+  note?: string;
+  /** 새로고침이 서버 수집을 기다리는 중 */
+  busy?: boolean;
+}) {
   return (
     <div className="card" style={{ marginBottom: 14, padding: '12px 16px' }}>
       <div className="row wrap" style={{ gap: 10 }}>
@@ -188,8 +199,8 @@ export function SyncBar({ sync, onReload, note }: { sync?: MktSummary['lastSync'
         </span>
         <span className="grow" />
         {onReload && (
-          <button className="btn sm ghost" onClick={onReload}>
-            새로고침
+          <button className="btn sm ghost" onClick={onReload} disabled={busy}>
+            {busy ? '가져오는 중…' : '새로고침'}
           </button>
         )}
       </div>

@@ -120,6 +120,20 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
     load();
     reload();
   };
+  // 새로고침: 서버가 인스타 · 스레드 댓글을 지금 가져온 뒤 목록을 다시 읽는다 (네이버 리뷰는 수집기 주기대로)
+  const [syncing, setSyncing] = useState(false);
+  const syncNow = async () => {
+    setSyncing(true);
+    try {
+      const r = await api<{ newComments?: number }>('mkt/sns/sync', { method: 'POST', body: {} });
+      toast(r.newComments ? `새 댓글 ${r.newComments}건을 가져왔어요` : '새 댓글이 없어요');
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setSyncing(false);
+      changed();
+    }
+  };
   const saveSettings = async (b: { tone?: string; autoPost?: boolean }) => {
     try {
       await api('mkt/settings', { method: 'PUT', body: b });
@@ -131,7 +145,12 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
 
   return (
     <>
-      <SyncBar sync={d?.lastSync} onReload={changed} />
+      <SyncBar
+        sync={d?.lastSync}
+        onReload={syncNow}
+        busy={syncing}
+        note="인스타 · 스레드 댓글은 07 · 13 · 19시에 자동으로 가져오고, 새로고침을 누르면 지금 가져와요. 네이버 리뷰는 수집기 주기대로 들어와요."
+      />
       {!ready ? (
         <SkKpis n={4} />
       ) : (
