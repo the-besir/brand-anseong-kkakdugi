@@ -35,6 +35,21 @@ function Item({ x, store, onChanged }: { x: InboxItem; store?: Store; onChanged:
       setBusy(false);
     }
   };
+  // AI 초안: 서버가 매장 말투대로 Claude 로 쓰고 초안으로 저장한다 (올리지는 않음)
+  const [drafting, setDrafting] = useState(false);
+  const aiDraft = async () => {
+    if (v.trim() && !confirm('쓰던 답글을 AI 초안으로 바꿀까요?')) return;
+    setDrafting(true);
+    try {
+      const r = await api<{ body: string }>(`mkt/inbox/${encodeURIComponent(x.id)}/draft`, { method: 'POST', body: {} });
+      setV(r.body);
+      toast('AI 초안을 넣었어요. 고친 뒤 승인 요청하세요');
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setDrafting(false);
+    }
+  };
   const [l, c] = ST[x.replyStatus] ?? [x.replyStatus, ''];
   return (
     <div className="card" style={{ marginBottom: 10 }}>
@@ -54,7 +69,13 @@ function Item({ x, store, onChanged }: { x: InboxItem; store?: Store; onChanged:
         {x.body}
       </div>
       {x.note && <div className="xs red" style={{ marginBottom: 6 }}>{x.note}</div>}
-      <textarea rows={3} value={v} disabled={locked || busy} placeholder="답글을 써 주세요" onChange={(e) => setV(e.target.value)} />
+      <textarea
+        rows={3}
+        value={v}
+        disabled={locked || busy || drafting}
+        placeholder={drafting ? 'AI 가 초안을 쓰는 중…' : '답글을 써 주세요 · AI 초안을 눌러도 돼요'}
+        onChange={(e) => setV(e.target.value)}
+      />
       <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
         {retry && (
           <button
@@ -70,10 +91,13 @@ function Item({ x, store, onChanged }: { x: InboxItem; store?: Store; onChanged:
         )}
         {!locked && !retry && (
           <>
-            <button className="btn sm ghost" disabled={busy || v === (x.replyBody ?? '')} onClick={() => call('reply', { body: v }, '초안을 저장했어요')}>
+            <button className="btn sm" disabled={busy || drafting} onClick={() => void aiDraft()}>
+              {drafting ? 'AI 쓰는 중…' : v.trim() ? 'AI 다시 쓰기' : 'AI 초안'}
+            </button>
+            <button className="btn sm ghost" disabled={busy || drafting || v === (x.replyBody ?? '')} onClick={() => call('reply', { body: v }, '초안을 저장했어요')}>
               초안 저장
             </button>
-            <button className="btn sm pri" disabled={busy || !v.trim()} onClick={() => call('approve', { body: v }, '승인함에 올렸어요')}>
+            <button className="btn sm pri" disabled={busy || drafting || !v.trim()} onClick={() => call('approve', { body: v }, '승인함에 올렸어요')}>
               승인 요청
             </button>
           </>
@@ -147,6 +171,26 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
       setSyncing(false);
       changed();
     }
+  };
+  // 화면의 '답글 필요' 중 초안이 없는 것을 차례로 AI 초안 (한 번에 10건까지, 하나씩 순서대로)
+  const [bulk, setBulk] = useState<{ n: number; done: number } | null>(null);
+  const draftAll = async () => {
+    const L = (items ?? []).filter((x) => x.replyStatus === 'none').slice(0, 10);
+    if (!L.length || !confirm(`초안이 없는 ${L.length}건에 AI 초안을 넣을까요? (올리지는 않아요)`)) return;
+    let ok = 0;
+    setBulk({ n: L.length, done: 0 });
+    for (const [i, x] of L.entries()) {
+      try {
+        await api(`mkt/inbox/${encodeURIComponent(x.id)}/draft`, { method: 'POST', body: {} });
+        ok++;
+      } catch {
+        // 실패한 건 건너뛰고 계속
+      }
+      setBulk({ n: L.length, done: i + 1 });
+    }
+    setBulk(null);
+    toast(ok === L.length ? `AI 초안 ${ok}건을 넣었어요` : `AI 초안 ${ok}건 · 실패 ${L.length - ok}건`);
+    changed();
   };
   const saveSettings = async (b: { tone?: string; autoPost?: boolean }) => {
     try {
@@ -279,6 +323,11 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
           onPick={setF}
         />
         <span className="grow" />
+        {f === 'todo' && !!items?.some((x) => x.replyStatus === 'none') && (
+          <button className="btn sm" disabled={bulk != null} onClick={() => void draftAll()}>
+            {bulk ? `AI 초안 ${bulk.done} / ${bulk.n}…` : '초안 없는 것 AI 초안 (최대 10건)'}
+          </button>
+        )}
         <span className="sm mut">말투: {st?.tone ?? ''}</span>
         <button className="btn sm" onClick={() => setToneEdit(true)}>
           말투
@@ -293,7 +342,7 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
       )}
       <div className="note" style={{ marginTop: 12 }}>
         흐름: 새 리뷰 · 댓글이 들어오면 여기서 답글을 쓰고 승인 요청 → 승인함에서 승인 → <b>자동 등록이 켜져 있으면 그대로 등록</b> (꺼져 있거나 등록하지 못하면 복사해서 직접 붙여넣고
-        &apos;직접 등록함&apos;). 승인하지 않은 답글은 절대 올리지 않아요. AI 답글 초안은 2차 기능이에요.
+        &apos;직접 등록함&apos;). 승인하지 않은 답글은 절대 올리지 않아요. [AI 초안]은 말투 설정대로 초안만 넣고, 고친 뒤 승인 요청은 직접 해요.
       </div>
       {toneEdit && st && (
         <ToneEdit
@@ -316,7 +365,7 @@ function ToneEdit({ tone, onClose, onSave }: { tone: string; onClose: () => void
       <h2>답글 말투</h2>
       <div className="fg">
         <input value={v} onChange={(e) => setV(e.target.value)} placeholder="예: 따뜻하고 짧게, 매장 이름을 넣어서" />
-        <div className="xs mut">답글을 쓸 때 참고하는 말투예요. AI 초안(2차)도 이 말투를 따라요.</div>
+        <div className="xs mut">답글을 쓸 때 참고하는 말투예요. AI 초안도 이 말투를 따라요.</div>
       </div>
       <div className="row" style={{ marginTop: 16, gap: 8 }}>
         <span className="grow" />

@@ -76,6 +76,12 @@ export class MktController {
     return this.mkt.saveReply(actor, id, d.body);
   }
 
+  @Post('inbox/:id/draft')
+  @Menu('mkt', 'WRITE')
+  draftReply(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.mkt.draftReply(actor, id);
+  }
+
   @Post('inbox/:id/approve')
   @Menu('mkt', 'WRITE')
   approve(

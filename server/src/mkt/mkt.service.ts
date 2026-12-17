@@ -15,6 +15,7 @@ import {
   ApprovalsService,
   type ApprovalHandler,
 } from '../approvals/approvals.service';
+import { AiService } from '../ai/ai.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { kstDate } from '../common/kst';
@@ -30,6 +31,12 @@ import type {
   MktSettingsDto,
   SocialAccountDto,
 } from './mkt.dto';
+import {
+  cleanDraft,
+  draftInstructions,
+  draftPromptInput,
+  type DraftChannel,
+} from './reply-draft';
 import { sentiment } from './sentiment';
 
 const DAY = 86_400_000;
@@ -85,6 +92,7 @@ export class MktService implements OnModuleInit {
     private readonly approvals: ApprovalsService,
     private readonly jobs: JobsService,
     private readonly meta: MetaClient,
+    private readonly ai: AiService,
   ) {}
 
   onModuleInit() {
@@ -504,6 +512,83 @@ export class MktService implements OnModuleInit {
     return kind === 'review'
       ? this.prisma.review.update({ where: { id }, data })
       : this.prisma.comment.update({ where: { id }, data });
+  }
+
+  /** AI 답글 초안: 매장 말투대로 Claude 가 쓰고 초안으로 저장한다 (올리지는 않음, 승인 요청은 사람이) */
+  async draftReply(actor: AuthUser, id: string) {
+    const x = await this.load(id);
+    if (x.row.replyStatus === 'posted')
+      throw new BadRequestException('이미 게시된 답글이에요.');
+    if (x.row.replyStatus === 'pending')
+      throw new BadRequestException('승인 대기 중이에요. 승인함에서 고치세요.');
+    let ch: DraftChannel = 'nv';
+    let storeId: string | null = null;
+    if (x.kind === 'review') storeId = (x.row as Review).storeId;
+    else {
+      const c = x.row as Comment;
+      ch = c.channel === 'th' ? 'th' : 'ig';
+      const a = await this.prisma.socialAccount.findUnique({
+        where: { id: c.accountId },
+        select: { storeIds: true },
+      });
+      storeId = a?.storeIds[0] ?? null;
+    }
+    const store = storeId
+      ? await this.prisma.store.findUnique({
+          where: { id: storeId },
+          select: { name: true },
+        })
+      : null;
+    // 같은 매장에 최근 단 답글 (표현이 겹치지 않게)
+    const recent =
+      x.kind === 'review' && storeId
+        ? (
+            await this.prisma.review.findMany({
+              where: { storeId, replyBody: { not: null }, NOT: { id: x.id } },
+              orderBy: { firstSeenAt: 'desc' },
+              take: 5,
+              select: { replyBody: true },
+            })
+          )
+            .map((r) => (r.replyBody ?? '').slice(0, 200))
+            .filter(Boolean)
+        : [];
+    const { tone } = await this.settings();
+    const row = x.row as Review & Comment;
+    const r = await this.ai.run({
+      task: x.kind === 'review' ? 'review.reply-draft' : 'comment.reply-draft',
+      instructions: draftInstructions(ch),
+      input: draftPromptInput({
+        ch,
+        storeName: store ? `안성깍두기 ${store.name}` : '안성깍두기',
+        tone,
+        author: row.author ?? null,
+        rating: x.kind === 'review' ? row.rating : null,
+        body: row.body,
+        visitCount: x.kind === 'review' ? row.visitCount : null,
+        visitTags: x.kind === 'review' ? row.visitTags : [],
+        recent,
+      }),
+      maxOutputTokens: 700,
+      refType: x.kind === 'review' ? 'Review' : 'Comment',
+      refId: x.id,
+    });
+    const body = cleanDraft(r.text, ch);
+    if (!body)
+      throw new BadRequestException(
+        'AI 초안이 너무 짧게 나왔어요. 다시 눌러 주세요.',
+      );
+    await this.setReply(x.kind, x.id, {
+      replyBody: body,
+      replyStatus: 'drafting',
+    });
+    await this.audit.log({
+      actor,
+      action: `${x.kind}.reply.ai-draft`,
+      target: x.kind,
+      targetId: x.id,
+    });
+    return { body };
   }
 
   /** 답글 초안 저장 */
