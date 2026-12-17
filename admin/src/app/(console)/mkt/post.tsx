@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SkList, toast } from '@the-besir/ui';
+import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { igHandle, openStores, today, type Store } from './common';
 
@@ -668,7 +668,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
           </span>
         </h3>
         {posts == null ? (
-          <SkList rows={4} title={false} card={false} />
+          <div className="empty">불러오는 중…</div>
         ) : !posts.length ? (
           <div className="empty">아직 만든 게시물이 없어요</div>
         ) : (
