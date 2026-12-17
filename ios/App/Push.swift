@@ -28,6 +28,10 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate {
     /// 처음이면 권한을 묻는다. 이미 허용했으면 토큰만 다시 받는다(토큰은 바뀔 수 있다)
     func request() {
         if let token { deliver(token) }
+        #if DEBUG
+            // 녹화 · 스크린샷용: 실행 인자 -kkNoPushPrompt YES 면 권한 팝업을 띄우지 않는다
+            if UserDefaults.standard.bool(forKey: "kkNoPushPrompt") { return }
+        #endif
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
             guard granted else { return }
             DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() }
