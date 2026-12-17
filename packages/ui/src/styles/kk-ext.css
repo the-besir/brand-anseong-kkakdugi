@@ -1272,3 +1272,44 @@ html[data-theme='dark'] .kk-toast {
     bottom: calc(96px + env(safe-area-inset-bottom));
   }
 }
+
+/* 점주 포털 휴대폰: 위 탭 · 프로필 대신 하단 탭(.bnav2) · 마이 화면 */
+.my-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.my-who .avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+}
+.my-who b {
+  display: block;
+  font-size: 17px;
+}
+.my-who small {
+  display: block;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.my-list {
+  padding: 6px !important;
+}
+.my-list .profile-item,
+.my-list .themetgl {
+  padding: 13px 12px;
+  font-size: 15px;
+}
+@media (max-width: 860px) {
+  .otabs,
+  .owner-prof {
+    display: none !important;
+  }
+  /* 발주 화면 아래 고정 바는 하단 탭 위에 */
+  .op-bar {
+    bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+  }
+}
