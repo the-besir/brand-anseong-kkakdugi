@@ -272,7 +272,8 @@ const micBlocked = (e: unknown) =>
   );
 function micHelp() {
   // 앱이면 휴대폰 설정의 이 앱 마이크 화면으로 바로 보낸다 (설정 › 휴대폰 권한과 같은 길)
-  if (askDevicePerm('mic')) return toast('휴대폰 설정에서 마이크를 켜고 돌아와 주세요.', 5000);
+  if (askDevicePerm('mic'))
+    return toast('휴대폰 설정에서 마이크를 켜고 돌아와 주세요.', 5000);
   toast(
     isIOS()
       ? '마이크가 막혀 있어요. 설정 › 깍두기 본사(또는 Safari) › 마이크를 허용해 주세요.'
@@ -878,13 +879,21 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
 }
 
 function end(user?: string) {
+  // 깍두기 화면이 떠 있다가 닫히면 닫히는 효과음 (🎙 로 다시 부르는 것은 빼고)
+  const shown = !!WK.stage && user !== 'orb';
   WK.gen++;
   WK.busy = false;
   WK.pending = '';
   abortRec();
   hide();
   if (user && user !== 'orb') stopSpeak();
-  if (WK.on) setTimeout(wakeLoop, 300);
+  if (shown) {
+    // 아이폰은 마이크가 열려 있으면 소리가 작게 나와서 닫고 낸다
+    if (isIOS()) micClose();
+    void playChime('close');
+  }
+  // 효과음이 끝난 뒤 다시 듣는다 (마이크를 열면 효과음이 묻힌다)
+  if (WK.on) setTimeout(wakeLoop, shown ? 700 : 300);
   else micClose();
 }
 

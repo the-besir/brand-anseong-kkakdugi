@@ -31,10 +31,11 @@ const VP = {
 let TTSA: HTMLAudioElement | null = null;
 /** 깍두기 부를 때 효과음 (읽어주기와 따로) */
 let CHA: HTMLAudioElement | null = null;
-let CHIME = '';
-/** 띵-동 두 음 (0.32초). 파일 없이 만들어 WAV 로 */
-function chimeUri() {
-  if (CHIME) return CHIME;
+const CHIME: Record<string, string> = {};
+/** 띵-동 두 음 (0.32초). 부를 때는 올라가고(open), 닫을 때는 내려간다(close). 파일 없이 만들어 WAV 로 */
+function chimeUri(kind: 'open' | 'close' = 'open') {
+  if (CHIME[kind]) return CHIME[kind];
+  const [f1, f2, vol] = kind === 'open' ? [880, 1318.5, 0.45] : [1318.5, 880, 0.36];
   const sr = 22050,
     n = Math.floor(sr * 0.32);
   const pcm = new Int16Array(n);
@@ -45,7 +46,7 @@ function chimeUri() {
     return env * (Math.sin(2 * Math.PI * f * t) + 0.25 * Math.sin(4 * Math.PI * f * t));
   };
   for (let i = 0; i < n; i++)
-    pcm[i] = Math.max(-1, Math.min(1, 0.45 * (tone(880, 0, 0.32, i) + tone(1318.5, 0.11, 0.21, i)))) * 0x7fff;
+    pcm[i] = Math.max(-1, Math.min(1, vol * (tone(f1, 0, 0.32, i) + tone(f2, 0.11, 0.21, i)))) * 0x7fff;
   const b = new ArrayBuffer(44 + n * 2);
   const v = new DataView(b);
   const w = (o: number, x: string) => [...x].forEach((c, k) => v.setUint8(o + k, c.charCodeAt(0)));
@@ -65,16 +66,16 @@ function chimeUri() {
   const u = new Uint8Array(b);
   let str = '';
   for (let k = 0; k < u.length; k += 0x8000) str += String.fromCharCode(...u.subarray(k, k + 0x8000));
-  return (CHIME = 'data:audio/wav;base64,' + btoa(str));
+  return (CHIME[kind] = 'data:audio/wav;base64,' + btoa(str));
 }
-/** 깍두기가 알아들었다는 효과음 */
-export async function playChime(): Promise<SoundReport> {
+/** 깍두기가 알아들었다는 효과음 (close: 닫을 때) */
+export async function playChime(kind: 'open' | 'close' = 'open'): Promise<SoundReport> {
   if (!CHA) {
     CHA = new Audio();
     CHA.setAttribute('playsinline', '');
   }
   CHA.volume = 0.8;
-  const e = await playEl(CHA, chimeUri(), false);
+  const e = await playEl(CHA, chimeUri(kind), false);
   return e ? { ok: false, how: 'chime', err: e } : { ok: true, how: 'chime' };
 }
 /** 짧은 말 AI 목소리를 미리 받아 둔다 (부를 때 바로 나오게) */
