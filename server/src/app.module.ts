@@ -9,6 +9,7 @@ import { UsersModule } from './users/users.module';
 import { StoresModule } from './stores/stores.module';
 import { SalesModule } from './sales/sales.module';
 import { OrdersModule } from './orders/orders.module';
+import { BriefingModule } from './briefing/briefing.module';
 import { NoticesModule } from './notices/notices.module';
 import { BillingModule } from './billing/billing.module';
 import { InspectionsModule } from './inspections/inspections.module';
@@ -48,6 +49,7 @@ import { CompModule } from './comp/comp.module';
     StoresModule,
     SalesModule,
     OrdersModule,
+    BriefingModule,
     NoticesModule,
     BillingModule,
     InspectionsModule,
