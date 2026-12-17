@@ -18,9 +18,15 @@ const ME_MENU = { label: '설정', title: '설정', sub: '내 정보 · 비밀�
 
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
-/** 메뉴 아래 하위 메뉴 (주소가 그 아래면 제목 · 설명도 이걸로). exact 면 그 주소일 때만 */
+/**
+ * 메뉴 아래 하위 메뉴 (주소가 그 아래면 제목 · 설명도 이걸로). exact 면 그 주소일 때만.
+ * 하위 메뉴가 있는 메뉴는 눌러서 접었다 편다. badge 를 주면 그 메뉴의 배지를 펼쳤을 때 이 하위 메뉴에 단다(접으면 위 메뉴에)
+ */
 const SUB_MENUS: Partial<
-  Record<HqMenuKey, { href: string; label: string; title: string; sub: string; icon: IconName; exact?: boolean }[]>
+  Record<
+    HqMenuKey,
+    { href: string; label: string; title: string; sub: string; icon: IconName; exact?: boolean; badge?: boolean }[]
+  >
 > = {
   mkt: [
     {
@@ -32,7 +38,8 @@ const SUB_MENUS: Partial<
       icon: 'mkt',
     },
     { href: '/mkt/post', label: '전 매장 게시물', title: '전 매장 게시물', sub: '인스타 · 스레드 게시물 올리기 · 예약', icon: 'news' },
-    { href: '/mkt/reply', label: '댓글 관리', title: 'AI 댓글 관리', sub: '리뷰 · 댓글 모아 보기와 AI 답글', icon: 'spk' },
+    // 마케팅 배지 = 답글 안 단 리뷰 · 댓글(30일)이라 댓글 관리에 단다
+    { href: '/mkt/reply', label: '댓글 관리', title: 'AI 댓글 관리', sub: '리뷰 · 댓글 모아 보기와 AI 답글', icon: 'spk', badge: true },
     { href: '/mkt/links', label: '매장 링크', title: '매장 링크', sub: '매장별 네이버 · 인스타 · 블로그 · 카카오 · 스레드 링크', icon: 'open' },
     {
       href: '/mkt/acct',
@@ -112,6 +119,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // AI 비서는 기존 앱처럼 펼쳐서 '깍두기 문의' · '깍두기 상담'을 보인다. 기본은 AI 비서 화면일 때만 펼침
   const [aiNav, setAiNav] = useState<boolean | null>(null);
   const aiOpen = aiNav ?? view === 'ai';
+  // 하위 메뉴가 있는 메뉴(마케팅)의 펼침. 기본은 그 메뉴 화면일 때만 펼침, 누르면 접었다 편다
+  const [subNav, setSubNav] = useState<Partial<Record<HqMenuKey, boolean>>>({});
+  const subOpen = (k: HqMenuKey) => subNav[k] ?? view === k;
 
   const toggleSide = () => {
     const next = !collapsed;
@@ -171,26 +181,50 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               ) : (
                 <div key={k}>
-                  <Link
-                    href={href(k)}
-                    className={`nav ${navView === k && !(tapped === null && subNow && view === k) ? 'on' : ''}`}
-                    title={collapsed ? HQ_MENUS[k].label : undefined}
-                  >
-                    <Icon name={menuIcon(k)} />
-                    <span className="navtx">{HQ_MENUS[k].label}</span>
-                    {bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
-                  </Link>
-                  {SUB_MENUS[k]?.map((x) => (
-                    <Link
-                      key={x.href}
-                      href={x.href}
-                      className={`nav navsub ${view === k && subNow?.href === x.href ? 'on' : ''}`}
-                      title={collapsed ? x.label : undefined}
+                  {SUB_MENUS[k] ? (
+                    // 하위 메뉴가 있으면 위 메뉴는 접었다 펴기만. 접혀 있을 때 그 안 화면이면 위 메뉴를 선택으로 보인다
+                    <button
+                      type="button"
+                      className={`nav ${navView === k && !subOpen(k) ? 'on' : ''}`}
+                      title={collapsed ? HQ_MENUS[k].label : undefined}
+                      aria-expanded={subOpen(k)}
+                      onClick={() => setSubNav((m) => ({ ...m, [k]: !subOpen(k) }))}
                     >
-                      <Icon name={x.icon} />
-                      <span className="navtx">{x.label}</span>
+                      <Icon name={menuIcon(k)} />
+                      <span className="navtx">{HQ_MENUS[k].label}</span>
+                      {bd[k] && !(subOpen(k) && SUB_MENUS[k]?.some((x) => x.badge)) ? (
+                        <span className="bd">{badgeText(bd[k])}</span>
+                      ) : null}
+                      {!collapsed && (
+                        <span className="mut" style={{ marginLeft: bd[k] && !subOpen(k) ? 6 : 'auto', fontSize: 11 }}>
+                          {subOpen(k) ? '▲' : '▼'}
+                        </span>
+                      )}
+                    </button>
+                  ) : (
+                    <Link
+                      href={href(k)}
+                      className={`nav ${navView === k ? 'on' : ''}`}
+                      title={collapsed ? HQ_MENUS[k].label : undefined}
+                    >
+                      <Icon name={menuIcon(k)} />
+                      <span className="navtx">{HQ_MENUS[k].label}</span>
+                      {bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
                     </Link>
-                  ))}
+                  )}
+                  {subOpen(k) &&
+                    SUB_MENUS[k]?.map((x) => (
+                      <Link
+                        key={x.href}
+                        href={x.href}
+                        className={`nav navsub ${view === k && subNow?.href === x.href ? 'on' : ''}`}
+                        title={collapsed ? x.label : undefined}
+                      >
+                        <Icon name={x.icon} />
+                        <span className="navtx">{x.label}</span>
+                        {x.badge && bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
+                      </Link>
+                    ))}
                 </div>
               ),
             )}
