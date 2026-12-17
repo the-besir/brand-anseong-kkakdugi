@@ -55,7 +55,19 @@ export interface Insights {
   };
   sns: { naverReviews: Snap | null; instagram: Snap | null; threads: Snap | null; threadsViews: Snap | null; kakao: Snap | null };
   menu: { month: string; items: { name: string; group: string; qty: number; amount: number; share: number | null }[] };
-  live: { at: string; total: number; orders: number; stores: { name: string; total: number }[] } | null;
+  live: {
+    at: string;
+    total: number;
+    orders: number;
+    guests: number | null;
+    /** 주문 중(미결제) · 테이블: POS 가 알려 줄 때만 */
+    openAmount: number | null;
+    openOrders: number | null;
+    tables: number | null;
+    stores: { name: string; total: number; orders: number; guests: number | null; openAmount: number | null; openOrders: number | null; tables: number | null }[];
+    /** 많이 팔린 메뉴 (표준 이름, 매장 합) */
+    menus: { name: string; qty: number; amount: number }[];
+  } | null;
   todo: { approvals: number; ownerRequests: number; newLeads: number; overdueActions: StoreN[] };
 }
 export interface StoreRow {

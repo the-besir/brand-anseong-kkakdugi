@@ -247,7 +247,9 @@ export function DashTopM({ k }: { k: KkData }) {
   );
 }
 
-// ───────────────────────── 2. 오늘 실시간 매출 (liveCard) — POS 실시간 수집 전이라 어제 최종만
+// ───────────────────────── 2. 오늘 실시간 매출 (liveCard): 결제 완료 · 주문 중 · 객단가 · 많이 팔린 메뉴 · 매장별, 어제 최종
+
+const NONFOOD = /^(소주|맥주|막걸리|청하|무알콜맥주|음료|공기밥|날치알|우동사리|치즈사리|떡사리|쌈·야채·소스 추가|.*추가)$/;
 
 export function LiveCard({ k, onReload }: { k: KkData; onReload: () => void }) {
   const yd0 = addDays(today(), -1);
@@ -260,13 +262,18 @@ export function LiveCard({ k, onReload }: { k: KkData; onReload: () => void }) {
   const ye = Object.entries(yb).sort((a, b) => b[1] - a[1]);
   const yt = ye.reduce((a, b) => a + b[1], 0);
   const L = k.ins?.live;
+  const man = (v: number) => fmt(Math.round(v / 1000) / 10, 1);
+  // 객단가: 손님 수가 있으면 손님당, 없으면 결제당 (100원 단위)
+  const per = L ? (L.guests ? Math.round(L.total / L.guests / 100) * 100 : L.orders ? Math.round(L.total / L.orders / 100) * 100 : 0) : 0;
+  // 인기 메뉴는 주류 · 음료 · 추가 메뉴를 빼고 (일매출 화면과 같은 기준)
+  const menus = (L?.menus ?? []).filter((m) => !NONFOOD.test(m.name));
   const at = L ? new Date(L.at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' }) : '';
   return (
     <div className="card live-c" style={{ marginBottom: 16 }}>
       <div className="row wrap" style={{ gap: 6 }}>
         <span className="live-dot" />
         <b>오늘 실시간 매출</b>
-        <span className="xs mut">{L ? at + ' 기준 · ' + L.stores.length + '곳' : kstHour() < 10 ? '10시부터 10분마다 POS에서 가져와요' : '데이터를 기다리는 중이에요'}</span>
+        <span className="xs mut">{L ? at + ' 기준 · ' + L.stores.length + '곳' : kstHour() < 8 ? '8시부터 20분마다 POS에서 가져와요' : '데이터를 기다리는 중이에요'}</span>
         <span className="grow" />
         <button className="btn sm ghost" onClick={onReload}>
           새로고침
@@ -274,15 +281,55 @@ export function LiveCard({ k, onReload }: { k: KkData; onReload: () => void }) {
       </div>
       {L ? (
         <div style={{ marginTop: 8 }}>
-          <b style={{ fontSize: 22 }}>{fmt(Math.round(L.total / 1000) / 10, 1)}만</b>{' '}
-          <span className="sm mut">
-            {L.orders}건 ·{' '}
-            {L.stores
-              .slice(0, 3)
-              .map((x) => x.name.replace(/점$/, '') + ' ' + fmt(Math.round(x.total / 1000) / 10, 1) + '만')
-              .join(' · ')}
-            {L.stores.length > 3 ? ' 외 ' + (L.stores.length - 3) + '곳' : ''}
-          </span>
+          <div className="row wrap" style={{ gap: 18, alignItems: 'flex-end' }}>
+            <div>
+              <div className="xs mut">결제 완료</div>
+              <b style={{ fontSize: 22 }}>{man(L.total)}만</b>{' '}
+              <span className="sm mut">
+                {L.orders}건{L.guests ? ` · 손님 ${L.guests}명` : ''}
+              </span>
+            </div>
+            {L.openAmount != null && (
+              <div>
+                <div className="xs mut">지금 주문 중 (미결제)</div>
+                <b style={{ fontSize: 18 }}>{man(L.openAmount)}만</b>{' '}
+                <span className="sm mut">
+                  {L.openOrders ?? 0}
+                  {L.tables ? ` / ${L.tables}` : ''} 테이블 사용 중
+                </span>
+              </div>
+            )}
+            {per ? (
+              <div>
+                <div className="xs mut">객단가 ({L.guests ? '손님당' : '결제당'})</div>
+                <b style={{ fontSize: 18 }}>{fmt(per)}원</b>
+              </div>
+            ) : null}
+          </div>
+          {menus.length ? (
+            <div className="sm" style={{ marginTop: 8 }}>
+              <span className="mut">많이 팔린 메뉴</span>{' '}
+              {menus
+                .slice(0, 4)
+                .map((m) => `${m.name} ${m.qty}개`)
+                .join(' · ')}
+            </div>
+          ) : null}
+          <div style={{ marginTop: 8, display: 'grid', gap: 3 }}>
+            {L.stores.map((x) => (
+              <div key={x.name} className="row sm" style={{ gap: 8 }}>
+                <span style={{ minWidth: 72 }}>{x.name.replace(/점$/, '')}</span>
+                <b>{man(x.total)}만</b>
+                <span className="xs mut grow">
+                  {x.orders}건
+                  {x.openOrders
+                    ? ` · 주문 중 ${x.openOrders}${x.tables ? '/' + x.tables : ''}테이블 ${man(x.openAmount ?? 0)}만`
+                    : ''}
+                  {x.tables != null ? ` · 빈 테이블 ${Math.max(0, x.tables - (x.openOrders ?? 0))}석` : ''}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       ) : null}
       {yt ? (

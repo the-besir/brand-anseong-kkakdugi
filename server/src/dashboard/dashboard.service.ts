@@ -213,17 +213,7 @@ export class DashboardService {
         kakao: snapshot(M, 'kakaoFriends', kakaoKey, today),
       },
       menu: { month: menuMonth, items: topMenus(menuRows, menuItems) },
-      live: L.length
-        ? {
-            at: L.reduce((a, r) => (r.at > a ? r.at : a), L[0].at),
-            total: L.reduce((a, r) => a + r.total, 0),
-            orders: L.reduce((a, r) => a + r.orders, 0),
-            stores: L.map((r) => ({
-              name: name.get(r.storeId)!,
-              total: r.total,
-            })),
-          }
-        : null,
+      live: L.length ? liveSummary(L, name) : null,
       todo: {
         approvals,
         ownerRequests: requests,
@@ -323,4 +313,57 @@ export class DashboardService {
       pendingApprovals: pending,
     };
   }
+}
+
+/** 숫자가 하나라도 있으면 합, 다 비면 null (주문 중 · 테이블은 POS 가 알려 줄 때만) */
+const sumOrNull = (v: (number | null)[]) =>
+  v.some((x) => x != null) ? v.reduce<number>((a, x) => a + (x ?? 0), 0) : null;
+
+/** 오늘 실시간: 결제 완료 · 손님(객단가) · 주문 중 · 테이블 · 매장별 · 많이 팔린 메뉴(표준 이름, 매장 합) */
+function liveSummary(
+  L: {
+    storeId: string;
+    at: Date;
+    total: number;
+    orders: number;
+    guests: number | null;
+    openAmount: number | null;
+    openOrders: number | null;
+    tables: number | null;
+    topMenus: unknown;
+  }[],
+  name: Map<string, string>,
+) {
+  const menus = new Map<string, [string, number, number]>();
+  for (const r of L)
+    for (const m of Array.isArray(r.topMenus) ? (r.topMenus as unknown[][]) : []) {
+      const n = String(m[0] ?? '');
+      if (!n) continue;
+      const cur = menus.get(n) ?? [n, 0, 0];
+      cur[1] += Number(m[1]) || 0;
+      cur[2] += Number(m[2]) || 0;
+      menus.set(n, cur);
+    }
+  return {
+    at: L.reduce((a, r) => (r.at > a ? r.at : a), L[0].at),
+    total: L.reduce((a, r) => a + r.total, 0),
+    orders: L.reduce((a, r) => a + r.orders, 0),
+    guests: sumOrNull(L.map((r) => r.guests)),
+    openAmount: sumOrNull(L.map((r) => r.openAmount)),
+    openOrders: sumOrNull(L.map((r) => r.openOrders)),
+    tables: sumOrNull(L.map((r) => r.tables)),
+    stores: L.map((r) => ({
+      name: name.get(r.storeId)!,
+      total: r.total,
+      orders: r.orders,
+      guests: r.guests,
+      openAmount: r.openAmount,
+      openOrders: r.openOrders,
+      tables: r.tables,
+    })),
+    menus: [...menus.values()]
+      .sort((a, b) => b[2] - a[2])
+      .slice(0, 8)
+      .map(([n, qty, amount]) => ({ name: n, qty, amount })),
+  };
 }

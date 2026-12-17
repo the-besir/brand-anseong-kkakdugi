@@ -1,3 +1,4 @@
+import { menuOf, NOT_MENU_GROUPS } from './menu-names';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { Job, Prisma, Store } from '@prisma/client';
 import { decryptField } from '../common/crypto';
@@ -645,11 +646,18 @@ export class PosService {
     const ch = day
       ? splitChannels(day, products)
       : { hall: 0, lunch: 0, takeout: 0, delivery: 0 };
-    const topMenus = products
-      .filter((p) => p.amount > 0)
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 5)
-      .map((p) => [p.name, p.qty, p.amount]);
+    // POS 이름("[점심]250 쭈삼겹")을 표준 메뉴로 묶고, 배달료 · 0원 옵션 · 리뷰 이벤트는 뺀다 (화면이 주류 · 음료를 거르므로 넉넉히 8개)
+    const by = new Map<string, [string, number, number]>();
+    for (const p of products) {
+      if (p.amount <= 0) continue;
+      const m = menuOf(p.name);
+      if (NOT_MENU_GROUPS.includes(m.group)) continue;
+      const cur = by.get(m.name) ?? [m.name, 0, 0];
+      cur[1] += p.qty;
+      cur[2] += p.amount;
+      by.set(m.name, cur);
+    }
+    const topMenus = [...by.values()].sort((a, b) => b[2] - a[2]).slice(0, 8);
     const data = {
       date: dbDate(date),
       at: new Date(),
