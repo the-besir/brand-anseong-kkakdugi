@@ -910,6 +910,29 @@ export function WakeLayer() {
     };
   }, [allowed]);
 
+  // 앱(시리 · 제어 센터 · 안드로이드 항상 듣기)이 부르는 입구: window.kkWakeNow(), 아니면 /ai?voice=1 로 연다
+  useEffect(() => {
+    if (!allowed) return;
+    const w = window as unknown as { kkWakeNow?: () => void };
+    w.kkWakeNow = () => void wakeNow();
+    const q = new URLSearchParams(location.search);
+    let t: ReturnType<typeof setTimeout> | undefined;
+    if (q.get('voice') === '1') {
+      q.delete('voice');
+      const rest = q.toString();
+      history.replaceState(
+        history.state,
+        '',
+        location.pathname + (rest ? `?${rest}` : '') + location.hash,
+      );
+      t = setTimeout(() => void wakeNow(), 600);
+    }
+    return () => {
+      if (t) clearTimeout(t);
+      if (w.kkWakeNow) delete w.kkWakeNow;
+    };
+  }, [allowed]);
+
   // 화면을 내렸다 오면 녹음이 멈춰 있을 수 있어 다시 연다
   useEffect(() => {
     const vis = () => {

@@ -14,6 +14,12 @@ val keystore = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// 깍두기 항상 듣기의 Porcupine 키 (aos/wake.properties, 레포에 넣지 않는다). 없으면 휴대폰 안 음성 인식으로 듣는다
+val wake = Properties().apply {
+    val f = rootProject.file("wake.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.anseongkkakdugi.app"
     compileSdk = 36
@@ -36,6 +42,7 @@ android {
             resValue("string", "launcher_name", "깍두기 본사")
             buildConfigField("String", "START_URL", "\"https://hq.anseongkkakdugi.com\"")
             buildConfigField("String", "HOSTS", "\"hq.anseongkkakdugi.com\"")
+            buildConfigField("String", "PICOVOICE_ACCESS_KEY", "\"${wake.getProperty("picovoiceAccessKey", "")}\"")
         }
         create("owner") {
             dimension = "app"
@@ -95,4 +102,6 @@ dependencies {
     implementation("androidx.browser:browser:1.9.0")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+    // 깍두기 항상 듣기 호출어 엔진 (본사 앱만)
+    "hqImplementation"("ai.picovoice:porcupine-android:3.0.3")
 }

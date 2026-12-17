@@ -47,3 +47,11 @@ ios/scripts/upload.sh          # Hq | Owner | all(기본). CURRENT_PROJECT_VERSI
 
 서버에 넣을 키: developer.apple.com → Keys → + → Apple Push Notifications service (APNs) → .p8 받기.
 `APNS_KEY_ID`(키 ID) · `APNS_TEAM_ID`(43599V7UL7) · `APNS_KEY`(.p8 내용, base64 한 줄 가능). 키 하나로 두 앱(Hq · Owner) 모두 보낸다.
+
+## 깍두기 부르기 (본사 앱만)
+
+아이폰은 다른 앱이 늘 마이크로 듣는 것을 막아서, 시리 · 버튼으로 부르면 앱이 열리고 바로 듣는다(`/ai?voice=1`, 이미 떠 있으면 `window.kkWakeNow()`).
+
+- `HqShared/CallKkakdugiIntent.swift`: 앱 인텐트 '깍두기 부르기' (앱을 연다 → `App/VoiceLaunch.swift`)
+- `Hq/KkShortcuts.swift`: 설정 없이 되는 시리 말 — "시리야, 깍두기 본사에서 깍두기 불러줘" · "시리야, 깍두기 본사 깍두기". 단축어 앱에서 이름을 '깍두기'로 바꾸면 "시리야, 깍두기"
+- `HqControls/`: iOS 18 제어 센터 · 잠금 화면 · 동작 버튼 컨트롤 (앱 확장 `kr.spectrify.anseongkkakdugi.hq.controls`). 처음 올릴 때 App Store Connect · 개발자 사이트에 이 번들 ID 가 자동 서명으로 만들어지는지 확인

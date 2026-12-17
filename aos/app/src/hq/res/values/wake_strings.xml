@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wake_channel">깍두기 듣기</string>
+    <string name="wake_hit_channel">깍두기 부름</string>
+    <string name="wake_listening">깍두기가 듣고 있어요</string>
+    <string name="wake_listening_body">“깍두기야” 하고 부르면 바로 열려요</string>
+    <string name="wake_off">끄기</string>
+    <string name="wake_hit">네, 대표님!</string>
+    <string name="wake_hit_body">눌러서 말씀하세요</string>
+</resources>

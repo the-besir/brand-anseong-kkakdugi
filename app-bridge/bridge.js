@@ -8,7 +8,10 @@
  *  5. 앱처럼 보이게: 확대 · 좌우 밀림 · 끝에서 튕김 · 탭할 때 회색 번쩍임을 막는다. <html> 에 kk-app 클래스를 붙인다
  *  6. 푸시 알림: 로그인한 화면이 window.kkPush() 를 부르면 앱이 알림 권한을 묻고 기기 토큰을 받아
  *     window.__kkPushToken({ platform, token, app, sandbox }) 로 돌려준다 → 'kk-push' 이벤트 (웹이 서버에 등록)
- * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' }
+ *  7. 깍두기 항상 듣기(안드로이드 본사 앱): window.kkWakeApp('get' | 'on' | 'off' | 'overlay' | 'model' | 'battery') → 앱이
+ *     window.__kkWakeState({ supported, on, running, engine, overlay, mic, problem }) 로 돌려준다 → 'kk-wake' 이벤트
+ *     앱이 "깍두기야"를 듣거나 시리 · 제어 센터로 부르면 웹의 window.kkWakeNow() 를 부른다(없으면 /ai?voice=1 로 연다)
+ * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' } | { type: 'wake', action }
  */
 (function () {
   if (window.__kkApp) return;
@@ -91,6 +94,17 @@
     window.__kkPushLast = t;
     try {
       window.dispatchEvent(new CustomEvent('kk-push', { detail: t }));
+    } catch (e) {}
+  };
+
+  // 7. 깍두기 항상 듣기
+  window.kkWakeApp = function (action) {
+    post({ type: 'wake', action: action || 'get' });
+  };
+  window.__kkWakeState = function (s) {
+    window.__kkWakeLast = s;
+    try {
+      window.dispatchEvent(new CustomEvent('kk-wake', { detail: s }));
     } catch (e) {}
   };
 

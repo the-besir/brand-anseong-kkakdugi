@@ -10,6 +10,7 @@ import {
   useWake,
   voiceLog,
 } from '@/components/wake';
+import { VoiceAppCard } from './voice-app';
 import { VoiceStats } from './voice-stats';
 import { VoiceTest } from './voice-test';
 import {
@@ -74,6 +75,7 @@ export function VoiceTab() {
 
   return (
     <>
+      <VoiceAppCard />
       <div className="card" style={{ marginTop: 6 }}>
         <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
           <b className="grow">

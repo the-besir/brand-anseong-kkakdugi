@@ -574,6 +574,7 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
     - 앱: iOS 는 웹뷰 마이크 요청을 앱 주소에만 허용(`requestMediaCapturePermissionFor`), Android 는 `RECORD_AUDIO` 와 `onPermissionRequest`(앱 주소 · 마이크만). 둘 다 다음 앱 빌드부터.
     - 음성 기록 (2026-12-17, `VoiceLog`, `server/src/voice`): 화면이 호출어로 부름(wake) · 버튼으로 부름(tap) · 명령(cmd) · 입력창 받아쓰기(dictate) · 못 들음(empty) · "잘못 불렀어 · 닫아"(close) · "다시 말해 줘"(again) · 사람이 고침(fix, 정답과 글자 오류율) · 인식률 시험(test)을 받아쓰기 방식(sr · stt) · 기기(`deviceTag`)와 함께 모아 `POST ai/voice-log` 로 보낸다(3초 · 20개마다, 화면을 떠날 때 keepalive). `GET ai/voice-log/summary?days=` 는 기기 · 방식별 실사용 비율과 시험 묶음별 정답률 · 글자 오류율, `GET ai/voice-log?days=` 는 내보내기. 대표 · 운영자는 모든 계정, 그 밖에는 내 기록만.
     - 인식률 시험: AI 비서 › 음성 설정 아래 '인식률 시험'. 문장 목록(기본 20줄, "깍두기야"만 있는 줄은 호출 시험)을 차례로 읽으면 받아 적은 말을 채점한다. 정답 = 띄어쓰기 · 문장부호를 빼고 보정 사전을 거친 말이 문장과 같음, 글자 오류율(CER) = 편집 거리 ÷ 문장 글자 수(원문 · 보정 뒤). 브라우저 받아쓰기가 되는 기기는 '서버 Gemini 로 고정'으로 두 방식을 비교한다. 결과는 CSV 와 서버 '시험 기록'(`admin/(console)/ai/voice-test.tsx` · `voice-stats.tsx`, 채점 `admin/src/lib/voice-metrics.ts`).
+    - 앱 밖에서 부르기 (2026-12-17): 안드로이드 본사 앱은 음성 설정에서 켜면 앱이 꺼져 있어도 "깍두기야"를 듣는다(포그라운드 서비스, 알림창에 늘 표시, Porcupine 또는 휴대폰 안 음성 인식, `aos/README.md`). 아이폰 본사 앱은 시리 · 제어 센터 · 잠금 화면 · 동작 버튼의 '깍두기 부르기'(`ios/README.md`). 둘 다 앱을 열어 `window.kkWakeNow()` 또는 `/ai?voice=1`(WakeLayer 가 주소를 지우고 바로 듣는다)로 이어진다. 웹 ↔ 안드로이드는 `bridge.js` 의 `kkWakeApp(action)` · `__kkWakeState` · 'kk-wake' 이벤트, 화면은 `ai/voice-app.tsx`.
     - 기존 앱에서 아직 안 옮긴 것: 내 목소리 호출어 등록(KWS), 기기 안 Whisper, Cloudflare 빠른 대답(edgeTurn), 화면 맥락 기반 즉답(wkTurn).
 
 ### 7.6 AI 연결 (MCP 커넥터, 2026-12-16 · 쓰지 않음)

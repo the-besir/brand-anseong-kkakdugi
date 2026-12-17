@@ -82,6 +82,18 @@ final class WebViewController: UIViewController {
         webView.evaluateJavaScript(js)
     }
 
+    /// 깍두기 부르기 (VoiceLaunch): 본사 화면이 떠 있으면 바로 듣기, 아니면 듣기 화면으로 연다
+    func startVoice() {
+        if presentedViewController != nil { dismiss(animated: false) }
+        guard let u = webView.url, AppConfig.isInternal(u), !webView.isLoading else {
+            open(VoiceLaunch.url)
+            return
+        }
+        webView.evaluateJavaScript("window.kkWakeNow ? (window.kkWakeNow(), 1) : 0") { [weak self] r, _ in
+            if (r as? Int) != 1 { self?.open(VoiceLaunch.url) }
+        }
+    }
+
     fileprivate func makeWebView(_ config: WKWebViewConfiguration) -> WKWebView {
         let w = WKWebView(frame: .zero, configuration: config)
         w.navigationDelegate = self

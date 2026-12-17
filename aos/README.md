@@ -53,3 +53,16 @@ node scripts/play-upload.mjs all internal          # hq | owner | all, 트랙 �
 3. 프로젝트 설정 → 서비스 계정 → 새 비공개 키(JSON) → 서버 `FCM_SERVICE_ACCOUNT` 에 넣는다
 
 서버는 데이터 메시지(title · body · link)로 보내고 앱이 알림을 그린다. 알림을 누르면 link(앱 안 주소)를 연다. Android 13+ 는 처음에 알림 권한을 묻는다.
+
+## 깍두기 항상 듣기 (본사 앱만)
+
+AI 비서 › 음성 설정 › "앱이 꺼져 있어도 깍두기야 듣기"를 켜면 `WakeService`(포그라운드 서비스, 마이크)가 앱이 닫혀 있어도 "깍두기야"를 듣는다. 알림창에 "깍두기가 듣고 있어요"가 늘 떠 있고 거기서 끈다. 앱 화면이 보일 때는 쉬고(웹 화면이 직접 듣는다), 들리면 앱을 열어 `/ai?voice=1`(이미 떠 있으면 `window.kkWakeNow()`)로 바로 듣는다. 잠겨 있으면 잠금 해제부터 묻는다. '다른 앱 위에 표시' 권한이 없으면 화면을 바로 못 띄워 눌러서 여는 알림을 띄운다.
+
+- 코드: `app/src/hq/` (WakeService · WakeEngine · WakeWord · WakeFeature, 매니페스트), 점주 앱은 `app/src/owner/java/.../WakeFeature.kt`(빈 것)
+- 듣는 엔진
+  - Porcupine(Picovoice, 호출어 전용, 배터리 적게): 아래 세 가지가 있으면 쓴다
+    1. console.picovoice.ai 에서 AccessKey → `aos/wake.properties` 에 `picovoiceAccessKey=...` (레포에 넣지 않음)
+    2. 같은 곳에서 한국어 · Android 로 "깍두기야" 키워드를 만들어 `app/src/hq/assets/wake/kkakdugi_ko_android.ppn`
+    3. 한국어 모델 `porcupine_params_ko.pv`(github.com/Picovoice/porcupine `lib/common/`)를 `app/src/hq/assets/wake/` 에
+  - 없으면 휴대폰 안 음성 인식(Android 12+, `createOnDeviceSpeechRecognizer`, 한국어 오프라인 팩 필요)으로 받아 적어 웹과 같은 규칙(`WakeWord`)으로 판정. 소리는 휴대폰 밖으로 보내지 않는다
+- Play 심사: 앱 콘텐츠 › 포그라운드 서비스 권한에 '마이크'(사용자가 켠 호출어 듣기) 설명과 동영상, 데이터 보안의 '오디오'(기기 안에서만 처리, 수집 안 함)를 적어야 한다. 켤 때 앱이 눈에 띄는 고지를 띄운다

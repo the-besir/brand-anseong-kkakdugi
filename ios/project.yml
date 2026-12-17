@@ -46,6 +46,10 @@ targets:
     templates: [Shell]
     sources:
       - path: Hq
+      # 깍두기 부르기 (시리 · 단축어 · 동작 버튼). 제어 센터 버튼(HqControls)과 같이 쓴다
+      - path: HqShared
+    dependencies:
+      - target: HqControls
     settings:
       base:
         PRODUCT_NAME: AnseongHQ
@@ -55,6 +59,31 @@ targets:
         KK_START_URL: https://hq.anseongkkakdugi.com
         KK_HOSTS: hq.anseongkkakdugi.com
     scheme: {}
+  # iOS 18 제어 센터 · 잠금 화면 버튼 '깍두기 부르기' (본사 앱에만)
+  HqControls:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: HqControls
+      - path: HqShared
+    info:
+      path: HqControls/Info.plist
+      properties:
+        CFBundleDisplayName: 깍두기 부르기
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: HqControls
+        PRODUCT_BUNDLE_IDENTIFIER: kr.spectrify.anseongkkakdugi.hq.controls
+        INFOPLIST_FILE: HqControls/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) KK_EXTENSION
   Owner:
     templates: [Shell]
     sources:

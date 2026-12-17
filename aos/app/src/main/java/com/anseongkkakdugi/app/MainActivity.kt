@@ -3,6 +3,7 @@ package com.anseongkkakdugi.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -62,6 +63,11 @@ import kotlin.math.max
  * - 파일 받기 · 인쇄 · 테마는 app-bridge/bridge.js 가 보내는 메시지로 처리한다
  */
 class MainActivity : AppCompatActivity() {
+    companion object {
+        /** 깍두기 부르기로 열 때 (WakeService · 알림) */
+        const val EXTRA_VOICE = "kk.voice"
+    }
+
     private lateinit var root: FrameLayout
     private lateinit var webView: WebView
     private lateinit var errorView: LinearLayout
@@ -106,6 +112,24 @@ class MainActivity : AppCompatActivity() {
         if (granted) r.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else r.deny()
     }
 
+    /** 권한 하나 묻고 결과를 넘긴다 (깍두기 항상 듣기: 마이크 · 알림) */
+    private var permCallback: ((Boolean) -> Unit)? = null
+    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val cb = permCallback
+        permCallback = null
+        cb?.invoke(granted)
+    }
+
+    fun withPermission(perm: String, then: (Boolean) -> Unit) {
+        if (ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED) return then(true)
+        permCallback = then
+        permLauncher.launch(perm)
+    }
+
+    fun runJs(js: String) {
+        if (::webView.isInitialized) webView.evaluateJavascript(js, null)
+    }
+
     /** 알림 권한(Android 13+)을 허용하면 기기 토큰을 웹에 넘긴다 */
     private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) sendPushToken()
@@ -145,14 +169,69 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        // 알림을 눌러 앱이 켜졌으면 그 화면부터
-        webView.loadUrl(linkOf(intent) ?: BuildConfig.START_URL)
+        // 알림을 눌러 앱이 켜졌으면 그 화면부터. '깍두기야'로 켜졌으면 듣기 화면부터
+        if (intent?.getBooleanExtra(EXTRA_VOICE, false) == true) {
+            // 잠겨 있으면 첫 화면을 띄워 두고, 잠금을 풀면 그때 듣는다
+            val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+            webView.loadUrl(if (locked) BuildConfig.START_URL else voiceUrl())
+            handleVoice(intent, load = locked)
+        } else {
+            webView.loadUrl(linkOf(intent) ?: BuildConfig.START_URL)
+        }
+    }
+
+    // ───────── 깍두기 부르기: 항상 듣기 서비스(WakeService) · 알림에서 EXTRA_VOICE 로 연다
+
+    private fun voiceUrl(): String {
+        val start = Uri.parse(BuildConfig.START_URL)
+        return "${start.scheme}://${start.host}/ai?voice=1"
+    }
+
+    /** 잠겨 있으면 잠금 해제(지문 · 비밀번호)부터. 해제 전에는 화면 내용을 가린다 */
+    private fun handleVoice(i: Intent?, load: Boolean = true) {
+        i?.removeExtra(EXTRA_VOICE)
+        val km = getSystemService(KeyguardManager::class.java)
+        if (km == null || !km.isKeyguardLocked) {
+            if (load) startVoice()
+            return
+        }
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        root.visibility = android.view.View.INVISIBLE
+        km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() {
+                setShowWhenLocked(false)
+                root.visibility = android.view.View.VISIBLE
+                if (load) startVoice()
+            }
+
+            override fun onDismissCancelled() = giveUp()
+            override fun onDismissError() = giveUp()
+
+            private fun giveUp() {
+                setShowWhenLocked(false)
+                root.visibility = android.view.View.VISIBLE
+                moveTaskToBack(true)
+            }
+        })
+    }
+
+    /** 본사 화면이 떠 있으면 바로 듣기(window.kkWakeNow), 아니면 듣기 화면으로 */
+    private fun startVoice() {
+        closePopup()
+        errorView.visibility = android.view.View.GONE
+        val u = Uri.parse(webView.url ?: "")
+        if (!isInternal(u) || webView.progress < 100) return webView.loadUrl(voiceUrl())
+        webView.evaluateJavascript("window.kkWakeNow ? (window.kkWakeNow(), 1) : 0") { r ->
+            if (r != "1") webView.loadUrl(voiceUrl())
+        }
     }
 
     /** 앱이 켜져 있을 때 알림을 누르면 (singleTask) 그 화면으로 */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_VOICE, false)) return handleVoice(intent)
         linkOf(intent)?.let {
             closePopup()
             errorView.visibility = android.view.View.GONE
@@ -198,9 +277,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        // 앱을 보고 있을 때는 항상 듣기 서비스가 쉬고 웹 화면이 직접 듣는다
+        WakeFeature.onVisible(this, true)
     }
 
     override fun onPause() {
+        WakeFeature.onVisible(this, false)
         webView.onPause()
         CookieManager.getInstance().flush()
         super.onPause()
@@ -271,6 +353,7 @@ class MainActivity : AppCompatActivity() {
             "print" -> printPage(popupWebView ?: view)
             "theme" -> if (view === webView) applyTheme(o.optString("value") == "dark")
             "push" -> if (view === webView) askPush()
+            "wake" -> if (view === webView) WakeFeature.onMessage(this, o)
         }
     }
 
