@@ -490,9 +490,9 @@ function MonthTab({ stores }: { stores: Store[] }) {
             </div>
             {!stf && (
               <div
+                className="grid"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
+                  gridTemplateColumns: '1fr 1fr',
                   columnGap: 28,
                   rowGap: 2,
                   marginTop: 14,
