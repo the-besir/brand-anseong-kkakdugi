@@ -17,6 +17,7 @@ import {
   SLOT_OF,
   mediaProblem,
   postStatusOf,
+  publishError,
   type PostChannel,
 } from './post-rules';
 import type { CaptionsDto, PostDto } from './posts.dto';
@@ -29,6 +30,9 @@ const FULL = {
 const PLATFORM = (ch: string) => (ch === 'th' ? 'threads' : 'instagram');
 /** 한 번 돌 때 올리는 곳 수. 같은 시각에 몰리지 않게 나눠 올린다(루틴이 5분마다) */
 const PER_RUN = 4;
+
+/** 그 채널이 연결 안 된 계정: 실패로 치지 않고 건너뛴다 */
+class Skip extends Error {}
 /** '지금 바로 올리기' 한 번에 올리는 곳 수 (한 게시물의 매장 계정 전부) */
 const MAX_NOW = 60;
 
@@ -443,7 +447,15 @@ export class PostsService {
           });
           posted++;
         } catch (e) {
-          const msg = (e as Error).message.slice(0, 500);
+          // 그 채널이 연결 안 된 계정은 실패가 아니라 건너뜀 (다른 채널은 따로 올라간다)
+          if (e instanceof Skip) {
+            await this.prisma.postTarget.update({
+              where: { id: t.id },
+              data: { status: 'skipped', error: e.message },
+            });
+            continue;
+          }
+          const msg = publishError((e as Error).message).slice(0, 500);
           this.logger.warn(`게시물 ${p.id} · ${t.channel} 실패: ${msg}`);
           await this.prisma.postTarget.update({
             where: { id: t.id },
@@ -484,8 +496,11 @@ export class PostsService {
         : [];
     });
     // 토큰은 계정(아이디)마다 찾아 쓴다: 매장 토큰, 없으면 본사 토큰
-    if (t.channel === 'th')
+    if (t.channel === 'th') {
+      if (!(await this.meta.thFor(acc.handle)))
+        throw new Skip(`@${acc.handle} 스레드가 연결되지 않아 건너뛰었어요`);
       return this.meta.publishThreads(acc.handle, media, t.caption);
+    }
     const kind =
       t.channel === 'reel' ? 'reel' : t.channel === 'story' ? 'story' : 'feed';
     // 위치 태그: 계정에 고른 장소, 없으면 연결된 페이스북 페이지 주소 (스토리는 위치를 못 붙인다)

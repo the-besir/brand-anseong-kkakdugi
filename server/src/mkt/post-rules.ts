@@ -14,11 +14,22 @@ export const SLOT_OF: Record<PostChannel, PostSlot> = {
 /** 올릴 곳(계정 × 채널)의 상태로 게시물 상태를 정한다. 아직 올릴 곳이 남아 있으면 null (그대로 둔다) */
 export function postStatusOf(targets: string[]): PostStatus | null {
   if (targets.some((s) => s === 'pending' || s === 'publishing')) return null;
-  const live = targets.filter((s) => s !== 'canceled');
-  if (!live.length) return 'CANCELED';
+  // 취소 · 건너뜀(그 채널이 연결 안 된 계정)은 빼고 본다
+  const live = targets.filter((s) => s !== 'canceled' && s !== 'skipped');
+  if (!live.length)
+    return targets.some((s) => s === 'skipped') ? 'FAILED' : 'CANCELED';
   const ok = live.filter((s) => s === 'posted').length;
   if (ok === live.length) return 'DONE';
   return ok ? 'PARTIAL' : 'FAILED';
+}
+
+/** Meta 오류 문장을 화면용 안내로 (모르는 오류는 그대로) */
+export function publishError(msg: string): string {
+  if (/aspect ratio/i.test(msg))
+    return `사진 비율이 맞지 않아요. 인스타 게시물은 세로 4:5 ~ 가로 1.91:1 만 받아요. 사진을 다시 넣으면 비율을 자동으로 맞춰요 (${msg})`;
+  if (/instagram_content_publish/.test(msg))
+    return `토큰에 글 올리기 권한(instagram_content_publish)이 없어요. 권한을 넣어 토큰을 다시 받아 주세요 (${msg})`;
+  return msg;
 }
 
 /** 채널에 필요한 미디어가 있는지. 문제가 있으면 안내 문구 */

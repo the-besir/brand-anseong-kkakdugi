@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from '@the-besir/ui';
+import { SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { igHandle, openStores, today, type Store } from './common';
 
@@ -44,10 +44,38 @@ const T_ST: Record<string, [string, string]> = {
   posted: ['올라감', 'grn'],
   failed: ['실패', 'red'],
   canceled: ['취소', ''],
+  skipped: ['건너뜀', ''],
 };
 const CH_KO = { ig: '게시물', reel: '릴스', story: '스토리', th: '스레드' } as const;
 const dtKo = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '';
+/** 인스타 게시물 사진 비율 맞추기: 세로 4:5 ~ 가로 1.91:1 밖이면 가운데를 잘라 맞춘다 (Meta 가 그 밖은 거절) */
+async function fitFeed(f: File): Promise<File> {
+  if (!f.type.startsWith('image/') || f.type === 'image/gif') return f;
+  try {
+    const bm = await createImageBitmap(f);
+    const { width: w, height: h } = bm;
+    const r = w / h;
+    const to = r < 0.8 ? 0.8 : r > 1.91 ? 1.91 : 0;
+    if (!to) {
+      bm.close();
+      return f;
+    }
+    const cw = to < r ? Math.round(h * to) : w;
+    const ch = to < r ? h : Math.round(w / to);
+    const k = Math.min(1, 1440 / cw);
+    const c = document.createElement('canvas');
+    c.width = Math.round(cw * k);
+    c.height = Math.round(ch * k);
+    c.getContext('2d')!.drawImage(bm, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+    bm.close();
+    const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+    return b ? new File([b], f.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : f;
+  } catch {
+    return f;
+  }
+}
+
 /** 사진 · 영상 하나를 저장소에 올린다: 서버에서 올릴 주소를 받고 브라우저가 바로 올림 */
 async function uploadFile(f: File) {
   const r = await api<{ id: string; uploadUrl: string; url: string }>('files/upload', { body: { name: f.name, mime: f.type, size: f.size } });
@@ -226,10 +254,13 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
   const firstImg = md.post[0] || md.reel[0] || md.story[0] || md.th[0] || null;
   const nMd = md.post.length + md.reel.length + md.story.length + md.th.length;
 
-  const pick = (k: Slot, files: FileList | null) => {
+  const pick = async (k: Slot, files: File[] | null) => {
     if (!files) return;
     const max = PST_SLOT[k][3];
-    const list = Array.from(files);
+    // 인스타 게시물 칸은 비율을 미리 맞춘다 (미리보기도 잘린 모양으로)
+    const raw = files;
+    const list = k === 'post' ? await Promise.all(raw.map(fitFeed)) : raw;
+    if (list.some((f, i) => f !== raw[i])) toast('인스타 게시물 비율(세로 4:5 ~ 가로 1.91:1)에 맞게 가운데를 잘랐어요');
     const add = list.map((f) => ({ url: URL.createObjectURL(f), type: f.type.startsWith('video') ? ('video' as const) : ('image' as const) }));
     setMd((m) => {
       const cur = m[k].concat(add);
@@ -454,7 +485,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
           ))}
           {canAdd && (
             <label className="pst-add">
-              <input type="file" multiple={max > 1} accept={acc} onChange={(e) => (pick(k, e.target.files), (e.target.value = ''))} hidden />
+              <input type="file" multiple={max > 1} accept={acc} onChange={(e) => (void pick(k, e.target.files ? Array.from(e.target.files) : null), (e.target.value = ''))} hidden />
               <span style={{ fontSize: 26, lineHeight: 1 }}>+</span>
               <span className="xs">{kind === 'video' ? '영상' : kind === 'image' ? '사진' : '사진 · 영상'}</span>
             </label>
@@ -637,7 +668,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
           </span>
         </h3>
         {posts == null ? (
-          <div className="empty">불러오는 중…</div>
+          <SkList rows={4} title={false} card={false} />
         ) : !posts.length ? (
           <div className="empty">아직 만든 게시물이 없어요</div>
         ) : (
@@ -658,7 +689,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
                   <span className="xs mut">
                     {p.scheduledAt ? `${dtKo(p.scheduledAt)} 예약` : ''} · {done}/{p.targets.length} 올라감
                   </span>
-                  {(p.status === 'DRAFT' || p.status === 'CANCELED') && (
+                  {(p.status === 'DRAFT' || p.status === 'CANCELED' || (p.status === 'FAILED' && done === 0)) && (
                     <button className="btn sm" onClick={() => edit(p)}>
                       불러오기
                     </button>
