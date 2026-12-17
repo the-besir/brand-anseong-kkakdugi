@@ -24,6 +24,8 @@ import {
   isIOS,
   micClose,
   micOpen,
+  micPrime,
+  onMicStall,
   recordVoice,
   speechRec,
   stopRecord,
@@ -78,6 +80,8 @@ const WK = {
   /** 떠 있는 버튼 옆에 잠깐 보이는 '들은 말' */
   hint: '',
   hear: false,
+  /** 아이폰: 마이크는 열었지만 오디오 처리가 멈춰 있어 화면을 한 번 눌러야 함 */
+  stalled: false,
   /** 승인 대기 중인 AI 비서 대화 id ("네"면 실행) */
   pending: '',
   lastSay: '',
@@ -287,10 +291,12 @@ async function stt(pcm: Float32Array, mode: 'wake' | 'cmd') {
 }
 
 // ───────── 켜고 끄기
-export async function wakeStart() {
+/** quiet: 앱을 열 때 저절로 켜는 것 (안내 말 없이) */
+export async function wakeStart(quiet = false) {
   if (!wakeAvailable())
     return toast('이 브라우저에서는 마이크를 쓸 수 없어요.');
   unlockAudio();
+  micPrime();
   WK.on = true;
   localStorage.setItem(PREF, '1');
   emit();
@@ -305,7 +311,7 @@ export async function wakeStart() {
         : toast('마이크를 열지 못했어요: ' + (e as Error).message);
     }
   }
-  toast('이제 “깍두기야” 하고 부르시면 바로 대답할게요', 3500);
+  if (!quiet) toast('이제 “깍두기야” 하고 부르시면 바로 대답할게요', 3500);
   wakeLoop();
 }
 export function wakeStop(keepPref = false) {
@@ -468,6 +474,7 @@ function wakeLoop() {
 /** 🎙 버튼 · 떠 있는 버튼: 부르지 않고 바로 말하기 */
 export function wakeNow() {
   unlockAudio();
+  micPrime();
   if (WK.busy && /listen|hello/.test(WK.stage)) return;
   if (WK.busy) end('orb');
   logVoice({ kind: 'tap' });
@@ -923,11 +930,20 @@ export function WakeLayer() {
   useEffect(() => {
     if (!allowed || !wakeAvailable() || !prefOn()) return;
     let gone = false;
-    const onTap = (e: MouseEvent) => {
+    const onTap = (e: Event) => {
       // 떠 있는 버튼은 그 버튼이 알아서 한다 (켜짐/꺼짐을 눌렀는데 켰다 바로 끄지 않게)
       if ((e.target as Element | null)?.closest?.('.wkfab')) return;
+      off();
+      if (!gone && !WK.on) void wakeStart(true);
+    };
+    // 아이폰은 빈 곳을 누르면 click 이 안 올 때가 있어 touchend 도 본다
+    const off = () => {
       document.removeEventListener('click', onTap, true);
-      if (!gone && !WK.on) void wakeStart();
+      document.removeEventListener('touchend', onTap, true);
+    };
+    const wait = () => {
+      document.addEventListener('click', onTap, true);
+      document.addEventListener('touchend', onTap, true);
     };
     void (async () => {
       let st = '';
@@ -939,12 +955,14 @@ export function WakeLayer() {
         ).state;
       } catch {}
       if (gone || WK.on) return;
-      if (st === 'granted' && srMode()) void wakeStart();
-      else document.addEventListener('click', onTap, true);
+      // 앱은 마이크 권한을 앱이 주므로 바로 (오디오 처리가 멈춰 있으면 첫 터치 때 깨운다)
+      if ((st === 'granted' && srMode()) || (inApp() && !srMode()))
+        void wakeStart(true);
+      else wait();
     })();
     return () => {
       gone = true;
-      document.removeEventListener('click', onTap, true);
+      off();
     };
   }, [allowed]);
 
@@ -994,6 +1012,14 @@ export function WakeLayer() {
   // 기기 · 브라우저에 따라 달라지는 것은 화면이 뜬 뒤에 그린다 (서버 그림과 어긋나지 않게)
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // 아이폰: 오디오 처리가 멈춰 있으면 '한 번 눌러 주세요'
+  useEffect(() => {
+    onMicStall((v) => {
+      WK.stalled = v;
+      emit();
+    });
+    return () => onMicStall(null);
+  }, []);
   // 첫 대답 목소리를 미리 받아 둔다 (한 번 받으면 기기에 남아 다음부터 바로 나온다)
   useEffect(() => {
     if (allowed) prefetchShort(GREET);
@@ -1015,7 +1041,9 @@ export function WakeLayer() {
   if (!allowed) return null;
   const S = WK.stage;
   const label = WK.on
-    ? '“깍두기” 대기 중'
+    ? WK.stalled
+      ? '화면을 한 번 눌러 주세요 (듣기 시작)'
+      : '“깍두기” 대기 중'
     : mounted && isIOS() && wakeAvailable() && prefOn()
       ? '화면을 누르면 “깍두기” 듣기 시작'
       : '깍두기 상담';

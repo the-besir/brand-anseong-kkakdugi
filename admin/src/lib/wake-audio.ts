@@ -41,14 +41,69 @@ export function speechRec(): SRCtor | null {
 
 export const micReady = () => !!MIC && MIC.ctx.state === 'running' && MIC.stream.getAudioTracks().some((t) => t.readyState === 'live');
 
+/**
+ * 아이폰: 오디오 처리(AudioContext)는 누른 그 순간에 만들거나 깨워야 돈다. 마이크 권한을 기다린 뒤에 만들면
+ * 멈춘 채로 남아 소리가 하나도 안 들어온다. 그래서 먼저 만들고, 그래도 멈춰 있으면 다음 터치 때 깨운다.
+ */
+let PRE: AudioContext | null = null;
+let stallCb: ((stalled: boolean) => void) | null = null;
+/** 오디오 처리가 멈춰 있어 한 번 눌러야 할 때 알려 준다 */
+export const onMicStall = (f: ((stalled: boolean) => void) | null) => {
+  stallCb = f;
+};
+export const micStalled = () => !!MIC && MIC.ctx.state !== 'running';
+const WAITING = new WeakSet<AudioContext>();
+function wakeOnTouch(ctx: AudioContext) {
+  stallCb?.(true);
+  if (WAITING.has(ctx)) return;
+  WAITING.add(ctx);
+  const go = () => {
+    void ctx.resume().then(() => {
+      if (ctx.state === 'running') {
+        document.removeEventListener('touchend', go, true);
+        document.removeEventListener('click', go, true);
+        WAITING.delete(ctx);
+        stallCb?.(false);
+      }
+    });
+  };
+  document.addEventListener('touchend', go, true);
+  document.addEventListener('click', go, true);
+}
+/** 누른 순간에 불러 둔다 (깍두기 대기 켜기 · 🎙 버튼 · 첫 터치) */
+export function micPrime() {
+  const C = ACtor();
+  if (!C) return;
+  try {
+    const c = MIC?.ctx ?? PRE ?? (PRE = new C());
+    if (c.state !== 'running') void c.resume().catch(() => {});
+  } catch {}
+}
+
 export async function micOpen() {
   if (micReady()) return;
+  // 오디오 처리만 멈춘 것이면 마이크는 그대로 두고 깨우기만
+  if (MIC && MIC.stream.getAudioTracks().some((t) => t.readyState === 'live')) {
+    await MIC.ctx.resume().catch(() => {});
+    if (MIC.ctx.state !== 'running') wakeOnTouch(MIC.ctx);
+    return;
+  }
   micClose();
   const C = ACtor();
   if (!C) throw new Error('이 브라우저는 녹음을 못 해요');
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  const ctx = new C();
+  // 마이크 권한을 기다리기 전에 (누른 순간 안에) 만든다
+  const ctx = PRE && PRE.state !== 'closed' ? PRE : new C();
+  PRE = null;
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
+    PRE = ctx;
+    throw e;
+  }
   if (ctx.state !== 'running') await ctx.resume().catch(() => {});
+  if (ctx.state !== 'running') wakeOnTouch(ctx);
   const src = ctx.createMediaStreamSource(stream);
   const proc = ctx.createScriptProcessor(4096, 1, 1);
   proc.onaudioprocess = (e) => onBuf?.(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate);
@@ -69,7 +124,11 @@ export function micClose() {
     MIC.src.disconnect();
   } catch {}
   MIC.stream.getTracks().forEach((t) => t.stop());
-  void MIC.ctx.close().catch(() => {});
+  // 오디오 처리는 닫지 않고 남겨 다음에 그대로 쓴다 (아이폰은 누르지 않고 새로 만들면 멈춘 채로 생긴다)
+  if (MIC.ctx.state !== 'closed') {
+    if (PRE && PRE !== MIC.ctx) void PRE.close().catch(() => {});
+    PRE = MIC.ctx;
+  }
   MIC = null;
 }
 
@@ -126,16 +185,24 @@ export async function recordVoice(o: RecOpts): Promise<Float32Array | null> {
     let started = 0;
     let lastVoice = 0;
     const t0 = performance.now();
+    // 소리가 전혀 안 들어와도(오디오 처리 멈춤) 기다리다 끝낸다
+    let got = false;
+    const dead = setTimeout(() => {
+      if (!got && onBuf) finish(null);
+    }, o.waitStart + 1500);
     const finish = (v: Float32Array | null) => {
+      clearTimeout(dead);
       onBuf = null;
       cancelRec = null;
       res(v);
     };
     cancelRec = () => {
+      clearTimeout(dead);
       onBuf = null;
       res(null);
     };
     onBuf = (f, r) => {
+      got = true;
       rate = r;
       let s = 0;
       for (let i = 0; i < f.length; i++) s += f[i] * f[i];

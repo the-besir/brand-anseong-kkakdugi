@@ -55,7 +55,7 @@ export function VoiceEnroll() {
     const was = wakeOn();
     if (was) wakeStop(true);
     return () => {
-      if (was) setTimeout(() => void wakeStart(), 300);
+      if (was) setTimeout(() => void wakeStart(true), 300);
     };
   };
 
