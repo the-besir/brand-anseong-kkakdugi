@@ -1,12 +1,12 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast, SkCards, SkKpis, SkWrap } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { addDays, addYm, DOW, greeting, kstHour, man, sum, today, ymNow } from '../_dash/kk';
 import { brandSales, dailySum, heroSales, okOrder, useKkData, type KkData, type OrderRow } from '../_dash/data';
-import { AI_CONNECT, askAi, goHref, Pc, Svg } from '../_dash/ui';
+import { goHref, Pc, Svg } from '../_dash/ui';
 import { speakText, speakingTitle, stopSpeak, useVoice } from '../_dash/voice';
 import { alertsList } from '../_dash/dashboard';
 import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing, type CalData, type NewsData } from './build';
@@ -308,11 +308,13 @@ function BriefView() {
         </div>
       ) : null}
 
-      {AI_CONNECT && <AiNoteCard
+      <AiNoteCard
+        key={tab}
         kind={tab === 'd' ? 'brief.day' : 'brief.month'}
         date={tab === 'd' ? td : `${tab === 'p' ? addYm(ymNow(), -1) : ymNow()}-01`}
-        ask={tab === 'd' ? '오늘 브리핑 써서 본사 화면에 남겨줘' : tab === 'p' ? '저번 달 브리핑 써서 본사 화면에 남겨줘' : '이번 달 브리핑 써서 본사 화면에 남겨줘'}
-      />}
+        text={`${title}\n${txt}`}
+        auto={tab === 'd'}
+      />
 
       <div className="bf-grid">
         {secs.map((s, i) => {
@@ -359,27 +361,51 @@ interface AiNote {
   createdAt: string;
 }
 
+/** 한 번 자동으로 만든 날짜 · 종류 (같은 화면을 다시 열어도 또 만들지 않게) */
+const autoTried = new Set<string>();
+
 /**
- * 연결된 AI(Claude · ChatGPT 커넥터)가 note_save 로 남긴 요약. 없으면 AI 에게 부탁하는 버튼만 보여 준다.
+ * 브리핑 AI 요약: 화면이 만든 브리핑 문장을 서버 AI 가 3~5줄([핵심] [주의] [할 일])로 줄여 남긴다(ai/notes/brief).
+ * 오늘 탭은 그날 요약이 없으면 처음 열 때 한 번 자동으로 만든다. 이번 달 · 저번 달은 버튼으로.
  */
-function AiNoteCard({ kind, date, ask }: { kind: string; date: string; ask: string }) {
+function AiNoteCard({ kind, date, text, auto }: { kind: string; date: string; text: string; auto?: boolean }) {
   const [note, setNote] = useState<AiNote | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const make = useCallback(async () => {
+    setBusy(true);
+    try {
+      setNote(await api<AiNote>('ai/notes/brief', { body: { kind, date, text: text.slice(0, 12000) } }));
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }, [kind, date, text]);
   useEffect(() => {
     let live = true;
     api<AiNote | null>(`ai/notes/latest?kind=${kind}&date=${date}`)
-      .then((n) => live && setNote(n))
+      .then((n) => {
+        if (!live) return;
+        setNote(n);
+        const k = `${kind}:${date}`;
+        if (!n && auto && !autoTried.has(k)) {
+          autoTried.add(k);
+          void make();
+        }
+      })
       .catch(() => live && setNote(null));
     return () => {
       live = false;
     };
-  }, [kind, date]);
+    // text 가 바뀔 때마다 다시 읽지 않는다 (요약은 만든 때 기준)
+  }, [kind, date, auto]); // make 는 일부러 뺀다
   if (note === undefined) return null;
   if (!note) {
     return (
       <div className="card row" style={{ marginBottom: 12, gap: 8 }}>
-        <span className="sm mut grow">AI 요약이 아직 없어요. 연결된 AI에게 부탁하면 여기에 남아요.</span>
-        <button className="btn sm" onClick={() => askAi(ask)}>
-          AI에게 부탁하기
+        <span className="sm mut grow">{busy ? 'AI 가 브리핑을 요약하는 중… (30초 정도)' : 'AI 요약이 아직 없어요.'}</span>
+        <button className="btn sm" disabled={busy} onClick={() => void make()}>
+          {busy ? '요약하는 중…' : 'AI 요약 만들기'}
         </button>
       </div>
     );
@@ -391,6 +417,9 @@ function AiNoteCard({ kind, date, ask }: { kind: string; date: string; ask: stri
         {note.title || 'AI 요약'}{' '}
         <span className="r xs mut">
           {note.by ?? 'AI'} · {at.getMonth() + 1}/{at.getDate()} {String(at.getHours()).padStart(2, '0')}:{String(at.getMinutes()).padStart(2, '0')}
+          <button className="btn sm ghost" style={{ marginLeft: 8 }} disabled={busy} onClick={() => void make()}>
+            {busy ? '요약하는 중…' : '다시 요약'}
+          </button>
         </span>
       </h3>
       {note.body

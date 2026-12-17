@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AiService } from './ai.service';
+import { BriefSummaryController } from './brief-summary.controller';
 import { ClaudeClient } from './claude.client';
 import { LocalAiController } from './local-ai.controller';
 import { LocalAiService } from './local-ai.service';
@@ -7,7 +8,7 @@ import { TtsController } from './tts.controller';
 import { TtsService } from './tts.service';
 
 @Module({
-  controllers: [TtsController, LocalAiController],
+  controllers: [TtsController, LocalAiController, BriefSummaryController],
   providers: [AiService, ClaudeClient, TtsService, LocalAiService],
   exports: [AiService, ClaudeClient, LocalAiService],
 })
