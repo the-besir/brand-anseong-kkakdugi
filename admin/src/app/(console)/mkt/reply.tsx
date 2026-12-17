@@ -20,7 +20,9 @@ const ST: Record<string, [string, string]> = {
 function Item({ x, store, onChanged }: { x: InboxItem; store?: Store; onChanged: () => void }) {
   const [v, setV] = useState(x.replyBody ?? '');
   const [busy, setBusy] = useState(false);
-  const locked = x.replyStatus === 'pending' || x.replyStatus === 'posted';
+  // 자동 등록이 실패한 뒤 '직접 등록함'으로 게시됨이 된 것: 실제로 안 올라갔을 수 있어 다시 요청할 수 있게 연다
+  const retry = x.replyStatus === 'posted' && !!x.note?.startsWith('실패');
+  const locked = !retry && (x.replyStatus === 'pending' || x.replyStatus === 'posted');
   const call = async (path: string, body?: unknown, msg?: string) => {
     setBusy(true);
     try {
@@ -54,7 +56,19 @@ function Item({ x, store, onChanged }: { x: InboxItem; store?: Store; onChanged:
       {x.note && <div className="xs red" style={{ marginBottom: 6 }}>{x.note}</div>}
       <textarea rows={3} value={v} disabled={locked || busy} placeholder="답글을 써 주세요" onChange={(e) => setV(e.target.value)} />
       <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
-        {!locked && (
+        {retry && (
+          <button
+            className="btn sm pri"
+            disabled={busy || !v.trim()}
+            onClick={() =>
+              confirm('자동 등록이 실패했던 답글이에요. 직접 올리지 않았다면 다시 승인 요청할까요? (이미 직접 올렸다면 두 번 달려요)') &&
+              call('approve', { body: v }, '승인함에 다시 올렸어요')
+            }
+          >
+            다시 승인 요청
+          </button>
+        )}
+        {!locked && !retry && (
           <>
             <button className="btn sm ghost" disabled={busy || v === (x.replyBody ?? '')} onClick={() => call('reply', { body: v }, '초안을 저장했어요')}>
               초안 저장

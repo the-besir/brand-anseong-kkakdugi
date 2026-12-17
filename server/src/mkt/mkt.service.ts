@@ -531,13 +531,16 @@ export class MktService implements OnModuleInit {
     const x = await this.load(id);
     const text = (body ?? x.row.replyBody ?? '').trim();
     if (!text) throw new BadRequestException('답글을 먼저 써 주세요.');
-    if (x.row.replyStatus === 'posted')
-      throw new BadRequestException('이미 게시된 답글이에요.');
-    if (x.row.replyStatus === 'pending') {
-      // 승인함에서 반려됐거나 등록에 실패한 요청이면 다시 올릴 수 있다
+    if (x.row.replyStatus === 'posted' || x.row.replyStatus === 'pending') {
+      // 승인함에서 반려됐거나 자동 등록에 실패한 요청이면 다시 올릴 수 있다
+      // (실패 뒤 '직접 등록함'으로 게시됨이 됐지만 실제로는 안 올라간 경우 포함)
       const last = (await this.rejected([x.id])).get(x.id);
       if (last?.status !== 'REJECTED' && last?.status !== 'FAILED')
-        throw new BadRequestException('이미 승인 대기 중이에요.');
+        throw new BadRequestException(
+          x.row.replyStatus === 'posted'
+            ? '이미 게시된 답글이에요.'
+            : '이미 승인 대기 중이에요.',
+        );
     }
     const isRev = x.kind === 'review';
     const storeId = isRev ? (x.row as Review).storeId : undefined;
