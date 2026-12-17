@@ -404,7 +404,7 @@ function AiNoteCard({ kind, date, text, auto }: { kind: string; date: string; te
   if (note === undefined) return null;
   if (!note) {
     return (
-      <div className="card row" style={{ marginBottom: 12, gap: 8 }}>
+      <div className="card row" style={{ marginTop: 16, gap: 8 }}>
         <span className="sm mut grow">{busy ? 'AI 가 브리핑을 요약하는 중… (30초 정도)' : 'AI 요약이 아직 없어요.'}</span>
         <button className="btn sm" disabled={busy} onClick={() => void make()}>
           {busy ? '요약하는 중…' : 'AI 요약 만들기'}
@@ -414,12 +414,12 @@ function AiNoteCard({ kind, date, text, auto }: { kind: string; date: string; te
   }
   const at = new Date(note.createdAt);
   return (
-    <div className="card" style={{ marginBottom: 12 }}>
-      <h3>
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3 style={{ marginBottom: 10 }}>
         {note.title || 'AI 요약'}{' '}
-        <span className="r xs mut">
+        <span className="r xs mut row" style={{ gap: 8, alignItems: 'center' }}>
           {note.by ?? 'AI'} · {at.getMonth() + 1}/{at.getDate()} {String(at.getHours()).padStart(2, '0')}:{String(at.getMinutes()).padStart(2, '0')}
-          <button className="btn sm ghost" style={{ marginLeft: 8 }} disabled={busy} onClick={() => void make()}>
+          <button className="btn sm ghost" disabled={busy} onClick={() => void make()}>
             {busy ? '요약하는 중…' : '다시 요약'}
           </button>
         </span>
@@ -428,11 +428,21 @@ function AiNoteCard({ kind, date, text, auto }: { kind: string; date: string; te
         .split(/\n+/)
         .map((l) => l.trim())
         .filter(Boolean)
-        .map((l, i) => (
-          <p key={i} className="sm" style={{ margin: '6px 0' }}>
-            {l}
-          </p>
-        ))}
+        .map((l, i) => {
+          // [핵심] [주의] [할 일] 머리는 색 배지로, 본문은 배지 옆에 줄 맞춰
+          const m = /^\[(핵심|주의|할 일)\]\s*(.*)$/.exec(l);
+          const cls = m?.[1] === '주의' ? 'red' : m?.[1] === '할 일' ? 'blu' : 'grn';
+          return (
+            <div key={i} className="sm" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 0', lineHeight: 1.6, borderTop: i ? '1px solid var(--line, rgba(127,127,127,.15))' : undefined }}>
+              {m ? (
+                <span className={`tag ${cls}`} style={{ flex: '0 0 auto', minWidth: 48, textAlign: 'center' }}>
+                  {m[1]}
+                </span>
+              ) : null}
+              <span style={{ flex: 1, minWidth: 0 }}>{m ? m[2] : l}</span>
+            </div>
+          );
+        })}
     </div>
   );
 }

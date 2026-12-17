@@ -275,8 +275,8 @@ function AiAnalysis({ storeId, name }: { storeId: string; name?: string }) {
     <div className="card" style={{ marginBottom: 14 }}>
       <h3>
         AI 리뷰 분석 · {name ?? '전체 매장'}{' '}
-        <span className="r">
-          {a && <span className="xs mut" style={{ marginRight: 8 }}>최근 {a.days}일 리뷰 {a.total}건 · {new Date(a.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}
+        <span className="r row" style={{ gap: 8, alignItems: 'center' }}>
+          {a && <span className="xs mut">최근 {a.days}일 리뷰 {a.total}건 · {new Date(a.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}
           <button className="btn sm" disabled={!d || d.running} onClick={() => void start()}>
             {d?.running ? '분석하는 중…' : a ? '다시 분석' : '지금 분석'}
           </button>
