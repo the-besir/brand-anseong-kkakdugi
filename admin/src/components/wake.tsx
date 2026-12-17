@@ -29,6 +29,8 @@ import {
   onMicStall,
   recordVoice,
   speechRec,
+  appRec,
+  appRecFail,
   stopRecord,
   wavB64,
   type SpeechRecognitionLike,
@@ -54,7 +56,9 @@ import {
  * "깍두기야" 하고 부르면 큐브 화면이 뜨고 효과음 · "네, 말씀하세요" → 명령을 듣고 → AI 비서(/ai/chat)에 보내 → 대답을 읽어 준다.
  * 발주 · 일정처럼 승인이 필요한 일은 "네" · "아니"로 바로 실행 · 취소한다.
  * - 크롬 · 엣지 · 안드로이드 크롬: 브라우저 받아쓰기로 계속 듣는다(무료).
- * - 아이폰 · 앱 안 · 파이어폭스: 말소리 구간만 녹음해 서버 받아쓰기(/ai/stt, Gemini)로 글을 만든다.
+ * - 앱 안: "깍두기야"는 말소리 구간을 녹음해 내 목소리 견본(lib/kws)과 휴대폰 안에서 비교하고,
+ *   그다음 명령 · 받아쓰기는 휴대폰 자체 음성 인식(app-bridge 9번 KKSpeechRecognition, 무료)으로 받아 적는다.
+ * - 아이폰 사파리 · 파이어폭스 · 예전 앱 버전: 말소리 구간만 녹음해 서버 받아쓰기(/ai/stt, Gemini)로 글을 만든다.
  * 켜고 끄기는 이 기기에 기억한다(kk.wake). 마이크 권한이 이미 있으면 다음에 열 때 바로 듣는다.
  */
 
@@ -529,7 +533,9 @@ export async function hearOnce(
   const resume = () => {
     if (WK.on && !WK.busy) setTimeout(wakeLoop, 300);
   };
-  const SR = o.force !== 'stt' && srMode() ? speechRec() : null;
+  // 앱은 휴대폰 자체 음성 인식(서버 받아쓰기 대신)
+  const SR = o.force === 'stt' ? null : srMode() ? speechRec() : appRec();
+  if (SR && !srMode()) micClose();
   if (SR) {
     const r0 = await new Promise<{ raw: string; ms: number | null }>((res) => {
       let r: SpeechRecognitionLike;
@@ -563,6 +569,12 @@ export async function hearOnce(
       };
       r.onerror = (e) => {
         if (e.error === 'not-allowed') micHelp();
+        // 앱: 이 휴대폰에서 음성 인식을 못 쓰면 다음부터 녹음 + 서버 받아쓰기로
+        else if (
+          !srMode() &&
+          ['network', 'service-not-allowed', 'language-not-supported'].includes(e.error)
+        )
+          appRecFail();
       };
       r.onend = () => {
         clearTimeout(guard);
@@ -682,10 +694,13 @@ function listen(follow: boolean) {
     void say('잘 못 들었어요. 한 번만 더 말씀해 주세요.', { ask: true });
   };
 
-  const SR = srMode() ? speechRec() : null;
+  // 앱은 휴대폰 자체 음성 인식으로 명령을 받아 적는다 (서버 받아쓰기 대신). 마이크는 앱이 쓰게 놓아 준다
+  const native = !srMode() && !!appRec();
+  const SR = srMode() ? speechRec() : appRec();
   if (SR) {
     let r: SpeechRecognitionLike;
     try {
+      if (native) micClose();
       r = new SR();
     } catch {
       return finish('');
@@ -722,12 +737,14 @@ function listen(follow: boolean) {
         ) &&
         canRecord()
       ) {
-        WK.srFail = true;
+        // 이 휴대폰에서 음성 인식을 못 쓰면 녹음 + 서버 받아쓰기로
+        if (native) appRecFail();
+        else WK.srFail = true;
         ended = true;
         clearTimeout(guard);
         WK.rec = null;
         listen(follow);
-      }
+      } else if (native && e.error === 'not-allowed') micHelp();
     };
     r.onend = () => {
       if (ended) return;

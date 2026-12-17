@@ -9,7 +9,7 @@ import { Icon } from './icon';
  * 앱이 app-bridge/bridge.js 8번(window.kkPerm · 'kk-perm' 이벤트)으로 상태를 알려 주고,
  * 켜기를 누르면 앱이 물어보거나(처음) 휴대폰 설정의 그 화면을 연다(이미 거절 · 설정에서만 바뀌는 것). 돌아오면 앱이 새 상태를 보낸다.
  */
-export type PermKey = 'notify' | 'mic' | 'camera' | 'overlay' | 'battery';
+export type PermKey = 'notify' | 'mic' | 'speech' | 'camera' | 'overlay' | 'battery';
 type PermValue = 'granted' | 'ask' | 'denied';
 interface PermState {
   platform: 'ios' | 'android';
@@ -23,11 +23,12 @@ type W = Window & {
 const META: Record<PermKey, [string, string, IconName]> = {
   notify: ['알림', '공지 · 발주 · 승인 같은 소식을 휴대폰 알림으로 받아요', 'bell'],
   mic: ['마이크', '“깍두기야” 부르기 · 말로 묻기', 'mic'],
+  speech: ['음성 인식', '말한 내용을 휴대폰 안에서 글로 바꿔요 (무료)', 'spk'],
   camera: ['카메라', '매장 점검 · 게시물 사진을 바로 찍어 올려요', 'eye'],
   overlay: ['다른 앱 위에 표시', '“깍두기야” 하면 다른 앱을 보다가도 바로 열려요', 'open'],
   battery: ['배터리 최적화 제외', '휴대폰 절전 때문에 항상 듣기가 꺼지지 않게 해요', 'routines'],
 };
-const ORDER: PermKey[] = ['notify', 'mic', 'camera', 'overlay', 'battery'];
+const ORDER: PermKey[] = ['notify', 'mic', 'speech', 'camera', 'overlay', 'battery'];
 /** 앱이 묻지 못하고 설정에서만 켜는 것 */
 const SETTINGS_ONLY: PermKey[] = ['overlay', 'battery'];
 

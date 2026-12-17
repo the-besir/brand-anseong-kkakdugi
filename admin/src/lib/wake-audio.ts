@@ -39,6 +39,19 @@ export function speechRec(): SRCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
+/**
+ * 앱 안: 휴대폰 자체 음성 인식(app-bridge 9번 window.KKSpeechRecognition). 서버 받아쓰기 대신 명령 · 받아쓰기에 쓴다(무료 · 횟수 제한 없음).
+ * 예전 앱 버전에는 없고, 이 휴대폰에서 못 쓰면(appRecFail) 녹음 + 서버 받아쓰기로 돌아간다
+ */
+let APP_REC_FAIL = false;
+export function appRec(): SRCtor | null {
+  if (typeof window === 'undefined' || !inApp() || APP_REC_FAIL) return null;
+  return (window as unknown as { KKSpeechRecognition?: SRCtor }).KKSpeechRecognition ?? null;
+}
+export const appRecFail = () => {
+  APP_REC_FAIL = true;
+};
+
 export const micReady = () => !!MIC && MIC.ctx.state === 'running' && MIC.stream.getAudioTracks().some((t) => t.readyState === 'live');
 
 /**

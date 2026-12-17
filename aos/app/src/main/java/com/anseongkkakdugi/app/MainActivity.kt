@@ -359,6 +359,7 @@ class MainActivity : AppCompatActivity() {
             "push" -> if (view === webView) askPush()
             "wake" -> if (view === webView) WakeFeature.onMessage(this, o)
             "perm" -> if (view === webView) DevicePerms.onMessage(this, o)
+            "stt" -> if (view === webView) NativeStt.onMessage(this, o)
         }
     }
 

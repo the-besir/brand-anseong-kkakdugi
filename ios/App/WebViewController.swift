@@ -1,5 +1,6 @@
 import AVFoundation
 import SafariServices
+import Speech
 import UIKit
 import UserNotifications
 import WebKit
@@ -371,6 +372,10 @@ extension WebViewController: WKScriptMessageHandler {
                 PushCenter.shared.web = self
                 PushCenter.shared.request()
             }
+        case "stt":
+            guard message.webView === webView else { return }
+            NativeStt.shared.web = self
+            NativeStt.shared.handle(body)
         case "perm":
             guard message.webView === webView else { return }
             let name = body["name"] as? String ?? ""
@@ -409,6 +414,7 @@ enum DevicePerms {
             }
             if AppConfig.flavor == "hq" {
                 r["mic"] = av(.audio)
+                r["speech"] = speech()
                 r["camera"] = av(.video)
             }
             done(r)
@@ -417,6 +423,14 @@ enum DevicePerms {
 
     private static func av(_ t: AVMediaType) -> String {
         switch AVCaptureDevice.authorizationStatus(for: t) {
+        case .authorized: return "granted"
+        case .notDetermined: return "ask"
+        default: return "denied"
+        }
+    }
+
+    private static func speech() -> String {
+        switch SFSpeechRecognizer.authorizationStatus() {
         case .authorized: return "granted"
         case .notDetermined: return "ask"
         default: return "denied"
@@ -440,6 +454,7 @@ enum DevicePerms {
                         }
                     }
                 case "mic": AVCaptureDevice.requestAccess(for: .audio) { _ in done() }
+                case "speech": SFSpeechRecognizer.requestAuthorization { _ in DispatchQueue.main.async { done() } }
                 case "camera": AVCaptureDevice.requestAccess(for: .video) { _ in done() }
                 default: done()
                 }
@@ -453,6 +468,135 @@ enum DevicePerms {
         if name == "notify", #available(iOS 16.0, *) { link = UIApplication.openNotificationSettingsURLString }
         guard let u = URL(string: link) else { return }
         UIApplication.shared.open(u)
+    }
+}
+
+/// 휴대폰 자체 음성 인식 (bridge.js 9번 KKSpeechRecognition). 서버 받아쓰기 대신 깍두기 명령 · 받아쓰기에 쓴다.
+/// 되면 휴대폰 안에서(requiresOnDeviceRecognition), 안 되는 기기는 Apple 음성 인식. 말이 1.2초 끊기면 끝, 길어도 20초.
+/// 결과는 window.__kkStt({ id, type: partial | final | error | end, text, error })
+final class NativeStt {
+    static let shared = NativeStt()
+    weak var web: WebViewController?
+    private let engine = AVAudioEngine()
+    private var req: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var cur = 0
+    private var text = ""
+    private var silence: Timer?
+    private var cap: Timer?
+    private var ended = false
+
+    func handle(_ body: [String: Any]) {
+        let id = body["id"] as? Int ?? 0
+        switch body["action"] as? String ?? "" {
+        case "start": start(id, lang: body["lang"] as? String ?? "ko-KR", partial: body["partial"] as? Bool ?? true)
+        case "stop": if id == cur { endAudio() }
+        case "cancel": if id == cur { finish(id, send: false) }
+        default: break
+        }
+    }
+
+    private func emit(_ id: Int, _ m: [String: Any]) {
+        var p = m
+        p["id"] = id
+        guard let d = try? JSONSerialization.data(withJSONObject: p), let json = String(data: d, encoding: .utf8) else { return }
+        web?.runScript("window.__kkStt && window.__kkStt(\(json))")
+    }
+
+    private func fail(_ id: Int, _ error: String) {
+        emit(id, ["type": "error", "error": error])
+        finish(id, send: true)
+    }
+
+    private func start(_ id: Int, lang: String, partial: Bool) {
+        if cur != 0 { finish(cur, send: true) }
+        cur = id
+        ended = false
+        text = ""
+        SFSpeechRecognizer.requestAuthorization { st in
+            DispatchQueue.main.async {
+                guard id == self.cur else { return }
+                guard st == .authorized else { return self.fail(id, "not-allowed") }
+                AVCaptureDevice.requestAccess(for: .audio) { ok in
+                    DispatchQueue.main.async {
+                        guard id == self.cur else { return }
+                        ok ? self.begin(id, lang: lang, partial: partial) : self.fail(id, "not-allowed")
+                    }
+                }
+            }
+        }
+    }
+
+    private func begin(_ id: Int, lang: String, partial: Bool) {
+        guard let rec = SFSpeechRecognizer(locale: Locale(identifier: lang)), rec.isAvailable else {
+            return fail(id, "service-not-allowed")
+        }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers])
+        try? session.setActive(true)
+        let r = SFSpeechAudioBufferRecognitionRequest()
+        r.shouldReportPartialResults = true
+        if rec.supportsOnDeviceRecognition { r.requiresOnDeviceRecognition = true }
+        r.addsPunctuation = false
+        req = r
+        let input = engine.inputNode
+        input.removeTap(onBus: 0)
+        let fmt = input.outputFormat(forBus: 0)
+        guard fmt.sampleRate > 0 else { return fail(id, "audio-capture") }
+        input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak r] buf, _ in r?.append(buf) }
+        engine.prepare()
+        do { try engine.start() } catch { return fail(id, "audio-capture") }
+        task = rec.recognitionTask(with: r) { [weak self] res, err in
+            DispatchQueue.main.async {
+                guard let self, id == self.cur else { return }
+                if let res {
+                    self.text = res.bestTranscription.formattedString
+                    if res.isFinal {
+                        self.emit(id, ["type": "final", "text": self.text])
+                        return self.finish(id, send: true)
+                    }
+                    if partial { self.emit(id, ["type": "partial", "text": self.text]) }
+                    // 말이 끊기면 끝낸다
+                    self.silence?.invalidate()
+                    self.silence = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: false) { _ in self.endAudio() }
+                }
+                if err != nil {
+                    // 끝낸 뒤 결과 없이 끝난 것 · 말이 없었던 것
+                    if !self.text.isEmpty { self.emit(id, ["type": "final", "text": self.text]) } else { self.emit(id, ["type": "error", "error": "no-speech"]) }
+                    self.finish(id, send: true)
+                }
+            }
+        }
+        cap = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in self?.endAudio() }
+    }
+
+    /// 듣기를 멈추고 마지막 결과를 기다린다 (1.5초 안에 안 오면 들은 데까지)
+    private func endAudio() {
+        guard cur != 0, !ended else { return }
+        ended = true
+        let id = cur
+        silence?.invalidate()
+        if engine.isRunning { engine.stop() }
+        engine.inputNode.removeTap(onBus: 0)
+        req?.endAudio()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, id == self.cur else { return }
+            if !self.text.isEmpty { self.emit(id, ["type": "final", "text": self.text]) } else { self.emit(id, ["type": "error", "error": "no-speech"]) }
+            self.finish(id, send: true)
+        }
+    }
+
+    private func finish(_ id: Int, send: Bool) {
+        guard id == cur else { return }
+        cur = 0
+        silence?.invalidate()
+        cap?.invalidate()
+        task?.cancel()
+        task = nil
+        req = nil
+        if engine.isRunning { engine.stop() }
+        engine.inputNode.removeTap(onBus: 0)
+        if send { emit(id, ["type": "end"]) }
     }
 }
 

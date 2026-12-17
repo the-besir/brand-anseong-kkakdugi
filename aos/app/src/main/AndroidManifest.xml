@@ -11,6 +11,10 @@
 
     <!-- 카메라 앱으로 사진 찍기 (file input) -->
     <queries>
+        <!-- 휴대폰 음성 인식 (NativeStt): Android 11+ 에서 음성 인식 서비스를 찾으려면 -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>

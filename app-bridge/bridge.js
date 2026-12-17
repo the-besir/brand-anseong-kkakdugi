@@ -16,7 +16,10 @@
  *     값은 'granted'(허용) | 'ask'(앱이 물어볼 수 있음) | 'denied'(휴대폰 설정에서만 바꿀 수 있음). 앱에 없는 권한은 빠진다.
  *     request 는 물어볼 수 있으면 묻고, 이미 거절했거나 설정에서만 바뀌는 것이면 휴대폰 설정의 그 화면을 연다. settings 는 바로 설정을 연다.
  *     앱으로 돌아오면(설정에서 바꾸고 온 때) 앱이 상태를 다시 보낸다
- * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' } | { type: 'wake', action } | { type: 'perm', action, name }
+ *  9. 휴대폰 음성 인식(받아쓰기): window.KKSpeechRecognition — 브라우저 SpeechRecognition 과 같은 모양(start · stop · abort,
+ *     onresult · onerror · onend). 앱이 휴대폰 안 음성 인식(아이폰 Apple 음성 인식 · 안드로이드 음성 인식)으로 받아 적고
+ *     window.__kkStt({ id, type: 'partial' | 'final' | 'error' | 'end', text, error }) 로 돌려준다. 서버 받아쓰기 대신 쓴다(무료 · 횟수 제한 없음)
+ * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' } | { type: 'wake', action } | { type: 'perm', action, name } | { type: 'stt', action: 'start' | 'stop' | 'cancel', id, lang, partial }
  */
 (function () {
   if (window.__kkApp) return;
@@ -123,6 +126,59 @@
       window.dispatchEvent(new CustomEvent('kk-perm', { detail: s }));
     } catch (e) {}
   };
+
+  // 9. 휴대폰 음성 인식 (한 번에 하나)
+  var sttSeq = 0;
+  var sttCur = null;
+  function KKRec() {
+    this.lang = 'ko-KR';
+    this.continuous = false;
+    this.interimResults = true;
+    this.maxAlternatives = 1;
+    this.onresult = null;
+    this.onerror = null;
+    this.onend = null;
+    this._id = 0;
+    this._done = true;
+  }
+  KKRec.prototype.start = function () {
+    if (sttCur && sttCur !== this) sttCur.abort();
+    sttCur = this;
+    this._id = ++sttSeq;
+    this._done = false;
+    post({ type: 'stt', action: 'start', id: this._id, lang: this.lang || 'ko-KR', partial: !!this.interimResults });
+  };
+  KKRec.prototype.stop = function () {
+    if (sttCur === this && !this._done) post({ type: 'stt', action: 'stop', id: this._id });
+  };
+  KKRec.prototype.abort = function () {
+    if (sttCur !== this || this._done) return;
+    post({ type: 'stt', action: 'cancel', id: this._id });
+    this._finish();
+  };
+  KKRec.prototype._finish = function () {
+    if (this._done) return;
+    this._done = true;
+    if (sttCur === this) sttCur = null;
+    var r = this;
+    setTimeout(function () {
+      if (r.onend) r.onend();
+    }, 0);
+  };
+  window.__kkStt = function (m) {
+    var r = sttCur;
+    if (!r || !m || m.id !== r._id) return;
+    if (m.type === 'partial' || m.type === 'final') {
+      var res = [{ transcript: m.text || '', confidence: 1 }];
+      res.isFinal = m.type === 'final';
+      if (r.onresult) r.onresult({ resultIndex: 0, results: [res] });
+    } else if (m.type === 'error') {
+      if (r.onerror) r.onerror({ error: m.error || 'aborted' });
+    } else if (m.type === 'end') {
+      r._finish();
+    }
+  };
+  window.KKSpeechRecognition = KKRec;
 
   function print() {
     post({ type: 'print' });
