@@ -410,7 +410,7 @@ export class OfficeService {
     if (aiViaLocal())
       await this.local.enqueue(
         'ai.office',
-        { taskId: o.id },
+        { taskId: o.id, userId: actor.id },
         { maxAttempts: 2 },
       );
     return { ok: true, id: o.id };
@@ -441,7 +441,7 @@ export class OfficeService {
     if (c.work && aiViaLocal())
       await this.local.enqueue(
         'ai.office',
-        { commentId: c.id },
+        { commentId: c.id, userId: actor.id },
         { maxAttempts: 2 },
       );
     return { ok: true };

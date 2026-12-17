@@ -372,9 +372,13 @@ export class PostsService {
   // ───────── AI 글쓰기
 
   /** 매장(계정)마다 동네에 맞춰 새로 쓴 글. 응답: { [key]: 글 } */
-  async captions(d: CaptionsDto): Promise<Record<string, string>> {
+  async captions(
+    d: CaptionsDto,
+    userId?: string,
+  ): Promise<Record<string, string>> {
     const r = await this.ai.run({
       task: 'post.caption',
+      userId,
       instructions: [
         '너는 철판 쭈꾸미 프랜차이즈 "안성깍두기"의 인스타그램 담당자다.',
         '기본 글의 내용과 말투를 살려, 매장(계정)마다 그 동네 사람에게 말하듯 서로 다른 인스타 글을 쓴다.',

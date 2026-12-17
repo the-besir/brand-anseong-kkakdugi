@@ -27,8 +27,8 @@ export class PostsController {
 
   @Post('captions')
   @Menu('mkt', 'WRITE')
-  captions(@Body() d: CaptionsDto) {
-    return this.posts.captions(d);
+  captions(@CurrentUser() actor: AuthUser, @Body() d: CaptionsDto) {
+    return this.posts.captions(d, actor.id);
   }
 
   @Get(':id')

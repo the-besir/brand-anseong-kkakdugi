@@ -91,6 +91,7 @@ export class ChatService {
         task: 'chat',
         refType: 'AiChat',
         refId: String(p.chatId),
+        userId: typeof p.userId === 'string' ? p.userId : undefined,
       }),
     });
     // 업무 지시(taskId) · 카드에 남긴 '작업' 코멘트(commentId) 둘 다 이 일로 처리한다
@@ -115,11 +116,13 @@ export class ChatService {
               task: 'office',
               refType: 'OfficeComment',
               refId: p.commentId as string,
+              userId: typeof p.userId === 'string' ? p.userId : undefined,
             }
           : {
               task: 'office',
               refType: 'OfficeTask',
               refId: String(p.taskId),
+              userId: typeof p.userId === 'string' ? p.userId : undefined,
             },
     });
   }
@@ -694,9 +697,14 @@ export class ChatService {
     model: string | undefined,
     u: { input: number; output: number; cache: number },
   ) {
+    const c = await this.prisma.aiChat.findUnique({
+      where: { id },
+      select: { userId: true },
+    });
     await this.prisma.aiUsage
       .create({
         data: {
+          userId: c?.userId,
           task: 'chat',
           model,
           inputTokens: u.input,

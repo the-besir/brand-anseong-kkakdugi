@@ -56,6 +56,7 @@ export class AiUsageService {
           cacheWriteTokens: true,
           costUsd: true,
           ms: true,
+          userId: true,
           createdAt: true,
         },
       }),
@@ -88,6 +89,7 @@ export class AiUsageService {
     const byTask = new Map<string, Sum>();
     const byModel = new Map<string, Sum>();
     const byDay = new Map<string, Sum>();
+    const byUser = new Map<string, Sum>();
     const limits: Date[] = [];
     let msSum = 0;
     let msN = 0;
@@ -108,6 +110,8 @@ export class AiUsageService {
       const m = r.model ?? '(모름)';
       add(byModel.get(m) ?? byModel.set(m, zero()).get(m)!, r);
       add(byDay.get(d) ?? byDay.set(d, zero()).get(d)!, r);
+      const u = r.userId ?? '';
+      add(byUser.get(u) ?? byUser.set(u, zero()).get(u)!, r);
       if (r.ms) {
         msSum += r.ms;
         msN++;
@@ -124,6 +128,22 @@ export class AiUsageService {
       [...m.entries()]
         .map(([key, s]) => ({ key, ...s }))
         .sort((a, b) => b.usd - a.usd);
+
+    // 사람 이름 (비운 것은 자동 · 루틴)
+    const ids = [...byUser.keys()].filter(Boolean);
+    const names = new Map(
+      (ids.length
+        ? await this.prisma.user.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, name: true },
+          })
+        : []
+      ).map((u) => [u.id, u.name]),
+    );
+    const users = list(byUser).map((x) => ({
+      ...x,
+      name: x.key ? (names.get(x.key) ?? '(지운 계정)') : '자동 · 루틴',
+    }));
 
     const lastLimit = limits.at(-1) ?? null;
     const until = lastLimit
@@ -144,6 +164,7 @@ export class AiUsageService {
       },
       byTask: list(byTask),
       byModel: list(byModel),
+      byUser: users,
       byDay: days_,
       avgSec: msN ? Math.round(msSum / msN / 100) / 10 : null,
       jobs: { done, failed, queued },

@@ -47,8 +47,8 @@ export class MktController {
   /** 다시 분석: 뒤에서 돌리고 바로 돌려준다 */
   @Post('review-analysis')
   @Menu('mkt', 'WRITE')
-  analyzeReviews(@Body() d: ReviewAnalysisDto) {
-    return this.analysis.start(d.storeId || null);
+  analyzeReviews(@CurrentUser() actor: AuthUser, @Body() d: ReviewAnalysisDto) {
+    return this.analysis.start(d.storeId || null, actor.id);
   }
 
   /** 인스타 · 스레드 탭 */

@@ -40,6 +40,7 @@ export class BriefSummaryController {
       input: d.text,
       maxOutputTokens: 800,
       refType: 'AiNote',
+      userId: user.id,
     });
     const body = r.text
       .split('\n')

@@ -581,6 +581,7 @@ export class MktService implements OnModuleInit {
       maxOutputTokens: 700,
       refType: x.kind === 'review' ? 'Review' : 'Comment',
       refId: x.id,
+      userId: actor.id,
     });
     const body = cleanDraft(r.text, ch);
     if (!body)

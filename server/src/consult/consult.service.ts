@@ -68,6 +68,7 @@ export class ConsultService {
         task: 'consult',
         refType: 'AiConsult',
         refId: String(p.consultId),
+        userId: typeof p.userId === 'string' ? p.userId : undefined,
       }),
     });
   }
@@ -486,9 +487,14 @@ export class ConsultService {
     u: { input: number; output: number; cache: number },
   ) {
     if (!u.input && !u.output) return;
+    const c = await this.prisma.aiConsult.findUnique({
+      where: { id },
+      select: { userId: true },
+    });
     await this.prisma.aiUsage
       .create({
         data: {
+          userId: c?.userId,
           task: 'consult',
           model,
           inputTokens: u.input,

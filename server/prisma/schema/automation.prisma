@@ -72,11 +72,14 @@ model AiUsage {
   /// 같은 일을 API 로 했다면 낼 요금(달러). 맥미니 Claude Code 가 계산한 값, 없으면 화면이 단가로 추정
   costUsd      Float?
   ms           Int?
+  /// 누가 시켰는지 (자동 · 루틴은 비움)
+  userId       String?
   refType      String?
   refId        String?
   createdAt    DateTime @default(now())
 
   @@index([createdAt])
+  @@index([userId])
 }
 
 // ── AI 연결 (MCP) ──────────────────────────────────────────────

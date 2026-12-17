@@ -39,6 +39,7 @@ export class AiService {
         task: str(p.task, 'text'),
         refType: str(p.refType) || undefined,
         refId: str(p.refId) || undefined,
+        userId: str(p.userId) || undefined,
       }),
     });
   }
@@ -56,6 +57,7 @@ export class AiService {
           cacheTokens: result.usage?.cacheReadTokens ?? 0,
           refType: req.refType,
           refId: req.refId,
+          userId: req.userId,
         },
       })
       .catch((e: Error) =>
@@ -71,6 +73,7 @@ export class AiService {
       input: req.input,
       refType: req.refType ?? null,
       refId: req.refId ?? null,
+      userId: req.userId ?? null,
     });
     const j = await this.jobs.waitFor(job.id, WAIT_MS);
     const r = (j.result ?? {}) as { text?: string; model?: string };

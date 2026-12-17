@@ -24,6 +24,8 @@ export interface AiRequest {
   /** 사용량 기록용 */
   refType?: string;
   refId?: string;
+  /** 누가 시켰는지 (사용량 사람별). 자동 · 루틴이면 비움 */
+  userId?: string;
 }
 
 export interface AiUsage {

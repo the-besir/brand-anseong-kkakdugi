@@ -78,7 +78,12 @@ export interface LocalAiHandler {
   /** 다시 시도하지 않고 끝났을 때 */
   failed?(params: P, error: string): Promise<void>;
   /** 사용 기록에 남길 이름 · 대상 */
-  usage?(params: P): { task: string; refType?: string; refId?: string };
+  usage?(params: P): {
+    task: string;
+    refType?: string;
+    refId?: string;
+    userId?: string;
+  };
 }
 
 const PRIORITY: Record<AiKind, number> = {

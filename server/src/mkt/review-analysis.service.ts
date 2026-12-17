@@ -60,7 +60,7 @@ export class ReviewAnalysisService {
   }
 
   /** 분류 안 된 리뷰를 최근 것부터 분류 */
-  async label(storeId: string | null, max = LABEL_MAX) {
+  async label(storeId: string | null, max = LABEL_MAX, userId?: string) {
     const rows = await this.prisma.review.findMany({
       where: {
         aiSent: null,
@@ -79,6 +79,7 @@ export class ReviewAnalysisService {
       const part = rows.slice(k, k + BATCH);
       const r = await this.ai.run({
         task: 'review.analysis',
+        userId,
         instructions: labelInstructions(),
         input: labelInput(
           part.map((x, i) => ({ i, rating: x.rating, body: x.body })),
@@ -98,13 +99,16 @@ export class ReviewAnalysisService {
   }
 
   /** 매장(없으면 전체) 요약을 새로 만든다 */
-  async analyze(storeId: string | null): Promise<ReviewAnalysis> {
+  async analyze(
+    storeId: string | null,
+    userId?: string,
+  ): Promise<ReviewAnalysis> {
     const key = storeId ?? 'all';
     if (this.running.has(key))
       throw new BadRequestException('지금 분석하는 중이에요.');
     this.running.add(key);
     try {
-      await this.label(storeId);
+      await this.label(storeId, LABEL_MAX, userId);
       const rows = await this.prisma.review.findMany({
         where: {
           ...(storeId ? { storeId } : {}),
@@ -157,6 +161,7 @@ export class ReviewAnalysisService {
         : null;
       const r = await this.ai.run({
         task: 'review.analysis',
+        userId,
         instructions: summaryInstructions(),
         input: JSON.stringify({
           대상: store ? `안성깍두기 ${store.name}` : '안성깍두기 전체 매장',
@@ -205,10 +210,10 @@ export class ReviewAnalysisService {
   }
 
   /** 화면의 '다시 분석': 뒤에서 돌리고 바로 돌려준다 (AI 가 몇십 초 걸려 화면 요청이 끊기지 않게) */
-  start(storeId: string | null) {
+  start(storeId: string | null, userId?: string) {
     if (this.running.has(storeId ?? 'all'))
       return { started: false, running: true };
-    void this.analyze(storeId).catch((e: Error) =>
+    void this.analyze(storeId, userId).catch((e: Error) =>
       this.logger.warn(`리뷰 분석 실패(${storeId ?? 'all'}): ${e.message}`),
     );
     return { started: true, running: true };
