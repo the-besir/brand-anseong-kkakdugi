@@ -9,7 +9,8 @@
     "./styles/kk-owner.css": "./src/styles/kk-owner.css",
     "./styles/kk-ext.css": "./src/styles/kk-ext.css",
     "./styles/kk-skel.css": "./src/styles/kk-skel.css",
-    "./styles/kk-dark.css": "./src/styles/kk-dark.css"
+    "./styles/kk-dark.css": "./src/styles/kk-dark.css",
+    "./styles/kk-owner-phone.css": "./src/styles/kk-owner-phone.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

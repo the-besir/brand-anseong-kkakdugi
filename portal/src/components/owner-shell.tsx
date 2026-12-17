@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { OWNER_TABS, type OwnerTabKey } from '@the-besir/shared';
 import { homeTab, ownerTabs, tabOn } from '@/lib/phase';
-import { Icon, NotificationBell, ProfileMenu, toast, type IconName, type NotificationItem } from '@the-besir/ui';
-import { api, inApp, logout, testPush, useMe } from '@the-besir/web/client';
+import { Icon, NotificationBell, type IconName, type NotificationItem } from '@the-besir/ui';
+import { api, useMe } from '@the-besir/web/client';
 
 const loadNotes = () => api<NotificationItem[]>('notifications');
 const readNotes = (ids?: string[]) => api<void>('notifications/read', { body: { ids } });
@@ -20,8 +20,8 @@ const TAB_ICON: Record<OwnerTabKey, IconName> = {
 };
 
 /**
- * 기존 점주앱 레이아웃: 폭 640px 한 단, 위에 로고 · 매장 이름과 프로필(새로고침 · 비밀번호 · 로그아웃), 그 아래 고정 탭(.otabs).
- * 휴대폰(860px 이하)은 본사 앱처럼 위 탭 · 프로필 대신 하단 탭(.bnav2)을 쓰고, 프로필 레이어 기능은 '마이'(/my) 화면에 둔다.
+ * 점주 앱 레이아웃: 웹에서도 휴대폰처럼 폭 480px 한 단(.op-frame, kk-owner-phone.css).
+ * 위에 붙는 앱 바(로고 · 매장 이름 · 알림), 화면 큰 제목, 아래 탭(.bnav2). 프로필 기능(새로고침 · 비밀번호 · 로그아웃 …)은 '마이'(/my) 화면.
  */
 export function OwnerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -46,6 +46,14 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
     router.push(`/${k}`);
     window.scrollTo(0, 0);
   };
+  // 앱 바: 조금이라도 내리면 아래 선을 그린다
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 4);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
   // 공지 탭 배지: 확인 · 응답 안 한 공지 수. 공지 · 요청 탭에서 바뀌면 kk:unread 로 알려 준다
   const [unread, setUnread] = useState(0);
   useEffect(() => {
@@ -59,36 +67,14 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div id="app">
-      <div className="main" style={{ maxWidth: 640, margin: '0 auto' }}>
-        <div className="owner-top">
+      <div className="main op-main">
+        <header className={`op-appbar ${scrolled ? 'scrolled' : ''}`}>
           <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
           <b className="owner-store">{storeName}</b>
           <span className="grow" />
           {me && <NotificationBell load={loadNotes} markRead={readNotes} go={(l) => router.push(l)} />}
-          {me && (
-            <div className="owner-prof">
-            <ProfileMenu
-              name={me.user.name}
-              sub={[storeName, me.user.username].filter(Boolean).join(' · ')}
-              items={[
-                { icon: 'refresh', label: '새로고침', onClick: () => location.reload() },
-                ...(inApp() ? [{ icon: 'bell' as const, label: '알림 시험', onClick: () => void testPush().then(toast) }] : []),
-              ]}
-              onChangePassword={(current, next) => api('auth/password', { body: { current, next } }).then(() => undefined)}
-              onLogout={() => confirm('로그아웃할까요?') && void logout()}
-              onDeleteAccount={(reason) => api('account/delete-request', { body: { reason } }).then(() => undefined)}
-            />
-            </div>
-          )}
-        </div>
-        <div className="otabs">
-          {ownerTabs.map((k) => (
-            <button key={k} className={(tapped ?? cur) === k ? 'on' : ''} onClick={() => go(k)}>
-              {OWNER_TABS[k]}
-              {k === 'notice' && unread > 0 && <i>{unread}</i>}
-            </button>
-          ))}
-        </div>
+        </header>
+        <h1 className="op-title">{isMy ? '마이' : OWNER_TABS[tab]}</h1>
         {isMy || tabOn(tab) ? (
           children
         ) : (
@@ -98,7 +84,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      {/* 휴대폰 하단 탭 (본사 앱과 같은 .bnav2) */}
+      {/* 아래 탭 (웹에서도 휴대폰처럼 늘 아래 탭) */}
       <nav className="bnav2" style={{ gridTemplateColumns: `repeat(${ownerTabs.length + 1}, 1fr)` }}>
         {ownerTabs.map((k) => (
           <button key={k} className={(tapped ?? cur) === k ? 'on' : ''} onClick={() => go(k)}>

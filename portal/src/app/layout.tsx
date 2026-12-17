@@ -4,6 +4,7 @@ import '@the-besir/ui/styles/kk-owner.css';
 import '@the-besir/ui/styles/kk-ext.css';
 import '@the-besir/ui/styles/kk-skel.css';
 import '@the-besir/ui/styles/kk-dark.css';
+import '@the-besir/ui/styles/kk-owner-phone.css';
 
 export const metadata: Metadata = {
   title: '안성깍두기 점주',
@@ -28,8 +29,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
         />
       </head>
-      <body>
-        {children}
+      <body className="op-body">
+        {/* 웹에서도 휴대폰처럼: 폭 480px 한 단 (kk-owner-phone.css) */}
+        <div className="op-frame">{children}</div>
         <Toaster />
       </body>
     </html>

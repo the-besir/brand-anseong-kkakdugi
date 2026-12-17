@@ -1,0 +1,247 @@
+/*
+ * 점주 앱: 웹(PC)에서도 휴대폰처럼 보이게 폭 480px 한 단(.op-frame)으로 고정한다. 포털 루트 레이아웃에서 맨 마지막에 불러온다.
+ * 다른 스타일 파일의 휴대폰용 규칙(@media max-width 860 · 640 · 760)이 넓은 화면에서도 똑같이 걸리도록 여기서 항상 적용한다.
+ */
+:root {
+  --op-w: 480px;
+  /* 화면 가운데 휴대폰 칸의 왼쪽 · 오른쪽 여백 (넓은 화면에서 고정 요소를 칸 안에 두려고) */
+  --op-side: max(0px, calc((100vw - var(--op-w)) / 2));
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body.op-body {
+  background: #e9e8e5;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+html[data-theme='dark'] body.op-body {
+  background: #050506;
+}
+.op-frame {
+  position: relative;
+  max-width: var(--op-w);
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--bg);
+}
+@media (min-width: 481px) {
+  .op-frame {
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 20px 60px -20px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* ---- 휴대폰 규칙을 넓은 화면에서도 (kk-owner.css @media 860 · 980, kk-ext.css @media 640 · 860, kk-skel.css @media 760) ---- */
+.op-frame .app {
+  grid-template-columns: 1fr;
+}
+.op-frame .side,
+.op-frame .bnav,
+.op-frame .otabs,
+.op-frame .owner-prof {
+  display: none !important;
+}
+.op-frame .g2,
+.op-frame .g3,
+.op-frame .fg2,
+.op-frame .fg3,
+.op-frame .sk-g2,
+.op-frame .sk-form,
+.op-frame .sk-cards.g3,
+.op-frame .sk-cards.g4 {
+  grid-template-columns: 1fr;
+}
+.op-frame .g4,
+.op-frame .g6,
+.op-frame .sk-kpis.g3,
+.op-frame .sk-kpis.g4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.op-frame .card {
+  padding: 16px;
+  border-radius: 18px;
+}
+.op-frame .kpi .v {
+  font-size: 24px;
+}
+.op-frame .tabs {
+  display: flex;
+  overflow-x: auto;
+  border-radius: 16px;
+}
+.op-frame input,
+.op-frame select,
+.op-frame textarea {
+  /* iOS 는 16px 보다 작은 입력칸에 포커스하면 화면을 확대한다 */
+  font-size: 16px !important;
+}
+.op-frame .btn,
+.op-frame .kseg button {
+  min-height: 42px;
+}
+.op-frame .owner-pg .op-wide {
+  width: 100%;
+}
+.op-frame .owner-pg .kb {
+  min-width: 24px;
+}
+.op-frame .owner-pg .kb .kv {
+  font-size: 9px;
+}
+.op-frame .owner-pg .kgrid {
+  gap: 8px;
+}
+.op-frame .owner-pg .kk {
+  padding: 12px 14px !important;
+}
+.op-frame .owner-pg .kk .v {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.op-frame .owner-pg .task {
+  padding: 12px 14px;
+}
+.op-frame .op-lcard {
+  padding: 24px 20px;
+}
+
+/* ---- 앱 본문 ---- */
+.op-frame .op-main {
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 16px calc(96px + env(safe-area-inset-bottom)) !important;
+}
+
+/* 위 앱 바: 로고 · 매장 이름 · 알림. 스크롤해도 붙어 있고 뒤가 흐리게 비친다 */
+.op-appbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -16px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+.op-appbar.scrolled {
+  border-bottom-color: var(--line);
+}
+.op-appbar .blogo {
+  height: 26px;
+  flex: none;
+}
+.op-appbar .owner-store {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--mut);
+}
+/* 화면 큰 제목 (발주 · 현황 · 공지 …) */
+.op-title {
+  margin: 6px 2px 14px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+/* 아래 탭 바: 휴대폰 칸 바닥에 붙인다 (넓은 화면에서도 칸 안) */
+.op-frame .bnav2 {
+  display: grid !important;
+  align-items: stretch;
+  position: fixed;
+  left: var(--op-side) !important;
+  right: var(--op-side) !important;
+  bottom: 0 !important;
+  z-index: 45;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom)) !important;
+  border: 0 !important;
+  border-top: 1px solid var(--line) !important;
+  border-radius: 0 !important;
+  background: color-mix(in srgb, var(--bg) 90%, transparent) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: none !important;
+}
+.op-frame .bnav2 button {
+  border: 0;
+  background: none;
+  color: var(--mut);
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 0;
+  min-height: 50px;
+  cursor: pointer;
+  position: relative;
+  border-radius: 12px;
+  transition: transform 0.12s;
+}
+.op-frame .bnav2 button:active {
+  transform: scale(0.92);
+}
+.op-frame .bnav2 svg {
+  width: 23px;
+  height: 23px;
+}
+.op-frame .bnav2 button.on {
+  color: var(--tx);
+}
+.op-frame .bnav2 button.on svg {
+  color: var(--acc2, #ff6a4d);
+}
+.op-frame .bnav2 .bd {
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 22px);
+  background: var(--grad, #ef4a2f);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 10px;
+  padding: 0 5px;
+  line-height: 16px;
+}
+
+/* 누르는 느낌: 버튼 · 칩 · 목록 줄이 살짝 눌린다 */
+.op-frame .btn,
+.op-frame .kseg button,
+.op-frame .chip,
+.op-frame .profile-item {
+  transition: transform 0.12s, background-color 0.15s;
+}
+.op-frame .btn:active,
+.op-frame .kseg button:active,
+.op-frame .chip:active,
+.op-frame .profile-item:active {
+  transform: scale(0.97);
+}
+
+/* 발주 합계 · 발주하기 줄: 아래 탭 위에 붙는다 */
+.op-frame .op-bar {
+  bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+}
+
+/* 창 · 시트 · 토스트도 휴대폰 칸 폭으로 */
+.op-body .modal > div,
+.op-body .modal .box {
+  width: min(calc(100vw - 32px), 448px) !important;
+  max-width: 448px !important;
+}
+.op-body .sheet {
+  left: var(--op-side);
+  right: var(--op-side);
+}
+.op-body .kk-toast {
+  max-width: min(calc(100vw - 32px), 440px);
+  bottom: calc(84px + env(safe-area-inset-bottom));
+}
