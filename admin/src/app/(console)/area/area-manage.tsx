@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Kpi, toast } from '@the-besir/ui';
+import { Kpi, toast, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { downloadCsv, downloadText } from '@/lib/download';
 import { AreaEdit } from './area-edit';
@@ -199,14 +199,7 @@ export function AreaManage({
       <div className="card" style={{ padding: '12px 14px', marginBottom: 12 }}>
         <div className="row wrap" style={{ gap: 8 }}>
           <input id="amq" style={{ maxWidth: 240 }} placeholder="이름 · 태그 · 메모 검색" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="seg">
-            {[['', '전체'] as const, ...AREA_ST.map((s) => [s, s] as const)].map(([v, n]) => (
-              <button key={v} className={fst === v ? 'on' : ''} onClick={() => setFst(v)}>
-                {n}
-                {v ? ` ${cnt(v)}` : ''}
-              </button>
-            ))}
-          </div>
+          <ChipBar label="상태" items={[['', '전체'] as const, ...AREA_ST.map((s) => [s, `${s} ${cnt(s)}`] as const)]} value={fst} onChange={setFst} />
           <select style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)}>
             {SORTS.map(([v, n]) => (
               <option key={v} value={v}>

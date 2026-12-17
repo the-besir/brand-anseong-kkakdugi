@@ -738,17 +738,13 @@ function HistTab({
   const shown = os.slice(0, 200);
   return (
     <>
+      <ChipBar
+        label="매장"
+        items={[['', '전체'] as const, ...stores.filter((s) => s.status !== 'CLOSED').map((s) => [s.id, s.name] as const)]}
+        value={store}
+        onChange={setStore}
+      />
       <div className="row wrap">
-        <Select
-          style={{ width: 180 }}
-          aria-label="매장"
-          value={store}
-          onChange={setStore}
-          options={[
-            { value: '', label: '전체 매장' },
-            ...stores.filter((s) => s.status !== 'CLOSED').map((s) => ({ value: s.id, label: s.name })),
-          ]}
-        />
         <input type="date" style={{ width: 160 }} value={from} onChange={(e) => setFrom(e.target.value)} />
         <span className="mut sm">
           부터 · {os.length}건 · {won(sum(os.filter((o) => !DEAD.includes(o.status)).map((o) => o.total)))}

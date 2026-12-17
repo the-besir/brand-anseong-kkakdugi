@@ -695,13 +695,7 @@ export function AreaMap({
             <label className="xs mut">
               <input type="checkbox" style={{ width: 'auto' }} checked={rings} onChange={(e) => setRings(e.target.checked)} /> 매장 반경
             </label>
-            <div className="seg">
-              {RADII.map((r) => (
-                <button key={r} className={radius === r ? 'on' : ''} onClick={() => radiusPick(r)}>
-                  {rLabel(r)}
-                </button>
-              ))}
-            </div>
+            <ChipBar label="매장 반경" items={RADII.map((r) => [r, rLabel(r)] as const)} value={radius} onChange={radiusPick} />
           </div>
           <div style={{ position: 'relative' }}>
             <div id="map" ref={mapEl} className={`map${drawing ? ' drawing' : ''}`} />

@@ -7,7 +7,7 @@ import {
   CONSULT_TOPICS,
   type ConsultItem,
 } from '@the-besir/shared';
-import { toast, SkChat } from '@the-besir/ui';
+import { toast, SkChat, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { wakeNow } from './wake';
 
@@ -288,14 +288,22 @@ export function ConsultPanel() {
             ×
           </button>
         </div>
-        <div className="cs-chips">
-          {CONSULT_TOPICS.map((t) => (
-            <button key={t.key} className={topic === t.key ? 'on' : ''} onClick={() => setTopic(t.key)}>
-              {t.icon} {t.key}
-              {cnt[t.key] ? <sup className="cs-cn">{cnt[t.key]}</sup> : null}
-            </button>
-          ))}
-        </div>
+        <ChipBar
+          label="상담 주제"
+          style={{ padding: '10px 14px', flex: 'none' }}
+          items={CONSULT_TOPICS.map(
+            (t) =>
+              [
+                t.key,
+                <>
+                  {t.icon} {t.key}
+                  {cnt[t.key] ? <sup className="cs-cn">{cnt[t.key]}</sup> : null}
+                </>,
+              ] as const,
+          )}
+          value={topic}
+          onChange={setTopic}
+        />
         <div className="cs-body" ref={bodyRef}>
           {!items ? (
             <SkChat n={2} label="상담 기록을 불러오는 중" />

@@ -640,9 +640,7 @@ export function LdCard({ kind, data, sub, set }: { kind: 'd' | 'm' | 'y'; data: 
       const ttl = (
         <>
           <span style={{ marginRight: 8 }}>{sm ? sel + 1 + '월 매장별' : '매장별'}</span>
-          <span className="seg ldms">
-            {ms.map(([i]) => <button key={i} className={i === sel ? 'on' : ''} onClick={() => set({ dsMy: cy, dsMi: i })}>{i + 1}월</button>)}
-          </span>
+          <ChipBar label="월" style={{ marginTop: 8 }} items={ms.map(([i]) => [i, `${i + 1}월`] as const)} value={sel} onChange={(i) => set({ dsMy: cy, dsMi: i })} />
         </>
       );
       inner = (

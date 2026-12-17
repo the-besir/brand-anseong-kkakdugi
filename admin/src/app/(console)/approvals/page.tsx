@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, toast, SkCards } from '@the-besir/ui';
+import { Card, Empty, toast, SkCards, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type Status = 'PENDING' | 'APPROVED' | 'EXECUTED' | 'FAILED' | 'REJECTED' | 'EXPIRED';
@@ -69,13 +69,7 @@ export default function ApprovalsPage() {
 
   return (
     <div className="col" style={{ gap: 14 }}>
-      <div className="seg" style={{ alignSelf: 'flex-start' }}>
-        {FILTERS.map((f) => (
-          <button key={f.label} className={filter === f.key ? 'on' : ''} onClick={() => setFilter(f.key)}>
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <ChipBar label="상태" items={FILTERS.map((f) => [f.key, f.label] as const)} value={filter} onChange={setFilter} />
       {!rows ? (
         <SkCards n={3} cols={1} lines={3} label="결재를 불러오는 중" />
       ) : rows.length === 0 ? (
