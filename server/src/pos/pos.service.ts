@@ -189,10 +189,8 @@ export class PosService {
       schedule: '*/20 8-23 * * *',
       run: async (c) => {
         let n = 0;
-        // 오케이포스는 하루 마감 전에는 오늘 매출을 조회할 수 없어 키움 매장만
-        for (const st of (await this.collectable(true)).filter(
-          (x) => x.posVendor === 'kiwoom',
-        )) {
+        // 키움 · 오케이포스 모두. 오케이포스는 수집기가 일별종합이 비면 영수증별 · 상품별로 오늘 결제를 모은다
+        for (const st of await this.collectable(true)) {
           await this.jobs.enqueue(
             'pos.live',
             { storeId: st.id },
@@ -407,7 +405,12 @@ export class PosService {
       if (rc) await this.saveReceipts(store.id, date, vendor, rc);
       out.receipts = rc?.receipts ?? null;
     } else if (kind === 'pos.live') {
-      out = await this.saveLive(store, asDay(r.day), asProducts(r.products));
+      const day = asDay(r.day);
+      // 오늘 매출을 못 얻었으면(오케이포스 마감 전 등) 이전 값을 0 으로 덮지 않는다
+      out = day
+        ? await this.saveLive(store, day, asProducts(r.products))
+        : { storeId: store.id, skipped: true, why: r.tries ?? null };
+      if (r.source) out.source = r.source;
     } else if (kind === 'pos.receipts') {
       let days = 0;
       for (const d of Array.isArray(r.days)
