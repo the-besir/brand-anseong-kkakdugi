@@ -359,3 +359,25 @@ export function StPill({ big }: { big?: boolean }) {
     </span>
   );
 }
+
+/** 마케팅 하위 메뉴로 나간 화면. 탭 안 링크(onTab('reply') 등)는 이 주소로 옮긴다 */
+export const MKT_PAGES: Record<string, string> = {
+  acct: '/mkt/acct',
+  post: '/mkt/post',
+  reply: '/mkt/reply',
+  links: '/mkt/links',
+};
+
+/** 하위 메뉴 화면 공용: 매장 목록 */
+export function useMktStores() {
+  const [rows, setRows] = useState<Store[] | null>(null);
+  useEffect(() => {
+    api<Store[]>('stores')
+      .then(setRows)
+      .catch((e: Error) => {
+        toast(e.message);
+        setRows([]); // 탭들은 null 을 빈 목록으로 다뤄서 같은 화면, 뼈대만 걷힌다
+      });
+  }, []);
+  return rows;
+}

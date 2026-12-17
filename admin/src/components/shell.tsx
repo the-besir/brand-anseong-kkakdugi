@@ -28,9 +28,12 @@ const SUB_MENUS: Partial<
       exact: true,
       label: '분석',
       title: '마케팅 분석',
-      sub: '네이버 플레이스 리뷰 · 인스타 · 스레드 · 게시물 · 댓글 관리 · 카카오톡 · 매장 링크',
+      sub: '네이버 플레이스 리뷰 · 인스타 · 스레드 · 카카오톡',
       icon: 'mkt',
     },
+    { href: '/mkt/post', label: '전 매장 게시물', title: '전 매장 게시물', sub: '인스타 · 스레드 게시물 올리기 · 예약', icon: 'news' },
+    { href: '/mkt/reply', label: '댓글 관리', title: 'AI 댓글 관리', sub: '리뷰 · 댓글 모아 보기와 AI 답글', icon: 'spk' },
+    { href: '/mkt/links', label: '매장 링크', title: '매장 링크', sub: '매장별 네이버 · 인스타 · 블로그 · 카카오 · 스레드 링크', icon: 'open' },
     {
       href: '/mkt/acct',
       label: '계정 관리',

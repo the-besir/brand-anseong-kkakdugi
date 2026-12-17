@@ -3,10 +3,19 @@
 import Link from 'next/link';
 import { HQ_MENU_GROUPS, HQ_MENUS } from '@the-besir/shared';
 import { canSeeMenu, menuHref, menuIcon } from '@/lib/menus';
-import { Icon } from '@the-besir/ui';
+import { Icon, type IconName } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
 
 /** 모바일 하단바 '더보기': 이 계정이 볼 수 있는 메뉴만. */
+/** 마케팅 하위 메뉴 (사이드바 SUB_MENUS 와 같은 순서) */
+const MKT_SUBS: [string, IconName, string][] = [
+  ['/mkt', 'mkt', '분석'],
+  ['/mkt/post', 'news', '전 매장 게시물'],
+  ['/mkt/reply', 'spk', '댓글 관리'],
+  ['/mkt/links', 'open', '매장 링크'],
+  ['/mkt/acct', 'lock', '계정 관리'],
+];
+
 export default function MorePage() {
   const { me } = useMe();
   return (
@@ -22,18 +31,13 @@ export default function MorePage() {
                   <Icon name={menuIcon(k)} />
                   {HQ_MENUS[k].label}
                 </Link>
-                {k === 'mkt' && (
-                  <Link href="/mkt" className="nav navsub">
-                    <Icon name="mkt" />
-                    분석
-                  </Link>
-                )}
-                {k === 'mkt' && (
-                  <Link href="/mkt/acct" className="nav navsub">
-                    <Icon name="lock" />
-                    계정 관리
-                  </Link>
-                )}
+                {k === 'mkt' &&
+                  MKT_SUBS.map(([h, ic, l]) => (
+                    <Link key={h} href={h} className="nav navsub">
+                      <Icon name={ic} />
+                      {l}
+                    </Link>
+                  ))}
               </div>
             ))}
           </div>
