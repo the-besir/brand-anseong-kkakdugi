@@ -57,6 +57,15 @@ export function UsageTab() {
   const [days, setDays] = useState<'7' | '30' | '90'>('30');
   const [d, setD] = useState<Usage | null>(null);
   const [err, setErr] = useState('');
+  // 휴대폰: 토큰 칸 셋을 하나로 합쳐 표가 화면에 들어오게
+  const [mob, setMob] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia('(max-width: 700px)');
+    const on = () => setMob(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
 
   useEffect(() => {
     setErr('');
@@ -74,8 +83,8 @@ export function UsageTab() {
 
   return (
     <div className="col" style={{ gap: 14 }}>
-      <div className="row" style={{ alignItems: 'center' }}>
-        <div className="grow sm mut">구독이라 실제로 나가는 돈은 아니에요. 같은 일을 API로 했다면 낼 요금으로 바꿔 보여 줘요.</div>
+      <div className="row" style={{ alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div className="sm mut" style={{ flex: '1 1 220px' }}>구독이라 실제로 나가는 돈은 아니에요. 같은 일을 API로 했다면 낼 요금으로 바꿔 보여 줘요.</div>
         <Seg
           items={[
             ['7', '7일'],
@@ -114,7 +123,7 @@ export function UsageTab() {
       </div>
 
       <div className="card">
-        <div className="row" style={{ alignItems: 'baseline', marginBottom: 10 }}>
+        <div className="row" style={{ alignItems: 'baseline', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
           <b className="grow">날짜별 (API 요금 환산)</b>
           <span className="xs mut">
             맥미니 AI 처리 {fmt(d.jobs.done)} · 실패 {fmt(d.jobs.failed)}
@@ -122,14 +131,14 @@ export function UsageTab() {
             {d.lastLocal ? ` · 마지막 처리 ${hm(d.lastLocal)}` : ''}
           </span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 120 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: d.byDay.length > 30 ? 0 : 2, height: 120 }}>
           {d.byDay.map((x) => (
             <div
               key={x.date}
               title={`${x.date} · ${x.n}건 · ${won(x.usd)}`}
               style={{
                 flex: 1,
-                minWidth: 2,
+                minWidth: 0,
                 height: `${Math.max(x.usd > 0 ? 3 : 1, (x.usd / max) * 100)}%`,
                 background: x.usd > 0 ? 'var(--acc2)' : 'var(--line, #ddd)',
                 borderRadius: 2,
@@ -143,9 +152,9 @@ export function UsageTab() {
         </div>
       </div>
 
-      <UsageTable title="사람별" rows={d.byUser} label={(k) => d.byUser.find((x) => x.key === k)?.name ?? k} won={won} total={d.total.usd} />
-      <UsageTable title="일 종류별" rows={d.byTask} label={(k) => TASK[k] ?? k} won={won} total={d.total.usd} />
-      <UsageTable title="모델별" rows={d.byModel} label={(k) => k} won={won} total={d.total.usd} />
+      <UsageTable title="사람별" rows={d.byUser} label={(k) => d.byUser.find((x) => x.key === k)?.name ?? k} won={won} total={d.total.usd} mob={mob} />
+      <UsageTable title="일 종류별" rows={d.byTask} label={(k) => TASK[k] ?? k} won={won} total={d.total.usd} mob={mob} />
+      <UsageTable title="모델별" rows={d.byModel} label={(k) => k} won={won} total={d.total.usd} mob={mob} />
 
       <div className="xs mut" style={{ lineHeight: 1.6 }}>
         · 요금은 맥미니 Claude Code가 일마다 계산한 API 요금이에요(Anthropic 공식 단가, 캐시 포함). 환율 1달러 = {fmt(d.krw)}원.
@@ -164,12 +173,14 @@ function UsageTable({
   label,
   won,
   total,
+  mob,
 }: {
   title: string;
   rows: (Sum & { key: string })[];
   label: (k: string) => string;
   won: (usd: number) => string;
   total: number;
+  mob: boolean;
 }) {
   return (
     <div className="card">
@@ -180,9 +191,15 @@ function UsageTable({
             <tr>
               <th>이름</th>
               <th className="n">건수</th>
-              <th className="n">입력</th>
-              <th className="n">출력</th>
-              <th className="n">캐시 읽기</th>
+              {mob ? (
+                <th className="n">토큰</th>
+              ) : (
+                <>
+                  <th className="n">입력</th>
+                  <th className="n">출력</th>
+                  <th className="n">캐시 읽기</th>
+                </>
+              )}
               <th className="n">API 요금</th>
               <th className="n">비율</th>
             </tr>
@@ -191,16 +208,22 @@ function UsageTable({
                 <tr key={r.key}>
                   <td className="sm">{label(r.key)}</td>
                   <td className="n">{fmt(r.n)}</td>
-                  <td className="n">{tok(r.input + r.cacheWrite)}</td>
-                  <td className="n">{tok(r.output)}</td>
-                  <td className="n">{tok(r.cache)}</td>
+                  {mob ? (
+                    <td className="n">{tok(r.input + r.cacheWrite + r.output + r.cache)}</td>
+                  ) : (
+                    <>
+                      <td className="n">{tok(r.input + r.cacheWrite)}</td>
+                      <td className="n">{tok(r.output)}</td>
+                      <td className="n">{tok(r.cache)}</td>
+                    </>
+                  )}
                   <td className="n">{won(r.usd)}</td>
                   <td className="n">{total > 0 ? `${Math.round((r.usd / total) * 100)}%` : '—'}</td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={7} className="mut sm">
+                <td colSpan={mob ? 5 : 7} className="mut sm">
                   이 기간에 쓴 기록이 없어요.
                 </td>
               </tr>
