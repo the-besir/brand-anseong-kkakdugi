@@ -18,8 +18,8 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.0.0"
+        versionCode = 8
+        versionName = "1.0.1"
     }
 
     // 앱 두 개 (2026-12-15 결정): hq = 안성깍두기 본사(admin), owner = 안성깍두기 점주(portal)
@@ -30,7 +30,7 @@ android {
             applicationId = "com.anseongkkakdugi.hq"
             resValue("string", "app_name", "안성깍두기 본사")
             // 홈 화면 아이콘 아래 이름 (길면 잘린다)
-            resValue("string", "launcher_name", "깍두기 본사")
+            resValue("string", "launcher_name", "안성깍두기 본사")
             buildConfigField("String", "START_URL", "\"https://hq.anseongkkakdugi.com\"")
             buildConfigField("String", "HOSTS", "\"hq.anseongkkakdugi.com\"")
         }
@@ -39,7 +39,7 @@ android {
             applicationId = "com.anseongkkakdugi.owner"
             resValue("string", "app_name", "안성깍두기 점주")
             // 홈 화면 아이콘 아래 이름 (길면 잘린다)
-            resValue("string", "launcher_name", "깍두기 점주")
+            resValue("string", "launcher_name", "안성깍두기 점주")
             buildConfigField("String", "START_URL", "\"https://ow.anseongkkakdugi.com\"")
             buildConfigField("String", "HOSTS", "\"ow.anseongkkakdugi.com\"")
         }
