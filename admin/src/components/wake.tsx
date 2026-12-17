@@ -904,7 +904,8 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   hide();
   if (!/^잘 못/.test(text)) WK.lastSay = text;
   if (isIOS()) micClose();
-  const r = await speakWait(text, '깍두기', { device: voiceFast() });
+  // 앱 화면 안에서는 기기 목소리(speechSynthesis)가 소리 없이 끝나거나 멈춰서, 앱은 늘 AI 목소리로 읽는다
+  const r = await speakWait(text, '깍두기', { device: voiceFast() && !inApp() });
   if (my !== WK.gen) return;
   if (r === 'stop') return end();
   const ask = !o.end && (o.ask || !!WK.pending || asksBack(text));
