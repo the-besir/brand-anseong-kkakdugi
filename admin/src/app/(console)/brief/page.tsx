@@ -384,8 +384,10 @@ function AiNoteCard({ kind, date, text, auto }: { kind: string; date: string; te
   useEffect(() => {
     let live = true;
     api<AiNote | null>(`ai/notes/latest?kind=${kind}&date=${date}`)
-      .then((n) => {
+      .then((r) => {
         if (!live) return;
+        // 요약이 없으면 서버가 빈 응답(null)을 돌려준다: undefined 로 남으면 카드가 숨으니 null 로
+        const n = r ?? null;
         setNote(n);
         const k = `${kind}:${date}`;
         if (!n && auto && !autoTried.has(k)) {
