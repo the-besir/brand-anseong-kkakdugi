@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Kpi, SkKpis, SkList, toast } from '@the-besir/ui';
+import { Kpi, SkKpis, SkList, toast, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { META_FALLBACK, dLabel, kd, type Brief, type Meta, type Summary } from './lead';
 import { LeadForm } from './lead-form';
@@ -60,13 +60,7 @@ export default function OpenPage() {
         </div>
       )}
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
-        <div className="seg" style={{ overflowX: 'auto', maxWidth: '100%', flexWrap: 'nowrap' }}>
-          {segs.map(([k, l]) => (
-            <button key={k} style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }} className={f === k ? 'on' : ''} onClick={() => setF(k)}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <ChipBar label="단계" items={segs} value={f} onChange={setF} />
         <span className="grow" />
         {canWrite && (
           <button className="btn pri" onClick={() => setEdit('new')}>

@@ -2,7 +2,7 @@
 
 import { placeIdOf as sharedPlaceIdOf } from '@the-besir/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Sk, SkChart, SkChips, SkKpis, SkTable, SkWrap, toast } from '@the-besir/ui';
+import { Sk, SkChart, SkChips, SkKpis, SkTable, SkWrap, toast, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 
 /* 마케팅 화면 공용: 기존 본사앱(viewMkt)의 마크업을 같은 클래스로 옮긴 것. 마케팅 API 가 아직 없어 숫자는 비어 있다. */
@@ -215,13 +215,7 @@ export function SyncBar({
 /** 기존 mktStoreSeg(): 전체 + 매장 버튼 */
 export function StoreSeg({ list, cur, onPick }: { list: [string, string][]; cur: string; onPick: (id: string) => void }) {
   return (
-    <div className="seg seg-scroll">
-      {([['', '전체']] as [string, string][]).concat(list).map(([id, n]) => (
-        <button key={id || 'all'} className={cur === id ? 'on' : ''} onClick={() => onPick(id)}>
-          {n}
-        </button>
-      ))}
-    </div>
+    <ChipBar label="매장" items={([['', '전체']] as [string, string][]).concat(list)} value={cur} onChange={onPick} />
   );
 }
 

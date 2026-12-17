@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, type ReactNode } from 'react';
-import { toast, SkBlock, SkChart } from '@the-besir/ui';
+import { toast, SkBlock, SkChart, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import {
   DOW, HR_FROM, addDays, addYm, dLabel, dailyOf, dayxOf, dow, fmt, hrsOf, kstHour, liveAgo, liveToday, man, storeOrder, sum, today, ymNow,
@@ -209,11 +209,7 @@ export function SalesDayView({ data, sub, set }: { data: SalesData; sub: Sub; se
           <button onClick={() => set({ dsYm: addYm(cur, 1), dsDay: '' })}>›</button>
         </div>
         {cur !== ymNow() && <button className="btn sm ghost" onClick={() => set({ dsYm: '', dsDay: '' })}>이번 달</button>}
-        <div className="seg seg-scroll">
-          {[['', '전체'], ...stores.map((s) => [s, s])].map(([v, n]) => (
-            <button key={v || '__'} className={stf === v ? 'on' : ''} onClick={() => set({ dsSt: v })}>{n}</button>
-          ))}
-        </div>
+        <ChipBar label="매장" items={[['', '전체'] as const, ...stores.map((s) => [s, s] as const)]} value={stf} onChange={(v) => set({ dsSt: v })} />
       </div>
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <K l={cm + '월 누적'} v={man(Math.round(mtot))} s={vals.length + '일 기록 · ' + (ptot ? '전월 ' + man(Math.round(ptot)) : '전월 기록 없음')} />

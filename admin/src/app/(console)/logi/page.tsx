@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, Empty, Kpi, Modal, Select, toast, SkKpis, SkTable, SkWrap } from '@the-besir/ui';
+import { Card, Empty, Kpi, Modal, Select, toast, SkKpis, SkTable, SkWrap, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { dayLabel, man, won } from '@/lib/format';
 import { downloadCsv } from '@/lib/download';
@@ -424,13 +424,7 @@ function MonthTab({ stores }: { stores: Store[] }) {
         <span className="grow" />
         <span className="sm mut">취소 · 반려 제외</span>
       </div>
-      <div className="seg" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
-        {[{ id: '', name: '전체' }, ...op].map((s) => (
-          <button key={s.id} className={stf === s.id ? 'on' : ''} onClick={() => setStf(s.id)}>
-            {s.name}
-          </button>
-        ))}
-      </div>
+      <ChipBar label="매장" style={{ marginBottom: 12 }} items={[['', '전체'] as const, ...op.map((s) => [s.id, s.name] as const)]} value={stf} onChange={setStf} />
       {!all ? (
         <SkWrap label="발주 현황을 불러오는 중" className="sk-page">
           <SkKpis n={4} />

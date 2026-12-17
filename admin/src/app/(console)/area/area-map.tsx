@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Sk, SkList, toast } from '@the-besir/ui';
+import { Sk, SkList, toast, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { AreaEdit } from './area-edit';
 import { obWon, OpenubResult, type ObResult } from './area-openub';
@@ -510,13 +510,7 @@ export function AreaMap({
       {tool === 'circle' && (
         <>
           <label className="xs mut">반경</label>
-          <div className="seg" style={{ margin: '4px 0 6px', flexWrap: 'wrap' }}>
-            {[50, 100, 300, 500, 1000, 1500, 2000, 3000].map((r) => (
-              <button key={r} className={cr === r ? 'on' : ''} onClick={() => setCr(r)}>
-                {rLabel(r)}
-              </button>
-            ))}
-          </div>
+          <ChipBar label="반경" style={{ margin: '4px 0 6px' }} items={[50, 100, 300, 500, 1000, 1500, 2000, 3000].map((r) => [r, rLabel(r)] as const)} value={cr} onChange={setCr} />
           <input type="range" min={50} max={5000} step={50} value={cr} onChange={(e) => setCr(Number(e.target.value))} />
           <span className="xs b">{cr >= 1000 ? `${(cr / 1000).toFixed(2)}km` : `${cr}m`}</span>
         </>

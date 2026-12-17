@@ -1,6 +1,6 @@
 'use client';
 
-import { toast } from '@the-besir/ui';
+import { toast, ChipBar } from '@the-besir/ui';
 import { addYm, costRows, dtLabel, fmt, man, pctS, storeOrder, sum, ymNow, type MenuResp, type SalesData, type SetSub, type Sub } from './sales-data';
 import { K, SalesSk } from './ui';
 
@@ -202,11 +202,7 @@ export function SalesMenu({ data, sub, set }: { data: SalesData; sub: Sub; set: 
             <option key={m} value={m}>{m.slice(0, 4)}년 {Number(m.slice(5))}월{m === cur ? ' (진행 중)' : ''}</option>
           ))}
         </select>
-        <div className="seg seg-scroll">
-          {['전체', ...M.stores].map((s) => (
-            <button key={s} className={s === st ? 'on' : ''} onClick={() => set({ menuSt: s })}>{s}</button>
-          ))}
-        </div>
+        <ChipBar label="매장" items={['전체', ...M.stores].map((s) => [s, s] as const)} value={st} onChange={(v) => set({ menuSt: v })} />
         <span className="grow"></span>
         <span className="xs mut">POS 상품별 매출 (키움포스 · 오케이포스) · {dtLabel(data.menuAt)} 읽음</span>
         <button className="btn sm ghost" onClick={() => { data.reload('menu'); toast('메뉴 데이터를 다시 읽었습니다'); }}>새로고침</button>

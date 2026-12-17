@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { PasswordInput, Select, toast, SkChart, SkKpis, SkWrap } from '@the-besir/ui';
+import { PasswordInput, Select, toast, SkChart, SkKpis, SkWrap, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { ymNow, type SalesData, type SetSub, type StoreLite, type Sub } from './sales-data';
 import { K, TypeTag } from './ui';
@@ -149,12 +149,7 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
           </span>
         </h3>
         <div className="sm mut">네이버 방문자 리뷰(몇 번째 방문인지, 누구와, 왜 왔는지)와 POS 일매출(매출 ÷ 주문 수)로 손님을 나눠 봤어요. 성별 · 연령은 POS에 입력되지 않아 리뷰 동행 · 목적으로 짐작해요.</div>
-        <div className="seg seg-scroll" style={{ margin: '10px 0 4px' }}>
-          <button className={cs === '' ? 'on' : ''} onClick={() => set({ cuSt: '' })}>전체</button>
-          {(d?.stores ?? []).filter((s) => d?.rows.some((r) => r.storeId === s.id)).map((s) => (
-            <button key={s.id} className={cs === s.id ? 'on' : ''} onClick={() => set({ cuSt: s.id })}>{s.name}</button>
-          ))}
-        </div>
+        <ChipBar label="매장" style={{ margin: '10px 0 4px' }} items={[['', '전체'] as const, ...(d?.stores ?? []).filter((s) => d?.rows.some((r) => r.storeId === s.id)).map((s) => [s.id, s.name] as const)]} value={cs} onChange={(v) => set({ cuSt: v })} />
         <div className="xs mut" style={{ marginTop: 6 }}>
           기간: {yms[0].replace('-', '.')} ~ {lastYm.replace('-', '.')} · 이번 달은 진행 중 · 리뷰 {R.length}건 중 방문 정보 {V.length}건
           {d && d.missing ? (
@@ -203,11 +198,7 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
       </div>
       <div className="card" style={{ marginBottom: 14 }}>
         <h3>방문 횟수 분포 <span className="r xs mut">리뷰에 찍힌 &apos;몇 번째 방문&apos; 기준</span></h3>
-        <div className="seg" style={{ flexWrap: 'wrap', margin: '4px 0 10px' }}>
-          {[['', '선택 기간 전체'], ...cuYms(7).reverse().map((ym) => [ym, Number(ym.slice(5)) + '월' + (ym === ymNow() ? '(진행 중)' : '')])].map(([v, l]) => (
-            <button key={v || '__'} className={vm === v ? 'on' : ''} onClick={() => set({ cuVm: v })}>{l}</button>
-          ))}
-        </div>
+        <ChipBar label="기간" style={{ margin: '4px 0 10px' }} items={[['', '선택 기간 전체'] as const, ...cuYms(7).reverse().map((ym) => [ym, Number(ym.slice(5)) + '월' + (ym === ymNow() ? '(진행 중)' : '')] as const)]} value={vm} onChange={(v) => set({ cuVm: v })} />
         {VM.length ? <Stack parts={dist.map((v, i) => ({ k: VL[i], v, c: VCL[i], l: VL[i] }))} /> : <div className="empty">이 기간 리뷰가 없어요</div>}
         <CuLegend defs={VL.map((l, i) => [l, l, VCL[i]])} />
         <div className="sm b" style={{ marginTop: 18 }}>동행 유형별 방문 횟수</div>

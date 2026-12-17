@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { dailyOf, storeOrder, ymNow, addYm, type SalesData, type SetSub } from './sales-data';
-import { SkChart, SkKpis, SkTable, SkWrap } from '@the-besir/ui';
+import { SkChart, SkKpis, SkTable, SkWrap, ChipBar } from '@the-besir/ui';
 
 /** 기존 앱 kpi(): 카드 한 칸 */
 export function K({ l, v, s, cls }: { l: ReactNode; v: ReactNode; s?: ReactNode; cls?: string }) {
@@ -32,20 +32,15 @@ export function salesStoresAll(data: SalesData) {
 /** 기존 앱 salesStoreChips(): 전체 + 매장 버튼 */
 export function StoreChips({ k, val, names, set }: { k: string; val: string; names: string[]; set: SetSub }) {
   return (
-    <div className="seg seg-scroll">
-      {[['', '전체'] as const, ...names.map((s) => [s, s] as const)].map(([v, n]) => (
-        <button key={v || '__all'} className={val === v ? 'on' : ''} onClick={() => set({ [k]: v })}>
-          {n}
-        </button>
-      ))}
-    </div>
+    <ChipBar label="매장" items={[['', '전체'] as const, ...names.map((s) => [s, s] as const)]} value={val} onChange={(v) => set({ [k]: v })} />
   );
 }
 
 /** 기존 앱 rkSeg() */
 export function Seg({ k, opts, cur, set, scroll }: { k: string; opts: [string, string][]; cur: string; set: SetSub; scroll?: boolean }) {
+  if (scroll) return <ChipBar items={opts} value={cur} onChange={(v) => set({ [k]: v })} />;
   return (
-    <div className={scroll ? 'seg seg-scroll' : 'seg'} style={scroll ? undefined : { flexWrap: 'wrap' }}>
+    <div className="seg" style={{ flexWrap: 'wrap' }}>
       {opts.map(([v, n]) => (
         <button key={v || '__'} className={cur === v ? 'on' : ''} onClick={() => set({ [k]: v })}>
           {n}

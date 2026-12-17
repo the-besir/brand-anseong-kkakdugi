@@ -1211,3 +1211,14 @@ html:not([data-theme='light']) .btn:not(.pri):not(.acc):not(.brand):not(.ghost):
 html:not([data-theme='light']) .btn.dan:not(.pri):not(.acc) {
   color: #ff7a7a !important;
 }
+
+/* 가로 스크롤 칩 줄 (components/chip-bar.tsx): 매장 · 카테고리처럼 많은 것을 한 줄로, 옆으로 밀어 본다. 화면 위 탭 칩과 같은 모양 */
+.chipbar{display:flex;flex-wrap:nowrap;gap:6px;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}
+.chipbar::-webkit-scrollbar{display:none}
+.chipbar>button{flex:none;white-space:nowrap;border:0;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700;cursor:pointer;background:rgba(16,24,40,.06);color:#5b6371;transition:background .15s,color .15s}
+.chipbar>button:hover{color:#15171c}
+.chipbar>button.on{background:#15171c;color:#fff}
+html[data-theme="dark"] .chipbar>button{background:rgba(255,255,255,.07);color:#a9acb6}
+html[data-theme="dark"] .chipbar>button:hover{color:#fff}
+html[data-theme="dark"] .chipbar>button.on{background:#fff;color:#15171c}
+
