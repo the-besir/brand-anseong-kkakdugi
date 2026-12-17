@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AiUsageController } from './ai-usage.controller';
+import { AiUsageService } from './ai-usage.service';
 import { AiService } from './ai.service';
 import { BriefSummaryController } from './brief-summary.controller';
 import { ClaudeClient } from './claude.client';
@@ -15,8 +17,16 @@ import { TtsService } from './tts.service';
     SttController,
     LocalAiController,
     BriefSummaryController,
+    AiUsageController,
   ],
-  providers: [AiService, ClaudeClient, TtsService, SttService, LocalAiService],
+  providers: [
+    AiService,
+    ClaudeClient,
+    TtsService,
+    SttService,
+    LocalAiService,
+    AiUsageService,
+  ],
   exports: [AiService, ClaudeClient, LocalAiService],
 })
 export class AiModule {}

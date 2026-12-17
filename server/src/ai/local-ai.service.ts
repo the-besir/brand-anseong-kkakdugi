@@ -8,6 +8,8 @@ import type { Job, Prisma } from '@prisma/client';
 import type { JobKind } from '@the-besir/shared';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { isLimitError } from './ai-usage';
+import { LIMIT_TASK } from './ai-usage.service';
 
 /**
  * 맥미니 구독 AI (2026-12-17 결정, DESIGN.md 7.5).
@@ -49,7 +51,15 @@ export interface LocalAiTask {
 export interface LocalAiOut {
   text: string;
   model?: string;
-  usage?: { input?: number; output?: number; cache?: number };
+  /** costUsd: 같은 일을 API 로 했다면 낼 요금(Claude Code total_cost_usd), ms: 걸린 시간 */
+  usage?: {
+    input?: number;
+    output?: number;
+    cache?: number;
+    cacheWrite?: number;
+    costUsd?: number;
+    ms?: number;
+  };
 }
 
 type P = Record<string, unknown>;
@@ -187,6 +197,9 @@ export class LocalAiService {
           inputTokens: out.usage?.input ?? 0,
           outputTokens: out.usage?.output ?? 0,
           cacheTokens: out.usage?.cache ?? 0,
+          cacheWriteTokens: int(out.usage?.cacheWrite) ?? 0,
+          costUsd: num(out.usage?.costUsd),
+          ms: int(out.usage?.ms),
         },
       })
       .catch((e: Error) =>
@@ -198,6 +211,18 @@ export class LocalAiService {
   async fail(worker: string, id: string, error: string, retry: boolean) {
     const { j } = await this.mine(worker, id);
     await this.jobs.fail(worker, id, error.slice(0, 1000), retry);
+    // 구독 한도에 걸린 것은 사용량 화면에 보이게 따로 남긴다
+    if (isLimitError(error))
+      await this.prisma.aiUsage
+        .create({
+          data: {
+            task: LIMIT_TASK,
+            executor: 'local',
+            refType: j.kind,
+            refId: j.id,
+          },
+        })
+        .catch(() => undefined);
     const now = await this.prisma.job.findUnique({ where: { id } });
     if (now?.status === 'FAILED') await this.end(worker, j, error, true);
     return { ok: true };
@@ -226,6 +251,12 @@ export class LocalAiService {
 }
 
 const params = (j: Job) => (j.params ?? {}) as P;
+const num = (v: unknown) =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+const int = (v: unknown) => {
+  const n = num(v);
+  return n == null ? undefined : Math.round(n);
+};
 
 /** 맥미니 Claude Code 에서 도구 이름이 달라지는 것을 알려 주는 공통 안내 (지시문 끝에 붙인다) */
 export const LOCAL_NOTE = `

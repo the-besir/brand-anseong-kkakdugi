@@ -67,6 +67,11 @@ model AiUsage {
   inputTokens  Int      @default(0)
   outputTokens Int      @default(0)
   cacheTokens  Int      @default(0)
+  /// 캐시 쓰기 토큰 (맥미니 Claude Code 가 알려 줌)
+  cacheWriteTokens Int    @default(0)
+  /// 같은 일을 API 로 했다면 낼 요금(달러). 맥미니 Claude Code 가 계산한 값, 없으면 화면이 단가로 추정
+  costUsd      Float?
+  ms           Int?
   refType      String?
   refId        String?
   createdAt    DateTime @default(now())

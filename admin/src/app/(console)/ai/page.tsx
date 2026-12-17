@@ -7,6 +7,7 @@ import type { ChatAction, ChatItem } from '@the-besir/shared';
 import { toast, SkChat } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { dictate, useWake, wakeAvailable, wakeOn, wakeToggle } from '@/components/wake';
+import { UsageTab } from './usage-tab';
 import { VoiceTab } from './voice-tab';
 import { PHASE2 } from '@/lib/phase';
 import { Svg } from '../_dash/ui';
@@ -55,7 +56,7 @@ function AiChat() {
   const sp = useSearchParams();
   const q = sp.get('q');
   const focus = sp.get('focus');
-  const [tab, setTab] = useState<'chat' | 'review' | 'voice'>('chat');
+  const [tab, setTab] = useState<'chat' | 'review' | 'voice' | 'usage'>('chat');
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -211,9 +212,20 @@ function AiChat() {
         <button className={`tab ${tab === 'voice' ? 'on' : ''}`} onClick={() => setTab('voice')}>
           음성 설정
         </button>
+        <button className={`tab ${tab === 'usage' ? 'on' : ''}`} onClick={() => setTab('usage')}>
+          사용량
+        </button>
       </div>
     </>
   );
+
+  if (tab === 'usage')
+    return (
+      <div className="chatwrap">
+        {head}
+        <UsageTab />
+      </div>
+    );
 
   if (tab === 'voice')
     return (

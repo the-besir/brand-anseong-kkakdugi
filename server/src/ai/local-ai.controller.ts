@@ -41,6 +41,9 @@ class AiDoneDto extends WorkerDto {
     input?: number;
     output?: number;
     cache?: number;
+    cacheWrite?: number;
+    costUsd?: number;
+    ms?: number;
   };
 }
 class AiFailDto extends WorkerDto {
