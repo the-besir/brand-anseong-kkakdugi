@@ -85,13 +85,18 @@ export default function OwnerLoginPage() {
         <img className="blogo op-llogo" src="/logo-w.png" alt="안성깍두기" />
         <form className="login card op-lcard" onSubmit={login}>
           <header className="op-lhead">
-            <h1>점주 로그인</h1>
-            <p>발주하고 본사 공지와 요청을 확인해요.</p>
+            <h1>
+              안녕하세요,
+              <br />
+              점주님 👋
+            </h1>
+            <p>본사에서 받은 아이디로 들어와 발주하고 공지 · 요청을 확인해요.</p>
           </header>
           <div className="op-field">
             <label htmlFor="lu">아이디</label>
             <input
               id="lu"
+              placeholder="아이디"
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
@@ -102,7 +107,7 @@ export default function OwnerLoginPage() {
           </div>
           <div className="op-field">
             <label htmlFor="lp">비밀번호</label>
-            <PasswordInput id="lp" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput id="lp" placeholder="비밀번호" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           <label className="remember">
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
@@ -113,10 +118,13 @@ export default function OwnerLoginPage() {
               {error}
             </div>
           )}
-          <button className="btn acc op-submit" type="submit" disabled={busy || !username.trim() || !password}>
-            {busy ? '확인 중…' : '들어가기'}
-          </button>
-          <p className="op-lnote">발주 · 취소는 매일 오후 3시에 마감돼요.</p>
+          {/* 휴대폰 앱처럼 들어가기 버튼은 화면 아래쪽 */}
+          <div className="op-lfoot">
+            <p className="op-lnote">발주 · 취소는 매일 오후 3시에 마감돼요.</p>
+            <button className="btn acc op-submit" type="submit" disabled={busy || !username.trim() || !password}>
+              {busy ? '확인 중…' : '들어가기'}
+            </button>
+          </div>
         </form>
 
         {!reqOpen ? (

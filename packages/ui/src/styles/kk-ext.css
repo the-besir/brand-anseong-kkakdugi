@@ -1376,3 +1376,153 @@ html[data-theme='dark'] .kk-toast {
   margin-top: 8px;
   line-height: 1.5;
 }
+
+/* ===== 앱 같은 로그인 (점주: 늘 · 본사: 휴대폰) =====
+   카드 대신 화면 전체, 왼쪽 정렬 큰 인사, 채워진 입력칸, 들어가기 버튼은 화면 아래쪽 */
+.op-login .op-lwrap {
+  max-width: none;
+  justify-content: flex-start;
+  gap: 0;
+  padding: calc(52px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom));
+}
+.op-login .op-llogo {
+  height: 34px;
+  margin: 0 0 28px;
+  align-self: flex-start;
+}
+html[data-theme] .op-login .op-lcard:not(.op-req) {
+  flex: 1;
+  padding: 0 !important;
+  gap: 16px;
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.op-login .op-lhead {
+  text-align: left;
+  margin-bottom: 14px;
+}
+.op-login .op-lhead h1 {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.28;
+  letter-spacing: -0.8px;
+}
+.op-login .op-lhead p {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.op-login .op-field label {
+  font-size: 13px;
+  color: var(--mut);
+}
+/* 채워진 입력칸: 테두리 없이 옅은 바탕, 누르면 브랜드 색 테두리 */
+html[data-theme] .op-login .op-field input,
+html[data-theme] .op-login .op-field select,
+html[data-theme] .auth .login input:not([type='checkbox']) {
+  height: 54px;
+  padding: 0 16px;
+  border-radius: 14px !important;
+  border: 1.5px solid transparent !important;
+  background: var(--bg3) !important;
+  box-shadow: none !important;
+  font-size: 16px;
+}
+html[data-theme] .op-login .op-field input:focus,
+html[data-theme] .op-login .op-field select:focus,
+html[data-theme] .auth .login input:not([type='checkbox']):focus {
+  border-color: var(--acc) !important;
+  background: var(--bg2) !important;
+}
+.op-login .op-lfoot {
+  margin-top: auto;
+  padding-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.op-login .op-lfoot .op-lnote {
+  margin: 0;
+}
+.op-login .op-submit,
+.auth .login .lfoot .btn.pri {
+  height: 56px;
+  border-radius: 16px;
+  font-size: 16px;
+  font-weight: 700;
+  transition: transform 0.12s;
+}
+.op-login .op-submit:active,
+.auth .login .lfoot .btn.pri:active {
+  transform: scale(0.98);
+}
+.op-login .op-acct {
+  margin-top: 14px;
+}
+.op-login .op-req {
+  margin-top: 14px;
+}
+.auth .login .lfoot {
+  margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  .auth {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: calc(52px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom));
+  }
+  .auth .orb {
+    opacity: 0.35;
+  }
+  .auth-hero {
+    padding: 0;
+    gap: 0;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .auth-hero .blogo {
+    height: 34px !important;
+    align-self: flex-start;
+    margin-bottom: 28px;
+  }
+  .auth-hero h1 {
+    font-size: 28px;
+    line-height: 1.28;
+    letter-spacing: -0.8px;
+  }
+  html[data-theme] .auth .login {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 24px 0 0;
+    padding: 0 !important;
+    background: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  /* 제목은 위 인사로 대신한다 */
+  .auth .login h2,
+  .auth .login .lsub {
+    display: none;
+  }
+  .auth .login label:not(.remember) {
+    color: var(--mut);
+  }
+  .auth .login .lfoot {
+    margin-top: auto;
+    padding-top: 28px;
+    gap: 10px;
+    text-align: center;
+  }
+}

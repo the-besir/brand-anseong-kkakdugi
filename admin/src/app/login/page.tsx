@@ -75,7 +75,7 @@ function LoginForm() {
         </div>
         <div className="col">
           <label htmlFor="em">이메일</label>
-          <input id="em" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input id="em" type="email" placeholder="name@company.com" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <label htmlFor="pw">비밀번호</label>
           <PasswordInput
             id="pw"
@@ -88,10 +88,13 @@ function LoginForm() {
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
             로그인 정보 저장
           </label>
+        </div>
+        {/* 휴대폰에서는 로그인 버튼이 화면 아래쪽 (kk-ext.css .auth .lfoot) */}
+        <div className="col lfoot">
+          {error && <div className="red sm">{error}</div>}
           <button className="btn pri" style={{ width: '100%', marginTop: 8 }} disabled={busy}>
             {busy ? '확인 중…' : '로그인'}
           </button>
-          {error && <div className="red sm">{error}</div>}
           <div className="xs mut">계정이 없으면 대표님께 요청해 주세요.</div>
         </div>
       </form>
