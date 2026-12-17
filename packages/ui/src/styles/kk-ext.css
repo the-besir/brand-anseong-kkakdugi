@@ -1161,8 +1161,16 @@ html body .seg.seg-scroll {
     background: #15171c !important;
     color: #fff !important;
   }
+  /* 위에 붙은 탭 줄 뒤로 본문이 비쳐 겹쳐 보이던 것: 밝은 테마는 탭 줄이 투명(kk.css v7)이라 바탕을 깐다 */
+  html[data-theme='light'] .hq-shell .tabs {
+    background: rgba(242, 243, 245, 0.96) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    backdrop-filter: blur(14px) !important;
+    z-index: 30;
+  }
   html[data-theme='dark'] .hq-shell .tabs {
     background: rgba(12, 11, 20, 0.92) !important;
+    z-index: 30;
   }
   html[data-theme='dark'] .hq-shell .tab {
     background: rgba(255, 255, 255, 0.06) !important;
