@@ -18,9 +18,19 @@ const ME_MENU = { label: '설정', title: '설정', sub: '내 정보 · 비밀�
 
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
-/** 메뉴 아래 하위 메뉴 (주소가 그 아래면 제목 · 설명도 이걸로) */
-const SUB_MENUS: Partial<Record<HqMenuKey, { href: string; label: string; title: string; sub: string; icon: IconName }[]>> = {
+/** 메뉴 아래 하위 메뉴 (주소가 그 아래면 제목 · 설명도 이걸로). exact 면 그 주소일 때만 */
+const SUB_MENUS: Partial<
+  Record<HqMenuKey, { href: string; label: string; title: string; sub: string; icon: IconName; exact?: boolean }[]>
+> = {
   mkt: [
+    {
+      href: '/mkt',
+      exact: true,
+      label: '분석',
+      title: '마케팅 분석',
+      sub: '네이버 플레이스 리뷰 · 인스타 · 스레드 · 게시물 · 댓글 관리 · 카카오톡 · 매장 링크',
+      icon: 'mkt',
+    },
     {
       href: '/mkt/acct',
       label: '계정 관리',
@@ -30,7 +40,8 @@ const SUB_MENUS: Partial<Record<HqMenuKey, { href: string; label: string; title:
     },
   ],
 };
-const subOf = (k: HqMenuKey, pathname: string) => SUB_MENUS[k]?.find((x) => pathname === x.href || pathname.startsWith(`${x.href}/`));
+const subOf = (k: HqMenuKey, pathname: string) =>
+  SUB_MENUS[k]?.find((x) => pathname === x.href || (!x.exact && pathname.startsWith(`${x.href}/`)));
 
 function currentMenu(pathname: string): HqMenuKey | 'more' | 'me' {
   const seg = pathname.split('/')[1];

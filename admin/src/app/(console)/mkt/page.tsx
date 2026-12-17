@@ -12,7 +12,7 @@ import { ReplyTab } from './reply';
 import { PostTab } from './post';
 import { LinksTab } from './links';
 
-/* 마케팅: 기존 본사앱 viewMkt 의 8개 탭. 네이버 리뷰 · 댓글 관리는 server mkt API, 게시물 · SNS 분석은 Meta 연동 후 */
+/* 마케팅 > 분석(/mkt): 기존 본사앱 viewMkt 탭에서 계정 · 로그인만 뺀 7개. 네이버 리뷰 · 댓글 관리는 server mkt API, 게시물 · SNS 분석은 Meta 연동 후 */
 
 const TABS = [
   ['naver', '네이버 플레이스 리뷰'],

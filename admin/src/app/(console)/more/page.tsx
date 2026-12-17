@@ -23,6 +23,12 @@ export default function MorePage() {
                   {HQ_MENUS[k].label}
                 </Link>
                 {k === 'mkt' && (
+                  <Link href="/mkt" className="nav navsub">
+                    <Icon name="mkt" />
+                    분석
+                  </Link>
+                )}
+                {k === 'mkt' && (
                   <Link href="/mkt/acct" className="nav navsub">
                     <Icon name="lock" />
                     계정 관리
