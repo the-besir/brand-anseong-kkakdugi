@@ -75,11 +75,13 @@ export function LiveCard({ data }: { data: SalesData }) {
             {x.cnt}건 · 손님 {x.persons}명{x.cnt ? ' · 객단가 ' + fmt(Math.round(x.amt / Math.max(1, x.persons) / 100) * 100) + '원' : ''}
           </div>
         </div>
-        <div>
-          <div className="xs mut">지금 주문 중 (미결제)</div>
-          <div className="lv-big op">{wan(x.openAmt)}</div>
-          <div className="xs mut">{x.openCnt} / {x.tableCnt} 테이블 사용 중</div>
-        </div>
+        {x.hasOpen && (
+          <div>
+            <div className="xs mut">지금 주문 중 (미결제)</div>
+            <div className="lv-big op">{wan(x.openAmt)}</div>
+            <div className="xs mut">{x.openCnt} / {x.tableCnt} 테이블 사용 중</div>
+          </div>
+        )}
         <div>
           <div className="xs mut">매출 구성</div>
           <div className="chbar" style={{ margin: '8px 0 6px' }}>

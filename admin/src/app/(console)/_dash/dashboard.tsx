@@ -43,6 +43,7 @@ import { askAi, Delta, goHref, Html, Pc, Svg } from './ui';
 import { PHASE2, menuOn } from '@/lib/phase';
 import { SkList } from '@the-besir/ui';
 import { orbTap } from '@/components/wake';
+import { acctStats, useAcctStats } from './acct-stats';
 
 const typeTag = (t: StoreRow['type']) => (t === 'DIRECT' ? <span className="tag blu">직영</span> : <span className="tag">가맹</span>);
 const statusTag = (s: StoreRow['status']) =>
@@ -318,7 +319,7 @@ export function LiveCard({ k, onReload }: { k: KkData; onReload: () => void }) {
           <div style={{ marginTop: 8, display: 'grid', gap: 3 }}>
             {L.stores.map((x) => (
               <div key={x.name} className="row sm" style={{ gap: 8 }}>
-                <span style={{ minWidth: 72 }}>{x.name.replace(/점$/, '')}</span>
+                <span style={{ minWidth: 96 }}>{x.name}</span>
                 <b>{man(x.total)}만</b>
                 <span className="xs mut grow">
                   {x.orders}건
@@ -376,6 +377,9 @@ export function alertsList(k: KkData): Alert[] {
     }
   });
   const noRoy = openStores(k).filter((s) => s.type === 'FRANCHISE' && (!s.royaltyType || s.royaltyType === 'NONE')).length;
+  const RY = PHASE2 ? acctStats()?.royalty : null;
+  if (RY && RY.amount > 0 && RY.issued < RY.due)
+    A.push({ c: 'yel', t: `${Number(RY.ym.slice(5))}월분 로열티 ${fmt(Math.round(RY.amount / 1000) / 10, 1)}만 청구 전 (${RY.due - RY.issued}곳)`, s: '회계 › 로열티 청구에서 청구서를 발행하세요', go: goHref('acct') });
   if (noRoy && PHASE2) A.push({ c: 'yel', t: `가맹점 ${noRoy}곳 로열티 조건 미입력`, s: '회계 › 로열티에서 입력하면 매월 청구액이 계산됩니다', go: goHref('acct', 'royset') });
   const I = k.ins;
   if (I) {
@@ -398,6 +402,8 @@ const CHIPS = PHASE2
 
 export function DashBase({ k }: { k: KkData }) {
   const router = useRouter();
+  // 계약서 카드 · 챙길 일의 로열티 알림 (받으면 다시 그린다)
+  const CS = useAcctStats()?.contracts;
   const ym = lastSalesYm(k),
     y = ym.slice(0, 4),
     m = Number(ym.slice(5));
@@ -697,9 +703,9 @@ export function DashBase({ k }: { k: KkData }) {
             {ic('contract')}계약서
           </div>
           <div className="v">
-            — <span style={{ fontSize: 15, color: 'var(--mut)', fontWeight: 600 }}>서명 대기</span>
+            {CS ? CS.wait + '건' : '—'} <span style={{ fontSize: 15, color: 'var(--mut)', fontWeight: 600 }}>서명 대기</span>
           </div>
-          <div className="s mut">계약서 연동 전</div>
+          <div className="s mut">{CS ? `완료 ${CS.done} · 전체 ${CS.total}` : '불러오는 중'}</div>
         </div>
         )}
       </div>
@@ -788,6 +794,7 @@ export function DashBase({ k }: { k: KkData }) {
 
 export function DashExtra({ k }: { k: KkData }) {
   const router = useRouter();
+  const RY = useAcctStats()?.royalty;
   const ym = lastSalesYm(k),
     m = Number(ym.slice(5));
   const op = openStores(k);
@@ -879,9 +886,9 @@ export function DashExtra({ k }: { k: KkData }) {
           </h3>
           <Html className="dxw" html={donutSVG(p2, 150, 20, '<b>' + (tot ? Math.round((fv / tot) * 100) : 0) + '%</b><span>가맹 비중</span>') + dxLegend(p2, (v) => man(v))} />
           {PHASE2 && (
-            <div className="dxs">
-              <span className="sm mut">{m}월분 로열티</span>
-              <b>—</b>
+            <div className="dxs" style={{ cursor: 'pointer' }} onClick={() => router.push(goHref('acct'))}>
+              <span className="sm mut">{RY ? Number(RY.ym.slice(5)) : m}월분 로열티</span>
+              <b>{RY ? fmt(Math.round(RY.amount / 1000) / 10, 1) + '만' : '—'}</b>
             </div>
           )}
         </div>

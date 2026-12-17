@@ -258,6 +258,8 @@ export function liveToday(data: SalesData) {
     amt: sm('total'), cnt: sm('orders'), persons: sm('guests'),
     hall: sm('hall') + sm('lunch'), dlv: sm('delivery'), pack: sm('takeout'),
     openAmt: sm('openAmount'), openCnt: sm('openOrders'), tableCnt: sm('tables'),
+    /** POS 가 주문 중 · 테이블을 알려 준 매장이 있는지 (없으면 그 칸을 숨긴다) */
+    hasOpen: S.some((s) => s.openAmount != null || s.tables != null),
   };
 }
 
