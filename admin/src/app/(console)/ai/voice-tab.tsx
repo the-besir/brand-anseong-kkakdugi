@@ -15,6 +15,8 @@ import { VoiceEnroll } from './voice-enroll';
 import { VoiceStats } from './voice-stats';
 import { VoiceTest } from './voice-test';
 import {
+  playChime,
+  playShort,
   setTts,
   speakText,
   ttsBright,
@@ -47,6 +49,22 @@ export function VoiceTab() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [saved, setSaved] = useState(0);
+  const [snd, setSnd] = useState('');
+  // 부를 때 나는 소리(효과음 · "네, 말씀하세요")가 나는지, 안 나면 왜인지
+  const soundTest = async () => {
+    setSnd('효과음 재생 중…');
+    const c = await playChime();
+    setSnd('“네, 말씀하세요” 재생 중…');
+    const g = await playShort('네, 말씀하세요');
+    const how = { ai: 'AI 목소리', device: '기기 목소리', chime: '', none: '' };
+    setSnd(
+      `효과음: ${c.ok ? '✅ 남' : '❌ ' + c.err} · 첫 대답: ${
+        g.ok ? `✅ ${how[g.how]}` : '❌ ' + g.err
+      }${g.fetchMs != null ? ` (목소리 준비 ${g.fetchMs}ms)` : ''}${
+        g.ok && g.err ? ` · 참고: ${g.err}` : ''
+      }`,
+    );
+  };
   const R = fixRules();
   const Lg = voiceLog().slice().reverse().slice(0, 40);
   const rt = ttsRate();
@@ -159,7 +177,19 @@ export function VoiceTab() {
           >
             🔊 들어보기
           </button>
+          <button className="btn sm" onClick={() => void soundTest()}>
+            🔔 부를 때 소리 시험
+          </button>
         </div>
+        {snd && (
+          <div className="sm" style={{ marginTop: 8 }}>
+            {snd}
+            <span className="xs mut">
+              {' '}
+              · 아이폰은 무음 스위치 · 볼륨도 확인해 주세요
+            </span>
+          </div>
+        )}
       </div>
       <div
         className="grid g2"

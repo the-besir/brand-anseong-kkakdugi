@@ -609,12 +609,24 @@ async function onWake(rest: string) {
   } catch {}
   show('hello', GREET, rest ? '' : '무엇을 도와드릴까요?', rest);
   const my = WK.gen;
-  // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서 잠깐 닫고 말한다
-  if (isIOS()) micClose();
+  // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서 닫고, 스피커로 바뀔 틈을 둔 뒤 말한다
+  if (isIOS()) {
+    micClose();
+    await new Promise((r) => setTimeout(r, 250));
+  }
   // 알아들었다는 효과음 → "네, 말씀하세요"
-  await playChime();
+  const c = await playChime();
   if (!WK.busy || my !== WK.gen) return;
-  await playShort(GREET);
+  const g = await playShort(GREET);
+  if (!WK.busy || my !== WK.gen) return;
+  // 소리를 못 냈으면 화면에 이유를 보여 준다 (음성 설정 › 소리 시험에서 자세히)
+  if (!g.ok || !c.ok)
+    show(
+      'hello',
+      GREET,
+      `소리를 못 냈어요: ${[!c.ok && '효과음 ' + c.err, !g.ok && g.err].filter(Boolean).join(' · ')}`,
+      rest,
+    );
   if (!WK.busy || my !== WK.gen) return;
   if (rest) return run(rest);
   listen(false);

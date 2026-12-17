@@ -67,30 +67,15 @@ function chimeUri() {
   for (let k = 0; k < u.length; k += 0x8000) str += String.fromCharCode(...u.subarray(k, k + 0x8000));
   return (CHIME = 'data:audio/wav;base64,' + btoa(str));
 }
-/** 깍두기가 알아들었다는 효과음. 끝나거나 0.5초가 지나면 돌아온다 */
-export function playChime(): Promise<void> {
-  return new Promise((done) => {
-    const t = setTimeout(done, 500);
-    try {
-      if (!CHA) {
-        CHA = new Audio();
-        CHA.setAttribute('playsinline', '');
-      }
-      CHA.onended = CHA.onerror = () => {
-        clearTimeout(t);
-        done();
-      };
-      CHA.src = chimeUri();
-      CHA.volume = 0.8;
-      CHA.play()?.catch(() => {
-        clearTimeout(t);
-        done();
-      });
-    } catch {
-      clearTimeout(t);
-      done();
-    }
-  });
+/** 깍두기가 알아들었다는 효과음 */
+export async function playChime(): Promise<SoundReport> {
+  if (!CHA) {
+    CHA = new Audio();
+    CHA.setAttribute('playsinline', '');
+  }
+  CHA.volume = 0.8;
+  const e = await playEl(CHA, chimeUri(), false);
+  return e ? { ok: false, how: 'chime', err: e } : { ok: true, how: 'chime' };
 }
 /** 짧은 말 AI 목소리를 미리 받아 둔다 (부를 때 바로 나오게) */
 export function prefetchShort(text: string) {
@@ -546,42 +531,97 @@ export function speakWait(txt: string, title: string, o: { device?: boolean } = 
 }
 
 /** 팝업 없이 짧은 말 한마디 ("네, 말씀하세요"). AI 목소리를 못 받으면 기기 목소리, 늦어도 2.5초 안에 끝낸다 */
-export async function playShort(text: string): Promise<void> {
-  ttsUnlock();
-  let b = '';
-  try {
-    b = await Promise.race([ttsGet([text], ttsVoice()), new Promise<string>((r) => setTimeout(() => r(''), 1500))]);
-  } catch {}
-  await new Promise<void>((done) => {
-    const t = setTimeout(done, 2500);
-    const end = () => {
-      clearTimeout(t);
-      done();
+/** 짧은 소리 결과 (음성 설정 › 소리 시험 · 깍두기 화면에 이유 표시) */
+export type SoundReport = { ok: boolean; how: 'ai' | 'device' | 'chime' | 'none'; err?: string; fetchMs?: number };
+let LAST: SoundReport | null = null;
+export const lastSound = () => LAST;
+const errName = (e: unknown) => String((e as Error)?.name || (e as Error)?.message || e || '오류');
+
+/** 오디오 요소로 재생하고 끝날 때까지. 시작을 못 하면 이유를 돌려준다 */
+function playEl(a: HTMLAudioElement, src: string, rate = true): Promise<string | null> {
+  return new Promise((done) => {
+    let started = false;
+    let fin = false;
+    const finish = (err: string | null) => {
+      if (fin) return;
+      fin = true;
+      clearTimeout(t0);
+      clearTimeout(t1);
+      a.onended = a.onerror = a.onplaying = null;
+      done(err);
+    };
+    // 1.5초 안에 시작 못 하면 실패, 시작하면 길이 + 1초까지 기다린다
+    const t0 = setTimeout(() => !started && finish('시작 못 함'), 1500);
+    let t1: ReturnType<typeof setTimeout> | undefined;
+    a.onended = () => finish(null);
+    a.onerror = () => finish('재생 오류 ' + (a.error?.code ?? ''));
+    a.onplaying = () => {
+      started = true;
+      const d = Number.isFinite(a.duration) ? a.duration : 4;
+      t1 = setTimeout(() => finish(null), (d / Math.max(0.5, a.playbackRate || 1)) * 1000 + 1000);
     };
     try {
-      if (b && TTSA) {
-        TTSA.onended = TTSA.onerror = TTSA.ontimeupdate = null;
-        TTSA.src = ttsUri(b);
-        ttsApplyRate();
-        TTSA.onended = end;
-        TTSA.onerror = end;
-        TTSA.play()?.catch(end);
-      } else if (typeof speechSynthesis !== 'undefined') {
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ko-KR';
-        const fv = femaleVoice();
-        if (fv) u.voice = fv;
-        u.rate = 1.1;
-        u.onend = end;
-        u.onerror = end;
-        speechSynthesis.speak(u);
-      } else end();
-    } catch {
-      end();
+      a.src = src;
+      if (rate) ttsApplyRate();
+      else a.playbackRate = 1;
+      a.play()?.catch((e) => finish(errName(e)));
+    } catch (e) {
+      finish(errName(e));
     }
   });
 }
-/** 다 읽은 팝업만 닫는다 (그 사이 새로 읽기 시작했으면 그대로) */
+
+/** 기기 목소리로 한마디 */
+function speakDevice(text: string): Promise<string | null> {
+  return new Promise((done) => {
+    if (typeof speechSynthesis === 'undefined') return done('기기 목소리 없음');
+    const t = setTimeout(() => done(null), 4000);
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR';
+      const fv = femaleVoice();
+      if (fv) u.voice = fv;
+      u.rate = 1.1;
+      u.onend = () => {
+        clearTimeout(t);
+        done(null);
+      };
+      u.onerror = (e) => {
+        clearTimeout(t);
+        done('기기 목소리 ' + (e.error || '오류'));
+      };
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    } catch (e) {
+      clearTimeout(t);
+      done(errName(e));
+    }
+  });
+}
+
+/** 팝업 없이 짧은 말 한마디 ("네, 말씀하세요"). AI 목소리(미리 받아 둠)로, 못 하면 기기 목소리. 끝까지 말한 뒤 돌아온다 */
+export async function playShort(text: string): Promise<SoundReport> {
+  ttsUnlock();
+  const f0 = performance.now();
+  let b = '';
+  let err = '';
+  try {
+    b = await Promise.race([ttsGet([text], ttsVoice()), new Promise<string>((r) => setTimeout(() => r(''), 1500))]);
+    if (!b) err = 'AI 목소리 늦음';
+  } catch (e) {
+    err = 'AI 목소리 ' + errName(e);
+  }
+  const fetchMs = Math.round(performance.now() - f0);
+  if (b && TTSA) {
+    TTSA.onended = TTSA.onerror = TTSA.ontimeupdate = null;
+    const e = await playEl(TTSA, ttsUri(b));
+    if (!e) return (LAST = { ok: true, how: 'ai', fetchMs });
+    err = 'AI 목소리 재생: ' + e;
+  }
+  const e2 = await speakDevice(text);
+  if (!e2) return (LAST = { ok: true, how: 'device', err: err || undefined, fetchMs });
+  return (LAST = { ok: false, how: 'none', err: [err, e2].filter(Boolean).join(' · '), fetchMs });
+}/** 다 읽은 팝업만 닫는다 (그 사이 새로 읽기 시작했으면 그대로) */
 export function closeSpeakIfDone() {
   if (VP.parts.length && VP.done) stopSpeak();
 }
