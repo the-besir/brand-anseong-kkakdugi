@@ -538,10 +538,6 @@ html[data-theme='light'] {
 .hq-shell .main {
   max-width: none !important;
 }
-/* 하단 토스트: 다크 테마는 배경만 어둡게 바뀌고 글자색(#111)이 그대로라 안 보였다 */
-html[data-theme='dark'] #toast {
-  color: #fff;
-}
 
 /* 로그인 화면 로고: .auth-hero 가 세로 flex 라 기본값(stretch)으로 가로만 늘어나던 것. 원래 비율 유지 */
 .auth-hero .blogo {
@@ -1222,3 +1218,57 @@ html[data-theme="dark"] .chipbar>button{background:rgba(255,255,255,.07);color:#
 html[data-theme="dark"] .chipbar>button:hover{color:#fff}
 html[data-theme="dark"] .chipbar>button.on{background:#fff;color:#15171c}
 
+/* 하단 토스트 (<Toaster />, 본사 · 점주 공용 한 가지 모양). 밝은 화면은 어두운 알약, 어두운 화면은 밝은 알약 */
+.kk-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(90vw, 560px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(20, 20, 23, 0.92);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  opacity: 0;
+  transform: translateX(-50%) translateY(20px);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+.kk-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.kk-toast > i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.kk-toast.ok > i {
+  background: #22c55e;
+}
+.kk-toast.err > i {
+  background: #ef4444;
+}
+html[data-theme='dark'] .kk-toast {
+  background: rgba(244, 244, 246, 0.96);
+  color: #111114;
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7);
+}
+/* 본사 콘솔 휴대폰 화면: 하단바 위로 */
+@media (max-width: 900px) {
+  html:has(.hq-shell) .kk-toast {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}

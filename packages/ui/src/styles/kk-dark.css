@@ -1,12 +1,5 @@
 /* 어두운 화면에서 밝은 화면용 색이 그대로 남아 안 보이거나 튀던 곳 (본사 · 점주 공용, 다른 스타일 뒤에 불러온다) */
 
-/* 하단 토스트: 어두운 화면에서는 어두운 알약이 바탕에 묻혀 안 보였다. 밝은 알약 + 검은 글자로 뒤집는다 */
-html[data-theme='dark'] #toast {
-  background: rgba(244, 244, 246, 0.96) !important;
-  color: #111114 !important;
-  border-color: rgba(255, 255, 255, 0.6) !important;
-  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7);
-}
 
 /* 휴대폰 대시보드: 바로가기 아이콘 · 순위 배지 · 막대 (밝은 파스텔 바탕이 그대로였다) */
 html[data-theme='dark'] .m2-qi { filter: none; }

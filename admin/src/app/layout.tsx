@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { themeInitScript } from '@the-besir/ui';
+import { Toaster, themeInitScript } from '@the-besir/ui';
 import '@the-besir/ui/styles/kk.css';
 import '@the-besir/ui/styles/kk-ext.css';
 import '@the-besir/ui/styles/kk-skel.css';
@@ -28,7 +28,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }
