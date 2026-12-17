@@ -95,13 +95,12 @@ export function VoiceStats({ reload }: { reload: number }) {
 
   return (
     <div className="card" style={{ marginTop: 6 }}>
-      <div className="row" style={{ gap: 8, alignItems: 'baseline' }}>
-        <h3 className="grow" style={{ margin: 0 }}>
-          실사용 · 시험 기록{' '}
-          <span className="xs mut" style={{ fontWeight: 500 }}>
-            {S?.scope === 'all' ? '모든 계정' : '내 기록'} · 서버
-          </span>
-        </h3>
+      <div className="card-h">
+        <div className="card-t">
+          <h3>실사용 · 시험 기록</h3>
+          <p>{S?.scope === 'all' ? '모든 계정' : '내 기록'} · 서버에 쌓인 기록</p>
+        </div>
+        <div className="card-a">
         <select
           style={{ width: 'auto' }}
           value={days}
@@ -116,6 +115,7 @@ export function VoiceStats({ reload }: { reload: number }) {
         <button className="btn sm" onClick={() => void exportCsv()}>
           엑셀(CSV) 받기
         </button>
+        </div>
       </div>
 
       <div className="sm" style={{ margin: '12px 0 6px', fontWeight: 700 }}>

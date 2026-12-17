@@ -96,78 +96,87 @@ export function VoiceTab() {
     <>
       <VoiceAppCard />
       <VoiceEnroll />
-      <div className="card" style={{ marginTop: 6 }}>
-        <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <b className="grow">
-            읽어주는 목소리{' '}
-            <span className="xs mut" style={{ fontWeight: 500 }}>
-              AI 여성 목소리
-            </span>
-          </b>
-          <label className="sm">
-            목소리{' '}
-            <select
-              style={{ width: 'auto' }}
-              value={ttsVoice()}
-              onChange={(e) => {
-                setTts('ttsVoice', e.target.value);
-                void speakText(
-                  '안녕하세요 대표님! 이 목소리로 읽어 드릴게요. 오늘도 힘내세요!',
-                  '목소리 들어보기',
-                );
-              }}
-            >
-              {Object.entries(VOICES).map(([v, n]) => (
-                <option key={v} value={v}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="sm">
-            속도{' '}
-            <select
-              style={{ width: 'auto' }}
-              value={rt}
-              onChange={(e) => setTts('ttsRate', Number(e.target.value))}
-            >
-              {[1, 1.1, 1.2, 1.3, 1.4, 1.5].map((x) => (
-                <option key={x} value={x}>
-                  {x === 1 ? '보통' : x + '배'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="sm">
-            <input
-              type="checkbox"
-              style={{ width: 'auto' }}
-              checked={ttsBright()}
-              onChange={(e) => setTts('ttsBright', e.target.checked)}
-            />{' '}
-            밝은 톤
-          </label>
-          <label className="sm">
-            대답{' '}
-            <select
-              style={{ width: 'auto' }}
-              value={voiceFast() ? '1' : '0'}
-              onChange={(e) => {
-                setTts('voiceFast', e.target.value === '1');
-                toast(
-                  e.target.value === '1'
-                    ? '깍두기야 대화는 기기 목소리로 바로 대답해요'
-                    : '깍두기야 대화도 AI 목소리로 대답해요 (3~5초 더 걸려요)',
-                  3000,
-                );
-              }}
-            >
-              <option value="1">빠르게 (기기 목소리)</option>
-              <option value="0">AI 목소리 (조금 느림)</option>
-            </select>
-          </label>
+      <div className="card ai-set" style={{ marginTop: 6 }}>
+        <div className="card-h">
+          <div className="card-t">
+            <h3>읽어주는 목소리</h3>
+            <p>브리핑 · 대답을 읽어 줄 때 쓰는 AI 여성 목소리예요. 이 기기에만 저장돼요.</p>
+          </div>
+        </div>
+        <label className="set-row">
+          <span className="set-l">
+            <b>목소리</b>
+            <small>바꾸면 바로 들려 드려요</small>
+          </span>
+          <select
+            value={ttsVoice()}
+            onChange={(e) => {
+              setTts('ttsVoice', e.target.value);
+              void speakText(
+                '안녕하세요 대표님! 이 목소리로 읽어 드릴게요. 오늘도 힘내세요!',
+                '목소리 들어보기',
+              );
+            }}
+          >
+            {Object.entries(VOICES).map(([v, n]) => (
+              <option key={v} value={v}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="set-row">
+          <span className="set-l">
+            <b>속도</b>
+            <small>빠를수록 짧게 끝나요</small>
+          </span>
+          <select
+            value={rt}
+            onChange={(e) => setTts('ttsRate', Number(e.target.value))}
+          >
+            {[1, 1.1, 1.2, 1.3, 1.4, 1.5].map((x) => (
+              <option key={x} value={x}>
+                {x === 1 ? '보통' : x + '배'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="set-row">
+          <span className="set-l">
+            <b>밝은 톤</b>
+            <small>조금 더 높고 밝게 읽어요</small>
+          </span>
+          <input
+            type="checkbox"
+            className="set-chk"
+            checked={ttsBright()}
+            onChange={(e) => setTts('ttsBright', e.target.checked)}
+          />
+        </label>
+        <label className="set-row">
+          <span className="set-l">
+            <b>“깍두기야” 대답</b>
+            <small>기기 목소리는 바로, AI 목소리는 3~5초 더 걸려요</small>
+          </span>
+          <select
+            value={voiceFast() ? '1' : '0'}
+            onChange={(e) => {
+              setTts('voiceFast', e.target.value === '1');
+              toast(
+                e.target.value === '1'
+                  ? '깍두기야 대화는 기기 목소리로 바로 대답해요'
+                  : '깍두기야 대화도 AI 목소리로 대답해요 (3~5초 더 걸려요)',
+                3000,
+              );
+            }}
+          >
+            <option value="1">빠르게 (기기 목소리)</option>
+            <option value="0">AI 목소리 (조금 느림)</option>
+          </select>
+        </label>
+        <div className="ai-acts">
           <button
-            className="btn sm"
+            className="btn"
             onClick={() =>
               void speakText(
                 '네, 대표님! 오창점 10월 매출은 1,644만 원이에요. 작년 같은 달보다 6.5퍼센트 줄었어요.',
@@ -177,12 +186,12 @@ export function VoiceTab() {
           >
             🔊 들어보기
           </button>
-          <button className="btn sm" onClick={() => void soundTest()}>
+          <button className="btn" onClick={() => void soundTest()}>
             🔔 부를 때 소리 시험
           </button>
         </div>
         {snd && (
-          <div className="sm" style={{ marginTop: 8 }}>
+          <div className="note sm" style={{ marginTop: 10 }}>
             {snd}
             <span className="xs mut">
               {' '}
@@ -191,33 +200,35 @@ export function VoiceTab() {
           </div>
         )}
       </div>
-      <div
-        className="grid g2"
-        style={{ gridTemplateColumns: '1fr 1.3fr', marginTop: 6 }}
-      >
+      <div className="grid g2 ai-voice2" style={{ marginTop: 6 }}>
         <div className="card">
-          <h3>
-            음성 보정 사전 <span className="r mut sm">{R.length}개</span>
-          </h3>
-          <div className="sm mut" style={{ marginBottom: 8 }}>
-            이렇게 들리면 → 이렇게 고쳐서 알아듣습니다. 오른쪽 기록의
-            &apos;고치기&apos;로도 추가돼요.
+          <div className="card-h">
+            <div className="card-t">
+              <h3>
+                음성 보정 사전 <span className="tag">{R.length}개</span>
+              </h3>
+              <p>
+                이렇게 들리면 → 이렇게 고쳐서 알아들어요. 최근 기록의
+                &apos;고치기&apos;로도 추가돼요.
+              </p>
+            </div>
           </div>
-          <div className="row">
+          <div className="ai-fix-add">
             <input
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              placeholder="이렇게 들리면 (예: 주구미)"
+              placeholder="들린 말 (예: 주구미)"
             />
+            <span className="mut">→</span>
             <input
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              placeholder="이렇게 고치기 (예: 쭈꾸미)"
+              placeholder="고칠 말 (예: 쭈꾸미)"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) add();
               }}
             />
-            <button className="btn sm pri" onClick={add}>
+            <button className="btn pri" onClick={add}>
               추가
             </button>
           </div>
@@ -258,9 +269,15 @@ export function VoiceTab() {
           </div>
         </div>
         <div className="card">
-          <h3>최근 음성 인식 기록</h3>
+          <div className="card-h">
+            <div className="card-t">
+              <h3>최근 음성 인식 기록</h3>
+              <p>이 기기에서 들은 말 40개. 잘못 알아들었으면 &apos;고치기&apos;</p>
+            </div>
+          </div>
           {Lg.length ? (
-            <table>
+            <div className="tw">
+            <table className="ai-tbl">
               <thead>
                 <tr>
                   <th>시각</th>
@@ -296,6 +313,7 @@ export function VoiceTab() {
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <div className="empty">아직 음성으로 시킨 기록이 없어요</div>
           )}

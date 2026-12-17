@@ -274,19 +274,16 @@ export function VoiceTest({ onSaved }: { onSaved?: () => void }) {
 
   return (
     <div className="card" style={{ marginTop: 6 }}>
-      <h3>
-        인식률 시험{' '}
-        <span className="xs mut" style={{ fontWeight: 500 }}>
-          화면에 뜬 문장을 차례로 읽으면 자동으로 채점해요
-        </span>
-      </h3>
+      <div className="card-h">
+        <div className="card-t">
+          <h3>인식률 시험</h3>
+          <p>화면에 뜬 문장을 차례로 읽으면 자동으로 채점해요</p>
+        </div>
+      </div>
       {!running ? (
         <>
-          <div
-            className="row"
-            style={{ flexWrap: 'wrap', gap: 10, marginTop: 6 }}
-          >
-            <label className="sm grow">
+          <div className="ai-test-row">
+            <label className="sm">
               장소 · 상황 메모{' '}
               <input
                 value={place}

@@ -124,13 +124,15 @@ export function UsageTab() {
       </div>
 
       <div className="card">
-        <div className="row" style={{ alignItems: 'baseline', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
-          <b className="grow">날짜별 (API 요금 환산)</b>
-          <span className="xs mut">
-            맥미니 AI 처리 {fmt(d.jobs.done)} · 실패 {fmt(d.jobs.failed)}
-            {d.jobs.queued ? ` · 지금 대기 ${d.jobs.queued}` : ''}
-            {d.lastLocal ? ` · 마지막 처리 ${hm(d.lastLocal)}` : ''}
-          </span>
+        <div className="card-h">
+          <div className="card-t">
+            <h3>날짜별 API 요금 환산</h3>
+            <p>
+              맥미니 AI 처리 {fmt(d.jobs.done)} · 실패 {fmt(d.jobs.failed)}
+              {d.jobs.queued ? ` · 지금 대기 ${d.jobs.queued}` : ''}
+              {d.lastLocal ? ` · 마지막 처리 ${hm(d.lastLocal)}` : ''}
+            </p>
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: d.byDay.length > 30 ? 0 : 2, height: 120 }}>
           {d.byDay.map((x) => (
@@ -159,13 +161,16 @@ export function UsageTab() {
       <UsageTable title="일 종류별" rows={d.byTask} label={(k) => TASK[k] ?? k} won={won} total={d.total.usd} mob={mob} />
       <UsageTable title="모델별" rows={d.byModel} label={(k) => k} won={won} total={d.total.usd} mob={mob} />
 
-      <div className="xs mut" style={{ lineHeight: 1.6 }}>
+      <details className="card ai-notes">
+        <summary>요금 · 사용량 계산 방법</summary>
+        <div className="sm mut" style={{ lineHeight: 1.7, marginTop: 8 }}>
         · 요금은 맥미니 Claude Code가 일마다 계산한 API 요금이에요(Anthropic 공식 단가, 캐시 포함). 환율 1달러 = {fmt(d.krw)}원.
         {est ? ` 요금 정보가 없던 ${fmt(est)}건(예전 기록)은 모델 단가로 추정했어요.` : ''}
         <br />· 맥미니 Claude Code는 자기 안내문 · 도구 설명이 붙어 토큰을 더 써요. 서버가 API를 직접 부르면 이보다 적게 나올 수 있어요.
         <br />· 사람별: 그 사람이 직접 시킨 일(대화 · 상담 · 업무 지시 · 답글 초안 · 다시 분석 · 요약 · 게시물 문구). 매일 아침 리뷰 분석 같은 자동 일은 '자동 · 루틴'이에요.
         <br />· 구독 한도에 걸리면 맥미니 AI가 10분 쉬었다가 다시 받아요. 자주 걸리면 구독 등급을 올리거나 API로 바꾸는 걸 생각해 보세요.
-      </div>
+        </div>
+      </details>
     </div>
   );
 }
@@ -187,9 +192,13 @@ function UsageTable({
 }) {
   return (
     <div className="card">
-      <b>{title}</b>
-      <div className="tw" style={{ marginTop: 8 }}>
-        <table>
+      <div className="card-h">
+        <div className="card-t">
+          <h3>{title}</h3>
+        </div>
+      </div>
+      <div className="tw">
+        <table className="ai-tbl">
           <tbody>
             <tr>
               <th>이름</th>
@@ -243,11 +252,13 @@ function TtsCard({ t }: { t: NonNullable<Usage['tts']> }) {
   const now = t.tiers.find((x) => x.used + 1 <= x.free * 0.95);
   return (
     <div className="card">
-      <div className="row" style={{ alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
-        <b className="grow">읽어주기 목소리 (Google · {t.month})</b>
-        <span className="xs mut">
-          {!t.on ? 'Google 키가 없어 Gemini 목소리로 읽어요' : now ? `지금 ${now.label}` : '무료 범위를 다 써서 Gemini 목소리로 읽어요'}
-        </span>
+      <div className="card-h">
+        <div className="card-t">
+          <h3>읽어주기 목소리 · Google {t.month}</h3>
+          <p>
+            {!t.on ? 'Google 키가 없어 Gemini 목소리로 읽어요' : now ? `지금 ${now.label} 사용 중` : '무료 범위를 다 써서 Gemini 목소리로 읽어요'}
+          </p>
+        </div>
       </div>
       <div className="col" style={{ gap: 10, marginTop: 10 }}>
         {t.tiers.map((x) => {
