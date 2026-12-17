@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ChatItem } from '@the-besir/shared';
 import { toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { learn, loadTpl, score, threshold } from '@/lib/kws';
 import { cer, deviceTag } from '@/lib/voice-metrics';
 import {
   closeSpeakIfDone,
@@ -17,6 +18,7 @@ import {
 } from '@/app/(console)/_dash/voice';
 import {
   canRecord,
+  inApp,
   isIOS,
   micClose,
   micOpen,
@@ -53,6 +55,11 @@ import {
 
 type Stage = '' | 'hello' | 'listen' | 'follow' | 'think' | 'idle';
 const PREF = 'kk.wake';
+/** 켜 두었는지. 앱에서는 한 번도 끈 적이 없으면 켜진 것으로 본다 */
+const prefOn = () => {
+  const v = localStorage.getItem(PREF);
+  return v === '1' || (v === null && inApp());
+};
 /** 답이 이보다 오래 안 오면 포기한다 (맥미니 AI 대기열을 기다릴 수 있어 넉넉히) */
 const ANSWER_WAIT = 120_000;
 
@@ -402,13 +409,36 @@ function wakeLoop() {
     }
     if (my !== WK.gen || !WK.on || WK.busy) return;
     const dur = pcm ? pcm.length / 16000 : 0;
-    if (
-      pcm &&
-      dur >= 0.3 &&
-      dur <= 5.5 &&
-      !speaking() &&
-      Date.now() - WK.lastStt > 900
-    ) {
+    if (!pcm || dur < 0.3 || dur > 5.5 || speaking()) return void again(60);
+
+    // 내 목소리를 등록했으면 휴대폰 안에서 먼저 견본과 비교한다 (lib/kws.ts)
+    const tpl = loadTpl();
+    const k = tpl ? score(tpl, pcm) : null;
+    if (tpl && k) {
+      const thr = threshold(tpl);
+      const tag = `내 목소리 ${k.s.toFixed(2)} / ${thr.toFixed(2)}`;
+      if (k.s <= thr) {
+        // 바로 부른 것으로. 뒤에 명령이 이어졌으면 그 부분만 서버로 받아 적는다
+        const t0 = performance.now();
+        let rest = '';
+        if (k.total > k.tplSec + 0.7) {
+          const t = await stt(pcm, 'wake');
+          rest = wakeMatch(t)?.rest ?? '';
+        }
+        if (my !== WK.gen || WK.busy) return;
+        logVoice({
+          kind: 'wake',
+          engine: 'stt',
+          raw: tag,
+          ms: performance.now() - t0,
+        });
+        return void onWake(rest.length >= 2 ? heardFix(rest) : '');
+      }
+      // 꽤 다르면 서버로 보내지도 않는다 (모든 말을 보내던 것을 줄인다)
+      if (k.s > thr * 2.2) return void again(60);
+    }
+
+    if (Date.now() - WK.lastStt > 900) {
       WK.lastStt = Date.now();
       const t0 = performance.now();
       const t = await stt(pcm, 'wake');
@@ -418,9 +448,11 @@ function wakeLoop() {
         logVoice({
           kind: 'wake',
           engine: 'stt',
-          raw: t,
+          raw: k ? `${t} (${`내 목소리 ${k.s.toFixed(2)}`})` : t,
           ms: performance.now() - t0,
         });
+        // 견본과 조금 달랐지만 맞았던 소리는 배워서 다음엔 바로 알아듣는다
+        if (k) learn(pcm);
         return void onWake(m.rest.length >= 2 ? heardFix(m.rest) : '');
       }
     }
@@ -882,8 +914,7 @@ export function WakeLayer() {
 
   // 켜 둔 기기는 마이크 권한이 이미 있으면 바로, 없으면 첫 터치 때 다시 듣기 시작
   useEffect(() => {
-    if (!allowed || !wakeAvailable() || localStorage.getItem(PREF) !== '1')
-      return;
+    if (!allowed || !wakeAvailable() || !prefOn()) return;
     let gone = false;
     const onTap = (e: MouseEvent) => {
       // 떠 있는 버튼은 그 버튼이 알아서 한다 (켜짐/꺼짐을 눌렀는데 켰다 바로 끄지 않게)
@@ -974,10 +1005,7 @@ export function WakeLayer() {
   const S = WK.stage;
   const label = WK.on
     ? '“깍두기” 대기 중'
-    : mounted &&
-        isIOS() &&
-        wakeAvailable() &&
-        localStorage.getItem(PREF) === '1'
+    : mounted && isIOS() && wakeAvailable() && prefOn()
       ? '화면을 누르면 “깍두기” 듣기 시작'
       : '깍두기 상담';
   return (
@@ -1007,7 +1035,7 @@ export function WakeLayer() {
         )}
       </button>
       {WK.hint && <div className="wkfabh show">들은 말: {WK.hint}</div>}
-      {blocked && WK.on === false && localStorage.getItem(PREF) === '1' && (
+      {blocked && WK.on === false && prefOn() && (
         <div className="micwarn">
           <b>🎙 마이크가 차단돼 있어요</b>
           <span>
