@@ -34,50 +34,96 @@ export class TtsError extends Error {
 const STYLE =
   '밝고 상냥한 한국어 여성 목소리로, 또박또박 자연스럽게 읽어 주세요.';
 
+/** 지금 쓰는 Gemini 목소리 모델. 2.5 미리보기(gemini-2.5-flash-preview-tts)는 2026-12-18 종료 */
+export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts';
+
+/**
+ * Gemini 요청 본문. 3.x 부터는 text 를 글자 그대로 읽어서 말투 지시를 speech_metadata.style 에 따로 넣고,
+ * 목소리는 voiceConfig.voice 로 준다. 2.x 는 예전처럼 말투를 글 앞에 붙이고 prebuiltVoiceConfig 로.
+ */
+export function geminiTtsBody(model: string, text: string, voice: TtsVoice) {
+  if (/^gemini-2\./.test(model))
+    return {
+      contents: [{ parts: [{ text: `${STYLE}\n${text}` }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
+        },
+      },
+    };
+  return {
+    contents: [
+      { role: 'user', parts: [{ text, speech_metadata: { style: STYLE } }] },
+    ],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { voice } },
+    },
+  };
+}
+
+/** 응답 소리 → WAV. 3.x 는 WAV(RIFF 머리 포함)로 오고, 2.x 는 머리 없는 PCM 이라 머리를 붙인다 */
+export function geminiAudioToWav(b64: string, mimeType = '') {
+  const buf = Buffer.from(b64, 'base64');
+  if (buf.subarray(0, 4).toString('latin1') === 'RIFF') return buf;
+  const rate = Number(/rate=(\d+)/.exec(mimeType)?.[1]) || 24000;
+  return pcmToWav(buf, rate);
+}
+
+/** 모델이 없어졌거나 종료됐다는 응답 (다음 모델로 넘어간다) */
+const gone = (status: number, msg: string) =>
+  status === 404 ||
+  (status === 400 &&
+    /not found|not supported|deprecat|no longer|shut ?down|retired/i.test(msg));
+
 /** Gemini TTS. 기존 본사앱(kkTts)이 쓰던 방식 */
 export class GeminiTts implements TtsProvider {
   readonly key = 'gemini';
+  /** 정한 모델이 종료되면 지금 모델로 넘어간다 (환경변수에 옛 이름이 남아 있어도 읽어주기가 끊기지 않게) */
+  private readonly models: string[];
 
   constructor(
     private readonly apiKey: string,
-    private readonly model = 'gemini-2.5-flash-preview-tts',
-  ) {}
+    model = GEMINI_TTS_MODEL,
+  ) {
+    this.models = [...new Set([model, GEMINI_TTS_MODEL])];
+  }
 
   async speak(text: string, voice: TtsVoice) {
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`,
-      {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-goog-api-key': this.apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: `${STYLE}\n${text}` }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
-            },
+    let last: TtsError | null = null;
+    for (const model of this.models) {
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-goog-api-key': this.apiKey,
           },
-        }),
-      },
-    );
-    if (!r.ok) throw new TtsError((await r.text()).slice(0, 300), r.status);
-    const j = (await r.json()) as {
-      candidates?: {
-        content?: {
-          parts?: { inlineData?: { data: string; mimeType: string } }[];
-        };
-      }[];
-    };
-    const d = j.candidates?.[0]?.content?.parts?.find(
-      (p) => p.inlineData,
-    )?.inlineData;
-    if (!d) throw new TtsError('빈 응답');
-    // 응답은 헤더 없는 PCM(16비트 모노, rate=24000)이라 WAV 머리를 붙인다
-    const rate = Number(/rate=(\d+)/.exec(d.mimeType)?.[1]) || 24000;
-    return pcmToWav(Buffer.from(d.data, 'base64'), rate);
+          body: JSON.stringify(geminiTtsBody(model, text, voice)),
+        },
+      );
+      if (!r.ok) {
+        const msg = (await r.text()).slice(0, 300);
+        last = new TtsError(`${model}: ${msg}`, r.status);
+        if (gone(r.status, msg)) continue;
+        throw last;
+      }
+      const j = (await r.json()) as {
+        candidates?: {
+          content?: {
+            parts?: { inlineData?: { data: string; mimeType?: string } }[];
+          };
+        }[];
+      };
+      const d = j.candidates?.[0]?.content?.parts?.find(
+        (p) => p.inlineData,
+      )?.inlineData;
+      if (!d) throw new TtsError(`${model}: 빈 응답`);
+      return geminiAudioToWav(d.data, d.mimeType);
+    }
+    throw last ?? new TtsError('목소리 모델이 없어요');
   }
 }
 

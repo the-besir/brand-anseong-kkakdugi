@@ -1,0 +1,74 @@
+import { geminiAudioToWav, geminiTtsBody, GeminiTts } from './tts.providers';
+
+describe('Gemini 목소리', () => {
+  it('3.x: 글은 그대로, 말투는 speech_metadata, 목소리는 voiceConfig.voice', () => {
+    const b = geminiTtsBody('gemini-3.8-flash-tts', '안녕하세요', 'Autonoe');
+    const part = b.contents[0].parts[0] as Record<string, unknown>;
+    expect(part.text).toBe('안녕하세요');
+    expect(part.speech_metadata).toEqual({ style: expect.any(String) });
+    expect(b.generationConfig.speechConfig).toEqual({
+      voiceConfig: { voice: 'Autonoe' },
+    });
+  });
+
+  it('2.x: 예전 모양 (말투를 글 앞에, prebuiltVoiceConfig)', () => {
+    const b = geminiTtsBody('gemini-2.5-flash-preview-tts', '네', 'Leda');
+    expect(b.contents[0].parts[0].text).toMatch(/\n네$/);
+    expect(b.generationConfig.speechConfig).toEqual({
+      voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Leda' } },
+    });
+  });
+
+  it('WAV 로 온 것은 그대로, PCM 이면 WAV 머리를 붙임', () => {
+    const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(60)]);
+    expect(geminiAudioToWav(wav.toString('base64'), 'audio/wav')).toEqual(wav);
+    const pcm = Buffer.alloc(10);
+    const out = geminiAudioToWav(
+      pcm.toString('base64'),
+      'audio/L16;rate=24000',
+    );
+    expect(out.length).toBe(54);
+    expect(out.subarray(0, 4).toString()).toBe('RIFF');
+  });
+
+  it('옛 모델이 종료(404)되면 새 모델로 다시 부름', async () => {
+    const calls: string[] = [];
+    const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(40)]);
+    jest.spyOn(global, 'fetch').mockImplementation((url) => {
+      const u =
+        typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      calls.push(u);
+      if (u.includes('2.5'))
+        return Promise.resolve(
+          new Response('model not found', { status: 404 }),
+        );
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      inlineData: {
+                        data: wav.toString('base64'),
+                        mimeType: 'audio/wav',
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        ),
+      );
+    });
+    const out = await new GeminiTts('k', 'gemini-2.5-flash-preview-tts').speak(
+      '네',
+      'Autonoe',
+    );
+    expect(out).toEqual(wav);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('gemini-3.8-flash-tts');
+  });
+});
