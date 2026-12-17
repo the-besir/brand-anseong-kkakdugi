@@ -425,7 +425,7 @@ export class OfficeService {
     const files = await this.attach(actor, d.files);
     const text = (d.text ?? '').trim() || (files.length ? '(첨부파일)' : '');
     if (!text) throw new BadRequestException('코멘트를 적어 주세요.');
-    await this.prisma.officeComment.create({
+    const c = await this.prisma.officeComment.create({
       data: {
         files: files.length
           ? (files as unknown as Prisma.InputJsonValue)
@@ -437,6 +437,13 @@ export class OfficeService {
         work: !!d.work,
       },
     });
+    // '작업' 코멘트는 맥미니 구독 AI 가 가져가 카드에 답을 단다
+    if (c.work && aiViaLocal())
+      await this.local.enqueue(
+        'ai.office',
+        { commentId: c.id },
+        { maxAttempts: 2 },
+      );
     return { ok: true };
   }
 

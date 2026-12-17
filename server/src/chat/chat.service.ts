@@ -26,6 +26,8 @@ import { ACCESS_RANK, loadAuthUser } from '../auth/load-user';
 import { CalendarService } from '../calendar/calendar.service';
 import { kstDateTime } from '../calendar/cal-time';
 import { kstDate } from '../common/kst';
+import { StorageService } from '../files/storage.service';
+import { filesOf } from '../office/office-rules';
 import { OrdersService } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { collectSources, isStale, pickHistory } from './chat-rules';
@@ -78,6 +80,7 @@ export class ChatService {
     private readonly cal: CalendarService,
     private readonly audit: AuditService,
     private readonly local: LocalAiService,
+    private readonly storage: StorageService,
   ) {
     local.register('ai.chat', {
       build: (p) => this.buildLocal(String(p.chatId)),
@@ -90,16 +93,34 @@ export class ChatService {
         refId: String(p.chatId),
       }),
     });
+    // 업무 지시(taskId) · 카드에 남긴 '작업' 코멘트(commentId) 둘 다 이 일로 처리한다
     local.register('ai.office', {
-      build: (p) => this.buildOffice(String(p.taskId)),
-      tool: (p, name, input) => this.toolOffice(String(p.taskId), name, input),
-      finish: (p, out) => this.finishOffice(String(p.taskId), out.text),
-      failed: (p, err) => this.failOffice(String(p.taskId), err),
-      usage: (p) => ({
-        task: 'office',
-        refType: 'OfficeTask',
-        refId: String(p.taskId),
-      }),
+      build: (p) =>
+        p.commentId
+          ? this.buildOfficeComment(p.commentId as string)
+          : this.buildOffice(String(p.taskId)),
+      tool: (p, name, input) => this.toolOffice(p, name, input),
+      file: (_p, f) => this.storage.download(f.key, this.storage.privateBucket),
+      finish: (p, out) =>
+        p.commentId
+          ? this.finishOfficeComment(p.commentId as string, out.text)
+          : this.finishOffice(String(p.taskId), out.text),
+      failed: (p, err) =>
+        p.commentId
+          ? this.failOfficeComment(p.commentId as string, err)
+          : this.failOffice(String(p.taskId), err),
+      usage: (p) =>
+        p.commentId
+          ? {
+              task: 'office',
+              refType: 'OfficeComment',
+              refId: p.commentId as string,
+            }
+          : {
+              task: 'office',
+              refType: 'OfficeTask',
+              refId: String(p.taskId),
+            },
     });
   }
 
@@ -456,18 +477,19 @@ export class ChatService {
         startedAt: o.startedAt ?? new Date(),
       },
     });
-    const files = Array.isArray(o.files) ? o.files.length : 0;
+    const files = filesOf(o.files).slice(0, 10);
     return {
       system: `${OFFICE}\n\n${await this.context(user)}${LOCAL_NOTE}`,
       prompt: [
         `업무 지시 (${o.by}님${o.team ? ` · ${o.team}` : ''}${o.role ? ` · ${o.role}` : ''}):`,
         o.text,
-        ...(files
+        ...(files.length
           ? [
-              `(첨부 ${files}개는 아직 읽을 수 없다. 필요하면 결과에 그렇다고 적는다)`,
+              `첨부 ${files.length}개: ${files.map((f) => f.name).join(', ')} (Read 로 열어 본다. 못 여는 형식이면 결과에 그렇다고 적는다)`,
             ]
           : []),
       ].join('\n'),
+      files: files.map((f) => ({ name: f.name, mime: f.mime, key: f.key })),
       // 업무 지시는 승인 대기 일을 올리지 않는다(올릴 곳이 없다): 읽는 도구만
       tools: toolSpecs(this.tools.specs(user)).filter(
         (t) => !t.name.startsWith('propose_'),
@@ -477,18 +499,146 @@ export class ChatService {
     };
   }
 
-  private async toolOffice(taskId: string, name: string, input: unknown) {
+  private async toolOffice(
+    p: Record<string, unknown>,
+    name: string,
+    input: unknown,
+  ) {
     if (name.startsWith('propose_'))
       return {
         text: '업무 지시에서는 승인 대기 일을 올리지 않아요. 결과에 제안으로 적어 주세요.',
         error: true,
       };
-    const o = await this.prisma.officeTask.findUnique({
-      where: { id: taskId },
-    });
-    const user = o?.byId ? await loadAuthUser(this.prisma, o.byId) : null;
+    const byId = p.commentId
+      ? (
+          await this.prisma.officeComment.findUnique({
+            where: { id: p.commentId as string },
+          })
+        )?.byId
+      : (
+          await this.prisma.officeTask.findUnique({
+            where: { id: String(p.taskId) },
+          })
+        )?.byId;
+    const user = byId ? await loadAuthUser(this.prisma, byId) : null;
     if (!user) return { text: '지시한 계정을 쓸 수 없어요.', error: true };
     return this.tools.call(user, name, input, { action: null, link: null });
+  }
+
+  /** 오피스 카드에 남긴 '작업' 코멘트: 그 카드 내용과 앞선 코멘트를 보고 답을 단다 */
+  private async buildOfficeComment(commentId: string) {
+    const c = await this.prisma.officeComment.findUnique({
+      where: { id: commentId },
+    });
+    if (!c || !c.work || c.doneAt) return null;
+    const user = c.byId ? await loadAuthUser(this.prisma, c.byId) : null;
+    if (!user) {
+      await this.failOfficeComment(
+        commentId,
+        '코멘트를 단 계정을 쓸 수 없어요.',
+      );
+      return null;
+    }
+    const [card, before] = await Promise.all([
+      this.officeCard(c.ref),
+      this.prisma.officeComment.findMany({
+        where: { ref: c.ref, createdAt: { lt: c.createdAt } },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
+    ]);
+    const files = [...filesOf(c.files), ...card.files].slice(0, 10);
+    return {
+      system: `${OFFICE}\n- 이번 일은 오피스 화면 카드 하나에 달린 코멘트다. 답은 그 카드 코멘트로 달린다. 필요한 만큼만 짧게 쓴다.\n\n${await this.context(user)}${LOCAL_NOTE}`,
+      prompt: [
+        `카드: ${card.text}`,
+        ...(before.length
+          ? [
+              '앞선 코멘트 (오래된 것부터):',
+              ...before
+                .reverse()
+                .map((b) => `- ${b.by}: ${b.text.slice(0, 600)}`),
+            ]
+          : []),
+        '',
+        `${c.by}님이 남긴 일:`,
+        c.text,
+        ...(files.length
+          ? [
+              `첨부 ${files.length}개: ${files.map((f) => f.name).join(', ')} (Read 로 열어 본다)`,
+            ]
+          : []),
+      ].join('\n'),
+      tools: toolSpecs(this.tools.specs(user)).filter(
+        (t) => !t.name.startsWith('propose_'),
+      ),
+      files: files.map((f) => ({ name: f.name, mime: f.mime, key: f.key })),
+      webSearch: true,
+      effort: 'high' as const,
+    };
+  }
+
+  /** 코멘트가 달린 카드가 무엇인지 (업무 지시 · 승인 · 루틴 · 맥미니 작업) */
+  private async officeCard(ref: string) {
+    const cut = (t: string | null | undefined, n = 1500) =>
+      (t ?? '').slice(0, n);
+    if (ref.startsWith('rt:'))
+      return { text: `루틴 ${ref.slice(3)} (오늘 실행 결과)`, files: [] };
+    if (ref.startsWith('job:'))
+      return { text: `맥미니 작업 ${ref.slice(4)}`, files: [] };
+    const o = await this.prisma.officeTask.findUnique({ where: { id: ref } });
+    if (o)
+      return {
+        text: `업무 지시 (${o.by}님): ${cut(o.text)}\n지금 결과: ${cut(o.result) || '(아직 없음)'}`,
+        files: filesOf(o.files),
+      };
+    const a = await this.prisma.approval.findUnique({ where: { id: ref } });
+    if (a)
+      return {
+        text: `승인 건: ${a.title} (${a.status})\n내용: ${cut(JSON.stringify(a.payload ?? {}), 1200)}`,
+        files: [],
+      };
+    return { text: '(카드 정보를 찾지 못함)', files: [] };
+  }
+
+  private async finishOfficeComment(commentId: string, text: string) {
+    const c = await this.prisma.officeComment.findUnique({
+      where: { id: commentId },
+    });
+    if (!c || c.doneAt) return;
+    await this.prisma.$transaction([
+      this.prisma.officeComment.update({
+        where: { id: commentId },
+        data: { doneAt: new Date() },
+      }),
+      this.prisma.officeComment.create({
+        data: {
+          ref: c.ref,
+          text: (text.trim() || '답을 만들지 못했어요.').slice(0, 4000),
+          by: '맥미니 AI',
+        },
+      }),
+    ]);
+  }
+
+  private async failOfficeComment(commentId: string, error: string) {
+    const c = await this.prisma.officeComment.findUnique({
+      where: { id: commentId },
+    });
+    if (!c || c.doneAt) return;
+    await this.prisma.$transaction([
+      this.prisma.officeComment.update({
+        where: { id: commentId },
+        data: { doneAt: new Date() },
+      }),
+      this.prisma.officeComment.create({
+        data: {
+          ref: c.ref,
+          text: `맥미니 AI 가 처리하지 못했어요: ${error.slice(0, 300)}`,
+          by: '맥미니 AI',
+        },
+      }),
+    ]);
   }
 
   private async finishOffice(taskId: string, text: string) {
