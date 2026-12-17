@@ -1112,6 +1112,9 @@ export function WakeLayer() {
       if (inApp() && !srMode()) {
         const mic = (await getDevicePerms())?.mic;
         if (gone || WK.on) return;
+        // 예전 아이폰 앱(빌드 7 이하, 권한 다리 kkPerm 없음)은 웹 마이크 허용을 앱이 대신 해 주지 못해
+        // 열 때마다 사이트 주소로 묻는다 → 열 때는 켜지 않고, 🎙 · 비서를 누를 때만 듣는다
+        if (!mic && isIOS()) return;
         const ok = mic ? mic === 'granted' : localStorage.getItem(MIC_OK) === '1';
         if (ok) return void wakeStart(true);
         if (localStorage.getItem(MIC_ASKED)) return;
