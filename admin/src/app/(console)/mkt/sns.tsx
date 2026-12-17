@@ -128,7 +128,7 @@ function SnsBar({ v, busy, onSync, onTab }: { v: SnsView | null; busy: boolean; 
         <span className="sm mut grow">
           {v && !v.connected ? (
             <>
-              공식 API 토큰을 넣으면 하루 세 번(07 · 13 · 19시) 숫자와 댓글을 가져와요 ·{' '}
+              공식 API 토큰을 넣으면 1시간마다 숫자와 댓글을 가져와요 ·{' '}
               {onTab && (
                 <a href="#" className="blu" onClick={(e) => (e.preventDefault(), onTab('acct'))}>
                   계정 · 로그인에서 넣기

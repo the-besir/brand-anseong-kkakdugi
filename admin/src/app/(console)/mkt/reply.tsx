@@ -208,7 +208,7 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
         sync={d?.lastSync}
         onReload={syncNow}
         busy={syncing}
-        note="인스타 · 스레드 댓글은 07 · 13 · 19시에 자동으로 가져오고, 새로고침을 누르면 지금 가져와요. 네이버 리뷰는 수집기 주기대로 들어와요."
+        note="인스타 · 스레드 댓글은 1시간마다 자동으로 가져오고, 새로고침을 누르면 지금 가져와요. 네이버 리뷰는 수집기 주기대로 들어와요."
       />
       {!ready ? (
         <SkKpis n={4} />

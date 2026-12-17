@@ -61,8 +61,8 @@ export class SnsService {
     routines.define({
       key: 'sns.collect',
       label: '인스타 · 스레드 수집',
-      desc: '팔로워 · 게시물 반응 숫자와 새 댓글을 공식 API 로 가져온다 (07 · 13 · 19시)',
-      schedule: '0 7,13,19 * * *',
+      desc: '팔로워 · 게시물 반응 숫자와 새 댓글을 공식 API 로 가져온다 (1시간마다)',
+      schedule: '0 * * * *',
       run: () => this.collect(),
     });
     routines.define({
