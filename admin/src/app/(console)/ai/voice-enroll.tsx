@@ -34,7 +34,7 @@ const recOnce = (onLevel: (v: number) => void) =>
  * 그다음부터 깍두기 대기가 말소리를 서버로 보내기 전에 휴대폰 안에서 견본과 비교한다(lib/kws.ts).
  * 브라우저 받아쓰기로 듣는 곳(PC 크롬 · 안드로이드 크롬)은 필요 없어서 보이지 않는다.
  */
-export function VoiceEnroll() {
+export function VoiceEnroll({ auto, onDone }: { auto?: boolean; onDone?: (t: WakeTpl) => void } = {}) {
   const [show, setShow] = useState(false);
   const [tpl, setTpl] = useState<WakeTpl | null>(null);
   const [step, setStep] = useState<'' | 'rec' | 'test'>('');
@@ -48,6 +48,14 @@ export function VoiceEnroll() {
     setShow(canRecord() && !speechRec());
     setTpl(loadTpl());
   }, []);
+  // 깍두기 화면의 '“깍두기야”로 부르기 설정'에서 열면 바로 녹음을 시작한다
+  const started = useRef(false);
+  useEffect(() => {
+    if (!auto || !show || started.current) return;
+    started.current = true;
+    void enroll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, show]);
   if (!show) return null;
 
   // 녹음하는 동안 깍두기 대기를 잠깐 멈춘다
@@ -113,6 +121,7 @@ export function VoiceEnroll() {
       );
     saveTpl(t);
     setTpl(t);
+    if (onDone) return onDone(t);
     toast(
       `등록했어요 (견본 ${t.tpls.length}개). ‘확인해 보기’로 시험해 보세요`,
       4000,

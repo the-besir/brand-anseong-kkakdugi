@@ -920,3 +920,5 @@ html[data-theme="light"] .seg{border-radius:20px!important}
 
 /* 계정 상세 창: 매장 링크 칸 (토큰 칸 위) */
 .aa-link{display:grid;gap:6px;padding:12px 14px;margin-bottom:12px;border:1px solid var(--line,rgba(127,127,127,.2));border-radius:12px}.aa-link .xs a{word-break:break-all}
+/* 깍두기 화면 아래 “깍두기야”로 부르기 설정 (wake-setup.tsx) */
+.wk-setup{display:flex;align-items:center;gap:10px;margin-top:14px;padding:11px 12px;border-radius:16px;background:rgba(255,106,61,.08);border:1px solid rgba(255,106,61,.22);text-align:left}.wk-setup-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.wk-setup-tx b{font-size:13.5px;color:var(--tx)}.wk-setup-tx span{font-size:12px;line-height:1.45;color:var(--mut)}.wk-setup .btn{flex:none;white-space:nowrap}

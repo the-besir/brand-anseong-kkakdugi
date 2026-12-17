@@ -6,6 +6,7 @@ import type { ChatItem } from '@the-besir/shared';
 import { askDevicePerm, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { learn, loadTpl, score, threshold } from '@/lib/kws';
+import { openWakeSetup, WakeSetupHint, WakeSetupSheet } from './wake-setup';
 import { cer, deviceTag } from '@/lib/voice-metrics';
 import {
   closeSpeakIfDone,
@@ -1138,6 +1139,15 @@ export function WakeLayer() {
               </div>
             )}
             <div className="wk-h">{WK.heard ? `“${WK.heard}”` : ''}</div>
+            {/* 목소리 등록 · “깍두기야” 듣기가 아직이면 깍두기 아래에서 바로 설정 */}
+            <WakeSetupHint
+              on={WK.on}
+              onGo={(need) => {
+                end('btn');
+                if (need === 'enroll') openWakeSetup();
+                else void wakeStart();
+              }}
+            />
             <div className="wk-btns">
               <button className="btn ghost" onClick={() => end('btn')}>
                 닫기
@@ -1149,6 +1159,7 @@ export function WakeLayer() {
           </div>
         </div>
       )}
+      <WakeSetupSheet onReady={() => void wakeStart()} />
     </>
   );
 }
