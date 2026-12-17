@@ -11,7 +11,8 @@ async function bootstrap() {
   // Cloudtype·Vercel 프록시 뒤에서 실제 접속 IP 를 쓴다(감사로그·로그인 기록)
   app.set('trust proxy', true);
   // 동의서 서명 이미지(PNG)가 기본 100kb 를 넘을 수 있다
-  app.useBodyParser('json', { limit: '1mb' });
+  // 맥미니 수집기가 리뷰를 한 번에 1,500개까지 보낸다 (네이버 깊이 읽기)
+  app.useBodyParser('json', { limit: '5mb' });
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
   app.enableCors({
     origin: [process.env.ADMIN_URL, process.env.PORTAL_URL].filter(

@@ -90,9 +90,9 @@ export class CollectorController {
     return this.svc.profiles();
   }
 
-  /** 본사 화면: 수집기 상태 */
+  /** 본사 화면: 수집기 상태 (마케팅 화면 수집 줄 · 루틴) */
   @Get('status')
-  @Menu('routines', 'READ')
+  @Menu('mkt', 'READ')
   status() {
     return this.svc.status();
   }

@@ -229,7 +229,7 @@ export function ReplyTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
           <div className="grow">
             <b>승인한 답글 자동 등록 {st?.autoPost ?? true ? <span className="grn">ON</span> : <span className="mut">OFF</span>}</b>
             <div className="xs mut">
-              승인함에서 승인하면 인스타 · 스레드 답글은 Meta 공식 API 로 바로 달고, 네이버 답글은 서버 작업 처리기가 스마트플레이스에 등록해요(브라우저 처리기가 붙기 전에는 &apos;등록
+              승인함에서 승인하면 인스타 · 스레드 답글은 Meta 공식 API 로 바로 달고, 네이버 답글은 맥미니 수집기가 스마트플레이스에 등록해요(맥미니에서 답글 등록을 켜기 전에는 &apos;등록
               대기&apos;로 남아요). 꺼 두면 승인한 답글을 복사해 직접 등록한 뒤 &apos;직접 등록함&apos;을 누르세요.
             </div>
           </div>

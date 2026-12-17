@@ -885,7 +885,7 @@ export class CollectorService {
 
   /** 새 리뷰만 넣는다. 네이버에 사장님 답글이 이미 달려 있으면 '등록됨'으로 */
   private async saveReviews(storeId: string, L: ReviewIn[]) {
-    const rows = L.filter((x) => x.externalId && x.body?.trim()).slice(0, 500);
+    const rows = L.filter((x) => x.externalId && x.body?.trim()).slice(0, 3000);
     const r = await this.prisma.review.createMany({
       data: rows.map((x) => ({
         storeId,

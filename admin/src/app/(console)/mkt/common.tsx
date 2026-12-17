@@ -172,7 +172,28 @@ export function MktSkel({ kpis = 4, table = true }: { kpis?: number; table?: boo
 const dtShort = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
-/** 기존 mktSyncBar(): 수집 상태 줄. 네이버 리뷰 수집은 서버 작업 처리기(브라우저)가 붙으면 돈다 */
+type CollectorStatus = { configured: boolean; workers: { name: string; minutesAgo: number | null }[]; queued: number; failed24h: number };
+let COL: Promise<CollectorStatus | null> | null = null;
+/** 맥미니 수집기 상태 (화면마다 한 번) */
+function useCollector() {
+  const [s, setS] = useState<CollectorStatus | null>(null);
+  useEffect(() => {
+    COL ??= api<CollectorStatus>('collector/status').catch(() => null);
+    void COL.then(setS);
+  }, []);
+  return s;
+}
+/** 수집기 상태 한 줄: 네이버 리뷰 · 지표는 맥미니 수집기(브라우저)가 가져온다 */
+function collectorNote(c: CollectorStatus | null) {
+  if (!c) return '네이버 리뷰는 하루 세 번(8 · 13 · 20시), 리뷰 수 · 별점은 30분마다 맥미니 수집기가 가져와요.';
+  if (!c.configured) return '맥미니 수집기가 설정되지 않았어요 (서버 COLLECTOR_TOKEN). 그 전에는 리뷰 붙여넣기로 넣을 수 있어요.';
+  const w = c.workers.filter((x) => !/-ai$/.test(x.name)).sort((a, b) => (a.minutesAgo ?? 1e9) - (b.minutesAgo ?? 1e9))[0];
+  const m = w?.minutesAgo;
+  if (m == null || m > 60) return `맥미니 수집기 연락 없음${m != null ? ` (${m >= 120 ? Math.round(m / 60) + '시간' : m + '분'} 전)` : ''}. 맥미니가 켜져 있는지 확인해 주세요.`;
+  return `맥미니 수집기 연결됨 (${m < 1 ? '방금' : m + '분 전'} 연락) · 리뷰 하루 세 번(8 · 13 · 20시) · 리뷰 수 · 별점 30분마다${c.failed24h ? ` · 24시간 실패 ${c.failed24h}건` : ''}`;
+}
+
+/** 기존 mktSyncBar(): 수집 상태 줄. 네이버 리뷰 수집은 맥미니 수집기(브라우저)가 한다 */
 export function SyncBar({
   sync,
   onReload,
@@ -185,6 +206,7 @@ export function SyncBar({
   /** 새로고침이 서버 수집을 기다리는 중 */
   busy?: boolean;
 }) {
+  const col = useCollector();
   return (
     <div className="card" style={{ marginBottom: 14, padding: '12px 16px' }}>
       <div className="row wrap" style={{ gap: 10 }}>
@@ -199,7 +221,7 @@ export function SyncBar({
         <span className="xs mut">
           {sync?.error
             ? sync.error
-            : (note ?? '네이버 리뷰 · 지표 수집은 서버 작업 처리기(브라우저)가 붙으면 2시간마다 돌아요. 그 전에는 리뷰 붙여넣기로 넣을 수 있어요.')}
+            : (note ?? collectorNote(col))}
         </span>
         <span className="grow" />
         {onReload && (
