@@ -11,7 +11,10 @@ import {
   type Review,
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
-import { ApprovalsService } from '../approvals/approvals.service';
+import {
+  ApprovalsService,
+  type ApprovalHandler,
+} from '../approvals/approvals.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { kstDate } from '../common/kst';
@@ -85,11 +88,28 @@ export class MktService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.approvals.registerHandler('review.reply', (a) =>
-      this.execReviewReply(a),
+    // 등록에 실패하면 그 리뷰 · 댓글을 '등록 실패'로 돌려 다시 승인 요청할 수 있게 한다
+    const failTo =
+      (kind: 'review' | 'comment', run: ApprovalHandler): ApprovalHandler =>
+      async (a: Approval) => {
+        try {
+          return await run(a);
+        } catch (e) {
+          const id = (a.payload as { id?: string } | null)?.id;
+          if (id)
+            await this.setReply(kind, id, { replyStatus: 'failed' }).catch(
+              () => undefined,
+            );
+          throw e;
+        }
+      };
+    this.approvals.registerHandler(
+      'review.reply',
+      failTo('review', (a) => this.execReviewReply(a)),
     );
-    this.approvals.registerHandler('comment.reply', (a) =>
-      this.execCommentReply(a),
+    this.approvals.registerHandler(
+      'comment.reply',
+      failTo('comment', (a) => this.execCommentReply(a)),
     );
   }
 
@@ -430,11 +450,19 @@ export class MktService implements OnModuleInit {
           ? `실패: ${a.error ?? ''}`
           : null;
     };
+    // 반려 · 실패된 요청인데 아직 '승인 대기'로 남은 것(예전 데이터)은 다시 쓸 수 있게 '등록 실패'로 보여 준다
+    const st = <T extends { id: string; replyStatus: string }>(row: T): T => {
+      const a = appr.get(row.id);
+      return row.replyStatus === 'pending' &&
+        (a?.status === 'REJECTED' || a?.status === 'FAILED')
+        ? { ...row, replyStatus: 'failed' }
+        : row;
+    };
     let items = [
-      ...reviews.map((r) => this.reviewItem(r, note(r.id))),
+      ...reviews.map((r) => this.reviewItem(st(r), note(r.id))),
       ...comments.map((c) =>
         this.commentItem(
-          c,
+          st(c),
           accts.get(c.accountId)?.storeIds[0] ?? null,
           note(c.id),
         ),
@@ -505,8 +533,12 @@ export class MktService implements OnModuleInit {
     if (!text) throw new BadRequestException('답글을 먼저 써 주세요.');
     if (x.row.replyStatus === 'posted')
       throw new BadRequestException('이미 게시된 답글이에요.');
-    if (x.row.replyStatus === 'pending')
-      throw new BadRequestException('이미 승인 대기 중이에요.');
+    if (x.row.replyStatus === 'pending') {
+      // 승인함에서 반려됐거나 등록에 실패한 요청이면 다시 올릴 수 있다
+      const last = (await this.rejected([x.id])).get(x.id);
+      if (last?.status !== 'REJECTED' && last?.status !== 'FAILED')
+        throw new BadRequestException('이미 승인 대기 중이에요.');
+    }
     const isRev = x.kind === 'review';
     const storeId = isRev ? (x.row as Review).storeId : undefined;
     const store = storeId

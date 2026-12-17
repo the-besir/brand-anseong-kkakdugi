@@ -263,10 +263,28 @@ export class MetaClient {
       reply_to_id: replyToId,
       access_token: c.token,
     });
-    return this.post(`${TH}/me/threads_publish`, {
-      creation_id: id,
-      access_token: c.token,
-    });
+    // 만든 답글이 처리될 때까지 기다렸다가 게시 (바로 게시하면 'resource does not exist')
+    await this.waitReady(
+      `${TH}/${id}?fields=status,error_message&access_token=${encodeURIComponent(c.token)}`,
+      'status',
+      120_000,
+    );
+    return this.publishTh(id, c.token);
+  }
+
+  /** 스레드 컨테이너 게시. 막 처리된 컨테이너가 아직 안 보인다고 하면 잠깐 뒤 다시 (3번까지) */
+  private async publishTh(creation: string, token: string) {
+    for (let i = 0; ; i++) {
+      try {
+        return await this.post(`${TH}/me/threads_publish`, {
+          creation_id: creation,
+          access_token: token,
+        });
+      } catch (e) {
+        if (i >= 2 || !NOT_YET.test((e as Error).message)) throw e;
+        await sleep(3000 * (i + 1));
+      }
+    }
   }
 
   // ───────── 게시물 올리기
@@ -278,8 +296,19 @@ export class MetaClient {
     ms = 300_000,
   ) {
     const until = Date.now() + ms;
+    const start = Date.now();
     for (;;) {
-      const j = await this.get<Record<string, string | undefined>>(url);
+      // 막 만든 컨테이너는 몇 초 동안 '없다'고 나올 수 있다: 처음 30초는 기다렸다 다시 본다
+      let j: Record<string, string | undefined>;
+      try {
+        j = await this.get<Record<string, string | undefined>>(url);
+      } catch (e) {
+        if (Date.now() - start < 30_000 && NOT_YET.test((e as Error).message)) {
+          await sleep(2000);
+          continue;
+        }
+        throw e;
+      }
       const st = j[field];
       if (!st || st === 'FINISHED' || st === 'PUBLISHED') return;
       if (st === 'ERROR' || st === 'EXPIRED')
@@ -452,10 +481,7 @@ export class MetaClient {
         text: txt,
       });
     }
-    const id = await this.post(`${TH}/me/threads_publish`, {
-      creation_id: creation,
-      access_token: t,
-    });
+    const id = await this.publishTh(creation, t);
     const p = await this.get<{ permalink?: string }>(
       `${TH}/${id}?fields=permalink&access_token=${encodeURIComponent(t)}`,
     ).catch(() => ({ permalink: undefined }));
@@ -538,3 +564,6 @@ export interface Published {
   id: string;
   url: string | null;
 }
+/** 막 만든 컨테이너를 Meta 가 아직 못 찾을 때 나는 오류 */
+const NOT_YET =
+  /does not exist|cannot be loaded|not ready|Media ID is not available/i;
