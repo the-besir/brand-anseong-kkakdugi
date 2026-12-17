@@ -29,6 +29,8 @@ const FULL = {
 const PLATFORM = (ch: string) => (ch === 'th' ? 'threads' : 'instagram');
 /** 한 번 돌 때 올리는 곳 수. 같은 시각에 몰리지 않게 나눠 올린다(루틴이 5분마다) */
 const PER_RUN = 4;
+/** '지금 바로 올리기' 한 번에 올리는 곳 수 (한 게시물의 매장 계정 전부) */
+const MAX_NOW = 60;
 
 /** 전 매장 게시물: 작성 · 임시 저장 · 승인(예약) · 인스타 / 스레드 올리기 · 다시 올리기 */
 @Injectable()
@@ -222,8 +224,8 @@ export class PostsService {
     return this.get(post.id);
   }
 
-  /** 승인하고 올리기: 예약 시각(비우면 지금)에 루틴이 올린다 */
-  async schedule(actor: AuthUser, id: string, at?: string) {
+  /** 승인하고 올리기: 예약 시각(비우면 지금)에 루틴이 올린다. now 면 루틴을 기다리지 않고 바로 올리기 시작 */
+  async schedule(actor: AuthUser, id: string, at?: string, now = false) {
     const p = await this.find(id);
     if (p.status !== 'DRAFT')
       throw new BadRequestException(
@@ -242,7 +244,11 @@ export class PostsService {
       const why = mediaProblem(ch as PostChannel, media);
       if (why) throw new BadRequestException(why);
     }
-    const when = at ? new Date(at) : (p.scheduledAt ?? new Date());
+    const when = now
+      ? new Date()
+      : at
+        ? new Date(at)
+        : (p.scheduledAt ?? new Date());
     await this.prisma.$transaction([
       this.prisma.postTarget.updateMany({
         where: { postId: id },
@@ -258,9 +264,36 @@ export class PostsService {
       action: 'post.schedule',
       target: 'Post',
       targetId: id,
-      diff: { at: when.toISOString(), targets: p.targets.length },
+      diff: { at: when.toISOString(), targets: p.targets.length, now },
     });
+    if (now) this.kick(id);
     return this.get(id);
+  }
+
+  /** 예약된 게시물을 지금 바로 올리기 (예약 시각을 지금으로 당기고 바로 시작) */
+  async publishNow(actor: AuthUser, id: string) {
+    const p = await this.find(id);
+    if (p.status !== 'SCHEDULED')
+      throw new BadRequestException('예약 중인 게시물만 바로 올릴 수 있어요.');
+    await this.prisma.post.update({
+      where: { id },
+      data: { scheduledAt: new Date() },
+    });
+    await this.audit.log({
+      actor,
+      action: 'post.now',
+      target: 'Post',
+      targetId: id,
+    });
+    this.kick(id);
+    return this.get(id);
+  }
+
+  /** 이 게시물만 뒤에서 바로 올린다(요청은 기다리지 않음). 루틴과 겹쳐도 대상마다 먼저 잡은 쪽만 올린다 */
+  private kick(id: string) {
+    void this.publishDue(MAX_NOW, id).catch((e: Error) =>
+      this.logger.warn(`게시물 ${id} 바로 올리기 실패: ${e.message}`),
+    );
   }
 
   /** 예약 취소: 아직 안 올라간 곳만 멈춘다. 다시 고쳐 쓸 수 있게 임시 저장으로 돌린다(올라간 곳이 없으면) */
@@ -312,6 +345,7 @@ export class PostsService {
       targetId: id,
       diff: { targets: again.length },
     });
+    this.kick(id);
     return this.get(id);
   }
 
@@ -367,9 +401,10 @@ export class PostsService {
 
   // ───────── 올리기 (루틴)
 
-  async publishDue(max = PER_RUN) {
+  async publishDue(max = PER_RUN, postId?: string) {
     const posts = await this.prisma.post.findMany({
       where: {
+        ...(postId ? { id: postId } : {}),
         status: { in: ['SCHEDULED', 'PUBLISHING'] },
         scheduledAt: { lte: new Date() },
       },

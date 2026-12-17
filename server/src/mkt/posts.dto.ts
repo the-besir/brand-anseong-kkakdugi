@@ -52,6 +52,8 @@ export class PostDto {
 export class ScheduleDto {
   /** 비우면 지금 */
   @IsOptional() @IsDateString() scheduledAt?: string;
+  /** 루틴(5분마다)을 기다리지 않고 바로 올리기 */
+  @IsOptional() @IsBoolean() now?: boolean;
 }
 
 export class CaptionTargetDto {

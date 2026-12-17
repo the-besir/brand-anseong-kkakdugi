@@ -60,7 +60,13 @@ export class PostsController {
     @Param('id') id: string,
     @Body() d: ScheduleDto,
   ) {
-    return this.posts.schedule(actor, id, d.scheduledAt);
+    return this.posts.schedule(actor, id, d.scheduledAt, d.now);
+  }
+
+  @Post(':id/now')
+  @Menu('mkt', 'WRITE')
+  now(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.posts.publishNow(actor, id);
   }
 
   @Post(':id/cancel')

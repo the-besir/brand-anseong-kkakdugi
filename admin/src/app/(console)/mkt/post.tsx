@@ -198,7 +198,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
   const [base, setBase] = useState(PST_BASE);
   const [tags, setTags] = useState(PST_TAGS);
   const [sel, setSel] = useState<Record<string, boolean>>({});
-  const [when, setWhen] = useState<'next' | 'at'>('next');
+  const [when, setWhen] = useState<'now' | 'next' | 'at'>('next');
   const [whenAt, setWhenAt] = useState('');
   const [caps, setCaps] = useState<Record<string, string>>({});
   const [thCaps, setThCaps] = useState<Record<string, string>>({});
@@ -339,7 +339,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
       if (chs.th) L.push({ channel: 'th', caption: (thCaps[t.key] ?? '').slice(0, 500) });
       return L.map((x) => ({ ...base, ...x }));
     });
-    const at = when === 'at' && whenAt ? new Date(whenAt) : nx;
+    const at = when === 'now' ? new Date() : when === 'at' && whenAt ? new Date(whenAt) : nx;
     return { title: title.trim() || `${ymd(new Date())} 게시물`, body: base, tags, scheduledAt: at.toISOString(), media, targets };
   };
   const save = async (approve: boolean) => {
@@ -351,15 +351,16 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
     const d = dto();
     if (approve) {
       const n = new Set(d.targets.map((x) => x.handle)).size;
-      if (!confirm(`${n}개 계정에 ${dtKo(d.scheduledAt)}부터 올릴까요?`)) return;
+      if (!confirm(when === 'now' ? `${n}개 계정에 지금 바로 올릴까요?` : `${n}개 계정에 ${dtKo(d.scheduledAt)}부터 올릴까요?`)) return;
     }
     setBusy(true);
     try {
       const r = await api<PostRow>(pid ? `mkt/posts/${pid}` : 'mkt/posts', { method: pid ? 'PUT' : 'POST', body: d });
       if (approve) {
-        await api(`mkt/posts/${r.id}/schedule`, { body: { scheduledAt: d.scheduledAt } });
-        toast('승인했어요. 예약 시각에 차례로 올라가요');
+        await api(`mkt/posts/${r.id}/schedule`, { body: when === 'now' ? { now: true } : { scheduledAt: d.scheduledAt } });
+        toast(when === 'now' ? '올리기 시작했어요. 잠시 뒤 목록에 링크가 보여요' : '승인했어요. 예약 시각에 차례로 올라가요');
         reset();
+        if (when === 'now') [6000, 20000].forEach((ms) => setTimeout(load, ms));
       } else {
         setPid(r.id);
         toast('임시 저장했어요');
@@ -392,13 +393,16 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
     }
     window.scrollTo(0, 0);
   };
-  const act = async (p: PostRow, a: 'cancel' | 'retry' | 'delete') => {
+  const act = async (p: PostRow, a: 'cancel' | 'retry' | 'delete' | 'now') => {
+    if (a === 'now' && !confirm(`"${p.title}" 게시물을 예약 시각을 기다리지 않고 지금 바로 올릴까요?`)) return;
     if (a === 'delete' && !confirm(`"${p.title}" 게시물을 지울까요? 이미 올라간 인스타 · 스레드 글은 지워지지 않아요.`)) return;
     try {
       await api(a === 'delete' ? `mkt/posts/${p.id}` : `mkt/posts/${p.id}/${a}`, { method: a === 'delete' ? 'DELETE' : 'POST', body: a === 'delete' ? undefined : {} });
-      toast(a === 'cancel' ? '예약을 취소했어요' : a === 'retry' ? '다시 올리도록 넣었어요' : '지웠어요');
+      toast(a === 'cancel' ? '예약을 취소했어요' : a === 'retry' ? '다시 올리기 시작했어요' : a === 'now' ? '올리기 시작했어요' : '지웠어요');
       if (a === 'delete' && pid === p.id) reset();
       load();
+      // 바로 올리기는 뒤에서 도니 몇 초 뒤 한 번 더 읽어 결과를 보여 준다
+      if (a === 'now' || a === 'retry') [6000, 20000].forEach((ms) => setTimeout(load, ms));
     } catch (e) {
       toast((e as Error).message);
     }
@@ -541,6 +545,9 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
         )}
         {step(4, '언제 올릴까요')}
         <div className="row wrap" style={{ gap: 8 }}>
+          <button className={`pst-chip ${when === 'now' ? 'on' : ''}`} onClick={() => setWhen('now')}>
+            지금 바로
+          </button>
           <button className={`pst-chip ${when === 'next' ? 'on' : ''}`} onClick={() => setWhen('next')}>
             다음 매장 시간 ({ymd(nx) === today() ? '오늘' : '내일'} {hm(nx)})
           </button>
@@ -615,7 +622,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
               임시 저장
             </button>
             <button className="btn acc" style={{ padding: '11px 20px' }} onClick={() => save(true)} disabled={busy}>
-              승인하고 올리기
+              {when === 'now' ? '승인하고 지금 올리기' : '승인하고 올리기'}
             </button>
           </div>
         </div>
@@ -654,6 +661,11 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
                   {(p.status === 'DRAFT' || p.status === 'CANCELED') && (
                     <button className="btn sm" onClick={() => edit(p)}>
                       불러오기
+                    </button>
+                  )}
+                  {p.status === 'SCHEDULED' && (
+                    <button className="btn sm" onClick={() => act(p, 'now')}>
+                      지금 올리기
                     </button>
                   )}
                   {(p.status === 'SCHEDULED' || p.status === 'PUBLISHING') && (
