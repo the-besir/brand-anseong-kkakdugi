@@ -5,10 +5,13 @@ import { toast } from '@the-besir/ui';
 import {
   delVoiceLog,
   fixRules,
+  logFix,
   setFixRules,
   useWake,
   voiceLog,
 } from '@/components/wake';
+import { VoiceStats } from './voice-stats';
+import { VoiceTest } from './voice-test';
 import {
   setTts,
   speakText,
@@ -41,6 +44,7 @@ export function VoiceTab() {
   useWake();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [saved, setSaved] = useState(0);
   const R = fixRules();
   const Lg = voiceLog().slice().reverse().slice(0, 40);
   const rt = ttsRate();
@@ -61,6 +65,7 @@ export function VoiceTab() {
       l.fixed,
     )?.trim();
     if (!right || right === l.fixed) return;
+    logFix(l.fixed, right);
     if (R.some((r) => r.from === l.fixed && r.to === right))
       return toast('이미 있는 규칙이에요');
     setFixRules([...R, { from: l.fixed, to: right, at: kstToday() }]);
@@ -262,6 +267,10 @@ export function VoiceTab() {
           )}
         </div>
       </div>
+      <VoiceTest
+        onSaved={() => setTimeout(() => setSaved((n) => n + 1), 1500)}
+      />
+      <VoiceStats reload={saved} />
     </>
   );
 }

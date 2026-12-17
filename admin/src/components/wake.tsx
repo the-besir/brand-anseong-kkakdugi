@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ChatItem } from '@the-besir/shared';
 import { toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { cer, deviceTag } from '@/lib/voice-metrics';
 import {
   closeSpeakIfDone,
   playShort,
@@ -117,9 +118,87 @@ export function delVoiceLog(at: string) {
   );
   emit();
 }
-/** 들은 말을 고치고 기록에 남긴다 */
-function heardFix(raw: string) {
+// ───────── 서버 기록 (api/v1/ai/voice-log): 모았다가 3초마다 · 20개마다 · 화면을 떠날 때 보낸다
+type VoiceEvent = {
+  kind:
+    | 'wake'
+    | 'tap'
+    | 'cmd'
+    | 'dictate'
+    | 'empty'
+    | 'close'
+    | 'again'
+    | 'fix'
+    | 'test';
+  engine?: 'sr' | 'stt';
+  raw?: string;
+  fixed?: string;
+  expected?: string;
+  ok?: boolean;
+  cer?: number;
+  cerFixed?: number;
+  ms?: number;
+  runId?: string;
+  place?: string;
+};
+const VQ: (VoiceEvent & {
+  engine: 'sr' | 'stt';
+  device: string;
+  at: string;
+})[] = [];
+let vqT: ReturnType<typeof setTimeout> | undefined;
+const cut = (s?: string) => (s == null ? undefined : s.slice(0, 500));
+export function logVoice(e: VoiceEvent) {
+  VQ.push({
+    ...e,
+    raw: cut(e.raw),
+    fixed: cut(e.fixed),
+    expected: cut(e.expected),
+    ms: e.ms == null ? undefined : Math.round(e.ms),
+    engine: e.engine ?? (srMode() ? 'sr' : 'stt'),
+    device: deviceTag(),
+    at: new Date().toISOString(),
+  });
+  clearTimeout(vqT);
+  if (VQ.length >= 20) flushVoice();
+  else vqT = setTimeout(flushVoice, 3000);
+}
+export function flushVoice(leaving = false) {
+  if (!VQ.length) return;
+  const events = VQ.splice(0, 100);
+  if (leaving) {
+    void fetch('/api/ai/voice-log', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ events }),
+    }).catch(() => {});
+    return;
+  }
+  api('ai/voice-log', { body: { events } }).catch(() => {
+    // 못 보냈으면 다음에 다시 (너무 쌓이지 않게)
+    if (VQ.length < 200) VQ.unshift(...events);
+  });
+}
+if (typeof window !== 'undefined')
+  window.addEventListener('pagehide', () => flushVoice(true));
+
+/** 사람이 '고치기'로 바로잡은 말: 틀린 인식으로 기록 */
+export function logFix(heard: string, right: string) {
+  logVoice({
+    kind: 'fix',
+    raw: heard,
+    fixed: right,
+    expected: right,
+    ok: false,
+    cer: cer(right, heard),
+  });
+}
+
+/** 들은 말을 고치고 기록에 남긴다 (이 기기 기록 + 서버) */
+function heardFix(raw: string, kind: 'cmd' | 'dictate' = 'cmd', ms?: number) {
   const fixed = voiceFix(raw, fixRules());
+  if (raw.trim()) logVoice({ kind, raw: raw.trim(), fixed, ms });
   if (raw.trim()) {
     const L = [
       ...voiceLog(),
@@ -265,6 +344,7 @@ function wakeLoop() {
         if (!hit) continue;
         fired = true;
         abortRec();
+        logVoice({ kind: 'wake', engine: 'sr', raw: alts[0] });
         void onWake(
           res.isFinal && hit.rest.length >= 2 ? heardFix(hit.rest) : '',
         );
@@ -330,11 +410,19 @@ function wakeLoop() {
       Date.now() - WK.lastStt > 900
     ) {
       WK.lastStt = Date.now();
+      const t0 = performance.now();
       const t = await stt(pcm, 'wake');
       if (t) setHint(t);
       const m = wakeMatch(t);
-      if (m && my === WK.gen && !WK.busy)
+      if (m && my === WK.gen && !WK.busy) {
+        logVoice({
+          kind: 'wake',
+          engine: 'stt',
+          raw: t,
+          ms: performance.now() - t0,
+        });
         return void onWake(m.rest.length >= 2 ? heardFix(m.rest) : '');
+      }
     }
     again(60);
   })();
@@ -346,6 +434,7 @@ export function wakeNow() {
   unlockAudio();
   if (WK.busy && /listen|hello/.test(WK.stage)) return;
   if (WK.busy) end('orb');
+  logVoice({ kind: 'tap' });
   void onWake('');
 }
 
@@ -356,26 +445,32 @@ export function orbTap() {
   setTimeout(wakeNow, 120);
 }
 
-/** 입력창 🎙 (기존 voice(where)): 한 번 받아 적어 돌려준다. 말이 없으면 '' */
-export async function dictate(
-  onPartial?: (t: string) => void,
-): Promise<string> {
+/**
+ * 한 번 받아 적는다 (고치기 · 기록 없이). 인식률 시험은 force: 'stt' 로 서버 받아쓰기를 고정할 수 있다.
+ * ms: 말이 끝난 뒤 글이 나올 때까지
+ */
+export async function hearOnce(
+  o: {
+    force?: 'stt';
+    onPartial?: (t: string) => void;
+    onSpeech?: () => void;
+  } = {},
+): Promise<{ raw: string; engine: 'sr' | 'stt'; ms: number | null }> {
   unlockAudio();
-  if (WK.busy) return '';
+  if (WK.busy) return { raw: '', engine: 'stt', ms: null };
   abortRec();
   WK.gen++;
-  const done = (t: string) => {
+  const resume = () => {
     if (WK.on && !WK.busy) setTimeout(wakeLoop, 300);
-    return t ? heardFix(stripWake(t)) : '';
   };
-  const SR = srMode() ? speechRec() : null;
+  const SR = o.force !== 'stt' && srMode() ? speechRec() : null;
   if (SR) {
-    const t = await new Promise<string>((res) => {
+    const r0 = await new Promise<{ raw: string; ms: number | null }>((res) => {
       let r: SpeechRecognitionLike;
       try {
         r = new SR();
       } catch {
-        return res('');
+        return res({ raw: '', ms: null });
       }
       Object.assign(r, {
         lang: 'ko-KR',
@@ -383,46 +478,80 @@ export async function dictate(
         interimResults: true,
         maxAlternatives: 1,
       });
+      WK.rec = r;
       let txt = '';
+      let last = 0;
       const guard = setTimeout(() => {
         try {
           r.stop();
         } catch {}
-      }, 10000);
+      }, 12000);
       r.onresult = (e) => {
+        if (!txt) o.onSpeech?.();
         txt = Array.from(e.results)
           .map((x) => x[0].transcript)
           .join(' ')
           .trim();
-        onPartial?.(txt);
+        last = performance.now();
+        o.onPartial?.(txt);
       };
       r.onerror = (e) => {
         if (e.error === 'not-allowed') micHelp();
       };
       r.onend = () => {
         clearTimeout(guard);
-        res(txt);
+        if (WK.rec === r) WK.rec = null;
+        res({ raw: txt, ms: last ? performance.now() - last : null });
       };
       try {
         r.start();
       } catch {
         clearTimeout(guard);
-        res('');
+        res({ raw: '', ms: null });
       }
     });
-    return done(t);
+    resume();
+    return { ...r0, engine: 'sr' };
   }
   try {
     const pcm = await recordVoice({
       end: 750,
-      waitStart: 7000,
+      waitStart: 8000,
       maxSpeech: 20000,
+      onSpeech: o.onSpeech,
     });
-    return done(pcm ? await stt(pcm, 'cmd') : '');
+    if (!pcm) {
+      resume();
+      return { raw: '', engine: 'stt', ms: null };
+    }
+    const t0 = performance.now();
+    const raw = await stt(pcm, 'cmd');
+    resume();
+    return { raw, engine: 'stt', ms: performance.now() - t0 };
   } catch (e) {
     if (micBlocked(e)) micHelp();
-    return done('');
+    resume();
+    return { raw: '', engine: 'stt', ms: null };
   }
+}
+
+/** 듣는 중인 것을 멈춘다 (시험 건너뛰기 · 멈추기). 기다리던 hearOnce 는 그때까지 들은 말로 끝난다 */
+export const cancelHear = () => abortRec();
+/** 지금 이 기기의 받아쓰기 방식 */
+export const currentEngine = (): 'sr' | 'stt' => (srMode() ? 'sr' : 'stt');
+/** 브라우저 받아쓰기를 쓸 수 있는 기기인지 (시험에서 서버 받아쓰기와 비교할 수 있는지) */
+export const hasBrowserStt = () => !!speechRec();
+
+/** 입력창 🎙 (기존 voice(where)): 한 번 받아 적어 고친 말을 돌려준다. 말이 없으면 '' */
+export async function dictate(
+  onPartial?: (t: string) => void,
+): Promise<string> {
+  const h = await hearOnce({ onPartial });
+  if (!h.raw) {
+    logVoice({ kind: 'empty', engine: h.engine, expected: 'dictate' });
+    return '';
+  }
+  return heardFix(stripWake(h.raw), 'dictate', h.ms ?? undefined);
 }
 
 async function onWake(rest: string) {
@@ -456,7 +585,8 @@ function listen(follow: boolean) {
   );
   const finish = (raw: string) => {
     if (my !== WK.gen) return;
-    const t = heardFix(stripWake(raw));
+    if (!raw.trim()) logVoice({ kind: 'empty' });
+    const t = raw.trim() ? heardFix(stripWake(raw)) : '';
     if (t.length >= 2 || isYes(t)) return void run(t);
     if (follow) {
       show(
@@ -615,11 +745,15 @@ async function run(text: string) {
     // 다른 말이면 승인 대기는 그대로 두고(승인 대기 탭) 새 말로 처리한다
   }
   if (isClose(t)) {
+    logVoice({ kind: 'close', raw: t });
     show('idle', '네, 닫을게요', '필요하시면 다시 불러 주세요', t);
     setTimeout(() => my === WK.gen && end(), 800);
     return;
   }
-  if (isAgain(t) && WK.lastSay) return void say(WK.lastSay);
+  if (isAgain(t) && WK.lastSay) {
+    logVoice({ kind: 'again', raw: t });
+    return void say(WK.lastSay);
+  }
   if (isCallOnly(t)) return void say('네, 대표님! 말씀하세요.', { ask: true });
   const st = smallTalk(t, kstHour());
   if (st) return void say(st.say, { end: st.end });

@@ -5,3 +5,4 @@ export * from './ops';
 export * from './connections';
 export * from './contract-doc';
 export * from './places';
+export * from './voice';

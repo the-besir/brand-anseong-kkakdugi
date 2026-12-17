@@ -1,0 +1,32 @@
+// 깍두기 호출(음성) 기록 · 인식률 시험 (2026-12-17)
+// 화면이 모아서 보내고(api/v1/ai/voice-log), 음성 설정 탭이 요약 · 내보내기로 읽는다
+
+/// kind: wake(호출어로 부름) · tap(버튼으로 부름) · cmd(명령 받아 적음) · dictate(입력창 🎙) · empty(아무것도 못 들음)
+///       close(잘못 불렀어 · 닫아) · again(다시 말해 줘) · fix(사람이 고친 말) · test(인식률 시험 한 문장)
+model VoiceLog {
+  id        String   @id @default(uuid(7))
+  userId    String
+  kind      String
+  /// sr(브라우저 받아쓰기) · stt(서버 Gemini 받아쓰기)
+  engine    String
+  /// ios-app · android-app · iphone · android · pc 와 브라우저 (예: pc-chrome)
+  device    String?
+  raw       String?
+  fixed     String?
+  /// 시험 문장 · 고친 말(정답)
+  expected  String?
+  ok        Boolean?
+  /// 글자 오류율 0~1 (공백 · 문장부호 뺀 글자 기준). 원문 · 보정 뒤
+  cer       Float?
+  cerFixed  Float?
+  /// 말 시작부터 글이 나올 때까지(ms)
+  ms        Int?
+  /// 시험 묶음 id · 장소 메모
+  runId     String?
+  place     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([runId])
+}

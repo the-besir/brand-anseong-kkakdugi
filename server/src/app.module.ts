@@ -36,6 +36,7 @@ import { JetteModule } from './jette/jette.module';
 import { AccountModule } from './account/account.module';
 import { GeoModule } from './geo/geo.module';
 import { CompModule } from './comp/comp.module';
+import { VoiceModule } from './voice/voice.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { CompModule } from './comp/comp.module';
     AreasModule,
     GeoModule,
     CompModule,
+    VoiceModule,
     AcctModule,
     CalendarModule,
     FilesModule,
