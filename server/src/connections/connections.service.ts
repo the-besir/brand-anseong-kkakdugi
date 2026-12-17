@@ -13,8 +13,13 @@ import { igTokenKind } from '../mkt/meta-rules';
 import type { ConnectionDto, RecheckDto, TokenDto } from './connections.dto';
 
 /** 응답용. 비밀번호(secret)·OAuth 토큰은 절대 내보내지 않고 저장 여부만 알린다 */
-function view(a: ExternalAccount, stores: Map<string, string>) {
+function view(
+  a: ExternalAccount,
+  stores: Map<string, string>,
+  linked: Linked[] = [],
+) {
   return {
+    linked,
     id: a.id,
     kind: a.kind,
     scope: a.scope,
@@ -29,6 +34,61 @@ function view(a: ExternalAccount, stores: Map<string, string>) {
     updatedAt: a.updatedAt,
   };
 }
+
+/** 토큰 확인 때 비어 있던 매장 링크를 채운 결과 */
+type Linked = { storeId: string; store: string; key: string; url: string };
+
+/** 매장 이름에서 '점' · 괄호를 뺀 짧은 이름 (경기광주점 → 경기광주) */
+export function shortStoreName(name: string): string {
+  return name
+    .replace(/\(.*?\)/g, '')
+    .replace(/\s+/g, '')
+    .replace(/점$/, '');
+}
+
+/**
+ * 페이지 이름 · 인스타 이름에 매장 짧은 이름이 들어간 짝을 찾는다.
+ * 양쪽 모두 하나씩만 맞을 때만 짝짓는다(애매하면 건드리지 않음). 긴 이름이 먼저 맞게 한다(광주 < 경기광주).
+ */
+export function matchPagesToStores(
+  pages: { handle: string; label: string }[],
+  stores: { id: string; name: string }[],
+): { storeId: string; handle: string }[] {
+  const cand = stores
+    .map((s) => ({ id: s.id, key: shortStoreName(s.name) }))
+    .filter((s) => s.key.length >= 2);
+  const pick = new Map<string, string[]>(); // handle → storeIds
+  for (const p of pages) {
+    const label = p.label.replace(/\s+/g, '');
+    const hit = cand.filter((s) => label.includes(s.key));
+    // 더 긴 이름에 포함되는 짧은 이름은 뺀다 (경기광주 가 맞으면 광주 는 버림)
+    const best = hit.filter(
+      (s) => !hit.some((o) => o !== s && o.key.includes(s.key)),
+    );
+    pick.set(
+      p.handle,
+      best.map((s) => s.id),
+    );
+  }
+  const byStore = new Map<string, string[]>();
+  for (const [h, ids] of pick)
+    if (ids.length === 1)
+      byStore.set(ids[0], [...(byStore.get(ids[0]) ?? []), h]);
+  return [...byStore].flatMap(([storeId, hs]) =>
+    hs.length === 1 ? [{ storeId, handle: hs[0] }] : [],
+  );
+}
+
+const igHandleOf = (u?: string) =>
+  (
+    String(u ?? '').match(/instagram\.com\/([A-Za-z0-9._]+)/)?.[1] ?? ''
+  ).toLowerCase();
+const thHandleOf = (u?: string) =>
+  (
+    String(u ?? '').match(/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/)?.[1] ?? ''
+  ).toLowerCase();
+const igUrl = (h: string) => `https://www.instagram.com/${h}/`;
+const thUrl = (h: string) => `https://www.threads.net/@${h}`;
 
 /** 외부 계정 연동 정보 (DESIGN.md 7.4). 비밀번호는 encryptField 로 암호화해 둔다 */
 @Injectable()
@@ -182,7 +242,8 @@ export class ConnectionsService {
       targetId: a.id,
       diff: { kind: a.kind, scope: a.scope, ok: check.ok },
     });
-    return view(a, await this.storeNames());
+    const linked = await this.autoLink(actor, d.kind, d.scope, check);
+    return view(a, await this.storeNames(), linked);
   }
 
   /** 저장된 토큰을 Meta 에 다시 물어본다 (페이지에 매장 인스타를 새로 연결한 뒤 목록 새로 고침) */
@@ -214,7 +275,63 @@ export class ConnectionsService {
       targetId: a.id,
       diff: { kind: a.kind, scope: a.scope, ok: check.ok },
     });
-    return view(a, await this.storeNames());
+    const linked = await this.autoLink(actor, d.kind, d.scope, check);
+    return view(a, await this.storeNames(), linked);
+  }
+
+  /**
+   * 토큰이 다루는 계정으로 비어 있는 매장 링크를 채운다. 이미 있는 링크는 바꾸지 않는다.
+   * - 본사 페이스북 토큰: 페이지 이름 · 인스타 이름에 매장 이름이 들어간 계정을 그 매장 인스타 링크로
+   * - 매장 줄 토큰(스레드 · 인스타 로그인): 그 계정을 그 매장 링크로
+   */
+  private async autoLink(
+    actor: AuthUser,
+    kind: 'instagram' | 'threads',
+    scope: string,
+    check: VerifyResult,
+  ): Promise<Linked[]> {
+    if (!check.ok) return [];
+    const key = kind === 'instagram' ? 'insta' : 'threads';
+    const handleOf = kind === 'instagram' ? igHandleOf : thHandleOf;
+    const urlOf = kind === 'instagram' ? igUrl : thUrl;
+    const stores = await this.prisma.store.findMany({
+      select: { id: true, name: true, links: true },
+    });
+    const linkOf = (s: (typeof stores)[number]) =>
+      ((s.links ?? {}) as Record<string, string>)[key];
+    const used = new Set(
+      stores.map((s) => handleOf(linkOf(s))).filter(Boolean),
+    );
+    let pairs: { storeId: string; handle: string }[] = [];
+    if (scope !== 'hq') {
+      const h = check.username?.toLowerCase();
+      const s = stores.find((x) => x.id === scope);
+      if (h && s && !linkOf(s) && !used.has(h))
+        pairs = [{ storeId: s.id, handle: h }];
+    } else if (kind === 'instagram' && check.pages?.length) {
+      pairs = matchPagesToStores(
+        check.pages.filter((p) => !used.has(p.handle)),
+        stores.filter((s) => !linkOf(s)),
+      );
+    }
+    const out: Linked[] = [];
+    for (const p of pairs) {
+      const s = stores.find((x) => x.id === p.storeId)!;
+      const links = {
+        ...((s.links ?? {}) as Record<string, string>),
+        [key]: urlOf(p.handle),
+      };
+      await this.prisma.store.update({ where: { id: s.id }, data: { links } });
+      await this.audit.log({
+        actor,
+        action: 'store.link.auto',
+        target: 'Store',
+        targetId: s.id,
+        diff: { [key]: links[key] },
+      });
+      out.push({ storeId: s.id, store: s.name, key, url: links[key] });
+    }
+    return out;
   }
 }
 
@@ -230,15 +347,19 @@ function withHandles(
 }
 
 /** Meta 토큰 확인: 인스타 로그인 토큰 · 스레드는 내 아이디, 페이스북 토큰은 연결된 비즈니스 계정 목록 */
-async function verifyMetaToken(
-  kind: 'instagram' | 'threads',
-  token: string,
-): Promise<{
+type VerifyResult = {
   ok: boolean;
   message: string;
   username?: string;
   handles?: string[];
-}> {
+  /** 본사 페이스북 토큰: 페이지마다 인스타 아이디와 이름(페이지 이름 + 인스타 이름) */
+  pages?: { handle: string; label: string }[];
+};
+
+async function verifyMetaToken(
+  kind: 'instagram' | 'threads',
+  token: string,
+): Promise<VerifyResult> {
   const t = encodeURIComponent(token);
   try {
     if (kind === 'threads') {
@@ -289,10 +410,13 @@ async function verifyMetaToken(
           };
     }
     const r = await fetch(
-      `https://graph.facebook.com/v21.0/me/accounts?fields=instagram_business_account{username}&limit=100&access_token=${t}`,
+      `https://graph.facebook.com/v21.0/me/accounts?fields=name,instagram_business_account{username,name}&limit=100&access_token=${t}`,
     );
     const j = (await r.json().catch(() => ({}))) as {
-      data?: { instagram_business_account?: { username: string } }[];
+      data?: {
+        name?: string;
+        instagram_business_account?: { username: string; name?: string };
+      }[];
       error?: { message?: string };
     };
     if (!r.ok)
@@ -310,6 +434,16 @@ async function verifyMetaToken(
           ok: true,
           message: `인스타 ${igs.length}개 연결: ${igs.map((x) => `@${x}`).join(', ')}`,
           handles: igs,
+          pages: (j.data ?? []).flatMap((p) =>
+            p.instagram_business_account
+              ? [
+                  {
+                    handle: p.instagram_business_account.username.toLowerCase(),
+                    label: `${p.name ?? ''} ${p.instagram_business_account.name ?? ''}`,
+                  },
+                ]
+              : [],
+          ),
           ...(igs.length === 1 ? { username: igs[0] } : {}),
         }
       : {

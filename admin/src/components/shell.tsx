@@ -18,6 +18,20 @@ const ME_MENU = { label: '설정', title: '설정', sub: '내 정보 · 비밀�
 
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
+/** 메뉴 아래 하위 메뉴 (주소가 그 아래면 제목 · 설명도 이걸로) */
+const SUB_MENUS: Partial<Record<HqMenuKey, { href: string; label: string; title: string; sub: string; icon: IconName }[]>> = {
+  mkt: [
+    {
+      href: '/mkt/acct',
+      label: '계정 관리',
+      title: '마케팅 계정 관리',
+      sub: '네이버 · 인스타 · 스레드 · 카카오 · 제때 계정과 공식 토큰',
+      icon: 'lock',
+    },
+  ],
+};
+const subOf = (k: HqMenuKey, pathname: string) => SUB_MENUS[k]?.find((x) => pathname === x.href || pathname.startsWith(`${x.href}/`));
+
 function currentMenu(pathname: string): HqMenuKey | 'more' | 'me' {
   const seg = pathname.split('/')[1];
   if (!seg) return 'dash';
@@ -51,7 +65,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const canSee = (k: HqMenuKey) => menuOn(k) && !!me && (me.access[k] ?? 'NONE') !== 'NONE';
   const isDash = view === 'dash';
   const bd = useBadges();
-  const menu = view === 'more' ? null : view === 'me' ? ME_MENU : HQ_MENUS[view];
+  const subNow = view === 'more' || view === 'me' ? undefined : subOf(view, pathname);
+  const menu = view === 'more' ? null : view === 'me' ? ME_MENU : (subNow ?? HQ_MENUS[view]);
   const bottom: { key: HqMenuKey | 'more'; label: string; icon: IconName }[] = [
     { key: 'dash', label: '홈', icon: 'dash' },
     { key: 'sales', label: '매출', icon: 'sales' },
@@ -141,16 +156,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   )}
                 </div>
               ) : (
-                <Link
-                  key={k}
-                  href={href(k)}
-                  className={`nav ${navView === k ? 'on' : ''}`}
-                  title={collapsed ? HQ_MENUS[k].label : undefined}
-                >
-                  <Icon name={menuIcon(k)} />
-                  <span className="navtx">{HQ_MENUS[k].label}</span>
-                  {bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
-                </Link>
+                <div key={k}>
+                  <Link
+                    href={href(k)}
+                    className={`nav ${navView === k && !(tapped === null && subNow && view === k) ? 'on' : ''}`}
+                    title={collapsed ? HQ_MENUS[k].label : undefined}
+                  >
+                    <Icon name={menuIcon(k)} />
+                    <span className="navtx">{HQ_MENUS[k].label}</span>
+                    {bd[k] ? <span className="bd">{badgeText(bd[k])}</span> : null}
+                  </Link>
+                  {SUB_MENUS[k]?.map((x) => (
+                    <Link
+                      key={x.href}
+                      href={x.href}
+                      className={`nav navsub ${view === k && subNow?.href === x.href ? 'on' : ''}`}
+                      title={collapsed ? x.label : undefined}
+                    >
+                      <Icon name={x.icon} />
+                      <span className="navtx">{x.label}</span>
+                    </Link>
+                  ))}
+                </div>
               ),
             )}
           </div>

@@ -17,10 +17,18 @@ export default function MorePage() {
           <div key={g.label || 'top'} className="card">
             {g.label && <h3>{g.label}</h3>}
             {g.keys.map((k) => (
-              <Link key={k} href={menuHref(k)} className="nav">
-                <Icon name={menuIcon(k)} />
-                {HQ_MENUS[k].label}
-              </Link>
+              <div key={k}>
+                <Link href={menuHref(k)} className="nav">
+                  <Icon name={menuIcon(k)} />
+                  {HQ_MENUS[k].label}
+                </Link>
+                {k === 'mkt' && (
+                  <Link href="/mkt/acct" className="nav navsub">
+                    <Icon name="lock" />
+                    계정 관리
+                  </Link>
+                )}
+              </div>
             ))}
           </div>
         ))}

@@ -21,14 +21,17 @@ interface Conn {
   message: string | null;
   checkedAt: string | null;
   config?: Record<string, string>;
+  /** 토큰 확인 때 서버가 비어 있던 매장 링크를 채운 결과 */
+  linked?: Linked[];
 }
+type Linked = { storeId: string; store: string; key: string; url: string };
 const HQ_IG = 'ggagdugi.official';
 const shared = (s?: Store) => !!s && igHandle(s.links?.insta) === HQ_IG;
 const k$ = (scope: string, kind: Kind) => `${scope}:${kind}`;
 const ST_CLS: Record<string, string> = { connected: 'grn', login_failed: 'red', expired: 'red', revoked: 'red', unchecked: '' };
 
 /** 저장된 계정 목록 + 칸 입력값 + 저장 */
-function useConns() {
+function useConns(onLinked: (l: Linked[]) => void) {
   const [list, setList] = useState<Conn[]>([]);
   const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
   const [inp, setInp] = useState<Record<string, { u?: string; p?: string; t?: string }>>({});
@@ -72,13 +75,14 @@ function useConns() {
     try {
       const r = await api<Conn>('connections/token', { method: 'PUT', body: { kind, scope, accessToken: t } });
       toast(r.status === 'connected' ? (r.message ?? '연결했어요') : (r.message ?? '토큰 확인에 실패했어요'));
+      if (r.linked?.length) onLinked(r.linked);
       set(scope, kind, { t: '' });
       load();
     } catch (e) {
       toast((e as Error).message);
     }
   };
-  return { list, ready, get, val, set, save, saveToken, load };
+  return { list, ready, get, val, set, save, saveToken, load, onLinked };
 }
 type Conns = ReturnType<typeof useConns>;
 
@@ -349,7 +353,7 @@ function ChModal({
         {meta.use}
       </div>
       {r.s && <LinkEdit s={r.s} k={k} onSave={onLink} />}
-      {k === 'instagram' && <IgCoverage M={M} S={S} />}
+      {k === 'instagram' && <IgCoverage M={M} S={S} onLink={onLink} />}
       <div className="aa-modal">
         <ChRow r={r} k={k} M={M} C={C} mac={mac} onMac={onMac} />
       </div>
@@ -359,7 +363,7 @@ function ChModal({
 type AcctModel = ReturnType<typeof useAcctModel>;
 
 /** 인스타: 본사 페이스북 토큰이 어떤 계정을 다루는지, 매장 링크와 맞는지 */
-function IgCoverage({ M, S }: { M: AcctModel; S: Store[] }) {
+function IgCoverage({ M, S, onLink }: { M: AcctModel; S: Store[]; onLink: SetLink }) {
   const c = M.hqIg;
   if (!c?.hasToken)
     return (
@@ -391,7 +395,35 @@ function IgCoverage({ M, S }: { M: AcctModel; S: Store[] }) {
       </div>
       {stray.length > 0 && (
         <div className="xs" style={{ marginTop: 6 }}>
-          ⚠️ 노란 계정은 어느 매장 링크와도 맞지 않아 매장에 붙지 않아요. 맞는 계정이면 <b>매장 링크</b> 탭에서 그 매장 인스타 주소를 이 계정으로 바꿔 주세요.
+          ⚠️ 노란 계정은 어느 매장 링크와도 맞지 않아 매장에 붙지 않아요. <b>다시 확인</b>을 누르면 페이지 이름에 매장 이름이 있는 계정은 인스타 링크가 빈 매장에 자동으로
+          붙어요. 남은 계정은 아래에서 매장을 골라 붙여 주세요(그 매장 인스타 링크가 이 계정으로 바뀌어요).
+          <div className="grid" style={{ gap: 6, marginTop: 6 }}>
+            {stray.map((h) => (
+              <label key={h} className="row" style={{ gap: 8 }}>
+                <span style={{ minWidth: 160 }}>@{h}</span>
+                <select
+                  style={{ flex: 1 }}
+                  defaultValue=""
+                  onChange={async (e) => {
+                    const s = S.find((x) => x.id === e.target.value);
+                    e.target.value = '';
+                    if (!s) return;
+                    const cur = igHandle(s.links?.insta);
+                    if (cur && !confirm(`${s.name} 인스타 링크가 @${cur} 에서 @${h} 로 바뀌어요. 바꿀까요?`)) return;
+                    if (await onLink(s, 'insta', `https://www.instagram.com/${h}/`)) toast(`${s.name}에 @${h} 를 붙였어요`);
+                  }}
+                >
+                  <option value="">매장에 연결…</option>
+                  {S.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                      {igHandle(s.links?.insta) ? ` (지금 @${igHandle(s.links?.insta)})` : ' (링크 없음)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
         </div>
       )}
       {missing.length > 0 && (
@@ -433,6 +465,7 @@ function ChRow({
     try {
       const x = await api<Conn>('connections/token/recheck', { method: 'PUT', body: { kind: k, scope: r.id } });
       toast(x.message ?? '다시 확인했어요');
+      if (x.linked?.length) C.onLinked(x.linked);
       C.load();
     } catch (e) {
       toast((e as Error).message);
@@ -824,7 +857,18 @@ export function AcctTab({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bo
   // 상세 창에서 고친 매장 링크는 바로 표에 반영 (매장 목록을 다시 받지 않음)
   const [ed, setEd] = useState<Record<string, Store['links']>>({});
   const S = openStores(rows).map((s) => (s.id in ed ? { ...s, links: ed[s.id] } : s));
-  const C = useConns();
+  const C = useConns((l) => {
+    // 서버가 채운 매장 링크를 표에 바로 반영
+    setEd((x) => {
+      const n = { ...x };
+      for (const it of l) {
+        const s = S.find((y) => y.id === it.storeId);
+        n[it.storeId] = { ...((n[it.storeId] ?? s?.links ?? {}) as Record<string, string>), [it.key]: it.url };
+      }
+      return n;
+    });
+    setTimeout(() => toast(`매장 링크 ${l.length}개를 채웠어요: ${l.map((x) => x.store).join(', ')}`), 1500);
+  });
   const setLink: SetLink = async (s, k, v) => {
     const links = { ...(s.links ?? {}) } as Record<string, string>;
     if (v) links[k] = v;

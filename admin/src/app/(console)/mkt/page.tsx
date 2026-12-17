@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { SkForm, SkTable, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { MktSkel, type Store } from './common';
@@ -8,7 +9,6 @@ import { ExportModal } from '../sales/export';
 import { NaverTab } from './naver';
 import { InstaTab, KakaoTab, ThreadsTab } from './sns';
 import { ReplyTab } from './reply';
-import { AcctTab } from './acct';
 import { PostTab } from './post';
 import { LinksTab } from './links';
 
@@ -21,29 +21,28 @@ const TABS = [
   ['post', '전 매장 게시물'],
   ['reply', 'AI 댓글 관리'],
   ['kakao', '카카오톡'],
-  ['acct', '계정 · 로그인'],
   ['links', '매장 링크'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 const isTab = (t: string | null): t is Tab => !!t && TABS.some(([k]) => k === t);
+/** 계정 · 로그인은 하위 메뉴 '계정 관리'(/mkt/acct)로 옮겼다 */
+const ACCT = '/mkt/acct';
 
 export default function MktPage() {
+  const router = useRouter();
   const [tab, setTabState] = useState<Tab>('naver');
-  const [bulk, setBulk] = useState(false);
   const [rows, setRows] = useState<Store[] | null>(null);
   const [xls, setXls] = useState(false);
 
-  // ?tab= 으로 들어오면 그 탭부터 (?bulk=1 이면 매장 계정 로그인 창을 연다: 기존 acctBulkGo)
+  // ?tab= 으로 들어오면 그 탭부터. 예전 주소(?tab=acct, ?bulk=1)는 계정 관리로 보낸다
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const t = q.get('tab');
+    if (t === 'acct' || q.get('bulk') === '1') return router.replace(q.get('bulk') === '1' ? `${ACCT}?bulk=1` : ACCT);
     if (isTab(t)) setTabState(t);
-    if (q.get('bulk') === '1') {
-      setTabState('acct');
-      setBulk(true);
-    }
-  }, []);
+  }, [router]);
   const setTab = useCallback((t: string) => {
+    if (t === 'acct') return router.push(ACCT);
     if (!isTab(t)) return;
     setTabState(t);
     const u = new URL(window.location.href);
@@ -51,7 +50,7 @@ export default function MktPage() {
     u.searchParams.delete('bulk');
     window.history.replaceState(null, '', u);
     window.scrollTo(0, 0);
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     api<Store[]>('stores')
@@ -77,14 +76,13 @@ export default function MktPage() {
         ))}
       </div>
       {/* 매장 목록을 받기 전에는 탭 모양 뼈대 (계정 · 링크 탭은 표) */}
-      {rows === null && (tab === 'acct' || tab === 'links' ? <SkTable rows={8} cols={5} /> : tab === 'post' ? <SkForm fields={6} /> : <MktSkel />)}
+      {rows === null && (tab === 'links' ? <SkTable rows={8} cols={5} /> : tab === 'post' ? <SkForm fields={6} /> : <MktSkel />)}
       {rows !== null && tab === 'naver' && <NaverTab rows={rows} onTab={setTab} />}
       {rows !== null && tab === 'insta' && <InstaTab rows={rows} onTab={setTab} />}
       {rows !== null && tab === 'threads' && <ThreadsTab rows={rows} onTab={setTab} />}
       {rows !== null && tab === 'post' && <PostTab rows={rows} onTab={setTab} />}
       {rows !== null && tab === 'reply' && <ReplyTab rows={rows} onTab={setTab} />}
       {rows !== null && tab === 'kakao' && <KakaoTab rows={rows} onTab={setTab} />}
-      {rows !== null && tab === 'acct' && <AcctTab rows={rows} bulk={bulk} onBulk={setBulk} />}
       {rows !== null && tab === 'links' && <LinksTab rows={rows} />}
       {xls && <ExportModal def="mkt" stores={rows ?? []} onClose={() => setXls(false)} />}
     </>

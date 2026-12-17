@@ -434,7 +434,7 @@ export class CollectorService {
           ? '오픈업 로그인이 풀렸어요 (상권 분석 매출 조회)'
           : '맥미니 수집기: 다시 로그인이 필요해요',
         body: `${j.kind} · ${error.slice(0, 200)}`,
-        link: j.kind.startsWith('openub.') ? '/area' : '/mkt?tab=acct',
+        link: j.kind.startsWith('openub.') ? '/area' : '/mkt/acct',
       });
     return { ok: true };
   }
