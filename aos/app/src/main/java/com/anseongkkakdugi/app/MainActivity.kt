@@ -22,6 +22,7 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
+import android.webkit.PermissionRequest
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -95,6 +96,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
         cb.onReceiveValue(uris)
+    }
+
+    /** 웹 화면이 마이크를 열려 할 때(깍두기 호출): 앱 마이크 권한을 물은 뒤 그 결과대로 허용 · 거절 */
+    private var micRequest: PermissionRequest? = null
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val r = micRequest ?: return@registerForActivityResult
+        micRequest = null
+        if (granted) r.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else r.deny()
     }
 
     /** 알림 권한(Android 13+)을 허용하면 기기 토큰을 웹에 넘긴다 */
@@ -363,6 +372,29 @@ class MainActivity : AppCompatActivity() {
             (resultMsg.obj as WebView.WebViewTransport).webView = child
             resultMsg.sendToTarget()
             return true
+        }
+
+        // 앱 주소(본사 · 점주 화면)의 마이크 요청만 받는다. 카메라 등 다른 것은 거절
+        override fun onPermissionRequest(request: PermissionRequest) {
+            val host = request.origin.host?.lowercase()
+            val audioOnly = request.resources.all { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+            if (!audioOnly || host == null || host !in hosts) {
+                request.deny()
+                return
+            }
+            root.post {
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                } else {
+                    micRequest?.deny()
+                    micRequest = request
+                    micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
+        }
+
+        override fun onPermissionRequestCanceled(request: PermissionRequest) {
+            if (micRequest === request) micRequest = null
         }
 
         override fun onCloseWindow(window: WebView) {

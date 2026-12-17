@@ -9,6 +9,7 @@ import {
 } from '@the-besir/shared';
 import { toast, SkChat } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { wakeNow } from './wake';
 
 /** 어디서든 깍두기 상담 패널 열기 (사이드바 · AI 비서 화면). q 를 주면 입력창에 넣어 둔다 */
 export function openConsult(q?: string) {
@@ -447,6 +448,16 @@ export function ConsultPanel() {
                 }
               }}
             />
+            <button
+              className="cs-ib mic"
+              title="음성으로 부르기"
+              onClick={() => {
+                close();
+                wakeNow();
+              }}
+            >
+              🎙
+            </button>
             <button className="cs-send" title="보내기" disabled={!!sending || busyHere} onClick={() => send()}>
               ↑
             </button>

@@ -1,0 +1,190 @@
+/**
+ * 깍두기 호출: 마이크 녹음 (기존 본사앱 micOpen · recordVoice · wavB64).
+ * 브라우저 받아쓰기가 없는 곳(아이폰 · 앱 안 · 파이어폭스)에서 말소리가 난 구간만 잘라 16kHz WAV 로 만든다.
+ */
+
+type Mic = { ctx: AudioContext; stream: MediaStream; src: MediaStreamAudioSourceNode; proc: ScriptProcessorNode };
+let MIC: Mic | null = null;
+let onBuf: ((f: Float32Array, rate: number) => void) | null = null;
+let cancelRec: (() => void) | null = null;
+
+type AC = typeof AudioContext;
+const ACtor = (): AC | undefined =>
+  typeof window === 'undefined' ? undefined : window.AudioContext || (window as unknown as { webkitAudioContext?: AC }).webkitAudioContext;
+
+export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && !!ACtor();
+
+/** 앱(아이폰 · 안드로이드) 웹뷰 안인지 */
+export const inApp = () => typeof navigator !== 'undefined' && /AnseongKkakdugi\//.test(navigator.userAgent);
+export const isIOS = () =>
+  typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+type SRCtor = new () => SpeechRecognitionLike;
+export interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+/** 브라우저 받아쓰기 (크롬 · 엣지 · 안드로이드 크롬). 아이폰 · 앱 안에서는 끊기고 막혀서 녹음 + 서버 받아쓰기를 쓴다 */
+export function speechRec(): SRCtor | null {
+  if (typeof window === 'undefined' || inApp() || isIOS()) return null;
+  const w = window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor };
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+
+export const micReady = () => !!MIC && MIC.ctx.state === 'running' && MIC.stream.getAudioTracks().some((t) => t.readyState === 'live');
+
+export async function micOpen() {
+  if (micReady()) return;
+  micClose();
+  const C = ACtor();
+  if (!C) throw new Error('이 브라우저는 녹음을 못 해요');
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  const ctx = new C();
+  if (ctx.state !== 'running') await ctx.resume().catch(() => {});
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  proc.onaudioprocess = (e) => onBuf?.(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate);
+  src.connect(proc);
+  // 소리는 내보내지 않는다 (연결해 둬야 onaudioprocess 가 돈다)
+  const mute = ctx.createGain();
+  mute.gain.value = 0;
+  proc.connect(mute);
+  mute.connect(ctx.destination);
+  MIC = { ctx, stream, src, proc };
+}
+
+export function micClose() {
+  stopRecord();
+  if (!MIC) return;
+  try {
+    MIC.proc.disconnect();
+    MIC.src.disconnect();
+  } catch {}
+  MIC.stream.getTracks().forEach((t) => t.stop());
+  void MIC.ctx.close().catch(() => {});
+  MIC = null;
+}
+
+/** 녹음 중이면 멈춘다 (기다리던 쪽은 null 을 받는다) */
+export function stopRecord() {
+  const c = cancelRec;
+  cancelRec = null;
+  c?.();
+}
+
+function down16k(chunks: Float32Array[], rate: number) {
+  const n = chunks.reduce((a, c) => a + c.length, 0);
+  const all = new Float32Array(n);
+  let o = 0;
+  for (const c of chunks) {
+    all.set(c, o);
+    o += c.length;
+  }
+  if (rate === 16000) return all;
+  const r = rate / 16000;
+  const out = new Float32Array(Math.floor(n / r));
+  for (let i = 0; i < out.length; i++) {
+    // 구간 평균 (간단한 저역 통과)
+    const a = Math.floor(i * r),
+      b = Math.min(n, Math.floor((i + 1) * r));
+    let s = 0;
+    for (let k = a; k < b; k++) s += all[k];
+    out[i] = s / Math.max(1, b - a);
+  }
+  return out;
+}
+
+export type RecOpts = {
+  /** 말이 끝났다고 볼 조용한 시간(ms) */
+  end: number;
+  /** 말 최대 길이(ms) */
+  maxSpeech: number;
+  /** 말이 시작되기를 기다리는 시간(ms). 넘으면 null */
+  waitStart: number;
+  onSpeech?: () => void;
+  onLevel?: (v: number) => void;
+};
+
+/** 말소리 한 덩어리를 녹음해 16kHz 로 돌려준다. 말이 없거나 멈추면 null */
+export async function recordVoice(o: RecOpts): Promise<Float32Array | null> {
+  await micOpen();
+  stopRecord();
+  return new Promise((res) => {
+    const pre: Float32Array[] = [];
+    const buf: Float32Array[] = [];
+    let rate = MIC!.ctx.sampleRate;
+    let floor = 0.006;
+    let loud = 0;
+    let started = 0;
+    let lastVoice = 0;
+    const t0 = performance.now();
+    const finish = (v: Float32Array | null) => {
+      onBuf = null;
+      cancelRec = null;
+      res(v);
+    };
+    cancelRec = () => {
+      onBuf = null;
+      res(null);
+    };
+    onBuf = (f, r) => {
+      rate = r;
+      let s = 0;
+      for (let i = 0; i < f.length; i++) s += f[i] * f[i];
+      const rms = Math.sqrt(s / f.length);
+      const now = performance.now();
+      o.onLevel?.(Math.min(1, rms * 12));
+      if (!started) {
+        // 주변 소음에 맞춰 문턱을 바꾼다
+        floor = floor * 0.95 + Math.min(rms, 0.05) * 0.05;
+        const thr = Math.max(0.012, floor * 3);
+        pre.push(f);
+        if (pre.length > 4) pre.shift(); // 말 앞부분 0.3초 남기기
+        loud = rms > thr ? loud + 1 : 0;
+        if (loud >= 2) {
+          started = now;
+          lastVoice = now;
+          buf.push(...pre);
+          o.onSpeech?.();
+        } else if (now - t0 > o.waitStart) finish(null);
+        return;
+      }
+      buf.push(f);
+      if (rms > Math.max(0.01, floor * 2.2)) lastVoice = now;
+      if (now - lastVoice > o.end || now - started > o.maxSpeech) finish(down16k(buf, rate));
+    };
+  });
+}
+
+/** 16kHz Float32 → WAV base64 */
+export function wavB64(pcm: Float32Array) {
+  const b = new ArrayBuffer(44 + pcm.length * 2);
+  const v = new DataView(b);
+  const w = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF');
+  v.setUint32(4, 36 + pcm.length * 2, true);
+  w(8, 'WAVE');
+  w(12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true);
+  v.setUint32(28, 32000, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  w(36, 'data');
+  v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+  const u = new Uint8Array(b);
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}

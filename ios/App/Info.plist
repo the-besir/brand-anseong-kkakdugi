@@ -33,7 +33,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>매장 점검 사진, 게시물 사진을 찍어 올릴 때 카메라를 씁니다.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>게시물 동영상을 찍을 때 소리를 함께 녹음합니다.</string>
+	<string>“깍두기야” 하고 부르거나 말로 물어볼 때 목소리를 듣습니다. 게시물 동영상을 찍을 때 소리를 함께 녹음합니다.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>받은 파일이나 사진을 앨범에 저장할 때 씁니다.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

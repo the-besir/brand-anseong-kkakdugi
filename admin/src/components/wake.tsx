@@ -1,0 +1,907 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { ChatItem } from '@the-besir/shared';
+import { toast } from '@the-besir/ui';
+import { api, useMe } from '@the-besir/web/client';
+import {
+  closeSpeakIfDone,
+  playShort,
+  speaking,
+  speakWait,
+  stopSpeak,
+  unlockAudio,
+  voiceFast,
+} from '@/app/(console)/_dash/voice';
+import {
+  canRecord,
+  isIOS,
+  micClose,
+  micOpen,
+  recordVoice,
+  speechRec,
+  stopRecord,
+  wavB64,
+  type SpeechRecognitionLike,
+} from '@/lib/wake-audio';
+import {
+  asksBack,
+  isAgain,
+  isCallOnly,
+  isClose,
+  isNo,
+  isYes,
+  sayText,
+  smallTalk,
+  stripWake,
+  sttJunk,
+  voiceFix,
+  wakeMatch,
+  type VoiceFix,
+} from '@/lib/wake-rules';
+
+/**
+ * 깍두기 호출 (기존 본사앱 wakeStart · wakeLoop · onWake · wkListen · wkRun).
+ * "깍두기야" 하고 부르면 큐브 화면이 뜨고 "네, 대표님!" → 명령을 듣고 → AI 비서(/ai/chat)에 보내 → 대답을 읽어 준다.
+ * 발주 · 일정처럼 승인이 필요한 일은 "네" · "아니"로 바로 실행 · 취소한다.
+ * - 크롬 · 엣지 · 안드로이드 크롬: 브라우저 받아쓰기로 계속 듣는다(무료).
+ * - 아이폰 · 앱 안 · 파이어폭스: 말소리 구간만 녹음해 서버 받아쓰기(/ai/stt, Gemini)로 글을 만든다.
+ * 켜고 끄기는 이 기기에 기억한다(kk.wake). 마이크 권한이 이미 있으면 다음에 열 때 바로 듣는다.
+ */
+
+type Stage = '' | 'hello' | 'listen' | 'follow' | 'think' | 'idle';
+const PREF = 'kk.wake';
+/** 답이 이보다 오래 안 오면 포기한다 (맥미니 AI 대기열을 기다릴 수 있어 넉넉히) */
+const ANSWER_WAIT = 120_000;
+
+const WK = {
+  on: false,
+  busy: false,
+  gen: 0,
+  stage: '' as Stage,
+  title: '',
+  sub: '',
+  heard: '',
+  /** 떠 있는 버튼 옆에 잠깐 보이는 '들은 말' */
+  hint: '',
+  hear: false,
+  /** 승인 대기 중인 AI 비서 대화 id ("네"면 실행) */
+  pending: '',
+  lastSay: '',
+  miss: 0,
+  rec: null as SpeechRecognitionLike | null,
+  srFail: false,
+  lastStt: 0,
+  pgT0: 0,
+};
+let router: ReturnType<typeof useRouter> | null = null;
+
+// ───────── 화면 갱신 구독
+let ver = 0;
+const subs = new Set<() => void>();
+const emit = () => {
+  ver++;
+  subs.forEach((f) => f());
+};
+export const useWake = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => ver,
+    () => 0,
+  );
+
+// ───────── 음성 보정 사전 · 최근 인식 기록 (이 기기, 기존 D.settings.voiceFix · D.voiceLog)
+export type VoiceLog = { at: string; raw: string; fixed: string };
+function lsGet<T>(k: string, def: T): T {
+  try {
+    const v = localStorage.getItem(k);
+    return v ? (JSON.parse(v) as T) : def;
+  } catch {
+    return def;
+  }
+}
+export const fixRules = () => lsGet<VoiceFix[]>('kk.voiceFix', []);
+export const voiceLog = () => lsGet<VoiceLog[]>('kk.voiceLog', []);
+export function setFixRules(r: VoiceFix[]) {
+  localStorage.setItem('kk.voiceFix', JSON.stringify(r));
+  emit();
+}
+export function delVoiceLog(at: string) {
+  localStorage.setItem(
+    'kk.voiceLog',
+    JSON.stringify(voiceLog().filter((l) => l.at !== at)),
+  );
+  emit();
+}
+/** 들은 말을 고치고 기록에 남긴다 */
+function heardFix(raw: string) {
+  const fixed = voiceFix(raw, fixRules());
+  if (raw.trim()) {
+    const L = [
+      ...voiceLog(),
+      { at: new Date().toISOString(), raw: raw.trim(), fixed },
+    ].slice(-60);
+    try {
+      localStorage.setItem('kk.voiceLog', JSON.stringify(L));
+    } catch {}
+  }
+  return fixed;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const kstHour = () =>
+  Number(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Seoul',
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(new Date()),
+  );
+const srMode = () => !!speechRec() && !WK.srFail;
+export const wakeAvailable = () => !!speechRec() || canRecord();
+export const wakeOn = () => WK.on;
+
+function show(stage: Stage, title: string, sub = '', heard = '') {
+  if (stage === 'think' && WK.stage !== 'think') WK.pgT0 = performance.now();
+  Object.assign(WK, { stage, title, sub, heard });
+  emit();
+}
+function hide() {
+  WK.stage = '';
+  emit();
+}
+let hintT: ReturnType<typeof setTimeout> | undefined;
+function setHint(t: string) {
+  if (!WK.on || WK.busy) return;
+  WK.hint = t;
+  emit();
+  clearTimeout(hintT);
+  hintT = setTimeout(() => {
+    WK.hint = '';
+    emit();
+  }, 2600);
+}
+function abortRec() {
+  try {
+    WK.rec?.abort();
+  } catch {}
+  WK.rec = null;
+  stopRecord();
+}
+const micBlocked = (e: unknown) =>
+  /NotAllowed|Permission|denied|not-allowed/i.test(
+    String((e as Error)?.name ?? '') + String((e as Error)?.message ?? e),
+  );
+function micHelp() {
+  toast(
+    isIOS()
+      ? '마이크가 막혀 있어요. 설정 › 깍두기 본사(또는 Safari) › 마이크를 허용해 주세요.'
+      : '마이크가 막혀 있어요. 주소창 왼쪽 아이콘 › 마이크 › 허용으로 바꿔 주세요.',
+    5000,
+  );
+}
+
+async function stt(pcm: Float32Array, mode: 'wake' | 'cmd') {
+  try {
+    const r = await api<{ text: string }>('ai/stt', {
+      body: { audio: wavB64(pcm), mime: 'audio/wav', mode },
+    });
+    return sttJunk(r.text) ? '' : r.text.trim();
+  } catch {
+    return '';
+  }
+}
+
+// ───────── 켜고 끄기
+export async function wakeStart() {
+  if (!wakeAvailable())
+    return toast('이 브라우저에서는 마이크를 쓸 수 없어요.');
+  unlockAudio();
+  WK.on = true;
+  localStorage.setItem(PREF, '1');
+  emit();
+  if (!srMode()) {
+    try {
+      await micOpen();
+    } catch (e) {
+      WK.on = false;
+      emit();
+      return micBlocked(e)
+        ? micHelp()
+        : toast('마이크를 열지 못했어요: ' + (e as Error).message);
+    }
+  }
+  toast('이제 “깍두기야” 하고 부르시면 바로 대답할게요', 3500);
+  wakeLoop();
+}
+export function wakeStop(keepPref = false) {
+  WK.on = false;
+  WK.gen++;
+  if (!keepPref) localStorage.setItem(PREF, '0');
+  abortRec();
+  if (!WK.busy) micClose();
+  emit();
+}
+export const wakeToggle = () => (WK.on ? wakeStop() : void wakeStart());
+
+// ───────── "깍두기" 기다리기
+function wakeLoop() {
+  if (!WK.on || WK.busy) return;
+  const my = ++WK.gen;
+  const again = (ms: number) =>
+    setTimeout(() => {
+      if (my === WK.gen) wakeLoop();
+    }, ms);
+
+  const SR = srMode() ? speechRec() : null;
+  if (SR) {
+    let r: SpeechRecognitionLike;
+    try {
+      r = new SR();
+    } catch {
+      WK.srFail = true;
+      return again(300);
+    }
+    Object.assign(r, {
+      lang: 'ko-KR',
+      continuous: true,
+      interimResults: true,
+      maxAlternatives: 3,
+    });
+    WK.rec = r;
+    let fired = false;
+    const t0 = Date.now();
+    r.onresult = (e) => {
+      if (fired || speaking()) return;
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        const alts = Array.from(res).map((a) => a.transcript);
+        setHint(alts[0]);
+        const hit = alts.map((a) => wakeMatch(a)).find(Boolean);
+        if (!hit) continue;
+        fired = true;
+        abortRec();
+        void onWake(
+          res.isFinal && hit.rest.length >= 2 ? heardFix(hit.rest) : '',
+        );
+        return;
+      }
+    };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed') {
+        wakeStop();
+        micHelp();
+      } else if (
+        ['network', 'service-not-allowed', 'language-not-supported'].includes(
+          e.error,
+        ) &&
+        canRecord()
+      )
+        WK.srFail = true;
+    };
+    r.onend = () => {
+      if (WK.rec === r) WK.rec = null;
+      // 바로 끝나기를 되풀이하면 잠깐 쉬었다 다시
+      if (!fired && WK.on && !WK.busy && my === WK.gen)
+        again(Date.now() - t0 < 1000 ? 1500 : 200);
+    };
+    try {
+      r.start();
+    } catch {
+      again(800);
+    }
+    return;
+  }
+
+  void (async () => {
+    // 읽어 주는 소리를 호출어로 듣지 않게
+    if (speaking()) return void again(500);
+    let pcm: Float32Array | null = null;
+    try {
+      pcm = await recordVoice({
+        end: 450,
+        maxSpeech: 5500,
+        waitStart: 15000,
+        onSpeech: () => {
+          WK.hear = true;
+          emit();
+        },
+      });
+    } catch (e) {
+      wakeStop(true);
+      return micBlocked(e)
+        ? micHelp()
+        : toast('마이크를 열지 못했어요: ' + (e as Error).message);
+    } finally {
+      WK.hear = false;
+      emit();
+    }
+    if (my !== WK.gen || !WK.on || WK.busy) return;
+    const dur = pcm ? pcm.length / 16000 : 0;
+    if (
+      pcm &&
+      dur >= 0.3 &&
+      dur <= 5.5 &&
+      !speaking() &&
+      Date.now() - WK.lastStt > 900
+    ) {
+      WK.lastStt = Date.now();
+      const t = await stt(pcm, 'wake');
+      if (t) setHint(t);
+      const m = wakeMatch(t);
+      if (m && my === WK.gen && !WK.busy)
+        return void onWake(m.rest.length >= 2 ? heardFix(m.rest) : '');
+    }
+    again(60);
+  })();
+}
+
+// ───────── 대화
+/** 🎙 버튼 · 떠 있는 버튼: 부르지 않고 바로 말하기 */
+export function wakeNow() {
+  unlockAudio();
+  if (WK.busy && /listen|hello/.test(WK.stage)) return;
+  if (WK.busy) end('orb');
+  void onWake('');
+}
+
+/** 하단바 가운데 구슬 · 홈 질문창 🎙 (기존 orbTap): AI 비서 화면으로 가서 바로 말하기 */
+export function orbTap() {
+  unlockAudio();
+  if (location.pathname !== '/ai') router?.push('/ai');
+  setTimeout(wakeNow, 120);
+}
+
+/** 입력창 🎙 (기존 voice(where)): 한 번 받아 적어 돌려준다. 말이 없으면 '' */
+export async function dictate(
+  onPartial?: (t: string) => void,
+): Promise<string> {
+  unlockAudio();
+  if (WK.busy) return '';
+  abortRec();
+  WK.gen++;
+  const done = (t: string) => {
+    if (WK.on && !WK.busy) setTimeout(wakeLoop, 300);
+    return t ? heardFix(stripWake(t)) : '';
+  };
+  const SR = srMode() ? speechRec() : null;
+  if (SR) {
+    const t = await new Promise<string>((res) => {
+      let r: SpeechRecognitionLike;
+      try {
+        r = new SR();
+      } catch {
+        return res('');
+      }
+      Object.assign(r, {
+        lang: 'ko-KR',
+        continuous: false,
+        interimResults: true,
+        maxAlternatives: 1,
+      });
+      let txt = '';
+      const guard = setTimeout(() => {
+        try {
+          r.stop();
+        } catch {}
+      }, 10000);
+      r.onresult = (e) => {
+        txt = Array.from(e.results)
+          .map((x) => x[0].transcript)
+          .join(' ')
+          .trim();
+        onPartial?.(txt);
+      };
+      r.onerror = (e) => {
+        if (e.error === 'not-allowed') micHelp();
+      };
+      r.onend = () => {
+        clearTimeout(guard);
+        res(txt);
+      };
+      try {
+        r.start();
+      } catch {
+        clearTimeout(guard);
+        res('');
+      }
+    });
+    return done(t);
+  }
+  try {
+    const pcm = await recordVoice({
+      end: 750,
+      waitStart: 7000,
+      maxSpeech: 20000,
+    });
+    return done(pcm ? await stt(pcm, 'cmd') : '');
+  } catch (e) {
+    if (micBlocked(e)) micHelp();
+    return done('');
+  }
+}
+
+async function onWake(rest: string) {
+  WK.gen++;
+  WK.busy = true;
+  WK.pending = '';
+  WK.miss = 0;
+  abortRec();
+  stopSpeak();
+  try {
+    navigator.vibrate?.(30);
+  } catch {}
+  show('hello', '네 대표님!', rest ? '' : '무엇을 도와드릴까요?', rest);
+  const my = WK.gen;
+  // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서 잠깐 닫고 말한다
+  if (isIOS()) micClose();
+  await playShort('네, 대표님!');
+  if (!WK.busy || my !== WK.gen) return;
+  if (rest) return run(rest);
+  listen(false);
+}
+
+/** 명령 한 번 듣기 */
+function listen(follow: boolean) {
+  WK.busy = true;
+  const my = ++WK.gen;
+  show(
+    follow ? 'follow' : 'listen',
+    '듣고 있어요',
+    follow ? '이어서 말씀하세요 · 끝내시려면 “고마워”' : '말씀하세요',
+  );
+  const finish = (raw: string) => {
+    if (my !== WK.gen) return;
+    const t = heardFix(stripWake(raw));
+    if (t.length >= 2 || isYes(t)) return void run(t);
+    if (follow) {
+      show(
+        'idle',
+        '필요하시면 불러 주세요',
+        '“깍두기야” 하고 부르면 다시 대답해요',
+      );
+      setTimeout(() => my === WK.gen && end(), 1300);
+      return;
+    }
+    if (++WK.miss >= 2) return end();
+    void say('잘 못 들었어요. 한 번만 더 말씀해 주세요.', { ask: true });
+  };
+
+  const SR = srMode() ? speechRec() : null;
+  if (SR) {
+    let r: SpeechRecognitionLike;
+    try {
+      r = new SR();
+    } catch {
+      return finish('');
+    }
+    Object.assign(r, {
+      lang: 'ko-KR',
+      continuous: false,
+      interimResults: true,
+      maxAlternatives: 3,
+    });
+    WK.rec = r;
+    let txt = '';
+    let ended = false;
+    const guard = setTimeout(
+      () => {
+        try {
+          r.stop();
+        } catch {}
+      },
+      follow ? 8000 : 10000,
+    );
+    r.onresult = (e) => {
+      txt = Array.from(e.results)
+        .map((x) => x[0].transcript)
+        .join(' ')
+        .trim();
+      WK.heard = stripWake(txt);
+      emit();
+    };
+    r.onerror = (e) => {
+      if (
+        ['network', 'service-not-allowed', 'language-not-supported'].includes(
+          e.error,
+        ) &&
+        canRecord()
+      ) {
+        WK.srFail = true;
+        ended = true;
+        clearTimeout(guard);
+        WK.rec = null;
+        listen(follow);
+      }
+    };
+    r.onend = () => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(guard);
+      if (WK.rec === r) WK.rec = null;
+      finish(txt);
+    };
+    try {
+      r.start();
+    } catch {
+      finish('');
+    }
+    return;
+  }
+
+  void (async () => {
+    let pcm: Float32Array | null = null;
+    let lvT = 0;
+    try {
+      pcm = await recordVoice({
+        end: 750,
+        waitStart: follow ? 8000 : 7000,
+        maxSpeech: 20000,
+        onSpeech: () =>
+          my === WK.gen &&
+          show(
+            WK.stage === 'follow' ? 'follow' : 'listen',
+            '듣는 중…',
+            '천천히 끝까지 말씀하세요',
+          ),
+        onLevel: (v) => {
+          const n = performance.now();
+          if (n - lvT < 70) return;
+          lvT = n;
+          document.querySelectorAll<HTMLElement>('#wklvl i').forEach((x, k) => {
+            x.style.height =
+              Math.max(
+                6,
+                Math.round(
+                  6 + v * 28 * (0.55 + 0.45 * Math.abs(Math.sin(n / 120 + k))),
+                ),
+              ) + 'px';
+          });
+        },
+      });
+    } catch (e) {
+      if (micBlocked(e)) micHelp();
+      return finish('');
+    }
+    if (my !== WK.gen) return;
+    if (!pcm) return finish('');
+    show('think', '알아듣는 중…');
+    const t = await stt(pcm, 'cmd');
+    if (my !== WK.gen) return;
+    if (t) {
+      WK.heard = stripWake(t);
+      emit();
+    }
+    finish(t);
+  })();
+}
+
+/** 들은 말 처리: 승인 대답 → 닫기 · 잡담 → AI 비서 */
+async function run(text: string) {
+  const my = ++WK.gen;
+  const t = text.trim();
+
+  if (WK.pending) {
+    const pid = WK.pending;
+    WK.pending = '';
+    if (isYes(t)) {
+      show('think', '진행할게요', '', t);
+      try {
+        const it = await api<ChatItem>(`ai/chat/${pid}/run`, {
+          method: 'POST',
+        });
+        chatChanged();
+        if (my !== WK.gen) return;
+        return void say('네, 처리했어요. ' + sayText(it.answer ?? '', 1), {
+          end: true,
+        });
+      } catch (e) {
+        if (my !== WK.gen) return;
+        return void say('처리하지 못했어요. ' + (e as Error).message);
+      }
+    }
+    if (isNo(t)) {
+      await api(`ai/chat/${pid}`, { method: 'DELETE' }).catch(() => {});
+      chatChanged();
+      if (my !== WK.gen) return;
+      return void say(
+        '알겠습니다, 진행하지 않을게요. 다른 거 필요하시면 말씀해 주세요.',
+      );
+    }
+    // 다른 말이면 승인 대기는 그대로 두고(승인 대기 탭) 새 말로 처리한다
+  }
+  if (isClose(t)) {
+    show('idle', '네, 닫을게요', '필요하시면 다시 불러 주세요', t);
+    setTimeout(() => my === WK.gen && end(), 800);
+    return;
+  }
+  if (isAgain(t) && WK.lastSay) return void say(WK.lastSay);
+  if (isCallOnly(t)) return void say('네, 대표님! 말씀하세요.', { ask: true });
+  const st = smallTalk(t, kstHour());
+  if (st) return void say(st.say, { end: st.end });
+
+  // AI 비서에 보내고 답을 기다린다
+  show('think', '알겠습니다', '확인하고 있어요…', t);
+  let it: ChatItem;
+  try {
+    it = await api<ChatItem>('ai/chat', { body: { text: t } });
+    chatChanged();
+    const t0 = Date.now();
+    while (it.status === 'RUNNING' && Date.now() - t0 < ANSWER_WAIT) {
+      await sleep(1500);
+      if (my !== WK.gen) return;
+      const list = await api<ChatItem[]>('ai/chat').catch(() => null);
+      it = list?.find((x) => x.id === it.id) ?? it;
+    }
+  } catch (e) {
+    if (my !== WK.gen) return;
+    return void say('처리하지 못했어요. ' + (e as Error).message);
+  }
+  if (my !== WK.gen) return;
+  chatChanged();
+  if (it.status === 'RUNNING')
+    return void say(
+      '답이 늦어지고 있어요. 조금 뒤 AI 비서 화면에서 확인해 주세요.',
+      { end: true },
+    );
+  if (it.status === 'FAILED')
+    return void say('처리하지 못했어요. ' + sayText(it.answer ?? '', 2));
+  if (it.status === 'REVIEW') {
+    WK.pending = it.id;
+    return void say(sayText(it.answer ?? '진행할까요?', 3), { ask: true });
+  }
+  if (it.link) router?.push(it.link);
+  const s = sayText(it.answer ?? '');
+  if (!s)
+    return void say(
+      `‘${t}’라고 들었는데, 제가 잘 모르겠어요. 다른 말로 한 번만 더 말씀해 주세요.`,
+      { ask: true },
+    );
+  WK.miss = 0;
+  return void say(s);
+}
+
+/** 대답을 읽어 주고, 되묻는 말이면 한 번 더 듣고 아니면 닫는다 */
+async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
+  const my = WK.gen;
+  hide();
+  if (!/^잘 못/.test(text)) WK.lastSay = text;
+  if (isIOS()) micClose();
+  const r = await speakWait(text, '깍두기', { device: voiceFast() });
+  if (my !== WK.gen) return;
+  if (r === 'stop') return end();
+  const ask = !o.end && (o.ask || !!WK.pending || asksBack(text));
+  if (ask) {
+    setTimeout(() => my === WK.gen && listen(true), 450);
+    return;
+  }
+  end();
+  setTimeout(closeSpeakIfDone, 1800);
+}
+
+function end(user?: string) {
+  WK.gen++;
+  WK.busy = false;
+  WK.pending = '';
+  abortRec();
+  hide();
+  if (user && user !== 'orb') stopSpeak();
+  if (WK.on) setTimeout(wakeLoop, 300);
+  else micClose();
+}
+
+/** AI 비서 화면이 열려 있으면 다시 읽게 */
+const chatChanged = () => window.dispatchEvent(new Event('kk-ai-chat'));
+
+// ───────── 화면
+const Cube = ({ cls = '' }: { cls?: string }) => (
+  <div className={`kcube ${cls}`}>
+    <div className="kc">
+      {[1, 2, 3, 4, 5, 6].map((n) => (
+        <i key={n} className={'f' + n} />
+      ))}
+    </div>
+  </div>
+);
+
+function Progress() {
+  useEffect(() => {
+    const h = setInterval(() => {
+      const b = document.getElementById('wkpgbar'),
+        t = document.getElementById('wkpgtxt');
+      if (!b || !t) return;
+      // 보통 몇 초면 오지만 대기열이면 더 걸려서 99% 에서 기다린다
+      const p = Math.min(
+        99,
+        Math.max(
+          1,
+          Math.round(
+            1 + 98 * (1 - Math.exp(-(performance.now() - WK.pgT0) / 4000)),
+          ),
+        ),
+      );
+      b.style.width = p + '%';
+      t.textContent = p + '%';
+    }, 90);
+    return () => clearInterval(h);
+  }, []);
+  return (
+    <div className="wk-pg">
+      <div className="wk-pgb">
+        <i id="wkpgbar" />
+      </div>
+      <span id="wkpgtxt">1%</span>
+    </div>
+  );
+}
+
+/** 콘솔 레이아웃에 한 번 둔다: 떠 있는 버튼 + 큐브 화면 */
+export function WakeLayer() {
+  useWake();
+  const { me } = useMe();
+  router = useRouter();
+  const allowed = !!me && (me.access.ai ?? 'NONE') !== 'NONE';
+
+  // 켜 둔 기기는 마이크 권한이 이미 있으면 바로, 없으면 첫 터치 때 다시 듣기 시작
+  useEffect(() => {
+    if (!allowed || !wakeAvailable() || localStorage.getItem(PREF) !== '1')
+      return;
+    let gone = false;
+    const onTap = (e: MouseEvent) => {
+      // 떠 있는 버튼은 그 버튼이 알아서 한다 (켜짐/꺼짐을 눌렀는데 켰다 바로 끄지 않게)
+      if ((e.target as Element | null)?.closest?.('.wkfab')) return;
+      document.removeEventListener('click', onTap, true);
+      if (!gone && !WK.on) void wakeStart();
+    };
+    void (async () => {
+      let st = '';
+      try {
+        st = (
+          await navigator.permissions.query({
+            name: 'microphone' as PermissionName,
+          })
+        ).state;
+      } catch {}
+      if (gone || WK.on) return;
+      if (st === 'granted' && srMode()) void wakeStart();
+      else document.addEventListener('click', onTap, true);
+    })();
+    return () => {
+      gone = true;
+      document.removeEventListener('click', onTap, true);
+    };
+  }, [allowed]);
+
+  // 화면을 내렸다 오면 녹음이 멈춰 있을 수 있어 다시 연다
+  useEffect(() => {
+    const vis = () => {
+      if (document.visibilityState !== 'visible' || !WK.on || WK.busy) return;
+      abortRec();
+      setTimeout(wakeLoop, 400);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && WK.stage) end('esc');
+    };
+    document.addEventListener('visibilitychange', vis);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('visibilitychange', vis);
+      document.removeEventListener('keydown', esc);
+    };
+  }, []);
+
+  // 마이크가 막혀 있으면 안내 (기존 micWarn)
+  const [blocked, setBlocked] = useState(false);
+  // 기기 · 브라우저에 따라 달라지는 것은 화면이 뜬 뒤에 그린다 (서버 그림과 어긋나지 않게)
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    if (!allowed) return;
+    const t = setTimeout(async () => {
+      try {
+        const p = await navigator.permissions.query({
+          name: 'microphone' as PermissionName,
+        });
+        setBlocked(p.state === 'denied');
+        p.onchange = () => setBlocked(p.state === 'denied');
+      } catch {}
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [allowed]);
+
+  if (!allowed) return null;
+  const S = WK.stage;
+  const label = WK.on
+    ? '“깍두기” 대기 중'
+    : mounted &&
+        isIOS() &&
+        wakeAvailable() &&
+        localStorage.getItem(PREF) === '1'
+      ? '화면을 누르면 “깍두기” 듣기 시작'
+      : '깍두기 상담';
+  return (
+    <>
+      {/* 기존 wakeFab: 누르면 깍두기 상담, 🎙 은 음성으로 부르기 */}
+      <button
+        id="wkfab"
+        className={`wkfab ${WK.on ? 'on' : ''} ${WK.hear ? 'hear' : ''}`}
+        title="깍두기 상담 (글 · 사진 · PDF)"
+        onClick={() =>
+          window.dispatchEvent(new CustomEvent('kk:consult', { detail: '' }))
+        }
+      >
+        <Cube cls="mini" />
+        <span>{label}</span>
+        {mounted && wakeAvailable() && (
+          <i
+            className="wk-mic"
+            title="음성으로 부르기"
+            onClick={(e) => {
+              e.stopPropagation();
+              wakeNow();
+            }}
+          >
+            🎙
+          </i>
+        )}
+      </button>
+      {WK.hint && <div className="wkfabh show">들은 말: {WK.hint}</div>}
+      {blocked && WK.on === false && localStorage.getItem(PREF) === '1' && (
+        <div className="micwarn">
+          <b>🎙 마이크가 차단돼 있어요</b>
+          <span>
+            “깍두기야”를 들으려면{' '}
+            {isIOS()
+              ? '설정 › 이 앱(또는 Safari) › 마이크'
+              : '주소창 왼쪽 아이콘 › 마이크'}{' '}
+            › <b>허용</b>으로 바꿔 주세요.
+          </span>
+          <button onClick={() => setBlocked(false)}>✕</button>
+        </div>
+      )}
+      {S && (
+        <div
+          className={`wkov st-${S}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="깍두기"
+        >
+          <div className="wk-card">
+            <button
+              className="wk-x"
+              onClick={() => end('x')}
+              aria-label="닫기"
+              title="닫기 (Esc)"
+            >
+              ✕
+            </button>
+            <Cube cls={S} />
+            <div className="wk-t">{WK.title}</div>
+            <div className="wk-s">{WK.sub}</div>
+            {S === 'think' && <Progress />}
+            {!srMode() && (S === 'listen' || S === 'follow') && (
+              <div className="lvl" id="wklvl">
+                {Array.from({ length: 7 }, (_, k) => (
+                  <i key={k} />
+                ))}
+              </div>
+            )}
+            <div className="wk-h">{WK.heard ? `“${WK.heard}”` : ''}</div>
+            <div className="wk-btns">
+              <button className="btn ghost" onClick={() => end('btn')}>
+                닫기
+              </button>
+            </div>
+            <div className="wk-tip">
+              “잘못 불렀어” · “닫아”라고 말해도 닫혀요
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

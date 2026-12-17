@@ -568,6 +568,11 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
   - 화면은 공급자를 모른다. 읽어주기 팝업(`admin/src/app/(console)/_dash/voice.tsx`)은 `POST /tts` 에서 WAV 만 받는다.
   - 서버 `TtsService` 가 `TTS_PROVIDER`(gemini | openai)로 공급자를 고른다. 비우면 키가 있는 쪽(Gemini 먼저). 공급자 코드는 `server/src/ai/tts.providers.ts`.
   - 목소리는 기존 본사앱 이름(Autonoe 등)으로 받고 공급자마다 가까운 목소리로 바꾼다. 키가 없거나 실패하면 기기 목소리로 읽는다.
+  - **깍두기 호출 (2026-12-17)**: "깍두기야" 하고 부르면 큐브 화면이 뜨고 "네, 대표님!" → 명령 듣기 → AI 비서 대화(`POST ai/chat`, 위 `ai.chat`)로 보내 답을 기다려 읽어 준다. 발주 · 일정처럼 승인 대기로 온 답은 "네"면 `ai/chat/:id/run`, "아니"면 지운다. 인사 · 감사 · "닫아" · "다시 말해 줘"는 AI 를 부르지 않는다. 화면 코드 `admin/src/components/wake.tsx` · 규칙 `admin/src/lib/wake-rules.ts`(호출어 판정 · 잡담) · 녹음 `admin/src/lib/wake-audio.ts`.
+    - 받아쓰기: 크롬 · 엣지 · 안드로이드 크롬은 브라우저 받아쓰기(무료). 아이폰 · 앱 안 · 파이어폭스는 말소리 구간만 녹음해(16kHz WAV, 호출 대기 5.5초 · 명령 20초까지) `POST /ai/stt`(`server/src/ai/stt.service.ts`, Gemini `GEMINI_STT_MODEL` 기본 gemini-2.5-flash, 같은 `GEMINI_API_KEY`)로 보낸다. 이 경우 호출을 켜 두면 말소리가 날 때마다 받아쓰기를 한 번 부르므로 Gemini 사용량이 는다.
+    - 화면 위치는 기존 본사앱과 같다: 오른쪽 아래 떠 있는 버튼(누르면 깍두기 상담, 🎙 은 바로 말하기, 켜져 있으면 '“깍두기” 대기 중'), AI 비서 머리의 켜기/끄기 스위치와 상태 문구, AI 비서 탭 대화 · 승인 대기 · 음성 설정(목소리 · 속도 · 밝은 톤 · 대답 빠르게/AI 목소리 · 음성 보정 사전 · 최근 음성 인식 기록), 모바일 하단바 가운데 깍두기 구슬(홈 · 매출 · 구슬 · 발주 · 더보기, 승인함은 더보기로), 홈 질문창 🎙 · 구슬은 AI 비서로 가서 바로 말하기, AI 비서 입력창 🎙 은 받아 적어 보내기, 깍두기 상담 입력창 🎙. 켜고 끄기 · 음성 설정 · 보정 사전 · 기록은 기기마다(localStorage `kk.wake` · `kk.voiceFix` · `kk.voiceLog`).
+    - 앱: iOS 는 웹뷰 마이크 요청을 앱 주소에만 허용(`requestMediaCapturePermissionFor`), Android 는 `RECORD_AUDIO` 와 `onPermissionRequest`(앱 주소 · 마이크만). 둘 다 다음 앱 빌드부터.
+    - 기존 앱에서 아직 안 옮긴 것: 내 목소리 호출어 등록(KWS), 기기 안 Whisper, Cloudflare 빠른 대답(edgeTurn), 화면 맥락 기반 즉답(wkTurn).
 
 ### 7.6 AI 연결 (MCP 커넥터, 2026-12-16 · 쓰지 않음)
 > 2026-12-17: 쓰지 않는다. AI 는 7.5 의 맥미니 구독 AI 로 돈다. 아래는 코드에 남아 있는 커넥터 설명이다.
@@ -666,7 +671,7 @@ defineRoutine({
 | 앱 | 키 |
 |---|---|
 | server (1단계부터 필수) | `DATABASE_URL` `DIRECT_URL` `JWT_SECRET` `DATA_ENCRYPTION_KEY`(32바이트 base64) `PHONE_HASH_SECRET` `ADMIN_URL` `PORTAL_URL`. 필수 값이 없으면 서버가 뜨지 않는다(`src/common/env.ts`) |
-| server (단계별 추가) | `REDIS_URL` `S3_ENDPOINT` `S3_BUCKET` `S3_ACCESS_KEY` `S3_SECRET_KEY` `SOLAPI_API_KEY` `SOLAPI_API_SECRET` `META_APP_ID` `META_APP_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `NAVER_MAP_CLIENT_ID` `NAVER_MAP_CLIENT_SECRET`(주소 → 좌표, NCP 지오코딩) `NAVER_HUB_CLIENT_ID` `NAVER_HUB_CLIENT_SECRET`(매장 이름 → 좌표, NAVER API HUB 지역 검색) `NAVER_SEARCH_CLIENT_ID` `NAVER_SEARCH_CLIENT_SECRET`(예전 개발자센터 키, 2027-06-30 까지) `KAKAO_REST_API_KEY`(대안 · 주변 경쟁점, 카카오맵 사용 설정 필요) `FCM_SERVICE_ACCOUNT` `APNS_KEY` `JOB_WORKER` `JOB_CONCURRENCY` `AI_MODEL` `ANTHROPIC_API_KEY` `TTS_PROVIDER` `GEMINI_API_KEY` `OPENAI_API_KEY` `CONTROL_URL`(선택) `CONTROL_PUBLIC_KEY`(선택) |
+| server (단계별 추가) | `REDIS_URL` `S3_ENDPOINT` `S3_BUCKET` `S3_ACCESS_KEY` `S3_SECRET_KEY` `SOLAPI_API_KEY` `SOLAPI_API_SECRET` `META_APP_ID` `META_APP_SECRET` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `NAVER_MAP_CLIENT_ID` `NAVER_MAP_CLIENT_SECRET`(주소 → 좌표, NCP 지오코딩) `NAVER_HUB_CLIENT_ID` `NAVER_HUB_CLIENT_SECRET`(매장 이름 → 좌표, NAVER API HUB 지역 검색) `NAVER_SEARCH_CLIENT_ID` `NAVER_SEARCH_CLIENT_SECRET`(예전 개발자센터 키, 2027-06-30 까지) `KAKAO_REST_API_KEY`(대안 · 주변 경쟁점, 카카오맵 사용 설정 필요) `FCM_SERVICE_ACCOUNT` `APNS_KEY` `JOB_WORKER` `JOB_CONCURRENCY` `AI_MODEL` `ANTHROPIC_API_KEY` `TTS_PROVIDER` `GEMINI_API_KEY` `GEMINI_STT_MODEL`(선택, 호출 받아쓰기) `OPENAI_API_KEY` `CONTROL_URL`(선택) `CONTROL_PUBLIC_KEY`(선택) |
 | admin | `API_URL` (server 주소. 브라우저가 아니라 admin 의 /api 중계가 쓴다) |
 | portal | `API_URL` |
 

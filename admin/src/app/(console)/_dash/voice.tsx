@@ -61,10 +61,20 @@ function ttsSet<T>(k: string, def: T): T {
     return def;
   }
 }
-const ttsRate = () => Number(ttsSet('ttsRate', 1.2)) || 1.2;
-const ttsBright = () => ttsSet<boolean>('ttsBright', true) !== false;
-const ttsVoice = () => ttsSet('ttsVoice', 'Autonoe');
-const VOICES: Record<string, string> = {
+export const ttsRate = () => Number(ttsSet('ttsRate', 1.2)) || 1.2;
+export const ttsBright = () => ttsSet<boolean>('ttsBright', true) !== false;
+export const ttsVoice = () => ttsSet('ttsVoice', 'Autonoe');
+/** 깍두기 호출 대답: 기본은 빠르게(기기 목소리), 끄면 AI 목소리 (기존 D.settings.voiceFast) */
+export const voiceFast = () => ttsSet<boolean>('voiceFast', true) !== false;
+/** 음성 설정 탭에서 바꾼다 (이 기기) */
+export function setTts(k: 'ttsRate' | 'ttsBright' | 'ttsVoice' | 'voiceFast', v: number | boolean | string) {
+  try {
+    localStorage.setItem('kk.' + k, JSON.stringify(v));
+  } catch {}
+  ttsApplyRate();
+  emit();
+}
+export const VOICES: Record<string, string> = {
   Autonoe: '밝고 상냥한',
   Laomedeia: '신나고 경쾌한',
   Zephyr: '산뜻하고 또렷한',
@@ -384,7 +394,7 @@ function vpPlay(k: number): void {
 }
 
 /** 글을 읽어 준다 (기존 speakText) */
-export async function speakText(txt: string, title: string) {
+export async function speakText(txt: string, title: string, o: { device?: boolean } = {}) {
   stopSpeak();
   const my = ++TTSN;
   const parts = ttsChunks(txt);
@@ -405,6 +415,13 @@ export async function speakText(txt: string, title: string) {
     groups: null,
   });
   emit();
+  if (o.device) {
+    // 빠른 대답: AI 목소리를 기다리지 않고 기기 목소리로
+    VP.loading = false;
+    VP.mode = typeof speechSynthesis !== 'undefined' ? 'synth' : 'none';
+    VP.voiceName = VP.mode === 'synth' ? (femaleVoice(true) ? '기기 여성 목소리' : '기기 목소리') : '음성 없음';
+    return vpPlay(0);
+  }
   const voice = ttsVoice();
   const G: Group[] = ttsGroups(parts).map((ix) => {
     const g = { ix } as Group;
@@ -435,6 +452,67 @@ export async function speakText(txt: string, title: string) {
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(G[0].err || '')) toast('오늘 AI 목소리 사용량을 다 써서 기기 목소리로 끝까지 읽어요', 4000);
   vpPlay(0);
 }
+
+/** 읽어 주고 다 읽거나 멈출 때까지 기다린다 (깍두기 호출이 대답 뒤 다음 차례를 정할 때) */
+export function speakWait(txt: string, title: string, o: { device?: boolean } = {}): Promise<'done' | 'stop'> {
+  void speakText(txt, title, o);
+  const parts = VP.parts;
+  if (!parts.length) return Promise.resolve('done');
+  return new Promise((res) => {
+    const chk = () => {
+      if (VP.parts !== parts) return fin('stop');
+      if (VP.done) fin('done');
+    };
+    const fin = (r: 'done' | 'stop') => {
+      subs.delete(chk);
+      res(r);
+    };
+    subs.add(chk);
+  });
+}
+
+/** 팝업 없이 짧은 말 한마디 ("네, 대표님!"). AI 목소리를 못 받으면 기기 목소리, 늦어도 2.5초 안에 끝낸다 */
+export async function playShort(text: string): Promise<void> {
+  ttsUnlock();
+  let b = '';
+  try {
+    b = await Promise.race([ttsGet([text], ttsVoice()), new Promise<string>((r) => setTimeout(() => r(''), 1500))]);
+  } catch {}
+  await new Promise<void>((done) => {
+    const t = setTimeout(done, 2500);
+    const end = () => {
+      clearTimeout(t);
+      done();
+    };
+    try {
+      if (b && TTSA) {
+        TTSA.onended = TTSA.onerror = TTSA.ontimeupdate = null;
+        TTSA.src = ttsUri(b);
+        ttsApplyRate();
+        TTSA.onended = end;
+        TTSA.onerror = end;
+        TTSA.play()?.catch(end);
+      } else if (typeof speechSynthesis !== 'undefined') {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ko-KR';
+        const fv = femaleVoice();
+        if (fv) u.voice = fv;
+        u.rate = 1.1;
+        u.onend = end;
+        u.onerror = end;
+        speechSynthesis.speak(u);
+      } else end();
+    } catch {
+      end();
+    }
+  });
+}
+/** 다 읽은 팝업만 닫는다 (그 사이 새로 읽기 시작했으면 그대로) */
+export function closeSpeakIfDone() {
+  if (VP.parts.length && VP.done) stopSpeak();
+}
+/** 아이폰: 누른 순간에 소리를 풀어 둔다 (호출 켜기 · 🎙 버튼에서 부름) */
+export const unlockAudio = () => ttsUnlock();
 
 export function stopSpeak() {
   TTSN++;

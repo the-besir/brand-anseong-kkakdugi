@@ -6,7 +6,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatAction, ChatItem } from '@the-besir/shared';
 import { toast, SkChat } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
-import { openConsult } from '@/components/consult-panel';
+import { dictate, useWake, wakeAvailable, wakeOn, wakeToggle } from '@/components/wake';
+import { VoiceTab } from './voice-tab';
 import { PHASE2 } from '@/lib/phase';
 import { Svg } from '../_dash/ui';
 
@@ -48,13 +49,13 @@ export default function AiPage() {
   );
 }
 
-/** AI 비서: 대화 · 승인 대기 (기존 앱의 음성 설정 탭은 뺐다) */
+/** AI 비서: 대화 · 승인 대기. 말로 하기 · 깍두기 호출은 components/wake.tsx (기존 앱의 음성 설정 탭은 뺐다) */
 function AiChat() {
   const router = useRouter();
   const sp = useSearchParams();
   const q = sp.get('q');
   const focus = sp.get('focus');
-  const [tab, setTab] = useState<'chat' | 'review'>('chat');
+  const [tab, setTab] = useState<'chat' | 'review' | 'voice'>('chat');
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -65,6 +66,32 @@ function AiChat() {
   useEffect(() => {
     load().catch((e: Error) => toast(e.message));
   }, [load]);
+  // 깍두기 호출(음성)로 보낸 말 · 실행도 바로 보이게
+  useEffect(() => {
+    const f = () => void load().catch(() => {});
+    window.addEventListener('kk-ai-chat', f);
+    return () => window.removeEventListener('kk-ai-chat', f);
+  }, [load]);
+  useWake();
+  const [canVoice, setCanVoice] = useState(false);
+  useEffect(() => setCanVoice(wakeAvailable()), []);
+  const wk = canVoice && wakeOn();
+  // 입력창 🎙: 받아 적어 입력창에 넣고 바로 보낸다 (기존 voice('ai'))
+  const [hearing, setHearing] = useState(false);
+  const mic = async () => {
+    if (hearing) return;
+    setHearing(true);
+    try {
+      const t = await dictate((p) => setText(p));
+      if (t) void send(t);
+      else {
+        setText('');
+        toast('잘 못 들었어요. 다시 눌러 말씀해 주세요');
+      }
+    } finally {
+      setHearing(false);
+    }
+  };
 
   // 답을 쓰는 중인 것이 있으면 1.5초마다 다시 읽는다
   const running = !!items?.some((t) => t.status === 'RUNNING');
@@ -156,15 +183,23 @@ function AiChat() {
   const head = (
     <>
       <div className="aihead">
-        <span className={`orb ${running ? 'on' : ''}`} />
+        <span className={`orb ${wk || running ? 'on' : ''}`} />
         <div className="grow">
           <div className="nm">깍두기</div>
-          <div className="st">{running ? '답을 쓰고 있어요…' : '매출 · 발주 · 리뷰 · 일정, 적으면 바로 답해요'}</div>
+          <div className="st">
+            {running ? (
+              '답을 쓰고 있어요…'
+            ) : wk ? (
+              <>
+                <span className="livedot" />
+                “깍두기야” 하고 부르면 바로 대답해요
+              </>
+            ) : (
+              '호출이 꺼져 있어요 · 아래 마이크를 눌러도 돼요'
+            )}
+          </div>
         </div>
-        <button className="btn sm" title="글 · 사진 · PDF로 상담" onClick={() => openConsult()}>
-          <Svg k="consult" s={15} />
-          깍두기 상담
-        </button>
+        {canVoice && <button className={`sw2 ${wk ? 'on' : ''}`} title="깍두기 호출 켜기/끄기" aria-label="깍두기 호출 켜기/끄기" onClick={wakeToggle} />}
       </div>
       <div className="tabs">
         <button className={`tab ${tab === 'chat' ? 'on' : ''}`} onClick={() => setTab('chat')}>
@@ -173,9 +208,20 @@ function AiChat() {
         <button className={`tab ${tab === 'review' ? 'on' : ''}`} onClick={() => setTab('review')}>
           승인 대기{rv.length ? <span className="c">{rv.length}</span> : null}
         </button>
+        <button className={`tab ${tab === 'voice' ? 'on' : ''}`} onClick={() => setTab('voice')}>
+          음성 설정
+        </button>
       </div>
     </>
   );
+
+  if (tab === 'voice')
+    return (
+      <div className="chatwrap">
+        {head}
+        <VoiceTab />
+      </div>
+    );
 
   if (tab === 'review')
     return (
@@ -270,6 +316,11 @@ function AiChat() {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) void send(text);
             }}
           />
+          {canVoice && (
+            <button className={`ibtn ${hearing ? 'busy' : ''}`} title="말하기" aria-label="말하기" onClick={mic}>
+              <Svg k="mic" s={18} />
+            </button>
+          )}
           <button className="ibtn send" title="보내기" onClick={() => send(text)}>
             <Svg k="up" s={18} />
           </button>

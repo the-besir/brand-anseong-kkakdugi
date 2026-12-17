@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
 import { menuOn } from '@/lib/phase';
 import { Icon, type IconName } from '@the-besir/ui';
@@ -10,6 +10,7 @@ import { useMe } from '@the-besir/web/client';
 import { badgeText, useBadges } from '@/lib/badges';
 import { menuIcon } from '@/lib/menus';
 import { openConsult } from './consult-panel';
+import { orbTap, useWake, wakeOn } from './wake';
 
 const SIDE_COLLAPSED = 'hq.sideCollapsed';
 
@@ -86,12 +87,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const canSee = (k: HqMenuKey) => menuOn(k) && !!me && (me.access[k] ?? 'NONE') !== 'NONE';
   const isDash = view === 'dash';
   const bd = useBadges();
+  useWake();
   const subNow = view === 'more' || view === 'me' ? undefined : subOf(view, pathname);
   const menu = view === 'more' ? null : view === 'me' ? ME_MENU : (subNow ?? HQ_MENUS[view]);
   const bottom: { key: HqMenuKey | 'more'; label: string; icon: IconName }[] = [
     { key: 'dash', label: '홈', icon: 'dash' },
     { key: 'sales', label: '매출', icon: 'sales' },
-    { key: 'approvals', label: '승인함', icon: 'approvals' },
     { key: 'logi', label: '발주', icon: 'logi' },
     { key: 'more', label: '더보기', icon: 'more' },
   ];
@@ -263,9 +264,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </main>
 
       <nav className="bnav2">
-        {bottom.filter((b) => b.key === 'more' || canSee(b.key)).map((b) => (
+        {bottom.filter((b) => b.key === 'more' || canSee(b.key)).map((b, _, arr) => (
+          <Fragment key={b.key}>
+          {/* 기존 앱 하단바 가운데 깍두기 구슬: AI 비서로 가서 바로 말하기 (켜져 있으면 빛남) */}
+          {canSee('ai') && b.key === arr.find((x) => x.key === 'logi' || x.key === 'more')?.key && (
+            <button className="orbbtn" aria-label="깍두기" onClick={orbTap}>
+              <span className={`orb ${wakeOn() ? 'on' : ''}`} />
+            </button>
+          )}
           <button
-            key={b.key}
             className={navView === b.key || (b.key === 'more' && !inBottom) ? 'on' : ''}
             onClick={() => {
               if (b.key === view) return;
@@ -281,6 +288,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               return n ? <span className="bd">{badgeText(n)}</span> : null;
             })()}
           </button>
+          </Fragment>
         ))}
       </nav>
     </div>

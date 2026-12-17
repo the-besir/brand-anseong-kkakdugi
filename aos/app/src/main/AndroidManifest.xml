@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 푸시 알림 (Android 13+ 는 처음 한 번 묻는다) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 깍두기 호출 (본사 앱에서 "깍두기야" 듣기 · 말로 하기). 웹 화면이 마이크를 열 때 처음 한 번 묻는다 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <!-- 카메라 앱으로 사진 찍기 (file input) -->
     <queries>

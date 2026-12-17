@@ -286,6 +286,12 @@ extension WebViewController: WKUIDelegate {
         closePopup(webView)
     }
 
+    /// 깍두기 호출(마이크): 앱 주소 화면이면 웹 쪽에서 다시 묻지 않는다. 앱 마이크 권한(NSMicrophoneUsageDescription)은 iOS 가 처음 한 번 묻는다
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let ok = type == .microphone && AppConfig.hosts.contains(origin.host.lowercased())
+        decisionHandler(ok ? .grant : .deny)
+    }
+
     fileprivate func closePopup(_ webView: WKWebView) {
         guard webView !== self.webView else { return }
         var vc: UIViewController? = presentedViewController
