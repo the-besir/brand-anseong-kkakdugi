@@ -29,6 +29,73 @@ const VP = {
   groups: null as Group[] | null,
 };
 let TTSA: HTMLAudioElement | null = null;
+/** 깍두기 부를 때 효과음 (읽어주기와 따로) */
+let CHA: HTMLAudioElement | null = null;
+let CHIME = '';
+/** 띵-동 두 음 (0.32초). 파일 없이 만들어 WAV 로 */
+function chimeUri() {
+  if (CHIME) return CHIME;
+  const sr = 22050,
+    n = Math.floor(sr * 0.32);
+  const pcm = new Int16Array(n);
+  const tone = (f: number, t0: number, len: number, i: number) => {
+    const t = i / sr - t0;
+    if (t < 0 || t > len) return 0;
+    const env = Math.min(1, t / 0.006) * Math.exp(-t * 9);
+    return env * (Math.sin(2 * Math.PI * f * t) + 0.25 * Math.sin(4 * Math.PI * f * t));
+  };
+  for (let i = 0; i < n; i++)
+    pcm[i] = Math.max(-1, Math.min(1, 0.45 * (tone(880, 0, 0.32, i) + tone(1318.5, 0.11, 0.21, i)))) * 0x7fff;
+  const b = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(b);
+  const w = (o: number, x: string) => [...x].forEach((c, k) => v.setUint8(o + k, c.charCodeAt(0)));
+  w(0, 'RIFF');
+  v.setUint32(4, 36 + n * 2, true);
+  w(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  w(36, 'data');
+  v.setUint32(40, n * 2, true);
+  new Int16Array(b, 44).set(pcm);
+  const u = new Uint8Array(b);
+  let str = '';
+  for (let k = 0; k < u.length; k += 0x8000) str += String.fromCharCode(...u.subarray(k, k + 0x8000));
+  return (CHIME = 'data:audio/wav;base64,' + btoa(str));
+}
+/** 깍두기가 알아들었다는 효과음. 끝나거나 0.5초가 지나면 돌아온다 */
+export function playChime(): Promise<void> {
+  return new Promise((done) => {
+    const t = setTimeout(done, 500);
+    try {
+      if (!CHA) {
+        CHA = new Audio();
+        CHA.setAttribute('playsinline', '');
+      }
+      CHA.onended = CHA.onerror = () => {
+        clearTimeout(t);
+        done();
+      };
+      CHA.src = chimeUri();
+      CHA.volume = 0.8;
+      CHA.play()?.catch(() => {
+        clearTimeout(t);
+        done();
+      });
+    } catch {
+      clearTimeout(t);
+      done();
+    }
+  });
+}
+/** 짧은 말 AI 목소리를 미리 받아 둔다 (부를 때 바로 나오게) */
+export function prefetchShort(text: string) {
+  void ttsGet([text], ttsVoice()).catch(() => {});
+}
 let TTSN = 0;
 
 // ───────── 화면 갱신 구독
@@ -98,6 +165,12 @@ function ttsApplyRate() {
 /** 아이폰은 사용자가 누른 순간에 소리를 한 번 내 둬야 그 뒤 자동 재생이 된다 */
 function ttsUnlock() {
   try {
+    if (!CHA) {
+      CHA = new Audio();
+      CHA.setAttribute('playsinline', '');
+      CHA.src = SILENT;
+      CHA.play()?.catch(() => {});
+    }
     if (!TTSA) {
       TTSA = new Audio();
       TTSA.setAttribute('playsinline', '');
@@ -472,7 +545,7 @@ export function speakWait(txt: string, title: string, o: { device?: boolean } = 
   });
 }
 
-/** 팝업 없이 짧은 말 한마디 ("네, 대표님!"). AI 목소리를 못 받으면 기기 목소리, 늦어도 2.5초 안에 끝낸다 */
+/** 팝업 없이 짧은 말 한마디 ("네, 말씀하세요"). AI 목소리를 못 받으면 기기 목소리, 늦어도 2.5초 안에 끝낸다 */
 export async function playShort(text: string): Promise<void> {
   ttsUnlock();
   let b = '';

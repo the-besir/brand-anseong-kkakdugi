@@ -9,7 +9,9 @@ import { learn, loadTpl, score, threshold } from '@/lib/kws';
 import { cer, deviceTag } from '@/lib/voice-metrics';
 import {
   closeSpeakIfDone,
+  playChime,
   playShort,
+  prefetchShort,
   speaking,
   speakWait,
   stopSpeak,
@@ -46,7 +48,7 @@ import {
 
 /**
  * 깍두기 호출 (기존 본사앱 wakeStart · wakeLoop · onWake · wkListen · wkRun).
- * "깍두기야" 하고 부르면 큐브 화면이 뜨고 "네, 대표님!" → 명령을 듣고 → AI 비서(/ai/chat)에 보내 → 대답을 읽어 준다.
+ * "깍두기야" 하고 부르면 큐브 화면이 뜨고 효과음 · "네, 말씀하세요" → 명령을 듣고 → AI 비서(/ai/chat)에 보내 → 대답을 읽어 준다.
  * 발주 · 일정처럼 승인이 필요한 일은 "네" · "아니"로 바로 실행 · 취소한다.
  * - 크롬 · 엣지 · 안드로이드 크롬: 브라우저 받아쓰기로 계속 듣는다(무료).
  * - 아이폰 · 앱 안 · 파이어폭스: 말소리 구간만 녹음해 서버 받아쓰기(/ai/stt, Gemini)로 글을 만든다.
@@ -55,6 +57,8 @@ import {
 
 type Stage = '' | 'hello' | 'listen' | 'follow' | 'think' | 'idle';
 const PREF = 'kk.wake';
+/** 불렀을 때 첫 대답 */
+const GREET = '네, 말씀하세요';
 /** 켜 두었는지. 앱에서는 한 번도 끈 적이 없으면 켜진 것으로 본다 */
 const prefOn = () => {
   const v = localStorage.getItem(PREF);
@@ -596,11 +600,14 @@ async function onWake(rest: string) {
   try {
     navigator.vibrate?.(30);
   } catch {}
-  show('hello', '네 대표님!', rest ? '' : '무엇을 도와드릴까요?', rest);
+  show('hello', GREET, rest ? '' : '무엇을 도와드릴까요?', rest);
   const my = WK.gen;
   // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서 잠깐 닫고 말한다
   if (isIOS()) micClose();
-  await playShort('네, 대표님!');
+  // 알아들었다는 효과음 → "네, 말씀하세요"
+  await playChime();
+  if (!WK.busy || my !== WK.gen) return;
+  await playShort(GREET);
   if (!WK.busy || my !== WK.gen) return;
   if (rest) return run(rest);
   listen(false);
@@ -786,7 +793,7 @@ async function run(text: string) {
     logVoice({ kind: 'again', raw: t });
     return void say(WK.lastSay);
   }
-  if (isCallOnly(t)) return void say('네, 대표님! 말씀하세요.', { ask: true });
+  if (isCallOnly(t)) return void say(GREET, { ask: true });
   const st = smallTalk(t, kstHour());
   if (st) return void say(st.say, { end: st.end });
 
@@ -987,6 +994,10 @@ export function WakeLayer() {
   // 기기 · 브라우저에 따라 달라지는 것은 화면이 뜬 뒤에 그린다 (서버 그림과 어긋나지 않게)
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // 첫 대답 목소리를 미리 받아 둔다 (한 번 받으면 기기에 남아 다음부터 바로 나온다)
+  useEffect(() => {
+    if (allowed) prefetchShort(GREET);
+  }, [allowed]);
   useEffect(() => {
     if (!allowed) return;
     const t = setTimeout(async () => {
