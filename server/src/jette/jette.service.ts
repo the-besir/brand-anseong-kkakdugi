@@ -6,7 +6,51 @@ import { FatalJobError, JobWorker } from '../jobs/job-worker';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoutinesService } from '../routines/routines.service';
-import { JetteClient, JetteLoginError } from './jette.client';
+import {
+  JetteClient,
+  JetteLoginError,
+  type JetteLine,
+  type JetteOrder,
+} from './jette.client';
+
+/**
+ * 제때가 서버(클라우드) 쪽 접속을 막아(로그인 HTTP 400, 2026-12-17) 기본은 맥미니 수집기가 같은 HTTP 요청으로 읽어 온다.
+ * JETTE_VIA=server 면 예전처럼 서버 작업 처리기가 바로 접속한다.
+ */
+export const jetteViaServer = () => process.env.JETTE_VIA === 'server';
+
+const str = (v: unknown) =>
+  typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
+const n0 = (v: unknown) => Math.round(Number(v) || 0);
+const asOrders = (v: unknown): JetteOrder[] =>
+  (Array.isArray(v) ? (v as Record<string, unknown>[]) : [])
+    .filter((o) => o && str(o.no))
+    .map((o) => ({
+      no: str(o.no),
+      shopName: str(o.shopName),
+      orderDate: str(o.orderDate),
+      shipDate: str(o.shipDate),
+      state: str(o.state),
+      type: str(o.type),
+      qty: n0(o.qty),
+      outQty: n0(o.outQty),
+      supply: n0(o.supply),
+      vat: n0(o.vat),
+      total: n0(o.total),
+    }))
+    .filter((o) => /^\d{4}-\d{2}-\d{2}$/.test(o.orderDate));
+const asLines = (v: unknown): JetteLine[] =>
+  (Array.isArray(v) ? (v as Record<string, unknown>[]) : [])
+    .filter((l) => l && str(l.no) && str(l.name))
+    .map((l) => ({
+      no: str(l.no),
+      name: str(l.name),
+      category: str(l.category) || null,
+      unit: str(l.unit) || null,
+      qty: n0(l.qty),
+      supply: n0(l.supply),
+      total: n0(l.total),
+    }));
 
 /** 제때 매장 표기 → 우리 매장 이름. scripts/import-legacy.ts 의 ALIAS 와 같다 */
 const ALIAS: Record<string, string> = {
@@ -50,7 +94,9 @@ export class JetteService {
     worker: JobWorker,
     routines: RoutinesService,
   ) {
-    worker.register('jette.orders', (job) => this.run(job));
+    // 기본은 맥미니 수집기가 받아 간다(collector.service). JETTE_VIA=server 면 서버가 바로 접속
+    if (jetteViaServer())
+      worker.register('jette.orders', (job) => this.run(job));
     routines.define({
       key: 'jette.orders',
       label: '제때 발주 수집',
@@ -79,13 +125,17 @@ export class JetteService {
     return this.jobs.enqueue('jette.orders', { from, to });
   }
 
-  private async run(job: Job) {
+  /** 배송일 기간. 기본: 3일 전 ~ 3일 뒤 (확정 · 출고 수량이 바뀌는 기간) */
+  private range(params: unknown) {
     const today = kstDate();
-    const p = (job.params ?? {}) as { from?: string; to?: string };
-    // 기본: 배송일 3일 전 ~ 3일 뒤 (확정 · 출고 수량이 바뀌는 기간)
-    const from = p.from ?? addDays(today, -3);
-    const to = p.to ?? addDays(today, 3);
+    const p = (params ?? {}) as { from?: string; to?: string };
+    return {
+      from: p.from ?? addDays(today, -3),
+      to: p.to ?? addDays(today, 3),
+    };
+  }
 
+  private async account() {
     const acct = await this.prisma.externalAccount.findUnique({
       where: { kind_scope: { kind: 'jette', scope: 'hq' } },
     });
@@ -95,9 +145,42 @@ export class JetteService {
         '연동 화면에 제때 계정(아이디 · 비밀번호)이 없어요.',
       );
     }
+    return { acct, username: acct.username, password };
+  }
+
+  private async mark(
+    status: 'connected' | 'login_failed',
+    message: string | null,
+  ) {
+    await this.prisma.externalAccount.updateMany({
+      where: { kind: 'jette', scope: 'hq' },
+      data: { status, message, checkedAt: new Date() },
+    });
+  }
+
+  /** 맥미니 수집기에 넘길 때만 계정을 붙인다 (작업에는 비밀번호를 저장하지 않음) */
+  async collectorParams(params: unknown) {
+    const { username, password } = await this.account();
+    return { ...this.range(params), username, password };
+  }
+
+  /** 수집기가 읽어 온 주문 · 품목 저장 */
+  async saveCollected(params: unknown, r: Record<string, unknown>) {
+    const { from, to } = this.range(params);
+    await this.mark('connected', null);
+    return this.save(from, to, asOrders(r.orders), asLines(r.items));
+  }
+
+  async collectorLoginFailed(message: string) {
+    await this.mark('login_failed', message.slice(0, 300));
+  }
+
+  private async run(job: Job) {
+    const { from, to } = this.range(job.params);
+    const { acct, username, password } = await this.account();
     const c = new JetteClient();
     try {
-      await c.login(acct.username, password);
+      await c.login(username, password);
     } catch (e) {
       const login = e instanceof JetteLoginError;
       await this.prisma.externalAccount.update({
@@ -111,12 +194,17 @@ export class JetteService {
       if (login) throw new FatalJobError(e.message);
       throw e;
     }
-    await this.prisma.externalAccount.update({
-      where: { id: acct.id },
-      data: { status: 'connected', message: null, checkedAt: new Date() },
-    });
-
+    await this.mark('connected', null);
     const { orders, items } = await c.orders(from, to);
+    return this.save(from, to, orders, items);
+  }
+
+  private async save(
+    from: string,
+    to: string,
+    orders: JetteOrder[],
+    items: JetteLine[],
+  ) {
     const stores = await this.prisma.store.findMany({
       select: { id: true, name: true, aliases: true },
     });

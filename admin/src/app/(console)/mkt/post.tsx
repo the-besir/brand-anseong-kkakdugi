@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
-import { SyncBar, igHandle, openStores, today, type Store } from './common';
+import { igHandle, openStores, today, type Store } from './common';
 
 /* 전 매장 게시물 (기존 mktPost + pstSlotHtml + pstList).
  * 사진 · 영상은 files/upload 로 받은 주소에 브라우저가 바로 올리고(Supabase Storage), 게시물은 api/v1/mkt/posts.
@@ -475,7 +475,6 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
 
   return (
     <>
-      <SyncBar />
       <div className="card pst-wrap">
         <h3 style={{ marginBottom: 4 }}>전 매장 게시물 </h3>
         <div className="xs mut" style={{ marginBottom: 14 }}>

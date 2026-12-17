@@ -17,7 +17,6 @@ export interface Store {
   links: { place?: string; insta?: string; blog?: string; kakao?: string; threads?: string } | null;
 }
 
-export const soon = () => toast('준비 중이에요');
 
 /** 기존 앱의 openSt(): 폐업 아닌 매장 (거래처 제외) */
 export const openStores = (rows: Store[] | null) => (rows ?? []).filter((s) => s.type !== 'PARTNER' && s.status !== 'CLOSED');
@@ -155,7 +154,7 @@ const dtShort = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
 /** 기존 mktSyncBar(): 수집 상태 줄. 네이버 리뷰 수집은 서버 작업 처리기(브라우저)가 붙으면 돈다 */
-export function SyncBar({ sync, onReload }: { sync?: MktSummary['lastSync']; onReload?: () => void }) {
+export function SyncBar({ sync, onReload, note }: { sync?: MktSummary['lastSync']; onReload?: () => void; note?: string }) {
   return (
     <div className="card" style={{ marginBottom: 14, padding: '12px 16px' }}>
       <div className="row wrap" style={{ gap: 10 }}>
@@ -170,12 +169,14 @@ export function SyncBar({ sync, onReload }: { sync?: MktSummary['lastSync']; onR
         <span className="xs mut">
           {sync?.error
             ? sync.error
-            : '네이버 리뷰 · 지표 수집은 서버 작업 처리기(브라우저)가 붙으면 2시간마다 돌아요. 그 전에는 리뷰 붙여넣기로 넣을 수 있어요.'}
+            : (note ?? '네이버 리뷰 · 지표 수집은 서버 작업 처리기(브라우저)가 붙으면 2시간마다 돌아요. 그 전에는 리뷰 붙여넣기로 넣을 수 있어요.')}
         </span>
         <span className="grow" />
-        <button className="btn sm ghost" onClick={() => (onReload ? onReload() : soon())}>
-          새로고침
-        </button>
+        {onReload && (
+          <button className="btn sm ghost" onClick={onReload}>
+            새로고침
+          </button>
+        )}
       </div>
     </div>
   );

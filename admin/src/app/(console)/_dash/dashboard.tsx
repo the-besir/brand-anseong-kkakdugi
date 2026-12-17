@@ -39,7 +39,7 @@ import {
   type KkData,
   type StoreRow,
 } from './data';
-import { askAi, Delta, goHref, Html, Pc, soon, Svg } from './ui';
+import { askAi, Delta, goHref, Html, Pc, Svg } from './ui';
 import { PHASE2, menuOn } from '@/lib/phase';
 
 const typeTag = (t: StoreRow['type']) => (t === 'DIRECT' ? <span className="tag blu">직영</span> : <span className="tag">가맹</span>);
@@ -129,8 +129,8 @@ export function DashTopM({ k }: { k: KkData }) {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) askAi(e.currentTarget.value, router);
           }}
         />
-        <button title="말하기" onClick={soon}>
-          <Svg k="mic" s={20} />
+        <button title="보내기" onClick={() => askAi((document.getElementById('cmd_dash') as HTMLInputElement | null)?.value ?? '', router)}>
+          <Svg k="up" s={20} />
         </button>
       </div>
       <div className="m2-row">
@@ -558,9 +558,6 @@ export function DashBase({ k }: { k: KkData }) {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) askAi(e.currentTarget.value, router);
             }}
           />
-          <button className="ibtn" title="말하기" onClick={soon}>
-            <Svg k="mic" s={18} />
-          </button>
           <button
             className="ibtn send"
             title="보내기"

@@ -6,7 +6,7 @@ import { api } from '@the-besir/web/client';
 import { Delta, IG_HQ, KpiBox, SNS_MODES, Stacking, StoreSeg, SyncBar, TrendCard, addDays, fmt, igHandle, nUrl, openStores, today, type Store } from './common';
 
 /* 인스타 · 스레드 · 카카오톡 분석 (기존 mktInsta2 · mktThreads · mktKakao2).
- * 인스타 · 스레드 숫자는 서버 루틴 sns.collect 가 공식 API 로 모은다(api/v1/mkt/sns/:platform). 카카오톡은 아직 수집 전. */
+ * 인스타 · 스레드 숫자는 서버 루틴 sns.collect 가 공식 API 로 모은다(api/v1/mkt/sns/:platform). 카카오톡 친구 수는 맥미니 수집기(mkt/metrics kakaoFriends). */
 
 type Mode = 'day' | 'week' | 'year';
 interface Ent {
@@ -397,22 +397,99 @@ export function ThreadsTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: s
   );
 }
 
-/** 카카오톡 채널: 본사 채널 + 매장 채널 (채널 주소는 아직 매장 정보에 없음) */
+interface MetricRow {
+  date: string;
+  storeId: string | null;
+  accountId: string | null;
+  metrics: Record<string, number>;
+}
+interface KkEnt {
+  key: string;
+  name: string;
+  url: string;
+  /** 날짜 오름차순 [날짜, 친구 수] */
+  pts: [string, number][];
+}
+/** 그 날짜(포함) 이전 마지막 친구 수 */
+const kkAt = (e: KkEnt, date: string) => {
+  let v: number | null = null;
+  for (const [d, n] of e.pts) if (d <= date) v = n;
+  return v;
+};
+const kkSum = (L: KkEnt[], date: string) => {
+  const v = L.map((e) => kkAt(e, date)).filter((x): x is number => x != null);
+  return v.length ? v.reduce((p, c) => p + c, 0) : null;
+};
+
+/** 14일 친구 수 작은 선 */
+function Spark({ v }: { v: (number | null)[] }) {
+  const n = v.filter((x): x is number => x != null);
+  if (n.length < 2) return null;
+  const lo = Math.min(...n);
+  const hi = Math.max(...n);
+  const pts = v
+    .map((x, i) => (x == null ? null : `${(i / (v.length - 1)) * 70},${hi === lo ? 10 : 18 - ((x - lo) / (hi - lo)) * 16}`))
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <svg width="72" height="20" viewBox="0 0 72 20" aria-hidden>
+      <polyline points={pts} fill="none" stroke="#f5c400" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+/** 카카오톡 채널: 본사 채널 + 매장 채널. 친구 수는 맥미니가 카카오톡 채널 관리자센터에서 30분마다 모은다(SocialMetricDaily kakaoFriends) */
 export function KakaoTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: string) => void }) {
   const [mode, setMode] = useState<Mode>('day');
+  const [M, setM] = useState<MetricRow[] | null>(null);
+  const [hq, setHq] = useState<{ id: string; handle: string } | null>(null);
+  const td = today();
+  const load = useCallback(() => {
+    api<MetricRow[]>(`mkt/metrics?from=${addDays(td, -400)}&to=${td}`)
+      .then((r) => setM(r.filter((x) => typeof x.metrics?.kakaoFriends === 'number')))
+      .catch((e: Error) => toast(e.message));
+    api<{ id: string; platform: string; handle: string; storeIds: string[] }[]>('mkt/accounts')
+      .then((L) => setHq(L.find((a) => a.platform === 'kakao_channel' && !a.storeIds.length) ?? null))
+      .catch(() => setHq(null));
+  }, [td]);
+  useEffect(load, [load]);
   const open = openStores(rows);
-  const E = open.filter((s) => s.links?.kakao).map((s) => ({ sid: s.id, name: s.name, url: s.links!.kakao! }));
+  const ptsOf = (f: (r: MetricRow) => boolean): [string, number][] => (M ?? []).filter(f).map((r) => [r.date, r.metrics.kakaoFriends]);
+  const E: KkEnt[] = [
+    ...(hq ? [{ key: 'hq', name: '본사 채널', url: `https://pf.kakao.com/${hq.handle}`, pts: ptsOf((r) => r.accountId === hq.id && !r.storeId) }] : []),
+    ...open
+      .filter((s) => s.links?.kakao)
+      .map((s) => ({ key: s.id, name: s.name, url: s.links!.kakao!, pts: ptsOf((r) => r.storeId === s.id) })),
+  ];
   const none = open.filter((s) => !s.links?.kakao);
+  const y1 = addDays(td, -1);
+  const y7 = addDays(td, -7);
+  const y30 = addDays(td, -30);
+  const tot = kkSum(E, td);
+  const last = (M ?? []).map((r) => r.date).sort().pop();
+  const live = E.filter((e) => (kkAt(e, td) ?? 0) >= 1).length;
+  const d14 = Array.from({ length: 14 }, (_, i) => addDays(td, i - 13));
   return (
     <>
-      <SyncBar />
+      <SyncBar
+        sync={M && last ? { at: `${last}T00:00:00+09:00`, status: 'DONE', error: null } : null}
+        onReload={load}
+        note="채널 친구 수는 맥미니가 카카오톡 채널 관리자센터에서 30분마다(08~23시) 모아요. 계정 · 로그인 탭에서 카카오톡 채널 맥미니 로그인을 한 번 해 두어야 해요."
+      />
       <div className="grid g4">
-        <KpiBox l="전체 친구 수" v="—" s={`채널 ${E.length}개 합계`} />
-        <KpiBox l="일간 증가" v={<Stacking />} s="어제 대비" />
-        <KpiBox l="주간 증가" v={<Stacking />} s="7일 전 대비" />
-        <KpiBox l="운영 중인 채널" v={`0 / ${E.length}`} s="친구 1명 이상" />
+        <KpiBox l="전체 친구 수" v={tot == null ? '—' : `${fmt(tot)}명`} s={`채널 ${E.length}개 합계`} />
+        <KpiBox l="일간 증가" v={tot == null ? <Stacking /> : <Delta v={diff(tot, kkSum(E, y1))} unit="명" />} s="어제 대비" />
+        <KpiBox l="주간 증가" v={tot == null ? <Stacking /> : <Delta v={diff(tot, kkSum(E, y7))} unit="명" />} s="7일 전 대비" />
+        <KpiBox l="운영 중인 채널" v={`${live} / ${E.length}`} s="친구 1명 이상" />
       </div>
-      <TrendCard title="친구 수 추이" mode={mode} modes={SNS_MODES} onMode={setMode} series={[{ name: '전체 친구', color: '#f5c400' }]} unit="명" />
+      <TrendCard
+        title="친구 수 추이"
+        mode={mode}
+        modes={SNS_MODES}
+        onMode={setMode}
+        series={[{ name: '전체 친구', color: '#f5c400', at: (dt) => kkSum(E, dt) }]}
+        unit="명"
+      />
       <div className="card" style={{ marginTop: 14 }}>
         <h3>매장별 카카오톡 채널</h3>
         <div className="tw">
@@ -427,21 +504,32 @@ export function KakaoTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
                 <th className="n">30일</th>
                 <th>14일</th>
               </tr>
-              {E.map((e) => (
-                <tr key={e.sid}>
-                  <td>{e.name}</td>
-                  <td>
-                    <a className="sm blu" href={e.url} target="_blank" rel="noreferrer">
-                      {e.url.replace(/^https?:\/\//, '')} ↗
-                    </a>
-                  </td>
-                  <td className="n b">—</td>
-                  <td className="n">{dash}</td>
-                  <td className="n">{dash}</td>
-                  <td className="n">{dash}</td>
-                  <td></td>
-                </tr>
-              ))}
+              {E.map((e) => {
+                const now = kkAt(e, td);
+                return (
+                  <tr key={e.key}>
+                    <td>{e.name}</td>
+                    <td>
+                      <a className="sm blu" href={e.url} target="_blank" rel="noreferrer">
+                        {e.url.replace(/^https?:\/\//, '')} ↗
+                      </a>
+                    </td>
+                    <td className="n b">{now == null ? dash : fmt(now)}</td>
+                    <td className="n">
+                      <Delta v={diff(now, kkAt(e, y1))} />
+                    </td>
+                    <td className="n">
+                      <Delta v={diff(now, kkAt(e, y7))} />
+                    </td>
+                    <td className="n">
+                      <Delta v={diff(now, kkAt(e, y30))} />
+                    </td>
+                    <td>
+                      <Spark v={d14.map((d) => kkAt(e, d))} />
+                    </td>
+                  </tr>
+                );
+              })}
               {none.map((s) => (
                 <tr key={s.id}>
                   <td>{s.name}</td>
@@ -457,8 +545,8 @@ export function KakaoTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: str
           </table>
         </div>
         <div className="note" style={{ marginTop: 10 }}>
-          친구 0명 채널(경기광주 · 청주지웰시티 · 동탄)은 카카오맵 매장 등록 때 자동으로 만들어진 채널로 보여요. 점주님이 카카오톡 채널 관리자센터에서 운영을 시작하면 친구 수가
-          쌓입니다. 본사 채널 주소는 매장 링크 탭의 &apos;본사 카카오톡 채널&apos;에 넣어 주세요.
+          친구 0명 채널은 카카오맵 매장 등록 때 자동으로 만들어진 채널일 수 있어요. 점주님이 카카오톡 채널 관리자센터에서 운영을 시작하면 친구 수가 쌓입니다.
+          {!hq && <> 본사 채널 주소는 매장 링크 탭의 &apos;본사 카카오톡 채널&apos;에 넣어 주세요.</>}
         </div>
       </div>
     </>

@@ -29,6 +29,7 @@ export const COLLECTOR_KINDS = [
   'pos.daily',
   'pos.live',
   'pos.receipts',
+  'jette.orders',
 ] as const;
 export type CollectorKind = (typeof COLLECTOR_KINDS)[number];
 

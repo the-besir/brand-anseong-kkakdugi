@@ -1,6 +1,6 @@
 'use client';
 
-import { ICONS, toast } from '@the-besir/ui';
+import { ICONS } from '@the-besir/ui';
 import { XICON } from './kk';
 
 /** 기존 svg(k, s) — 공용 아이콘 + 대시보드에서만 쓰는 몇 개 */
@@ -26,7 +26,6 @@ export function Html({ html, as: Tag = 'div', className, style }: { html: string
   return <Tag className={className} style={style} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-export const soon = () => toast('준비 중이에요');
 
 /** AI 연결(MCP 커넥터) 화면을 켤지. 지금은 쓰지 않아 기본 꺼짐 (admin NEXT_PUBLIC_AI_CONNECT=on 으로 켬) */
 export const AI_CONNECT = process.env.NEXT_PUBLIC_AI_CONNECT === 'on';

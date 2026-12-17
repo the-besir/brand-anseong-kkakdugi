@@ -12,6 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { FatalJobError } from '../jobs/job-worker';
+import { JetteService, jetteViaServer } from '../jette/jette.service';
 import { PosService, posViaServer } from '../pos/pos.service';
 import { RoutinesService } from '../routines/routines.service';
 import { asksHq } from '../mkt/sns-rules';
@@ -69,6 +70,7 @@ export class CollectorService {
     private readonly jobs: JobsService,
     private readonly notifications: NotificationsService,
     private readonly pos: PosService,
+    private readonly jette: JetteService,
   ) {
     routines.define({
       key: 'collector.stats',
@@ -122,6 +124,8 @@ export class CollectorService {
     }[] = [];
     // POS_VIA=server 면 POS 작업은 서버 처리기가 맡는다
     if (posViaServer()) kinds = kinds.filter((k) => !k.startsWith('pos.'));
+    // JETTE_VIA=server 면 제때도 서버 처리기가 맡는다
+    if (jetteViaServer()) kinds = kinds.filter((k) => k !== 'jette.orders');
     for (let i = 0; i < max; i++) {
       const j = await this.jobs.lease(worker, kinds);
       if (!j) break;
@@ -148,12 +152,15 @@ export class CollectorService {
         }
         params = { ...(j.params as object), ...extra };
       }
-      if (j.kind.startsWith('pos.')) {
-        // POS 계정도 비밀번호는 넘겨줄 때만 붙인다
+      if (j.kind.startsWith('pos.') || j.kind === 'jette.orders') {
+        // POS · 제때 계정도 비밀번호는 넘겨줄 때만 붙인다
         try {
-          params = await this.pos.collectorParams(
-            (j.params ?? {}) as Record<string, unknown>,
-          );
+          params =
+            j.kind === 'jette.orders'
+              ? await this.jette.collectorParams(j.params)
+              : await this.pos.collectorParams(
+                  (j.params ?? {}) as Record<string, unknown>,
+                );
         } catch (e) {
           await this.jobs.fail(
             worker,
@@ -364,6 +371,8 @@ export class CollectorService {
           checkedAt: new Date(),
         },
       });
+    if (j.kind === 'jette.orders' && needsLogin)
+      await this.jette.collectorLoginFailed(error);
     if (j.kind.startsWith('pos.') && needsLogin)
       await this.pos.collectorLoginFailed(
         (j.params ?? {}) as Record<string, unknown>,
@@ -759,6 +768,11 @@ export class CollectorService {
         );
       return { saved: Object.keys(m) };
     }
+    if (kind === 'jette.orders')
+      return (await this.jette.saveCollected(p, r)) as unknown as Record<
+        string,
+        Prisma.InputJsonValue
+      >;
     if (kind.startsWith('pos.'))
       return (await this.pos.saveCollected(kind, p, r)) as Record<
         string,
