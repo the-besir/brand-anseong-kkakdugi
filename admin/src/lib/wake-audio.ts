@@ -93,6 +93,44 @@ export function micPrime() {
   } catch {}
 }
 
+/**
+ * 아이폰 앱: 웹 마이크(getUserMedia)를 앱 마이크 허용보다 먼저 열면 iOS 가 'hq.anseongkkakdugi.com 에서 마이크를 사용하도록
+ * 허용하겠습니까?'처럼 사이트 주소로 따로 묻는다 (깍두기 호출 토글). 앱 마이크 허용(“'안성깍두기 본사'이(가) 마이크에…”)을
+ * 먼저 받아 두면 그 뒤 웹 마이크는 묻지 않고 열린다. 그래서 앱에 먼저 묻고, 거절 상태면 막힌 것으로 던진다(→ 설정 안내).
+ * 앱이 아니거나 권한 다리가 없는 예전 앱이면 그냥 지나간다.
+ */
+type PermW = { kkPerm?: (a: string, n?: string) => void };
+type PermItems = Record<string, string> | null;
+function permOnce(send: () => void, ok: (m?: string) => boolean, timeout: number): Promise<string | undefined> {
+  return new Promise((done) => {
+    const on = (e: Event) => {
+      const m = ((e as CustomEvent<{ items?: PermItems }>).detail?.items ?? {})?.mic;
+      if (!ok(m)) return;
+      clearTimeout(t);
+      window.removeEventListener('kk-perm', on);
+      done(m);
+    };
+    const t = setTimeout(() => {
+      window.removeEventListener('kk-perm', on);
+      done(undefined);
+    }, timeout);
+    window.addEventListener('kk-perm', on);
+    send();
+  });
+}
+async function appMicFirst() {
+  const w = window as unknown as PermW;
+  if (!inApp() || !isIOS() || !w.kkPerm) return;
+  const st = await permOnce(() => w.kkPerm!('get'), () => true, 1500);
+  if (!st || st === 'granted') return;
+  const r = st === 'ask' ? await permOnce(() => w.kkPerm!('request', 'mic'), (m) => !!m && m !== 'ask', 60000) : st;
+  if (r && r !== 'granted') {
+    const e = new Error('마이크 권한이 꺼져 있어요');
+    e.name = 'NotAllowedError';
+    throw e;
+  }
+}
+
 export async function micOpen() {
   if (micReady()) return;
   // 오디오 처리만 멈춘 것이면 마이크는 그대로 두고 깨우기만
@@ -110,6 +148,7 @@ export async function micOpen() {
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   let stream: MediaStream;
   try {
+    await appMicFirst();
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
     PRE = ctx;
