@@ -40,7 +40,7 @@ export function StoreChips({ k, val, names, set }: { k: string; val: string; nam
 export function Seg({ k, opts, cur, set, scroll }: { k: string; opts: [string, string][]; cur: string; set: SetSub; scroll?: boolean }) {
   if (scroll) return <ChipBar items={opts} value={cur} onChange={(v) => set({ [k]: v })} />;
   return (
-    <div className="seg" style={{ flexWrap: 'wrap' }}>
+    <div className="seg">
       {opts.map(([v, n]) => (
         <button key={v || '__'} className={cur === v ? 'on' : ''} onClick={() => set({ [k]: v })}>
           {n}

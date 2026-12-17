@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Sk, SkChips, SkList, SkWrap, toast } from '@the-besir/ui';
+import { ChipBar, Sk, SkChips, SkList, SkWrap, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { dLabel, won } from '@/lib/format';
 
@@ -58,6 +58,7 @@ export default function OrderTab() {
   const [err, setErr] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [memo, setMemo] = useState('');
+  const [cat, setCat] = useState('');
   const [busy, setBusy] = useState(false);
   const [, tick] = useState(0);
 
@@ -101,6 +102,8 @@ export default function OrderTab() {
     .map((p) => ({ ...p, cat: p.my >= 2 ? FAV : p.group || '기타' }))
     .sort((a, b) => Number(b.my >= 2) - Number(a.my >= 2) || b.my - a.my || b.n - a.n);
   const cats = [...new Set(P.map((p) => p.cat))];
+  // 고른 카테고리만 (없거나 사라졌으면 전체)
+  const shown = cat && cats.includes(cat) ? [cat] : cats;
   const total = P.reduce((a, p) => a + (cart[p.id] ?? 0) * p.price, 0);
   const q = (id: string, d: number) => setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(999, (c[id] ?? 0) + d)) }));
 
@@ -157,11 +160,20 @@ export default function OrderTab() {
       </div>
 
       <h3 style={{ margin: '20px 0 8px' }}>발주하기</h3>
-      {cats.map((c) => (
+      {/* 카테고리: 한 줄 가로 스크롤, 위에 붙어 있음 */}
+      {cats.length > 1 && (
+        <div className="op-cats">
+          <ChipBar
+            label="카테고리"
+            items={[['', `전체 ${P.length}`] as const, ...cats.map((c) => [c, `${c} ${P.filter((p) => p.cat === c).length}`] as const)]}
+            value={cat && cats.includes(cat) ? cat : ''}
+            onChange={setCat}
+          />
+        </div>
+      )}
+      {shown.map((c) => (
         <div key={c}>
-          <div className="xs mut" style={{ margin: '10px 0 4px' }}>
-            {c}
-          </div>
+          <div className="op-cat-h">{c}</div>
           {P.filter((p) => p.cat === c).map((p) => (
             <div key={p.id} className="row card op-item" style={{ padding: '10px 12px', marginBottom: 6 }}>
               <div className="grow brk">

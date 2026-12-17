@@ -1689,3 +1689,79 @@ html[data-theme] .auth .login input:not([type='checkbox']):focus {
 .wk3d .wk-cta:hover{background:#f1f1f3}.wk3d .wk-cta:active{transform:scale(.98)}
 @media (prefers-reduced-motion:reduce){.wk3d .wk-float,.wk3d .wk-glow,.wk3d .wk-shadow{animation:none}}
 .wk3d .wk-setup{width:min(420px,100%);background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}.wk3d .wk-setup-tx b{color:#fff}.wk3d .wk-setup-tx span{color:rgba(255,255,255,.65)}
+
+/* ===== 카테고리 칩 · 탭 줄은 어느 화면 · 폭에서나 한 줄로 두고 가로로 밀어 본다 (줄바꿈 금지) =====
+   .seg(구분 칩) · .tabs(화면 안 탭) · .chips(추천 질문) · .kseg(점주 현황) · .bf-seg(브리핑 기간) · .chipbar(ChipBar) */
+html[data-theme] .seg,
+html[data-theme] .tabs,
+html[data-theme] .chips,
+html[data-theme] .kseg,
+html[data-theme] .bf-seg {
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  max-width: 100%;
+  min-width: 0;
+}
+html[data-theme] .seg::-webkit-scrollbar,
+html[data-theme] .tabs::-webkit-scrollbar,
+html[data-theme] .chips::-webkit-scrollbar,
+html[data-theme] .kseg::-webkit-scrollbar,
+html[data-theme] .bf-seg::-webkit-scrollbar {
+  display: none;
+}
+html[data-theme] .seg > button,
+html[data-theme] .tabs > button,
+html[data-theme] .tabs > a,
+html[data-theme] .chips > *,
+html[data-theme] .bf-seg > button {
+  flex: none;
+  white-space: nowrap;
+}
+/* 점주 현황 구분은 칸을 고르게 채우되 줄지 않게 */
+html[data-theme] .kseg > button {
+  flex: 1 0 auto;
+  white-space: nowrap;
+}
+/* 줄(row) 안에 든 칩 줄은 남는 폭 안에서 스크롤 (밀려나 화면을 넘지 않게) */
+.row > .seg,
+.row > .chipbar {
+  flex-shrink: 1;
+}
+
+/* 어두운 화면의 구분 칩(.seg): 고른 칩이 거의 안 보이고 안 고른 글자가 흐리던 것 → 고른 칩은 밝은 알약(화면 위 탭과 같은 모양) */
+html[data-theme='dark'] .seg {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  padding: 3px !important;
+}
+html[data-theme='dark'] .seg button {
+  color: #c7c7ce !important;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px !important;
+}
+html[data-theme='dark'] .seg button.on {
+  background: #f4f4f6 !important;
+  color: #111114 !important;
+  box-shadow: none !important;
+}
+
+/* 발주 가능 · 마감 띠(.banner): 휴대폰에서 설명이 좁은 칸에 눌려 작게 꺾이던 것 → 제목 · 버튼 한 줄, 설명은 아래 전체 폭 */
+@media (max-width: 640px) {
+  .banner {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .banner > .big {
+    flex: 1 1 auto;
+  }
+  .banner > .grow {
+    order: 3;
+    flex: 1 1 100% !important;
+    min-width: 0;
+  }
+}
