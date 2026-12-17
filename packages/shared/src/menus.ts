@@ -38,11 +38,11 @@ export const HQ_MENUS = {
 export type HqMenuKey = keyof typeof HQ_MENUS;
 
 /**
- * 2차 기능 (2026-12-15 결정): 만들어 두었지만 아직 쓰지 않는 메뉴. 전자계약, 회계 · 정산(로열티 · 청구).
- * 발주 · 물류(logi)는 2026-12-16 1차로 옮겼다.
- * 기본은 숨기고, 쓰기 시작하면 환경 변수 NEXT_PUBLIC_PHASE2=on (서버는 PHASE2=on) 으로 켠다. 코드 · 데이터는 그대로 둔다.
+ * 2차 기능: 만들어 두었지만 아직 쓰지 않는 본사 메뉴. 비어 있으면 모두 보인다.
+ * 2026-12-15 전자계약 · 회계를 2차로 뺐다가, 발주 · 물류(logi)는 2026-12-16, 계약서(contract) · 회계(acct)는 2026-12-17 1차로 옮겼다.
+ * 다시 숨기려면 여기에 넣는다 (켜는 것은 NEXT_PUBLIC_PHASE2=on).
  */
-export const HQ_PHASE2: readonly HqMenuKey[] = ['contract', 'acct'];
+export const HQ_PHASE2: readonly HqMenuKey[] = [];
 
 /** 사이드바 묶음. 기존 GROUPS 에 승인함·루틴·계정을 더했다. */
 export const HQ_MENU_GROUPS: { label: string; keys: HqMenuKey[] }[] = [

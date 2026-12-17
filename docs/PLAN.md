@@ -40,6 +40,7 @@ AI가 들어갈 자리(`server`의 ai 모듈)만 만들어 둔다. AI는 Claude�
 - 루틴: 제때 주문 수집(`jette.orders`), 발주 마감 알림(`order.cutoff`), 로열티 청구 준비(`royalty.ready`), 미납 알림(`billing.overdue`)
 - 대시보드 · 브리핑 · 캘린더의 발주 · 로열티 · 계약서 칸
 - 알림톡 · 문자(솔라피): 아직 붙이지 않았다. 2차 기능을 켤 때 같이 붙인다
+- 2026-12-17: 본사 계약서(`contract`) · 회계(`acct`)와 대시보드 · 브리핑 · 캘린더의 계약 · 로열티 칸, 로열티 청구 준비 · 미납 알림 루틴(본사에만 알림)을 1차로 옮겼다. 점주 포털 정산 탭과 알림톡은 아직 2차
 - 켜는 법: Vercel(admin · portal) `NEXT_PUBLIC_PHASE2=on`, Cloudtype(server) `PHASE2=on`. 목록은 `packages/shared/src/menus.ts` 의 `HQ_PHASE2` · `OWNER_PHASE2`
 
 ## 3. 레포 구조
