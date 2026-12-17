@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Card, DeleteAccountModal, PasswordModal, ThemeToggle, toast } from '@the-besir/ui';
+import { Card, DeleteAccountModal, PasswordModal, toast } from '@the-besir/ui';
 import { api, inApp, logout, testPush, useMe } from '@the-besir/web/client';
 import { AiConnCard } from '@/components/ai-conn-card';
 import { ROLE } from '@/components/profile-menu';
@@ -59,13 +59,6 @@ export default function MySettingsPage() {
           <button className="btn sm" onClick={() => setPw(true)}>
             비밀번호 변경
           </button>
-        </div>
-      </Card>
-
-      <Card title="화면">
-        <ThemeToggle />
-        <div className="xs mut" style={{ marginTop: 6 }}>
-          이 기기에만 저장돼요.
         </div>
       </Card>
 

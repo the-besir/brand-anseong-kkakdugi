@@ -1132,6 +1132,57 @@ html body .seg.seg-scroll {
   white-space: nowrap;
 }
 
+/* 본사 앱(휴대폰) 화면 안 탭(발주 · 매출 · 마케팅 등): 밑줄형 규칙과 알약형 선택 배경이 섞여 선택된 탭이 글자에 붙고
+   그림자가 잘려 보였다. 한 줄 가로 스크롤 알약 칩으로 통일하고, 위에 붙을 때는 상단 헤더(52px) 밑에 붙인다 */
+@media (max-width: 860px) {
+  html[data-theme] .hq-shell .tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px !important;
+    overflow-x: auto;
+    border: 0 !important;
+    border-radius: 0 !important;
+    top: 52px !important;
+    margin: 0 -16px 14px !important;
+    padding: 8px 16px !important;
+  }
+  html[data-theme] .hq-shell .tab {
+    flex: none;
+    white-space: nowrap;
+    padding: 8px 14px !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    line-height: 1.2;
+    box-shadow: none !important;
+  }
+  html[data-theme='light'] .hq-shell .tab {
+    background: rgba(16, 24, 40, 0.05) !important;
+    color: #5b6371 !important;
+  }
+  html[data-theme='light'] .hq-shell .tab.on {
+    background: #15171c !important;
+    color: #fff !important;
+  }
+  html[data-theme='dark'] .hq-shell .tabs {
+    background: rgba(12, 11, 20, 0.92) !important;
+  }
+  html[data-theme='dark'] .hq-shell .tab {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #a9acb6 !important;
+  }
+  html[data-theme='dark'] .hq-shell .tab.on {
+    background: #fff !important;
+    color: #15171c !important;
+  }
+  /* 탭 안 건수 배지는 선택 여부와 상관없이 읽히게 */
+  html[data-theme] .hq-shell .tab .c {
+    background: rgba(127, 127, 127, 0.22);
+    color: inherit;
+  }
+}
+
 /* 일반 버튼(.btn)이 카드 · 바탕과 같은 색이라 안 보이던 것: 밝은 테마는 흰 바탕에 옅은 테두리(#e3e6ea)뿐이라 흰 카드 위에서 묻혔고,
    어두운 테마도 6% 밝기라 묻혔다. 연한 회색 바탕 + 또렷한 테두리로. 강조(.pri · .acc · .brand) · 고스트는 그대로 */
 html[data-theme='light'] .btn:not(.pri):not(.acc):not(.brand):not(.ghost) {

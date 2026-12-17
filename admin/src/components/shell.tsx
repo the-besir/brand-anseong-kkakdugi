@@ -15,7 +15,7 @@ import { orbTap, useWake, wakeOn } from './wake';
 const SIDE_COLLAPSED = 'hq.sideCollapsed';
 
 /** 개인 설정(/me): 메뉴 권한과 상관없이 누구나. 프로필 레이어 > 설정 */
-const ME_MENU = { label: '설정', title: '설정', sub: '내 정보 · 비밀번호 · 화면 모드 · 알림 · AI 연결' };
+const ME_MENU = { label: '설정', title: '설정', sub: '내 정보 · 비밀번호 · 알림 · AI 연결' };
 
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
