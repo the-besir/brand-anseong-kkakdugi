@@ -1664,7 +1664,7 @@ html[data-theme] .auth .login input:not([type='checkbox']):focus {
 }
 
 /* 깍두기 화면: 카드 없이 화면 전체에 떠 있는 3D 깍두기, 닫기는 아래 CTA */
-.wkov.wk3d{overflow:hidden;box-sizing:border-box;flex-direction:column;justify-content:space-between;align-items:stretch;padding:calc(24px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));background:radial-gradient(90% 60% at 50% 38%,rgba(255,106,61,.28),transparent 70%),linear-gradient(180deg,rgba(14,12,14,.94),rgba(8,8,10,.97))!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;animation:wk3in .35s cubic-bezier(.2,.8,.2,1)}
+.wkov.wk3d{overflow:hidden;box-sizing:border-box;flex-direction:column;justify-content:space-between;align-items:stretch;padding:calc(24px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));background:radial-gradient(90% 60% at 50% 38%,rgba(255,106,61,.28),transparent 70%),linear-gradient(180deg,rgba(14,12,14,.94),rgba(8,8,10,.97))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;color:#fff;animation:wk3in .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes wk3in{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
 .wk3d .wk-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0;width:100%;max-width:520px;margin:0 auto}
 .wk3d .wk-float{position:relative;animation:wk3float 3.4s ease-in-out infinite}

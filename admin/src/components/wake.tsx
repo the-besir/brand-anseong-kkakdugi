@@ -1146,21 +1146,18 @@ export function WakeLayer() {
       )}
       {S && (
         <div
-          className={`wkov st-${S}`}
+          className={`wkov wk3d st-${S}`}
           role="dialog"
           aria-modal="true"
           aria-label="깍두기"
         >
-          <div className="wk-card">
-            <button
-              className="wk-x"
-              onClick={() => end('x')}
-              aria-label="닫기"
-              title="닫기 (Esc)"
-            >
-              ✕
-            </button>
-            <Cube cls={S} />
+          {/* 카드 없이 화면 전체: 떠 있는 3D 깍두기 + 글 + 아래 닫기 버튼 */}
+          <div className="wk-stage">
+            <div className="wk-float">
+              <div className="wk-glow" />
+              <Cube cls={`xl ${S}`} />
+            </div>
+            <div className="wk-shadow" />
             <div className="wk-t">{WK.title}</div>
             <div className="wk-s">{WK.sub}</div>
             {S === 'think' && <Progress />}
@@ -1181,14 +1178,18 @@ export function WakeLayer() {
                 else void wakeStart();
               }}
             />
-            <div className="wk-btns">
-              <button className="btn ghost" onClick={() => end('btn')}>
-                닫기
-              </button>
-            </div>
+          </div>
+          <div className="wk-foot">
             <div className="wk-tip">
               “잘못 불렀어” · “닫아”라고 말해도 닫혀요
             </div>
+            <button
+              className="wk-cta"
+              onClick={() => end('btn')}
+              title="닫기 (Esc)"
+            >
+              닫기
+            </button>
           </div>
         </div>
       )}
