@@ -6,6 +6,7 @@ import { api } from '@the-besir/web/client';
 import { AreaEdit } from './area-edit';
 import { OpenubLogin, openubExpired, useOperator } from '@/components/openub-login';
 import { obWon, OpenubResult, type ObResult } from './area-openub';
+import { loadNaverAsLeaflet } from './area-naver';
 import {
   RADII,
   ST_KO,
@@ -155,27 +156,40 @@ export function AreaMap({
     } catch {}
   }, []);
 
-  // 지도 만들기 (OpenStreetMap 기본 지도)
+  // 지도 만들기: NEXT_PUBLIC_NAVER_MAP_CLIENT_ID 가 있으면 네이버 지도, 없거나 인증 실패면 OpenStreetMap
+  const [prov, setProv] = useState<'naver' | 'osm' | null>(null);
+  const [osmOnly, setOsmOnly] = useState(false);
   useEffect(() => {
     let dead = false;
-    loadLeaflet()
+    const el = mapEl.current;
+    const key = osmOnly ? '' : (process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID ?? '');
+    const fallback = () => {
+      if (dead) return;
+      toast('네이버 지도 인증에 실패해서 기본 지도로 보여 줘요 (NCP 에 이 주소가 등록됐는지 확인)', 5000);
+      setOsmOnly(true);
+    };
+    (key ? loadNaverAsLeaflet(key, fallback).catch(() => loadLeaflet()) : loadLeaflet())
       .then((Lf) => {
-        if (dead || !mapEl.current) return;
+        if (dead || !el) return;
         L.current = Lf;
         const c0: LL = st.current.stores.some((s) => s.lat) ? [37.1, 127.2] : [37.2, 127.1];
-        const m = Lf.map(mapEl.current, { zoomControl: true }).setView(c0, 9);
-        Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+        const m = Lf.map(el, { zoomControl: true }).setView(c0, 9);
+        if (!Lf.naver) Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
         m.on('click', (e: { latlng: { lat: number; lng: number } }) => clickRef.current(e.latlng.lat, e.latlng.lng));
         map.current = m;
+        layers.current = [];
+        setProv(Lf.naver ? 'naver' : 'osm');
         setMapOk(true);
       })
       .catch((e: Error) => toast(e.message));
     return () => {
       dead = true;
+      setMapOk(false);
       map.current?.remove();
       map.current = null;
+      if (el) el.innerHTML = '';
     };
-  }, []);
+  }, [osmOnly]);
 
   const drawPts = useCallback((): LL[] => {
     if (tool === 'circle') return cc ? circlePts(cc[0], cc[1], cr) : [];
@@ -710,9 +724,11 @@ export function AreaMap({
             {/* 지도를 띄우기 전에는 지도 자리에 뼈대 */}
             {!mapOk && <Sk h="100%" r={12} style={{ position: 'absolute', inset: 0 }} />}
           </div>
-          <div className="xs mut" style={{ marginTop: 6 }}>
-            기본 지도(OpenStreetMap) 사용 중 · 연동 › 네이버 지도에 Client ID를 넣으면 네이버 지도로 바뀌어요
-          </div>
+          {prov === 'osm' && (
+            <div className="xs mut" style={{ marginTop: 6 }}>
+              기본 지도(OpenStreetMap) 사용 중 · 네이버 지도 Client ID(NEXT_PUBLIC_NAVER_MAP_CLIENT_ID)가 없거나 인증에 실패했어요
+            </div>
+          )}
         </div>
       </div>
       {pending && (
