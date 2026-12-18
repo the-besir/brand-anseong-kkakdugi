@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CONN_KINDS, CONN_STATUS_LABEL, connLabels, type ConnKind, type ConnStatus } from '@the-besir/shared';
+import { CONN_KINDS, CONN_STATUS_LABEL, connLabels, type ConnField, type ConnKind, type ConnStatus } from '@the-besir/shared';
 import { Card, Empty, Modal, PasswordInput, Select, toast, SkTable } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { OpenubLogin, useOperator } from '@/components/openub-login';
@@ -124,7 +124,7 @@ export default function ConnPage() {
         return;
       }
       await api('pos/collect', {
-        body: c.kind === 'kiwoom_pos' ? { date: d, vendor: 'kiwoom' } : { date: d, storeId: c.scope },
+        body: c.kind === 'kiwoom_pos' && c.scope === 'hq' ? { date: d, vendor: 'kiwoom' } : { date: d, storeId: c.scope },
       });
       toast(`${c.storeName ?? '키움 매장'} ${d} 매출을 받는 중이에요. 잠시 뒤 새로고침해 상태를 확인해 주세요.`);
     } catch (e) {
@@ -318,10 +318,10 @@ function ConnForm({ form, stores, onClose, onSaved }: { form: Form; stores: Stor
           </div>
         </div>
         <div className="xs mut">{def.hint}</div>
-        {def.fields.map((fd) => (
+        {(def.fields as readonly ConnField[]).filter((fd) => !(fd.storeOnly && scope === 'hq')).map((fd) => (
           <div key={fd.key}>
             <label>{fd.label}</label>
-            {'options' in fd ? (
+            {fd.options ? (
               <Select
                 value={f.config[fd.key] || null}
                 placeholder={`${fd.label} 선택`}

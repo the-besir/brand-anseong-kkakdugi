@@ -128,7 +128,8 @@ const yesterday = (ymd: string) => {
 /**
  * POS 매출 수집 (DESIGN.md 7.2 pos.daily · pos.live).
  * - 오케이포스: 매장마다 계정 (연동 kind okpos, scope 매장)
- * - 키움: 본사 회사 계정 하나 (연동 kind kiwoom_pos, config.companyCode) + 매장 코드 Store.posStoreId
+ * - 키움: 매장 계정(연동 kind kiwoom_pos, scope 매장)이 있으면 그것, 없으면 본사 회사 계정 하나(scope hq).
+ *   config.companyCode + 매장 코드(매장 계정의 config.storeCode, 없으면 Store.posStoreId)
  */
 @Injectable()
 export class PosService {
@@ -218,12 +219,25 @@ export class PosService {
       where: { kind: { in: ['okpos', 'kiwoom_pos'] }, status: 'login_failed' },
       select: { kind: true, scope: true },
     });
-    const kiwoomFailed = failed.some((a) => a.kind === 'kiwoom_pos');
+    const kwFailed = new Set(
+      failed.filter((a) => a.kind === 'kiwoom_pos').map((a) => a.scope),
+    );
     const okposFailed = new Set(
       failed.filter((a) => a.kind === 'okpos').map((a) => a.scope),
     );
+    // 키움: 매장 계정이 있는 매장은 그 계정, 없으면 본사 계정의 상태로
+    const kwOwn = new Set(
+      (
+        await this.prisma.externalAccount.findMany({
+          where: { kind: 'kiwoom_pos', scope: { not: 'hq' } },
+          select: { scope: true },
+        })
+      ).map((a) => a.scope),
+    );
     return stores.filter((s) =>
-      s.posVendor === 'kiwoom' ? !kiwoomFailed : !okposFailed.has(s.id),
+      s.posVendor === 'kiwoom'
+        ? !kwFailed.has(kwOwn.has(s.id) ? s.id : 'hq')
+        : !okposFailed.has(s.id),
     );
   }
 
@@ -337,21 +351,22 @@ export class PosService {
       };
     }
     if (store.posVendor === 'kiwoom') {
-      const storeCode = store.posStoreId?.trim();
+      const acct = await this.kiwoomAcct(store.id);
+      const cfg = (acct?.config ?? null) as {
+        companyCode?: string;
+        storeCode?: string;
+      } | null;
+      const storeCode = (cfg?.storeCode || store.posStoreId || '').trim();
       if (!storeCode) {
         throw new FatalJobError(
-          `${store.name}: 매장 정보의 POS 매장 ID 에 키움 매장 코드(예: 0002)를 넣어 주세요.`,
+          `${store.name}: 연동 화면 키움POS 매장 계정의 매장코드나 매장 정보의 POS 매장 ID 에 키움 매장 코드(예: 0002)를 넣어 주세요.`,
         );
       }
-      const acct = await this.prisma.externalAccount.findUnique({
-        where: { kind_scope: { kind: 'kiwoom_pos', scope: 'hq' } },
-      });
       const password = decryptField(acct?.secret);
-      const companyCode = (acct?.config as { companyCode?: string } | null)
-        ?.companyCode;
+      const companyCode = cfg?.companyCode;
       if (!acct?.username || !password || !companyCode) {
         throw new FatalJobError(
-          '연동 화면에 키움POS 계정(회사코드 · 아이디 · 비밀번호)이 없어요.',
+          `${store.name}: 연동 화면에 키움POS 계정(회사코드 · 아이디 · 비밀번호)이 없어요. 매장 계정이나 본사 계정을 넣어 주세요.`,
         );
       }
       return {
@@ -444,12 +459,28 @@ export class PosService {
   ) {
     const where =
       store.posVendor === 'kiwoom'
-        ? { kind: 'kiwoom_pos', scope: 'hq' }
+        ? {
+            kind: 'kiwoom_pos',
+            scope: (await this.kiwoomAcct(store.id))?.scope ?? 'hq',
+          }
         : { kind: 'okpos', scope: store.id };
     await this.prisma.externalAccount.updateMany({
       where,
       data: { status, message, checkedAt: new Date() },
     });
+  }
+
+  /** 키움 계정: 매장 계정이 있으면 그것, 없으면 본사 계정 */
+  private async kiwoomAcct(storeId: string) {
+    const own = await this.prisma.externalAccount.findUnique({
+      where: { kind_scope: { kind: 'kiwoom_pos', scope: storeId } },
+    });
+    return (
+      own ??
+      this.prisma.externalAccount.findUnique({
+        where: { kind_scope: { kind: 'kiwoom_pos', scope: 'hq' } },
+      })
+    );
   }
 
   private async storeById(id: string) {

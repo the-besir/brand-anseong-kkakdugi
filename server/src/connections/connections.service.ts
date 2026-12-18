@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { ExternalAccount, Prisma } from '@prisma/client';
-import { CONN_KINDS } from '@the-besir/shared';
+import { CONN_KINDS, type ConnField } from '@the-besir/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { decryptField, encryptField } from '../common/crypto';
@@ -136,10 +136,12 @@ export class ConnectionsService {
     }
     // 정의된 칸만 남긴다
     const config: Record<string, string> = {};
-    for (const f of def.fields) {
+    for (const f of def.fields as readonly ConnField[]) {
+      if (f.storeOnly && d.scope === 'hq') continue;
       const v = d.config?.[f.key]?.trim();
+      if (!v && f.optional) continue;
       if (!v) throw new BadRequestException(`${f.label}을(를) 넣어 주세요.`);
-      if ('options' in f && !f.options.some((o) => o.value === v)) {
+      if (f.options && !f.options.some((o) => o.value === v)) {
         throw new BadRequestException(`${f.label}을(를) 확인해 주세요.`);
       }
       config[f.key] = v;
@@ -171,6 +173,16 @@ export class ConnectionsService {
       create: { kind: d.kind, scope: d.scope, ...data },
       update: data,
     });
+    // 매장 POS 계정을 넣으면 그 매장은 그 POS 로 매출을 받는다 (매장 정보의 POS 종류 · 매장코드를 맞춘다)
+    if (d.scope !== 'hq' && (d.kind === 'kiwoom_pos' || d.kind === 'okpos')) {
+      await this.prisma.store.update({
+        where: { id: d.scope },
+        data: {
+          posVendor: d.kind === 'kiwoom_pos' ? 'kiwoom' : 'okpos',
+          ...(config.storeCode ? { posStoreId: config.storeCode } : {}),
+        },
+      });
+    }
     await this.audit.log({
       actor,
       action: prev ? 'connection.update' : 'connection.create',

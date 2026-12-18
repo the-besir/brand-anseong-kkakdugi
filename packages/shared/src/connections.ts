@@ -7,14 +7,21 @@ export interface ConnField {
   key: string;
   label: string;
   options?: { value: string; label: string }[];
+  /** 비워 둬도 된다 */
+  optional?: boolean;
+  /** 매장 계정일 때만 보이는 칸 */
+  storeOnly?: boolean;
 }
 
 export const CONN_KINDS = {
   kiwoom_pos: {
     label: '키움POS',
-    scope: 'hq',
-    hint: '회사 계정 하나로 연결된 매장 매출을 모두 본다',
-    fields: [{ key: 'companyCode', label: '회사코드' }],
+    scope: 'any',
+    hint: '본사 회사 계정 하나로 여러 매장을 보거나(매장 정보의 POS 매장 ID 에 키움 매장코드), 매장마다 그 매장 계정을 넣는다. 매장 계정을 넣으면 그 매장은 키움으로 매출을 받는다',
+    fields: [
+      { key: 'companyCode', label: '회사코드' },
+      { key: 'storeCode', label: '매장코드 (키움 매장 번호, 예: 0002 · 모르면 비워 두기)', optional: true, storeOnly: true },
+    ],
   },
   okpos: {
     label: '오케이포스',
