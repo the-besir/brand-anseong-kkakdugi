@@ -27,8 +27,8 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.0.0"
+        versionCode = 12
+        versionName = "1.1.0"
     }
 
     // 앱 두 개 (2026-12-15 결정): hq = 안성깍두기 본사(admin), owner = 안성깍두기 점주(portal)
