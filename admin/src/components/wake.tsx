@@ -63,7 +63,7 @@ import {
  * 켜고 끄기는 이 기기에 기억한다(kk.wake). 마이크 권한이 이미 있으면 다음에 열 때 바로 듣는다.
  */
 
-type Stage = '' | 'hello' | 'listen' | 'follow' | 'think' | 'idle' | 'say';
+type Stage = '' | 'hello' | 'listen' | 'follow' | 'think' | 'idle' | 'say' | 'paused';
 const PREF = 'kk.wake';
 /** 불렀을 때 첫 대답 */
 const GREET = '네, 말씀하세요';
@@ -124,6 +124,10 @@ const WK = {
   micNeed: '' as '' | 'ask' | 'denied' | 'granted',
   /** 사람이 비서를 눌러 막힌 것: 허용되면 바로 다시 듣는다 */
   micRetry: false,
+  /** 3D 화면에서 [정지]로 멈춘 대답: 멈춘 문장부터 남은 글 (▶ 이어서 듣기) · 대답 전체 (↺ 처음부터) */
+  resume: '',
+  resumeAll: '',
+  stopBtn: false,
 };
 let router: ReturnType<typeof useRouter> | null = null;
 
@@ -1014,8 +1018,9 @@ async function run(text: string) {
 }
 
 /** 대답을 읽어 주고, 되묻는 말이면 한 번 더 듣고 아니면 닫는다 */
-async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
+async function say(text: string, o: { ask?: boolean; end?: boolean; resume?: boolean } = {}) {
   const my = WK.gen;
+  WK.stopBtn = false;
   const chat = WK.inChat;
   WK.sayText = text;
   // AI 비서 대화로 넘어왔으면 3D 화면 없이 대화 말풍선을 보며 듣는다.
@@ -1024,7 +1029,7 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
     chatFocus(WK.chatId, true);
     show('say', '깍두기가 말하는 중', text.length > 40 && bargeOk() ? '“깍두기야” 하면 멈추고 다시 들어요' : '');
   } else show('say', '', '');
-  if (!/^잘 못/.test(text)) WK.lastSay = text;
+  if (!o.resume && !/^잘 못/.test(text)) WK.lastSay = text;
   // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서, 닫고 스피커로 바뀔 틈을 둔 뒤 말한다 (“네, 말씀하세요”와 같게)
   if (isIOS()) {
     micClose();
@@ -1048,7 +1053,13 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   }
   if (chat) chatFocus(null);
   if (my !== WK.gen) return;
-  // 정지를 누르면: 대화 화면에서는 읽기만 멈추고 다음 질문을 듣는다, 3D 화면에서는 닫는다
+  // 3D 화면의 [정지]: 닫지 않고 멈춘 채로 둔다 (▶ 이어서 듣기 · ↺ 처음부터 · 닫기)
+  if (r === 'stop' && !chat && WK.stopBtn) {
+    WK.stopBtn = false;
+    show('paused', '멈췄어요', '다시 들으시려면 ▶ 이어서 듣기를 눌러 주세요');
+    return;
+  }
+  // 그 밖의 정지: 대화 화면에서는 읽기만 멈추고 다음 질문을 듣는다, 3D 화면에서는 닫는다
   if (r === 'stop' && !chat) return end();
   // 대답을 다 읽어도 끄지 않고 그대로 다음 질문을 기다린다 (CONV_WAIT 동안 말이 없으면 닫는다).
   // 끝인사(고마워 등 end)만 닫는다
@@ -1059,6 +1070,25 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   }
   end();
   setTimeout(closeSpeakIfDone, 1800);
+}
+
+/** 3D 화면 [정지]: 지금 읽는 문장부터 남은 글을 기억하고 멈춘다 */
+function sayPause() {
+  const L = speechLines();
+  if (!L.parts.length || L.done) return;
+  WK.resume = L.parts.slice(Math.max(0, L.idx)).join(' ');
+  WK.resumeAll = L.parts.join(' ');
+  WK.stopBtn = true;
+  stopSpeak();
+}
+/** ▶ 이어서 듣기 (all: ↺ 처음부터) */
+function sayResume(all = false) {
+  const t = all ? WK.resumeAll : WK.resume;
+  if (!t) return;
+  unlockAudio();
+  WK.gen++;
+  WK.busy = true;
+  void say(t, { resume: true });
 }
 
 /**
@@ -1187,6 +1217,28 @@ function SayLine() {
         </button>
       )}
     </>
+  );
+}
+
+/** 3D 화면 읽기 단추: 읽는 중 ⏸ 정지, 멈추면 ▶ 이어서 듣기 · ↺ 처음부터 */
+function SayCtl({ paused }: { paused: boolean }) {
+  useVoice();
+  const L = speechLines();
+  if (paused)
+    return (
+      <div className="wk-ctl">
+        <button className="on" onClick={() => sayResume()}>
+          ▶ 이어서 듣기
+        </button>
+        <button onClick={() => sayResume(true)}>↺ 처음부터</button>
+      </div>
+    );
+  // 긴 대답을 읽고 있을 때만 (짧은 말은 금방 끝난다)
+  if (!L.parts.length || L.done) return null;
+  return (
+    <div className="wk-ctl">
+      <button onClick={sayPause}>⏸ 정지</button>
+    </div>
   );
 }
 
@@ -1522,8 +1574,8 @@ export function WakeLayer() {
             <div
               className="wk-float"
               // 읽는 중에 깍두기를 누르면 읽기를 멈추고 다시 듣는다 ("깍두기야"를 못 듣는 휴대폰도)
-              onClick={S === 'say' ? () => void onWake('') : undefined}
-              style={S === 'say' ? { cursor: 'pointer' } : undefined}
+              onClick={S === 'say' || S === 'paused' ? () => void onWake('') : undefined}
+              style={S === 'say' || S === 'paused' ? { cursor: 'pointer' } : undefined}
             >
               <div className="wk-glow" />
               <Cube cls={`xl ${S}`} />
@@ -1538,6 +1590,7 @@ export function WakeLayer() {
               </>
             )}
             {S === 'think' && <Progress />}
+            {(S === 'say' || S === 'paused') && <SayCtl paused={S === 'paused'} />}
             {!srMode() && (S === 'listen' || S === 'follow') && (
               <div className="lvl" id="wklvl">
                 {Array.from({ length: 7 }, (_, k) => (
@@ -1567,7 +1620,9 @@ export function WakeLayer() {
           </div>
           <div className="wk-foot">
             <div className="wk-tip">
-              {S === 'say'
+              {S === 'paused'
+                ? '깍두기를 누르면 새로 물어볼 수 있어요'
+                : S === 'say'
                 ? bargeOk()
                   ? '“깍두기야” 하거나 깍두기를 누르면 멈추고 다시 들어요'
                   : '깍두기를 누르면 멈추고 다시 들어요'

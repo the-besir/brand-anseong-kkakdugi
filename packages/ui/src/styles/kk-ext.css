@@ -1968,3 +1968,8 @@ html[data-theme='light'] .wkbar {
   opacity: 0.55;
 }
 .micwarn button.micwarn-btn{position:static;align-self:stretch;margin-top:6px;padding:9px 12px;border-radius:10px;background:#e5484d;color:#fff;font-weight:800;font-size:13.5px}
+/* 깍두기 3D 화면 읽기 단추: ⏸ 정지 · ▶ 이어서 듣기 · ↺ 처음부터 */
+.wk3d .wk-ctl{display:flex;gap:10px;justify-content:center;margin-top:14px}
+.wk3d .wk-ctl button{height:44px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1);color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+.wk3d .wk-ctl button.on{background:#fff;color:#15171c;border-color:#fff}
+.wk3d .wk-ctl button:active{transform:scale(.97)}
