@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Card, DeleteAccountModal, DevicePerms, PasswordModal, toast } from '@the-besir/ui';
 import { api, inApp, logout, testPush, useMe } from '@the-besir/web/client';
 import { AiConnCard } from '@/components/ai-conn-card';
+import { AiSettingsCard } from '@/components/ai-settings-card';
 import { ROLE } from '@/components/profile-menu';
 import { canSeeMenu } from '@/lib/menus';
 import { AI_CONNECT } from '../_dash/ui';
@@ -78,6 +79,8 @@ export default function MySettingsPage() {
           <div className="sm mut">알림은 휴대폰 앱으로 와요. 알림 시험은 앱의 이 화면에서 할 수 있어요.</div>
         )}
       </Card>
+
+      {canSeeMenu(me.access, 'ai') && <AiSettingsCard />}
 
       {AI_CONNECT && <AiConnCard />}
 

@@ -6,9 +6,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatAction, ChatItem } from '@the-besir/shared';
 import { toast, SkChat } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
-import { dictate, useWake, wakeAvailable, wakeOn, wakeToggle } from '@/components/wake';
-import { UsageTab } from './usage-tab';
-import { VoiceTab } from './voice-tab';
+import { KCube } from '@/components/kcube';
+import { dictate, useWake, wakeAvailable, wakeOn } from '@/components/wake';
 import { PHASE2 } from '@/lib/phase';
 import { Svg } from '../_dash/ui';
 
@@ -50,13 +49,14 @@ export default function AiPage() {
   );
 }
 
-/** AI 비서: 대화 · 승인 대기. 말로 하기 · 깍두기 호출은 components/wake.tsx (기존 앱의 음성 설정 탭은 뺐다) */
+/** AI 비서: 늘 대화. 승인 대기는 머리 오른쪽 승인함(빨간 숫자), 음성 설정 · 사용량 · 호출 켜기는 설정(/me). 말로 하기 · 깍두기 호출은 components/wake.tsx */
 function AiChat() {
   const router = useRouter();
   const sp = useSearchParams();
   const q = sp.get('q');
   const focus = sp.get('focus');
-  const [tab, setTab] = useState<'chat' | 'review' | 'voice' | 'usage'>('chat');
+  const [boxOpen, setBoxOpen] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -81,8 +81,7 @@ function AiChat() {
       const d = (e as CustomEvent<{ id: string | null; speaking: boolean }>).detail;
       setSpeakId(d.speaking ? d.id : null);
       if (!d.id) return;
-      setTab('chat');
-      setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 80);
+      setTimeout(() => toEnd(true), 80);
     };
     window.addEventListener('kk-ai-focus', f);
     return () => window.removeEventListener('kk-ai-focus', f);
@@ -115,25 +114,28 @@ function AiChat() {
     return () => clearInterval(h);
   }, [running, load]);
 
-  // 새 말이 생기면 맨 아래로
+  // 들어오면 늘 최신 대화(맨 아래)부터. 새 말이 생겨도 맨 아래로
   useEffect(() => {
-    if (!items || tab !== 'chat') return;
+    if (!items) return;
     if (items.length !== lastLen.current) {
-      // 처음 열 때는 바로, 그 뒤 새 말은 부드럽게
+      // 처음 열 때는 바로(페이지 이동 · 글자 · 칸이 늦게 자리 잡아도 몇 번 더 내린다), 그 뒤 새 말은 부드럽게
       const first = lastLen.current === 0;
       lastLen.current = items.length;
-      requestAnimationFrame(() =>
-        window.scrollTo({ top: document.body.scrollHeight, behavior: first ? 'auto' : 'smooth' }),
-      );
+      if (!first) return void requestAnimationFrame(() => toEnd(true));
+      const ts = [0, 60, 200, 450, 900].map((ms) => setTimeout(() => toEnd(false), ms));
+      return () => ts.forEach(clearTimeout);
     }
-  }, [items, tab]);
+  }, [items]);
+  function toEnd(smooth: boolean) {
+    endRef.current?.scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' });
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  }
 
   const send = useCallback(
     async (raw: string) => {
       const t = raw.trim();
       if (!t) return;
       setText('');
-      setTab('chat');
       try {
         const it = await api<ChatItem>('ai/chat', { body: { text: t } });
         setItems((prev) => [...(prev ?? []), it]);
@@ -148,7 +150,6 @@ function AiChat() {
   // 사이드바 '깍두기 문의': 입력창에 바로 적게
   useEffect(() => {
     if (!focus) return;
-    setTab('chat');
     router.replace('/ai');
     requestAnimationFrame(() => inputRef.current?.focus());
   }, [focus, router]);
@@ -185,7 +186,6 @@ function AiChat() {
   // 고치기: 보낸 말을 입력창으로 돌려놓고 이 카드는 지운다
   const edit = async (t: ChatItem) => {
     await del(t.id);
-    setTab('chat');
     setText(t.text);
     requestAnimationFrame(() => inputRef.current?.focus());
   };
@@ -199,66 +199,44 @@ function AiChat() {
   const rv = I.filter((t) => t.status === 'REVIEW');
 
   const head = (
-    <>
-      <div className="aihead">
-        <span className={`orb ${wk || running ? 'on' : ''}`} />
-        <div className="grow">
-          <div className="nm">깍두기</div>
-          <div className="st">
-            {running ? (
-              '답을 쓰고 있어요…'
-            ) : wk ? (
-              <>
-                <span className="livedot" />
-                “깍두기야” 하고 부르면 바로 대답해요
-              </>
-            ) : (
-              '호출이 꺼져 있어요 · 아래 마이크를 눌러도 돼요'
-            )}
-          </div>
+    <div className="aihead">
+      <KCube size={40} spin={wk || running} className="aihead-cube" />
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div className="nm">깍두기</div>
+        <div className="st">
+          {running ? (
+            '답을 쓰고 있어요…'
+          ) : wk ? (
+            <>
+              <span className="livedot" />
+              “깍두기야” 하고 부르면 바로 대답해요
+            </>
+          ) : (
+            '적거나 아래 마이크를 눌러 말해 보세요'
+          )}
         </div>
-        {canVoice && <button className={`sw2 ${wk ? 'on' : ''}`} title="깍두기 호출 켜기/끄기" aria-label="깍두기 호출 켜기/끄기" onClick={wakeToggle} />}
       </div>
-      <div className="tabs">
-        <button className={`tab ${tab === 'chat' ? 'on' : ''}`} onClick={() => setTab('chat')}>
-          대화
-        </button>
-        <button className={`tab ${tab === 'review' ? 'on' : ''}`} onClick={() => setTab('review')}>
-          승인 대기{rv.length ? <span className="c">{rv.length}</span> : null}
-        </button>
-        <button className={`tab ${tab === 'voice' ? 'on' : ''}`} onClick={() => setTab('voice')}>
-          음성 설정
-        </button>
-        <button className={`tab ${tab === 'usage' ? 'on' : ''}`} onClick={() => setTab('usage')}>
-          사용량
-        </button>
-      </div>
-    </>
+      {/* 승인함: 승인을 기다리는 일이 생기면 빨간 원에 숫자 */}
+      <button className="aibox-btn" onClick={() => setBoxOpen(true)} aria-label={`승인함${rv.length ? ` ${rv.length}건` : ''}`}>
+        <Svg k="check" s={16} />
+        <span>승인함</span>
+        {rv.length > 0 && <b className="aibox-n">{rv.length > 99 ? '99+' : rv.length}</b>}
+      </button>
+    </div>
   );
 
-  if (tab === 'usage')
-    return (
-      <div className="chatwrap">
-        {head}
-        <UsageTab />
-      </div>
-    );
-
-  if (tab === 'voice')
-    return (
-      <div className="chatwrap">
-        {head}
-        <VoiceTab />
-      </div>
-    );
-
-  if (tab === 'review')
-    return (
-      <div className="chatwrap">
-        {head}
-        {rv.length ? (
-          <div className="col" style={{ gap: 12 }}>
-            {rv.map((t) => (
+  const box = boxOpen && (
+    <div className="aibox-ov" onClick={() => setBoxOpen(false)}>
+      <div className="aibox" role="dialog" aria-label="승인함" onClick={(e) => e.stopPropagation()}>
+        <div className="aibox-h">
+          <b className="grow">승인함{rv.length ? ` · ${rv.length}건` : ''}</b>
+          <button className="btn sm ghost" onClick={() => setBoxOpen(false)} aria-label="닫기">
+            ✕
+          </button>
+        </div>
+        <div className="aibox-b">
+          {rv.length ? (
+            rv.map((t) => (
               <div key={t.id} className="card">
                 <div className="row" style={{ alignItems: 'baseline' }}>
                   <b className="grow">{t.action?.title ?? t.text}</b>
@@ -276,7 +254,13 @@ function AiChat() {
                   <button className="btn pri sm" disabled={busy === t.id} onClick={() => run(t.id)}>
                     {busy === t.id ? '실행 중…' : '실행'}
                   </button>
-                  <button className="btn sm" onClick={() => edit(t)}>
+                  <button
+                    className="btn sm"
+                    onClick={() => {
+                      setBoxOpen(false);
+                      void edit(t);
+                    }}
+                  >
                     고치기
                   </button>
                   <button className="btn sm ghost" onClick={() => del(t.id)}>
@@ -284,18 +268,20 @@ function AiChat() {
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="empty">승인을 기다리는 일이 없어요</div>
-        )}
+            ))
+          ) : (
+            <div className="empty">승인을 기다리는 일이 없어요</div>
+          )}
+        </div>
       </div>
-    );
+    </div>
+  );
 
   let lastDay = '';
   return (
-    <div className="chatwrap">
+    <div className="chatwrap aichat">
       {head}
+      {box}
       {!items ? (
         <SkChat n={2} label="대화를 불러오는 중" />
       ) : I.length ? (
@@ -313,16 +299,19 @@ function AiChat() {
                   </div>
                 </div>
                 <div className={`msg ai${speakId === t.id ? ' speaking' : ''}`}>
-                  <span className="mini" />
+                  <span className="mini3d">
+                    <KCube size={28} spin={speakId === t.id || t.status === 'RUNNING'} />
+                  </span>
                   <Answer t={t} busy={busy === t.id} onRun={run} onEdit={edit} onDel={del} onCopy={copy} />
                 </div>
               </div>
             );
           })}
+          <div ref={endRef} />
         </div>
       ) : (
         <div className="welcome">
-          <div className="orb" />
+          <KCube size={72} spin className="welcome-cube" />
           <h2>무엇이든 물어보세요</h2>
           <p>매출 · 발주 · 리뷰 · 일정부터 업계 뉴스까지, 적으면 바로 답해요</p>
         </div>
@@ -422,7 +411,10 @@ function Answer({
   const rest = long ? L.slice(SHOW_LINES).join('\n').trim() : '';
   return (
     <div className="bubble">
-      <div className="tx">{say}</div>
+      <div className="ai-name">
+        깍두기 <span>{timeOnly(t.createdAt)}</span>
+      </div>
+      <Rich text={say} />
       {t.link && (
         <div style={{ marginTop: 6 }}>
           <Link className="blu" href={t.link}>
@@ -433,7 +425,9 @@ function Answer({
       {rest && (
         <details>
           <summary>자세히 보기 ▾</summary>
-          <div className="detail">{rest}</div>
+          <div className="detail">
+            <Rich text={rest} />
+          </div>
         </details>
       )}
       {t.sources.length > 0 && (
@@ -454,6 +448,34 @@ function Answer({
           ×
         </button>
       </div>
+    </div>
+  );
+}
+
+const timeOnly = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' });
+
+/** 대답 글을 읽기 좋게: 빈 줄로 문단, '- · • 1.' 로 시작하는 줄은 들여 쓴 목록, ':' 로 끝나는 짧은 줄은 소제목 */
+function Rich({ text }: { text: string }) {
+  const blocks = text.replace(/\r/g, '').trim().split(/\n{2,}/);
+  return (
+    <div className="rich">
+      {blocks.map((b, i) => (
+        <div key={i} className="rp">
+          {b.split('\n').map((ln, j) => {
+            const m = ln.match(/^\s*(?:[-•·*]|(\d+)[.)])\s+(.*)$/);
+            if (m)
+              return (
+                <div key={j} className="rli">
+                  <span className="rb">{m[1] ? `${m[1]}.` : '•'}</span>
+                  <span>{m[2]}</span>
+                </div>
+              );
+            const t = ln.replace(/\*\*/g, '');
+            if (/^[^\s].{0,24}[:：]$/.test(t)) return <div key={j} className="rh">{t.replace(/[:：]$/, '')}</div>;
+            return <div key={j}>{t || '\u00a0'}</div>;
+          })}
+        </div>
+      ))}
     </div>
   );
 }
