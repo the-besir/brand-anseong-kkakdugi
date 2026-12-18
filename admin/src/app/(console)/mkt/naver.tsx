@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, SkChart, SkList, toast } from '@the-besir/ui';
+import { Modal, SkChart, SkList, toast, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import {
   CountChart,
@@ -493,19 +493,18 @@ function Analysis({ stores, all, per, onTab }: { stores: Store[]; all: Store[]; 
             </a>
           </span>
         </h3>
-        <div className="seg">
-          {(
+        <ChipBar
+          label="리뷰 구분"
+          items={(
             [
               ['pos', '긍정 리뷰', 'grn'],
               ['neg', '부정 리뷰', ''],
               ['neu', '중립 · 기타', ''],
             ] as const
-          ).map(([k, l, c]) => (
-            <button key={k} className={sent === k ? 'on' : ''} onClick={() => setSent(k)}>
-              {l} <b className={c}>{per2(k).length}</b>
-            </button>
-          ))}
-        </div>
+          ).map(([k, l, c]) => [k, <>{l} <b className={c}>{per2(k).length}</b></>] as const)}
+          value={sent}
+          onChange={setSent}
+        />
         <div className="xs mut" style={{ marginTop: 8 }}>
           {sent === 'neg'
             ? '부정 표현이 들어 있거나 별점 3점 이하인 리뷰예요. 빨간 글자가 걸린 표현이에요.'

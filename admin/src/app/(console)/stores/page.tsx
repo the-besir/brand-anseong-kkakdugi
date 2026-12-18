@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Modal, Select, toast, SkTable } from '@the-besir/ui';
+import { Card, Empty, Modal, Select, toast, SkTable, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 type StoreType = 'DIRECT' | 'FRANCHISE' | 'PARTNER';
@@ -71,13 +71,7 @@ export default function StoresPage() {
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="row">
-        <div className="seg">
-          {TABS.map((t) => (
-            <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
-              {t.label} {rows ? rows.filter(t.match).length : ''}
-            </button>
-          ))}
-        </div>
+        <ChipBar label="매장 구분" items={TABS.map((t) => [t.key, `${t.label} ${rows ? rows.filter(t.match).length : ''}`.trim()] as const)} value={tab} onChange={setTab} />
         <span className="grow" />
         {canWrite && (
           <button className="btn sm" onClick={() => setEdit({ type: 'FRANCHISE', status: 'PREPARING', royaltyType: 'RATE', royaltyValue: 2.2 })}>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { SkKpis, SkTable, SkWrap, toast } from '@the-besir/ui';
+import { SkKpis, SkTable, SkWrap, toast, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import type { Area, AreaStore } from './area-geo';
 import { AreaMap } from './area-map';
@@ -37,17 +37,15 @@ export default function AreaPage() {
   return (
     <>
       <div className="row wrap" style={{ gap: 10, marginBottom: 14 }}>
-        <div className="seg">
-          <button className={tab === 'map' ? 'on' : ''} onClick={() => setTab('map')}>
-            🗺 지도 · 상권 그리기
-          </button>
-          <button className={tab === 'manage' ? 'on' : ''} onClick={() => setTab('manage')}>
-            📁 저장한 상권 관리{' '}
-            <span className="cs-cn" style={{ marginLeft: 4 }}>
-              {areas.length}
-            </span>
-          </button>
-        </div>
+        <ChipBar
+          label="상권"
+          items={[
+            ['map', '🗺 지도 · 상권 그리기'],
+            ['manage', <>📁 저장한 상권 관리 <span className="cs-cn" style={{ marginLeft: 4 }}>{areas.length}</span></>],
+          ] as const}
+          value={tab}
+          onChange={setTab}
+        />
       </div>
       {tab === 'manage' && !ready ? (
         // 저장한 상권을 받기 전: 요약 칸 + 상권 표 모양

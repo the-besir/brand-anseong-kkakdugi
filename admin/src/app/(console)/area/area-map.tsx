@@ -516,13 +516,7 @@ export function AreaMap({
       <h3>
         상권 그리기 <span className="tag acc r">그리는 중</span>
       </h3>
-      <div className="seg" style={{ marginBottom: 10 }}>
-        {TOOLS.map(([k, n]) => (
-          <button key={k} className={tool === k ? 'on' : ''} onClick={() => setTool(k)}>
-            {n}
-          </button>
-        ))}
-      </div>
+      <ChipBar label="그리기 도구" style={{ marginBottom: 10 }} items={TOOLS.map(([k, n]) => [k, n] as const)} value={tool} onChange={setTool} />
       {tool === 'circle' && (
         <>
           <label className="xs mut">반경</label>

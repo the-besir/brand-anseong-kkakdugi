@@ -3,7 +3,7 @@
 import { PHASE2 } from '@/lib/phase';
 
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { Modal, SkCal, SkList, toast } from '@the-besir/ui';
+import { Modal, SkCal, SkList, toast, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { GoogleCard } from './google-card';
 import {
@@ -399,13 +399,7 @@ export default function CalPage() {
         </button>
         <b className="gc-title">{title}</b>
         <span className="grow" />
-        <div className="seg">
-          {MODES.map(([k, l]) => (
-            <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <ChipBar label="보기" items={MODES} value={mode} onChange={setMode} />
       </div>
       {evReady && stReady ? body : <SkCal />}
       <div style={{ marginTop: 14 }}>

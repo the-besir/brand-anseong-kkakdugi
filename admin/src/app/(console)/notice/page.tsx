@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, Empty, Kpi, Modal, Select, toast, SkCards } from '@the-besir/ui';
+import { Card, Empty, Kpi, Modal, Select, toast, SkCards, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { PORTAL_URL, copyText } from '@/lib/urls';
 
@@ -178,14 +178,15 @@ export default function NoticePage() {
       </div>
 
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
-        <div className="seg">
-          <button className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>
-            공지 · 협의
-          </button>
-          <button className={tab === 'req' ? 'on' : ''} onClick={() => setTab('req')}>
-            점주 요청 {newReq || ''}
-          </button>
-        </div>
+        <ChipBar
+          label="공지"
+          items={[
+            ['list', '공지 · 협의'],
+            ['req', `점주 요청${newReq ? ` ${newReq}` : ''}`],
+          ] as const}
+          value={tab}
+          onChange={setTab}
+        />
         <span className="grow" />
         {canWrite && (
           <>

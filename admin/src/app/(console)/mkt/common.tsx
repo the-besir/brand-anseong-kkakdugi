@@ -244,13 +244,7 @@ export function StoreSeg({ list, cur, onPick }: { list: [string, string][]; cur:
 /** 기간 토글 (일간 · 주간 · 년간 등) */
 export function Seg<K extends string>({ items, cur, onPick }: { items: [K, string][]; cur: K; onPick: (k: K) => void }) {
   return (
-    <div className="seg">
-      {items.map(([k, l]) => (
-        <button key={k} className={cur === k ? 'on' : ''} onClick={() => onPick(k)}>
-          {l}
-        </button>
-      ))}
-    </div>
+    <ChipBar items={items} value={cur} onChange={onPick} />
   );
 }
 

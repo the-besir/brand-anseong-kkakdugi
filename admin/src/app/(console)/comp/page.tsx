@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Kpi, SkList, SkTable, toast } from '@the-besir/ui';
+import { Kpi, SkList, SkTable, toast, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 
 interface Store {
@@ -64,13 +64,7 @@ export default function CompPage() {
   return (
     <>
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
-        <div className="seg">
-          {tabs.map(([k, l]) => (
-            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <ChipBar label="구분" items={tabs} value={tab} onChange={setTab} />
       </div>
       {tab === 'brand' ? (
         <CompBrand />

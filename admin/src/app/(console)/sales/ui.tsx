@@ -38,16 +38,7 @@ export function StoreChips({ k, val, names, set }: { k: string; val: string; nam
 
 /** 기존 앱 rkSeg() */
 export function Seg({ k, opts, cur, set, scroll }: { k: string; opts: [string, string][]; cur: string; set: SetSub; scroll?: boolean }) {
-  if (scroll) return <ChipBar items={opts} value={cur} onChange={(v) => set({ [k]: v })} />;
-  return (
-    <div className="seg">
-      {opts.map(([v, n]) => (
-        <button key={v || '__'} className={cur === v ? 'on' : ''} onClick={() => set({ [k]: v })}>
-          {n}
-        </button>
-      ))}
-    </div>
-  );
+  return <ChipBar items={opts} value={cur} onChange={(v) => set({ [k]: v })} />;
 }
 
 /** 매출 화면 첫 불러오기 뼈대: 숫자 칸 + 그래프 (+ 표) */

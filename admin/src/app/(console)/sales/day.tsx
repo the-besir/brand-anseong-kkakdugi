@@ -395,11 +395,7 @@ function HourCard({ data, sel, stf, cur, sub, set }: { data: SalesData; sel: str
       시간대별 매출{' '}
       <span className="xs mut" style={{ fontWeight: 500 }}>{ttl}{stf ? ' · ' + stf : ' · POS 7곳'}</span>
       <span className="r">
-        <div className="seg">
-          {([['d', '이 날'], ['w', '요일 평균'], ['m', '월 평균']] as const).map(([k, n]) => (
-            <button key={k} className={mode === k ? 'on' : ''} onClick={() => set({ hrMode: k })}>{n}</button>
-          ))}
-        </div>
+        <ChipBar label="기준" items={[['d', '이 날'], ['w', '요일 평균'], ['m', '월 평균']] as const} value={mode} onChange={(k) => set({ hrMode: k })} />
       </span>
     </h3>
   );

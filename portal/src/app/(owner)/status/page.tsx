@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { SkChart, SkChips, SkKpis, SkList, SkWrap } from '@the-besir/ui';
+import { SkChart, SkChips, SkKpis, SkList, SkWrap, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { addDays, addMonths, manK, won } from '@/lib/format';
 
@@ -146,19 +146,17 @@ export default function StatusTab() {
 
   return (
     <div className="owner-pg">
-      <div className="kseg">
-        {(
-          [
-            ['d', '일'],
-            ['m', '월'],
-            ['y', '년'],
-          ] as const
-        ).map(([k, l]) => (
-          <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>
-            {l}
-          </button>
-        ))}
-      </div>
+      <ChipBar
+        label="기간"
+        style={{ marginBottom: 12 }}
+        items={[
+          ['d', '일'],
+          ['m', '월'],
+          ['y', '년'],
+        ] as const}
+        value={mode}
+        onChange={setMode}
+      />
       <div className="kgrid">
         <div className="card kk">
           <div className="l">{lab} 발주</div>

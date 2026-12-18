@@ -9,7 +9,7 @@ import {
   type HqMenuKey,
 } from '@the-besir/shared';
 import { menuOn } from '@/lib/phase';
-import { Card, Empty, Select, toast, SkTable } from '@the-besir/ui';
+import { Card, Empty, Select, toast, SkTable, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { ROLE } from '@/components/profile-menu';
 
@@ -101,17 +101,7 @@ function Settings() {
   const current = TABS.some((t) => t.key === tab) ? tab : 'hq';
   return (
     <div className="col" style={{ gap: 14 }}>
-      <div className="seg" style={{ alignSelf: 'flex-start' }}>
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={current === t.key ? 'on' : ''}
-            onClick={() => setTab(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <ChipBar label="계정" items={TABS.map((t) => [t.key, t.label] as const)} value={current} onChange={setTab} />
       {current === 'hq' && <HqUsers selfId={me.user.id} />}
       {current === 'owner' && <OwnerUsers />}
       {current === 'request' && (

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Kpi, Modal, Select, toast, SkTable, SkForm } from '@the-besir/ui';
+import { Card, Empty, Kpi, Modal, Select, toast, SkTable, SkForm, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { won } from '@/lib/format';
 import { ExpTab, LogiProfTab, RoysetTab } from './extra-tabs';
@@ -546,19 +546,16 @@ function ArTab({ tick, onOpen }: { tick: number; onOpen: (id: string) => void })
       <Card
         title="청구서"
         right={
-          <div className="seg">
-            {(
-              [
-                ['open', '미수'],
-                ['paid', '입금'],
-                ['all', '전체'],
-              ] as const
-            ).map(([k, l]) => (
-              <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>
-                {l}
-              </button>
-            ))}
-          </div>
+          <ChipBar
+            label="청구서 상태"
+            items={[
+              ['open', '미수'],
+              ['paid', '입금'],
+              ['all', '전체'],
+            ] as const}
+            value={filter}
+            onChange={setFilter}
+          />
         }
       >
         {!list ? (

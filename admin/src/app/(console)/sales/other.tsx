@@ -141,11 +141,7 @@ export function SalesCust({ sub, set }: { sub: Sub; set: SetSub }) {
         <h3>
           고객 분석{' '}
           <span className="r">
-            <div className="seg">
-              {([[3, '3개월'], [6, '6개월'], [12, '12개월'], [24, '24개월']] as const).map(([v, l]) => (
-                <button key={v} className={N === v ? 'on' : ''} onClick={() => set({ cuN: v })}>{l}</button>
-              ))}
-            </div>
+            <ChipBar label="기간" items={[[3, '3개월'], [6, '6개월'], [12, '12개월'], [24, '24개월']] as const} value={N} onChange={(v) => set({ cuN: v })} />
           </span>
         </h3>
         <div className="sm mut">네이버 방문자 리뷰(몇 번째 방문인지, 누구와, 왜 왔는지)와 POS 일매출(매출 ÷ 주문 수)로 손님을 나눠 봤어요. 성별 · 연령은 POS에 입력되지 않아 리뷰 동행 · 목적으로 짐작해요.</div>
