@@ -47,10 +47,13 @@ type Linked = { storeId: string; store: string; key: string; url: string };
 export function siteOrigin(v: string) {
   try {
     const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
-    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) throw new Error();
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.'))
+      throw new Error();
     return u.origin;
   } catch {
-    throw new BadRequestException('접속 사이트 주소를 확인해 주세요. 예: https://m.kiwoompaypos.co.kr');
+    throw new BadRequestException(
+      '접속 사이트 주소를 확인해 주세요. 예: https://m.kiwoompaypos.co.kr',
+    );
   }
 }
 
@@ -124,7 +127,10 @@ export class ConnectionsService {
   async list(actor?: AuthUser) {
     const [rows, stores] = await Promise.all([
       this.prisma.externalAccount.findMany({
-        where: actor && actor.kind !== 'OPERATOR' ? { kind: { notIn: [...OPERATOR_KINDS] } } : undefined,
+        where:
+          actor && actor.kind !== 'OPERATOR'
+            ? { kind: { notIn: [...OPERATOR_KINDS] } }
+            : undefined,
         orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
       }),
       this.storeNames(),
@@ -166,7 +172,8 @@ export class ConnectionsService {
     const prev = await this.prisma.externalAccount.findUnique({
       where: { kind_scope: { kind: d.kind, scope: d.scope } },
     });
-    if (!prev?.secret && !password) {
+    // 오픈업은 비밀번호 없이 휴대폰 인증번호로 로그인한다
+    if (d.kind !== 'openub' && !prev?.secret && !password) {
       throw new BadRequestException('비밀번호를 넣어 주세요.');
     }
     // 공식 토큰이 있는 계정(인스타 · 스레드)은 토큰 확인 결과와 토큰이 다루는 계정 목록을 그대로 둔다
