@@ -16,7 +16,10 @@ interface SAcc {
 }
 const kakaoId = (u: string) => (u.match(/pf\.kakao\.com\/(_[A-Za-z0-9]+)/) || [])[1] || '';
 
-const KEYS = ['place', 'insta', 'kakao', 'blog'] as const;
+const KEYS = ['place', 'insta', 'threads', 'kakao', 'blog'] as const;
+const igId = (u: string) => ((u.match(/instagram\.com\/([A-Za-z0-9._]+)/) || [])[1] || '').toLowerCase();
+/** 스레드 칸: '@아이디'나 아이디만 넣어도 주소로 */
+const threadsUrl = (v: string) => (/^@?[A-Za-z0-9._]+$/.test(v) ? `https://www.threads.com/@${v.replace(/^@/, '')}` : v);
 
 export function LinksTab({ rows }: { rows: Store[] | null }) {
   const [edits, setEdits] = useState<Record<string, Record<string, string>>>({});
@@ -30,6 +33,7 @@ export function LinksTab({ rows }: { rows: Store[] | null }) {
   const saveLink = async (s: Store, k: string, v: string) => {
     // 카카오 칸은 채널 주소만: 다른 주소면 친구 수 수집에서 조용히 빠진다
     if (k === 'kakao' && v && !kakaoId(v)) return toast('카카오는 채널 주소(https://pf.kakao.com/_xxxx)를 넣어 주세요');
+    if (k === 'threads' && v) v = threadsUrl(v);
     const links: Record<string, string> = { ...(s.links ?? {}) } as Record<string, string>;
     if (v) links[k] = v;
     else delete links[k];
@@ -70,6 +74,7 @@ export function LinksTab({ rows }: { rows: Store[] | null }) {
                 <th>구분</th>
                 <th>네이버 플레이스</th>
                 <th>인스타그램</th>
+                <th>스레드</th>
                 <th>카카오톡 채널</th>
                 <th>블로그</th>
               </tr>
@@ -78,11 +83,17 @@ export function LinksTab({ rows }: { rows: Store[] | null }) {
                   <td>{s.name}</td>
                   <td>{s.type === 'DIRECT' ? <span className="tag blu">직영</span> : <span className="tag">가맹</span>}</td>
                   {KEYS.map((k) => {
-                    const v = s.links?.[k] || '';
+                    const v = (s.links as Record<string, string> | undefined)?.[k] || '';
+                    // 스레드가 비어 있으면 인스타와 같은 아이디를 흐리게 보여 준다 (스레드 아이디 = 인스타 아이디)
+                    const ig = k === 'threads' && !v ? igId(s.links?.insta || '') : '';
                     return (
                       <td key={k} style={{ minWidth: 220 }}>
                         <div className="row">
-                          <input defaultValue={v} placeholder="https://" onBlur={(e) => e.target.value.trim() !== v && saveLink(s, k, e.target.value.trim())} />
+                          <input
+                            defaultValue={v}
+                            placeholder={ig ? `@${ig} (인스타와 같은 아이디)` : k === 'threads' ? '@아이디 또는 https://' : 'https://'}
+                            onBlur={(e) => e.target.value.trim() !== v && saveLink(s, k, e.target.value.trim())}
+                          />
                           {v && (
                             <a className="btn sm ghost" href={v} target="_blank" rel="noreferrer">
                               열기
@@ -121,6 +132,7 @@ export function LinksTab({ rows }: { rows: Store[] | null }) {
           {[
             ['홈페이지', homepage],
             ['인스타 (ggagdugi.official)', 'https://www.instagram.com/ggagdugi.official'],
+            ['스레드 (ggagdugi.official)', 'https://www.threads.com/@ggagdugi.official'],
             ['리틀리', 'https://litt.ly/anseong_kkakdugi'],
           ].map(([n, u]) => (
             <a key={n} className="btn sm" href={u} target="_blank" rel="noreferrer">

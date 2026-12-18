@@ -136,7 +136,8 @@ function useAcctModel(S: Store[], C: Conns) {
     k === 'instagram'
       ? igOf(r)
       : k === 'threads'
-        ? thHandle(r.s?.links?.threads) || (r.id === 'hq' ? (C.get('hq', 'threads')?.username ?? '') : '')
+        ? // 스레드 아이디는 인스타 아이디와 같다: 매장 링크에 스레드 주소가 없으면 인스타 아이디로
+          thHandle(r.s?.links?.threads) || (r.id === 'hq' ? C.get('hq', 'threads')?.username || HQ_IG : igOf(r))
         : k === 'kakao_channel'
           ? kkId(r.s?.links?.kakao)
           : '';
@@ -153,6 +154,8 @@ function useAcctModel(S: Store[], C: Conns) {
     }
     if (k === 'threads') {
       if (c?.hasToken) return connCell(c);
+      // 본사 인스타를 같이 쓰는 매장은 스레드도 본사 계정
+      if (shared(r.s) && !thHandle(r.s?.links?.threads)) return { cls: 'blu', label: '본사 스레드로', ok: true, na: true };
       if (!handle(r, k)) return { cls: '', label: '스레드 없음', ok: false, na: true };
       return { cls: 'red', label: '토큰 없음', ok: false };
     }
