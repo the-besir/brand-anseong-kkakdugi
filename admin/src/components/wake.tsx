@@ -1702,15 +1702,8 @@ export function WakeLayer() {
             </div>
             <div className="wk-shadow" />
             {S === 'say' ? (
-              <>
-                <Lyrics />
-                {(WK.bargeOn || WK.bargeTxt) && (
-                  <div className="wk-said none" style={{ marginTop: 8 }}>
-                    <span className="wk-said-l">{WK.bargeOn ? '🎙 “깍두기야” 듣는 중 · 들린 말' : '🎙'}</span>
-                    <i>{WK.bargeTxt || '…'}</i>
-                  </div>
-                )}
-              </>
+              // 읽는 중 '깍두기야' 듣기에 들린 말(WK.bargeTxt)은 원인 찾기용이라 화면에 안 보인다 (서버 기록 kind barge 에만)
+              <Lyrics />
             ) : (
               <>
                 <div className="wk-t">{WK.title}</div>
