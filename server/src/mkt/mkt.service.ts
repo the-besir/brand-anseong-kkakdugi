@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Logger,
   Injectable,
   NotFoundException,
   type OnModuleInit,
@@ -22,6 +23,7 @@ import { kstDate } from '../common/kst';
 import { byStoreCode } from '../common/sort';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RoutinesService } from '../routines/routines.service';
 import { MetaClient } from './meta.client';
 import type { IgLocationSetting } from './meta-rules';
 import type {
@@ -90,6 +92,7 @@ export interface InboxItem {
 /** 마케팅: 리뷰 · 댓글 수신함, 답글 승인, 지표, SNS 계정 (기존 본사앱 viewMkt) */
 @Injectable()
 export class MktService implements OnModuleInit {
+  private readonly logger = new Logger(MktService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -97,7 +100,70 @@ export class MktService implements OnModuleInit {
     private readonly jobs: JobsService,
     private readonly meta: MetaClient,
     private readonly ai: AiService,
-  ) {}
+    routines: RoutinesService,
+  ) {
+    routines.define({
+      key: 'mkt.autodraft',
+      label: '답글 AI 초안',
+      desc: '답글이 필요한 새 리뷰 · 댓글(최근 30일, 새것부터)에 AI 초안을 넣어 둔다. 올리지는 않는다 (1시간마다, 한 번에 15건)',
+      schedule: '20 * * * *',
+      run: () => this.autoDraft(),
+    });
+  }
+
+  /** 초안 없는 답글 필요 항목에 AI 초안. 본사 확인이 필요한 댓글은 뺀다. 연달아 2번 실패하면(맥미니 꺼짐 등) 멈춘다 */
+  async autoDraft(limit = 15) {
+    const since = new Date(Date.now() - 30 * 864e5);
+    const [reviews, comments] = await Promise.all([
+      this.prisma.review.findMany({
+        where: {
+          replyStatus: 'none',
+          OR: [
+            { writtenAt: { gte: since } },
+            { writtenAt: null, firstSeenAt: { gte: since } },
+          ],
+        },
+        select: { id: true, writtenAt: true, firstSeenAt: true },
+      }),
+      this.prisma.comment.findMany({
+        where: {
+          replyStatus: 'none',
+          needsHq: false,
+          writtenAt: { gte: since },
+        },
+        select: { id: true, writtenAt: true },
+      }),
+    ]);
+    const todo = [
+      ...reviews.map((r) => ({
+        id: `r:${r.id}`,
+        at: (r.writtenAt ?? r.firstSeenAt).getTime(),
+      })),
+      ...comments.map((c) => ({ id: `c:${c.id}`, at: c.writtenAt.getTime() })),
+    ]
+      .sort((a, b) => b.at - a.at)
+      .slice(0, limit);
+    let ok = 0;
+    let fail = 0;
+    let streak = 0;
+    for (const t of todo) {
+      try {
+        await this.draftReply(null, t.id);
+        ok++;
+        streak = 0;
+      } catch (e) {
+        fail++;
+        this.logger.warn(`autodraft ${t.id}: ${(e as Error).message}`);
+        if (++streak >= 2) break;
+      }
+    }
+    return {
+      status: fail && !ok ? 'partial' : 'ok',
+      waiting: reviews.length + comments.length,
+      drafted: ok,
+      failed: fail,
+    };
+  }
 
   onModuleInit() {
     // 등록에 실패하면 그 리뷰 · 댓글을 '등록 실패'로 돌려 다시 승인 요청할 수 있게 한다
@@ -524,7 +590,7 @@ export class MktService implements OnModuleInit {
   }
 
   /** AI 답글 초안: 매장 말투대로 Claude 가 쓰고 초안으로 저장한다 (올리지는 않음, 승인 요청은 사람이) */
-  async draftReply(actor: AuthUser, id: string) {
+  async draftReply(actor: AuthUser | null, id: string) {
     const x = await this.load(id);
     if (x.row.replyStatus === 'posted')
       throw new BadRequestException('이미 게시된 답글이에요.');
@@ -581,7 +647,7 @@ export class MktService implements OnModuleInit {
       maxOutputTokens: 700,
       refType: x.kind === 'review' ? 'Review' : 'Comment',
       refId: x.id,
-      userId: actor.id,
+      userId: actor?.id,
     });
     const body = cleanDraft(r.text, ch);
     if (!body)
