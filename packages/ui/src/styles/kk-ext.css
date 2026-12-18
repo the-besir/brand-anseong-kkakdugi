@@ -1945,3 +1945,19 @@ html[data-theme='light'] .wkbar {
     animation: none !important;
   }
 }
+
+/* AI 비서: 깍두기가 말하는 동안 입력창 위 막대 (소리 물결 · 지금 읽는 문장 · 정지) */
+.ai-speak{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 10px 10px 14px;border-radius:18px;background:linear-gradient(135deg,#ff7a3d,#e8452c);color:#fff;box-shadow:0 10px 28px rgba(232,69,44,.35);animation:aiSpkIn .28s ease-out}
+@keyframes aiSpkIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.ai-speak-wave{display:flex;align-items:center;gap:3px;height:26px;flex:none}
+.ai-speak-wave i{display:block;width:4px;height:100%;border-radius:3px;background:#fff;transform-origin:center;animation:aiSpkW 1s ease-in-out infinite}
+.ai-speak-wave i:nth-child(2){animation-delay:-.8s}.ai-speak-wave i:nth-child(3){animation-delay:-.6s}.ai-speak-wave i:nth-child(4){animation-delay:-.4s}.ai-speak-wave i:nth-child(5){animation-delay:-.2s}
+@keyframes aiSpkW{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.ai-speak.ld .ai-speak-wave i{animation-duration:1.8s;opacity:.7}
+.ai-speak-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.35}
+.ai-speak-tx b{font-size:12px;font-weight:700;opacity:.85}
+.ai-speak-tx span{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-speak-stop{flex:none;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border:0;border-radius:999px;background:#fff;color:#e8452c;font-size:14px;font-weight:800;cursor:pointer}
+.ai-speak-stop i{width:10px;height:10px;border-radius:2px;background:currentColor}
+.ai-speak-stop:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){.ai-speak-wave i{animation:none;transform:scaleY(.6)}}

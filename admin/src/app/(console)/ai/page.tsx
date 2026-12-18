@@ -11,6 +11,7 @@ import { KCube } from '@/components/kcube';
 import { dictate, useWake, wakeAvailable } from '@/components/wake';
 import { PHASE2 } from '@/lib/phase';
 import { Svg } from '../_dash/ui';
+import { speechLines, stopSpeak, useVoice } from '../_dash/voice';
 
 /** 기존 본사앱 AI 비서 화면(viewAI)의 예시 칩. 회계(미수금)는 2차라 켜져 있을 때만 */
 const CHIPS = [
@@ -228,7 +229,7 @@ function AiChat() {
     requestAnimationFrame(() => inputRef.current?.focus());
   };
   const copy = (s: string) =>
-    navigator.clipboard.writeText(s).then(
+    copyAnswer(s).then(
       () => toast('복사했어요'),
       () => toast('복사하지 못했어요'),
     );
@@ -345,6 +346,7 @@ function AiChat() {
         </div>
       )}
       <div className={`composer${kb !== null ? ' kbd' : ''}`} style={kb !== null ? { bottom: kb } : undefined}>
+        <SpeakBar />
         <div className="chips">
           {CHIPS.map((c) => (
             <button key={c} className="chip" onClick={() => send(c)}>
@@ -416,6 +418,10 @@ function Answer({
           <button className="btn sm ghost" onClick={() => onDel(t.id)}>
             취소
           </button>
+          <button className="btn sm ghost" onClick={() => onCopy([t.answer, t.action ? actionLines(t.action).join('\n') : ''].filter(Boolean).join('\n'))}>
+            <Svg k="copy" s={13} />
+            복사
+          </button>
         </div>
       </div>
     );
@@ -426,9 +432,6 @@ function Answer({
         <div className="acts2">
           <button className="btn sm ghost" onClick={() => onEdit(t)}>
             다시 보내기
-          </button>
-          <button className="btn sm ghost" onClick={() => onDel(t.id)}>
-            ×
           </button>
         </div>
       </div>
@@ -472,10 +475,51 @@ function Answer({
           <Svg k="copy" s={13} />
           복사
         </button>
-        <button className="btn sm ghost" onClick={() => onDel(t.id)}>
-          ×
-        </button>
       </div>
+    </div>
+  );
+}
+
+/** 복사: 앱 웹뷰 · http 에서 clipboard API 가 막히면 숨은 입력칸으로 */
+async function copyAnswer(s: string) {
+  try {
+    await navigator.clipboard.writeText(s);
+    return;
+  } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = s;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, s.length);
+  const ok = document.execCommand('copy');
+  ta.remove();
+  if (!ok) throw new Error('copy');
+}
+
+/** 깍두기가 말하는 동안 입력창 위에 뜨는 막대: 소리 물결 + 지금 읽는 문장 + 정지 */
+function SpeakBar() {
+  useVoice();
+  const L = speechLines();
+  // 깍두기 호출 대답(읽기 팝업 없이 읽는 것)만. 팝업으로 읽는 건 팝업에 닫기가 있다
+  if (!L.parts.length || L.done || !L.inline) return null;
+  const now = L.loading ? '목소리를 준비하고 있어요' : (L.parts[Math.max(0, L.idx)] ?? '').replace(/\*\*/g, '');
+  return (
+    <div className={`ai-speak${L.loading ? ' ld' : ''}`} role="status">
+      <span className="ai-speak-wave" aria-hidden>
+        {Array.from({ length: 5 }, (_, n) => (
+          <i key={n} />
+        ))}
+      </span>
+      <div className="ai-speak-tx">
+        <b>깍두기가 말하는 중</b>
+        <span>{now}</span>
+      </div>
+      <button className="ai-speak-stop" onClick={stopSpeak} aria-label="말하기 멈추기">
+        <i />
+        정지
+      </button>
     </div>
   );
 }

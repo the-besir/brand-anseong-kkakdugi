@@ -107,7 +107,7 @@ export const useVoice = () =>
 export const speaking = () => !!VP.parts.length && !VP.done && !VP.paused;
 export const speakingTitle = () => (VP.parts.length && !VP.done ? VP.title : '');
 /** 지금 읽는 문장들과 위치 (깍두기 화면 가사) */
-export const speechLines = () => ({ parts: VP.parts, idx: VP.idx, loading: VP.loading, done: VP.done });
+export const speechLines = () => ({ parts: VP.parts, idx: VP.idx, loading: VP.loading, done: VP.done, inline: VP.inline });
 
 // ───────── 설정 (기존 D.settings 대신 이 기기 localStorage)
 function ttsSet<T>(k: string, def: T): T {
