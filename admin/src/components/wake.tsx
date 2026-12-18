@@ -85,6 +85,18 @@ const ANSWER_WAIT = 120_000;
 const CONV_WAIT = 60_000;
 /** 읽는 중에 "깍두기야" (읽어 주는 소리의 '깍두기'와 헷갈리지 않게 '야'까지) */
 const BARGE_RE = /(깍|깎|각|까|꺽)\s?(두|뚜|뚝|투)\s?기\s?(야|아)/;
+/**
+ * 읽는 중 "깍두기야" 알아보기 (대답 소리에 섞여 앞 · 뒤가 잘리거나 비슷한 글자로 적혀도):
+ * 깍두기야 · 까뚜기야 · 각두기여 같은 것(STRONG), 또 '두기야' · '깍두기'처럼 한쪽만 들린 것(WEAK).
+ * 대답에도 '깍두기'가 나오므로(안성깍두기 등) 들린 말에 대답보다 더 많이 나올 때만 부른 것으로 본다
+ */
+const B_STRONG = /(깍|깎|각|까|꺽|깡|칵|갂|꺾)(두|뚜|뚝|투|둑|도|똑)(기|귀|키|이)(야|아|요|여|얌)/g;
+const B_TAIL = /(두|뚜|투|둑)(기|귀|키)(야|여|얌)/g;
+const B_HEAD = /(깍|깎|각|까|꺽|깡|칵|갂|꺾)(두|뚜|뚝|투|둑|똑)(기|귀|키)/g;
+const bCount = (re: RegExp, x: string) => (x.replace(/\s+/g, '').match(re) ?? []).length;
+function bargeHit(heard: string, spoken: string) {
+  return [B_STRONG, B_TAIL, B_HEAD].some((re) => bCount(re, heard) > bCount(re, spoken));
+}
 
 const WK = {
   on: false,
@@ -1171,8 +1183,8 @@ function bargeIn(my: number, spoken: string): () => void {
   const SR = !bargeOk() ? null : (appRec() ?? (srMode() ? speechRec() : null));
   WK.bargeTxt = '';
   WK.bargeOn = false;
-  if (!SR || BARGE_RE.test(spoken)) {
-    WK.bargeTxt = !SR ? '이 휴대폰은 읽는 중 “깍두기야” 듣기를 못 해요' : '대답에 “깍두기야”가 있어 이번엔 듣지 않아요';
+  if (!SR) {
+    WK.bargeTxt = '이 휴대폰은 읽는 중 “깍두기야” 듣기를 못 해요';
     emit();
     return () => {};
   }
@@ -1204,7 +1216,7 @@ function bargeIn(my: number, spoken: string): () => void {
           WK.bargeTxt = last.slice(-40);
           emit();
         }
-        if (!alts.some((a) => BARGE_RE.test(a))) continue;
+        if (!alts.some((a) => bargeHit(a, spoken))) continue;
         stopped = true;
         logVoice({ kind: 'wake', engine: 'sr', raw: `읽는 중: ${alts[0]}` });
         try {
