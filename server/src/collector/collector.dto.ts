@@ -26,6 +26,7 @@ export const COLLECTOR_KINDS = [
   'openub.area',
   'openub.keepalive',
   'openub.comp',
+  'openub.login',
   'pos.daily',
   'pos.live',
   'pos.receipts',
@@ -74,4 +75,20 @@ export class MacLoginDto {
     'naver_place' | 'instagram';
   /** 창만 열고 사람이 맥미니 화면에서 직접 로그인 */
   @IsOptional() @IsBoolean() manual?: boolean;
+}
+
+/** 수집기: 작업 중 사람에게 묻기 (오픈업 인증번호 등) */
+export class AskDto {
+  @IsString() @Length(1, 60) worker!: string;
+  @IsString() @MaxLength(300) question!: string;
+}
+
+/** 수집기: 물은 것의 답 받기 */
+export class AnswerDto {
+  @IsString() @Length(1, 60) worker!: string;
+}
+
+/** 본사 화면: 오픈업 로그인 인증번호 */
+export class OpenubCodeDto {
+  @IsString() @Length(4, 8) code!: string;
 }

@@ -9,6 +9,9 @@ import {
 } from '@nestjs/common';
 import { Menu, Public } from '../auth/auth.decorators';
 import {
+  AnswerDto,
+  AskDto,
+  OpenubCodeDto,
   DoneDto,
   FailDto,
   HeartbeatDto,
@@ -59,6 +62,47 @@ export class CollectorController {
       d.retry ?? true,
       d.needsLogin ?? false,
     );
+  }
+
+  /** 수집기: 작업 중 사람에게 물을 것을 남긴다 (오픈업 인증번호) */
+  @Post('jobs/:id/ask')
+  @Public()
+  @UseGuards(CollectorGuard)
+  @HttpCode(200)
+  ask(@Param('id') id: string, @Body() d: AskDto) {
+    return this.svc.ask(d.worker, id, d.question);
+  }
+
+  /** 수집기: 사람이 넣은 답을 받아 간다 (없으면 answer null) */
+  @Post('jobs/:id/answer')
+  @Public()
+  @UseGuards(CollectorGuard)
+  @HttpCode(200)
+  answer(@Param('id') id: string, @Body() d: AnswerDto) {
+    return this.svc.answer(d.worker, id);
+  }
+
+  /** 본사 화면: 맥미니에서 오픈업 로그인 시작 (휴대폰 인증번호) */
+  @Post('openub/login')
+  @Menu('area', 'READ')
+  @HttpCode(200)
+  openubLogin() {
+    return this.svc.openubLogin();
+  }
+
+  /** 본사 화면: 오픈업 로그인 진행 (인증번호를 기다리는 중인지) */
+  @Get('openub/login/:jobId')
+  @Menu('area', 'READ')
+  openubLoginStatus(@Param('jobId') id: string) {
+    return this.svc.openubLoginStatus(id);
+  }
+
+  /** 본사 화면: 휴대폰으로 받은 오픈업 인증번호 */
+  @Post('openub/login/:jobId/code')
+  @Menu('area', 'READ')
+  @HttpCode(200)
+  openubCode(@Param('jobId') id: string, @Body() d: OpenubCodeDto) {
+    return this.svc.openubCode(id, d.code);
   }
 
   @Post('heartbeat')

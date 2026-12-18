@@ -41,6 +41,14 @@ export const CONN_KINDS = {
   kakao_channel: { label: '카카오톡 채널', scope: 'any', hint: '채널 친구 수 · 관리자센터', fields: [] },
   google: { label: '구글', scope: 'hq', hint: '캘린더 · 시트', fields: [] },
   littly: { label: '리틀리', scope: 'hq', hint: '링크 페이지', fields: [] },
+  openub: {
+    label: '오픈업',
+    scope: 'hq',
+    hint: '상권 분석 매출 조회 · 주변 경쟁점. 오픈업에 등록된 이름 · 휴대폰 번호로 로그인하고, 인증번호는 휴대폰으로 받아 화면에 넣는다 (비밀번호 없음)',
+    fields: [{ key: 'name', label: '이름 (오픈업에 등록된)' }],
+    userLabel: '휴대폰 번호',
+    secretLabel: '비밀번호 (없음)',
+  },
   pos_api: {
     label: '다른 POS API',
     scope: 'store',

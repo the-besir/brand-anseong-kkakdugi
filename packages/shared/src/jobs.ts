@@ -19,6 +19,7 @@ export const JOB_KINDS = [
   'kakao.channel-stats',
   'openub.area',
   'openub.keepalive',
+  'openub.login',
   'openub.comp',
   'account.check',
   // 맥미니 구독 AI(로컬 AI 작업자)가 가져가는 일. AI_VIA=local 일 때만 쌓인다

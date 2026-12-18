@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CONN_KINDS, CONN_STATUS_LABEL, connLabels, type ConnKind, type ConnStatus } from '@the-besir/shared';
 import { Card, Empty, Modal, PasswordInput, Select, toast, SkTable } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { OpenubLogin } from '@/components/openub-login';
 
 interface Conn {
   id: string;
@@ -175,7 +176,7 @@ export default function ConnPage() {
                         .map(([k, v]) => fieldLabel(c.kind, k, v))
                         .join(' · ') || '–'}
                     </td>
-                    <td className="sm">{c.hasPassword ? '저장됨' : <span className="red">없음</span>}</td>
+                    <td className="sm">{c.kind === 'openub' ? <span className="mut">필요 없음</span> : c.hasPassword ? '저장됨' : <span className="red">없음</span>}</td>
                     <td className="sm">
                       <span className={STATUS_CLS[c.status] ?? 'mut'}>{CONN_STATUS_LABEL[c.status] ?? c.status}</span>
                       {c.message && <div className="xs mut">{c.message}</div>}
@@ -188,6 +189,11 @@ export default function ConnPage() {
                               <button className="btn sm ghost" onClick={() => void collect(c)}>
                                 {c.kind === 'jette' ? '발주 받기' : '어제 매출 받기'}
                               </button>{' '}
+                            </>
+                          )}
+                          {c.kind === 'openub' && c.username && (
+                            <>
+                              <OpenubLogin label="로그인" className="btn sm ghost" />{' '}
                             </>
                           )}
                           <button
@@ -329,7 +335,7 @@ function ConnForm({ form, stores, onClose, onSaved }: { form: Form; stores: Stor
             <label>{connLabels(f.kind).user}</label>
             <input autoComplete="off" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />
           </div>
-          <div>
+          {f.kind !== 'openub' && <div>
             <label>{connLabels(f.kind).secret}</label>
             <PasswordInput
               autoComplete="new-password"
@@ -337,7 +343,7 @@ function ConnForm({ form, stores, onClose, onSaved }: { form: Form; stores: Stor
               value={f.password}
               onChange={(e) => setF({ ...f, password: e.target.value })}
             />
-          </div>
+          </div>}
         </div>
       </div>
     </Modal>

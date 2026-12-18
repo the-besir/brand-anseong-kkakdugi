@@ -40,6 +40,9 @@ const LOGIN_JOBS: string[] = Object.values(LOGIN).map((x) => x.job);
 const kindOfLoginJob = (job: string) =>
   (Object.keys(LOGIN) as LoginKind[]).find((k) => LOGIN[k].job === job);
 const ALERTED = 'collector.alerted';
+/** 수집기가 작업 중 사람에게 묻는 것 (오픈업 인증번호) */
+const askKey = (jobId: string) => `collector.ask.${jobId}`;
+type AskState = { question: string; at: string; answer: string | null };
 /** 이만큼 연락이 없으면 본사에 알린다 */
 const DOWN_MIN = 60;
 
@@ -173,6 +176,24 @@ export class CollectorService {
           continue;
         }
       }
+      if (j.kind === 'openub.login') {
+        // 이름 · 휴대폰 번호는 작업에 남기지 않고 넘겨줄 때만 붙인다
+        const a = await this.prisma.externalAccount.findUnique({
+          where: { kind_scope: { kind: 'openub', scope: 'hq' } },
+        });
+        const name = (a?.config as { name?: string } | null)?.name;
+        if (!a?.username || !name) {
+          await this.jobs.fail(
+            worker,
+            j.id,
+            '오픈업 이름 · 휴대폰 번호가 저장돼 있지 않아요',
+            false,
+          );
+          i--;
+          continue;
+        }
+        params = { ...(j.params as object), name, phone: a.username };
+      }
       if (LOGIN_JOBS.includes(j.kind)) {
         // 비밀번호는 작업에 저장하지 않고, 넘겨줄 때만 붙인다
         const cred = await this.loginCred(
@@ -294,6 +315,84 @@ export class CollectorService {
     return { jobId: j.id };
   }
 
+  // ───────── 오픈업 로그인 (휴대폰 인증번호: 본사 화면에서 넣으면 맥미니가 받아 로그인)
+
+  /** 수집기가 작업 중 사람에게 물을 것을 남긴다 */
+  async ask(worker: string, id: string, question: string) {
+    const j = await this.prisma.job.findUnique({ where: { id } });
+    if (!j || j.worker !== worker)
+      throw new NotFoundException('맡은 작업이 아니에요.');
+    const value = { question, at: new Date().toISOString(), answer: null };
+    await this.prisma.setting.upsert({
+      where: { key: askKey(id) },
+      create: { key: askKey(id), value },
+      update: { value },
+    });
+    return { ok: true };
+  }
+
+  /** 수집기가 사람이 넣은 답을 받아 간다 (한 번 주면 지운다) */
+  async answer(worker: string, id: string) {
+    const j = await this.prisma.job.findUnique({ where: { id } });
+    if (!j || j.worker !== worker)
+      throw new NotFoundException('맡은 작업이 아니에요.');
+    const s = await this.prisma.setting.findUnique({ where: { key: askKey(id) } });
+    const v = (s?.value ?? null) as AskState | null;
+    if (!v?.answer) return { answer: null };
+    await this.prisma.setting.deleteMany({ where: { key: askKey(id) } });
+    return { answer: v.answer };
+  }
+
+  /** 본사 화면 [오픈업 로그인]: 맥미니가 오픈업에 휴대폰 번호로 로그인을 시작한다 (인증번호가 휴대폰으로 간다) */
+  async openubLogin() {
+    if (!this.on)
+      throw new BadRequestException('맥미니 수집기가 아직 연결되지 않았어요.');
+    if (!(await this.alive()))
+      throw new BadRequestException('맥미니 수집기가 꺼져 있어요. 맥미니를 확인해 주세요.');
+    const a = await this.prisma.externalAccount.findUnique({
+      where: { kind_scope: { kind: 'openub', scope: 'hq' } },
+    });
+    if (!a?.username || !(a.config as { name?: string } | null)?.name)
+      throw new BadRequestException(
+        '연동 화면에서 오픈업 이름 · 휴대폰 번호를 먼저 넣어 주세요.',
+      );
+    const cur = await this.prisma.job.findFirst({
+      where: { kind: 'openub.login', status: { in: ['QUEUED', 'LEASED', 'RUNNING'] } },
+    });
+    if (cur) return { jobId: cur.id };
+    const j = await this.jobs.enqueue('openub.login', {}, { maxAttempts: 1, priority: 0 });
+    return { jobId: j.id };
+  }
+
+  /** 오픈업 로그인 진행: 인증번호를 기다리면 question 이 온다 */
+  async openubLoginStatus(jobId: string) {
+    const j = await this.prisma.job.findUnique({ where: { id: jobId } });
+    if (!j || j.kind !== 'openub.login')
+      throw new NotFoundException('로그인 요청을 찾지 못했어요.');
+    const s = await this.prisma.setting.findUnique({ where: { key: askKey(jobId) } });
+    const v = (s?.value ?? null) as AskState | null;
+    return {
+      status: j.status,
+      error: j.error,
+      waitingCode: !!v && !v.answer,
+      question: v && !v.answer ? v.question : null,
+    };
+  }
+
+  /** 본사 화면에서 넣은 인증번호를 맥미니에 전한다 */
+  async openubCode(jobId: string, code: string) {
+    const c = code.replace(/\D/g, '');
+    if (c.length < 4) throw new BadRequestException('인증번호를 숫자로 넣어 주세요.');
+    const s = await this.prisma.setting.findUnique({ where: { key: askKey(jobId) } });
+    const v = (s?.value ?? null) as AskState | null;
+    if (!v) throw new BadRequestException('지금은 인증번호를 기다리고 있지 않아요.');
+    await this.prisma.setting.update({
+      where: { key: askKey(jobId) },
+      data: { value: { ...v, answer: c } },
+    });
+    return { ok: true };
+  }
+
   /** 로그인 진행 상황 (계정 화면이 몇 초마다 묻는다) */
   async loginStatus(jobId: string) {
     const j = await this.prisma.job.findUnique({ where: { id: jobId } });
@@ -319,6 +418,7 @@ export class CollectorService {
     const j = await this.prisma.job.findUnique({ where: { id } });
     if (!j || j.worker !== worker)
       throw new NotFoundException('맡은 작업이 아니에요.');
+    await this.prisma.setting.deleteMany({ where: { key: askKey(id) } });
     try {
       const saved = await this.apply(
         j.kind as CollectorKind,
@@ -379,6 +479,16 @@ export class CollectorService {
         (j.params ?? {}) as Record<string, unknown>,
         `POS 로그인 실패: ${error.slice(0, 150)}`,
       );
+    if (j.kind === 'openub.login' || (j.kind.startsWith('openub.') && needsLogin))
+      await this.prisma.externalAccount.updateMany({
+        where: { kind: 'openub', scope: 'hq' },
+        data: {
+          status: j.kind === 'openub.login' ? 'login_failed' : 'expired',
+          message: `${j.kind === 'openub.login' ? '로그인 실패' : '로그인이 풀렸어요'}: ${error.slice(0, 150)}`,
+          checkedAt: new Date(),
+        },
+      });
+    await this.prisma.setting.deleteMany({ where: { key: askKey(id) } });
     const lk = kindOfLoginJob(j.kind);
     if (lk && (j.params as { scope?: string })?.scope)
       await this.prisma.externalAccount.updateMany({
@@ -428,11 +538,11 @@ export class CollectorService {
           link: '/mkt?tab=reply',
         });
     }
-    if (needsLogin)
+    if (needsLogin && j.kind !== 'openub.login')
       await this.notifications.notifyHqAdmins({
         kind: 'collector.login',
         title: j.kind.startsWith('openub.')
-          ? '오픈업 로그인이 풀렸어요 (상권 분석 매출 조회)'
+          ? '오픈업 로그인이 풀렸어요 · 상권 화면 [오픈업 로그인]에서 인증번호로 다시 로그인해 주세요'
           : '맥미니 수집기: 다시 로그인이 필요해요',
         body: `${j.kind} · ${error.slice(0, 200)}`,
         link: j.kind.startsWith('openub.') ? '/area' : '/mkt/acct',
@@ -783,7 +893,13 @@ export class CollectorService {
       return this.saveReviews(p.storeId!, (r.reviews ?? []) as ReviewIn[]);
     if (kind === 'instagram.comments') return this.saveIgComments(p.scope!, r);
     // 오픈업 원본을 화면 결과로 정리해 작업 결과로 남긴다 (DB 에 따로 저장하지 않음)
-    if (kind === 'openub.keepalive') return { loggedIn: true };
+    if (kind === 'openub.keepalive' || kind === 'openub.login') {
+      await this.prisma.externalAccount.updateMany({
+        where: { kind: 'openub', scope: 'hq' },
+        data: { status: 'connected', message: '맥미니 로그인됨', checkedAt: new Date() },
+      });
+      return { loggedIn: true };
+    }
     if (kind === 'openub.comp') return this.saveComp(p, r);
     if (kind === 'openub.area')
       return fromCollector(

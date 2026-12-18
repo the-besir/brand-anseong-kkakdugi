@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sk, SkList, toast, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { AreaEdit } from './area-edit';
+import { OpenubLogin } from '@/components/openub-login';
 import { obWon, OpenubResult, type ObResult } from './area-openub';
 import {
   RADII,
@@ -573,7 +574,10 @@ export function AreaMap({
       <div className="col">
         <div className="card">
           <h3>
-            매장 · 주소로 매출 바로 조회 <span className="r xs mut">오픈업</span>
+            매장 · 주소로 매출 바로 조회{' '}
+            <span className="r">
+              <OpenubLogin />
+            </span>
           </h3>
           <div className="row">
             <input
@@ -590,8 +594,9 @@ export function AreaMap({
           {ob.busy ? (
             <div className="empty load">{ob.stage}</div>
           ) : ob.err ? (
-            <div className="red sm" style={{ marginTop: 8 }}>
-              {ob.err}
+            <div className="col" style={{ gap: 8, marginTop: 8 }}>
+              <div className="red sm">{ob.err}</div>
+              {/로그인/.test(ob.err) && <OpenubLogin label="오픈업 다시 로그인 (휴대폰 인증번호)" className="btn sm pri" />}
             </div>
           ) : ob.res ? (
             <OpenubResult
