@@ -282,14 +282,37 @@ export const wakeOn = () => WK.on;
 /** 대화 화면 위쪽 깍두기 막대가 떠 있음 (AI 비서 화면의 '말하는 중' 막대는 이때 안 띄운다: 한 막대로) */
 export const wakeBarOn = () => WK.inChat && !!WK.stage;
 
+/**
+ * 질문 기다리기 30초: '네, 말씀하세요' · '듣고 있어요'부터 30초 동안 질문이 없으면 3D 화면만 닫는다
+ * ("깍두기야" 듣기는 그대로). 질문을 받으면(think) 멈추고, 대답 뒤 다시 기다릴 때 새로 잰다. '잘 못 들었어요'는 이어서 잰다
+ */
+const ASK_WAIT = 30_000;
+let askT: ReturnType<typeof setTimeout> | undefined;
+function askTimer(stage: Stage) {
+  if (stage === 'think' || stage === 'paused' || stage === '') {
+    clearTimeout(askT);
+    askT = undefined;
+    return;
+  }
+  if (askT || !/^(hello|listen|follow)$/.test(stage)) return;
+  askT = setTimeout(() => {
+    askT = undefined;
+    if (/^(hello|listen|follow|idle|say)$/.test(WK.stage) && !WK.inChat) {
+      logVoice({ kind: 'empty' });
+      end();
+    }
+  }, ASK_WAIT);
+}
 function show(stage: Stage, title: string, sub = '', heard = '') {
   if (stage === 'think' && WK.stage !== 'think') WK.pgT0 = performance.now();
+  askTimer(stage);
   WK.leaving = false;
   // 대화 화면으로 넘어온 뒤로는 닫을 때까지 대화 화면에서 (위쪽 작은 막대로 듣기 · 생각 · 읽기를 보여 준다)
   Object.assign(WK, { stage, title, sub, heard });
   emit();
 }
 function hide() {
+  askTimer('');
   WK.stage = '';
   WK.leaving = false;
   emit();
@@ -963,6 +986,8 @@ function listen(follow: boolean, beep = true) {
 async function run(text: string) {
   const my = ++WK.gen;
   const t = text.trim();
+  // 말을 받았으면 30초 기다리기는 멈춘다 (대답 뒤 다시 기다릴 때 새로 잰다)
+  if (t) askTimer('');
 
   if (WK.pending) {
     const pid = WK.pending;
