@@ -975,10 +975,8 @@ async function run(text: string) {
     it = await api<ChatItem>('ai/chat', { body: { text: t } });
     chatChanged();
     if (my !== WK.gen) return;
-    // 대답은 AI 비서 대화 화면에서: 3D 화면이 대화로 부드럽게 넘어가고, 대답이 오면 그 말풍선을 보며 듣는다
+    // 3D 깍두기 화면은 그대로 두고 대답을 읽어 준다. 대화는 AI 비서 대화에 뒤에서 쌓인다(chatChanged)
     WK.chatId = it.id;
-    await toChat(it.id);
-    if (my !== WK.gen) return;
     if (it.status === 'RUNNING') show('think', '답을 쓰고 있어요…', '', t);
     const t0 = Date.now();
     while (it.status === 'RUNNING' && Date.now() - t0 < ANSWER_WAIT) {
@@ -1520,7 +1518,12 @@ export function WakeLayer() {
         >
           {/* 카드 없이 화면 전체: 떠 있는 3D 깍두기 + 글 + 아래 닫기 버튼 */}
           <div className="wk-stage">
-            <div className="wk-float">
+            <div
+              className="wk-float"
+              // 읽는 중에 깍두기를 누르면 읽기를 멈추고 다시 듣는다 ("깍두기야"를 못 듣는 휴대폰도)
+              onClick={S === 'say' ? () => void onWake('') : undefined}
+              style={S === 'say' ? { cursor: 'pointer' } : undefined}
+            >
               <div className="wk-glow" />
               <Cube cls={`xl ${S}`} />
             </div>
@@ -1563,7 +1566,11 @@ export function WakeLayer() {
           </div>
           <div className="wk-foot">
             <div className="wk-tip">
-              “잘못 불렀어” · “닫아”라고 말해도 닫혀요
+              {S === 'say'
+                ? bargeOk()
+                  ? '“깍두기야” 하거나 깍두기를 누르면 멈추고 다시 들어요'
+                  : '깍두기를 누르면 멈추고 다시 들어요'
+                : '“잘못 불렀어” · “닫아”라고 말해도 닫혀요'}
             </div>
             <button
               className="wk-cta"
