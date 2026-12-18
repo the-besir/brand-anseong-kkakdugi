@@ -538,14 +538,20 @@ export class CollectorService {
           link: '/mkt?tab=reply',
         });
     }
-    if (needsLogin && j.kind !== 'openub.login')
+    // 오픈업은 운영사 계정(브랜드 공용)이라 운영사에만 알린다
+    if (needsLogin && j.kind.startsWith('openub.') && j.kind !== 'openub.login')
+      await this.notifications.notifyOperators({
+        kind: 'collector.login',
+        title: '오픈업 로그인이 풀렸어요 · 상권 화면 [오픈업 로그인]에서 인증번호로 다시 로그인해 주세요',
+        body: `${j.kind} · ${error.slice(0, 200)}`,
+        link: '/area',
+      });
+    else if (needsLogin && !j.kind.startsWith('openub.'))
       await this.notifications.notifyHqAdmins({
         kind: 'collector.login',
-        title: j.kind.startsWith('openub.')
-          ? '오픈업 로그인이 풀렸어요 · 상권 화면 [오픈업 로그인]에서 인증번호로 다시 로그인해 주세요'
-          : '맥미니 수집기: 다시 로그인이 필요해요',
+        title: '맥미니 수집기: 다시 로그인이 필요해요',
         body: `${j.kind} · ${error.slice(0, 200)}`,
-        link: j.kind.startsWith('openub.') ? '/area' : '/mkt/acct',
+        link: '/mkt/acct',
       });
     return { ok: true };
   }
@@ -845,7 +851,8 @@ export class CollectorService {
       where: { key: ALERTED },
     });
     if (!alerted) {
-      await this.notifications.notifyHqAdmins({
+      // 맥미니는 운영사가 돌보는 기계라 운영사에만 알린다
+      await this.notifications.notifyOperators({
         kind: 'collector.down',
         title: '맥미니 수집기가 멈췄어요',
         body: `${min}분째 연락이 없어요. 맥미니 전원 · 인터넷을 확인해 주세요. 그동안 POS 매출 · 네이버 리뷰 수 · 카카오 친구 수가 갱신되지 않아요.`,

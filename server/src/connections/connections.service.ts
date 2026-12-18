@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -11,6 +12,9 @@ import { decryptField, encryptField } from '../common/crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { igTokenKind } from '../mkt/meta-rules';
 import type { ConnectionDto, RecheckDto, TokenDto } from './connections.dto';
+
+/** 운영사(더비서) 계정: 브랜드 직원에게 보이지 않고 운영사만 바꾼다 (오픈업: 대표 개인 휴대폰 번호) */
+const OPERATOR_KINDS: readonly string[] = ['openub'];
 
 /** 응답용. 비밀번호(secret)·OAuth 토큰은 절대 내보내지 않고 저장 여부만 알린다 */
 function view(
@@ -105,9 +109,11 @@ export class ConnectionsService {
     return new Map(s.map((x) => [x.id, x.name]));
   }
 
-  async list() {
+  /** 오픈업은 운영사(더비서) 계정이라 운영사에게만 보인다 */
+  async list(actor?: AuthUser) {
     const [rows, stores] = await Promise.all([
       this.prisma.externalAccount.findMany({
+        where: actor && actor.kind !== 'OPERATOR' ? { kind: { notIn: [...OPERATOR_KINDS] } } : undefined,
         orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
       }),
       this.storeNames(),
@@ -116,6 +122,8 @@ export class ConnectionsService {
   }
 
   async save(actor: AuthUser, d: ConnectionDto) {
+    if (OPERATOR_KINDS.includes(d.kind) && actor.kind !== 'OPERATOR')
+      throw new ForbiddenException('운영사 계정만 바꿀 수 있어요.');
     const def = CONN_KINDS[d.kind];
     if (def.scope === 'hq' && d.scope !== 'hq') {
       throw new BadRequestException(`${def.label}는 본사 계정 하나만 둬요.`);
@@ -183,6 +191,8 @@ export class ConnectionsService {
   async remove(actor: AuthUser, id: string) {
     const a = await this.prisma.externalAccount.findUnique({ where: { id } });
     if (!a) throw new NotFoundException('연동 정보를 찾을 수 없어요.');
+    if (OPERATOR_KINDS.includes(a.kind) && actor.kind !== 'OPERATOR')
+      throw new ForbiddenException('운영사 계정만 지울 수 있어요.');
     await this.prisma.externalAccount.delete({ where: { id } });
     await this.audit.log({
       actor,

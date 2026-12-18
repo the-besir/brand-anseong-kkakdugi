@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sk, SkList, toast, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { AreaEdit } from './area-edit';
-import { OpenubLogin } from '@/components/openub-login';
+import { OpenubLogin, openubExpired, useOperator } from '@/components/openub-login';
 import { obWon, OpenubResult, type ObResult } from './area-openub';
 import {
   RADII,
@@ -119,6 +119,7 @@ export function AreaMap({
   const [busy, setBusy] = useState(false);
   // 오픈업 매출 바로 조회
   const [ob, setOb] = useState<{ busy: boolean; res: ObResult | null; err: string; stage: string }>({ busy: false, res: null, err: '', stage: '' });
+  const operator = useOperator();
   const obRun = useRef(0);
   // 조회 기록 (서버 geo/openub/history, 최근 30건 · 1년 보관)
   const [obHist, setObHist] = useState<ObHist[] | null>(null);
@@ -595,8 +596,10 @@ export function AreaMap({
             <div className="empty load">{ob.stage}</div>
           ) : ob.err ? (
             <div className="col" style={{ gap: 8, marginTop: 8 }}>
-              <div className="red sm">{ob.err}</div>
-              {/로그인/.test(ob.err) && <OpenubLogin label="오픈업 다시 로그인 (휴대폰 인증번호)" className="btn sm pri" />}
+              <div className="red sm">
+                {openubExpired(ob.err) && !operator ? '오픈업 연결이 잠시 끊겼어요. 운영사에서 다시 연결하면 조회할 수 있어요.' : ob.err}
+              </div>
+              {openubExpired(ob.err) && <OpenubLogin label="오픈업 다시 로그인 (휴대폰 인증번호)" className="btn sm pri" />}
             </div>
           ) : ob.res ? (
             <OpenubResult

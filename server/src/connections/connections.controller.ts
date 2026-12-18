@@ -11,8 +11,8 @@ export class ConnectionsController {
 
   @Get()
   @Menu('conn', 'READ')
-  list() {
-    return this.connections.list();
+  list(@CurrentUser() actor: AuthUser) {
+    return this.connections.list(actor);
   }
 
   @Put()

@@ -67,6 +67,8 @@ export class AuthGuard implements CanActivate {
         return true;
       case 'owner':
         return isOwner;
+      case 'operator':
+        return u.kind === 'OPERATOR';
       case 'admin':
         return isAdmin;
       case 'approver':

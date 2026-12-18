@@ -15,6 +15,7 @@ import type { AuthUser } from './auth.types';
  * - @Approver()  승인 권한(canApprove)이 있거나 대표·운영자
  * - @OwnerOnly() 점주만
  * - @AnyUser()   본사·점주 모두
+ * - @OperatorOnly() 운영사(OPERATOR) 계정만
  */
 export const RULE_KEY = 'auth:rule';
 export type Rule =
@@ -23,7 +24,8 @@ export type Rule =
   | { type: 'admin' }
   | { type: 'approver' }
   | { type: 'owner' }
-  | { type: 'any' };
+  | { type: 'any' }
+  | { type: 'operator' };
 
 export const Public = () => SetMetadata(RULE_KEY, { type: 'public' });
 export const Menu = (menu: HqMenuKey, level: Access = 'READ') =>
@@ -32,6 +34,8 @@ export const AdminOnly = () => SetMetadata(RULE_KEY, { type: 'admin' });
 export const Approver = () => SetMetadata(RULE_KEY, { type: 'approver' });
 export const OwnerOnly = () => SetMetadata(RULE_KEY, { type: 'owner' });
 export const AnyUser = () => SetMetadata(RULE_KEY, { type: 'any' });
+/** 운영사(더비서) 계정만: 브랜드 직원에게 보이면 안 되는 운영 일 (예: 오픈업 로그인) */
+export const OperatorOnly = () => SetMetadata(RULE_KEY, { type: 'operator' });
 
 export const CurrentUser = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): AuthUser =>

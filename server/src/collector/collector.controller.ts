@@ -7,7 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Menu, Public } from '../auth/auth.decorators';
+import { Menu, OperatorOnly, Public } from '../auth/auth.decorators';
 import {
   AnswerDto,
   AskDto,
@@ -84,7 +84,7 @@ export class CollectorController {
 
   /** 본사 화면: 맥미니에서 오픈업 로그인 시작 (휴대폰 인증번호) */
   @Post('openub/login')
-  @Menu('area', 'READ')
+  @OperatorOnly()
   @HttpCode(200)
   openubLogin() {
     return this.svc.openubLogin();
@@ -92,14 +92,14 @@ export class CollectorController {
 
   /** 본사 화면: 오픈업 로그인 진행 (인증번호를 기다리는 중인지) */
   @Get('openub/login/:jobId')
-  @Menu('area', 'READ')
+  @OperatorOnly()
   openubLoginStatus(@Param('jobId') id: string) {
     return this.svc.openubLoginStatus(id);
   }
 
   /** 본사 화면: 휴대폰으로 받은 오픈업 인증번호 */
   @Post('openub/login/:jobId/code')
-  @Menu('area', 'READ')
+  @OperatorOnly()
   @HttpCode(200)
   openubCode(@Param('jobId') id: string, @Body() d: OpenubCodeDto) {
     return this.svc.openubCode(id, d.code);

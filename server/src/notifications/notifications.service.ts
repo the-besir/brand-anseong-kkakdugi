@@ -38,6 +38,18 @@ export class NotificationsService {
     );
   }
 
+  /** 운영사(더비서 OPERATOR) 계정에만: 맥미니 · 오픈업처럼 브랜드가 손댈 수 없는 운영 일 */
+  async notifyOperators(n: NewNotification) {
+    const ops = await this.prisma.user.findMany({
+      where: { kind: 'OPERATOR', active: true },
+      select: { id: true },
+    });
+    await this.notifyUsers(
+      ops.map((a) => a.id),
+      n,
+    );
+  }
+
   /** 매장에 연결된 점주 전원에게 */
   async notifyStoreOwners(storeIds: string[], n: NewNotification) {
     if (!storeIds.length) return;

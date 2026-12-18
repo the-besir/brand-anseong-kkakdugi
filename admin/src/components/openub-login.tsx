@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Modal, toast } from '@the-besir/ui';
-import { api } from '@the-besir/web/client';
+import { api, useMe } from '@the-besir/web/client';
 
 type St = { status: string; error: string | null; waitingCode: boolean; question: string | null };
 
@@ -12,6 +12,9 @@ type St = { status: string; error: string | null; waitingCode: boolean; question
  */
 export function OpenubLogin({ label = '오픈업 로그인', className = 'btn sm' }: { label?: string; className?: string }) {
   const [open, setOpen] = useState(false);
+  const op = useOperator();
+  // 오픈업은 운영사(더비서) 계정이라 브랜드 직원에게는 버튼을 보이지 않는다
+  if (!op) return null;
   return (
     <>
       <button className={className} onClick={() => setOpen(true)}>
@@ -143,3 +146,12 @@ function OpenubLoginModal({ onClose }: { onClose: () => void }) {
     </Modal>
   );
 }
+
+/** 운영사(더비서) 계정인지 */
+export function useOperator() {
+  const { me } = useMe();
+  return me?.user.kind === 'OPERATOR';
+}
+
+/** 오픈업 로그인이 풀려 실패한 조회인지 (브랜드 직원에게는 안내만) */
+export const openubExpired = (err: string) => /오픈업 로그인/.test(err);

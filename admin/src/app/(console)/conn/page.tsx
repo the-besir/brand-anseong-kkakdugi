@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CONN_KINDS, CONN_STATUS_LABEL, connLabels, type ConnKind, type ConnStatus } from '@the-besir/shared';
 import { Card, Empty, Modal, PasswordInput, Select, toast, SkTable } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
-import { OpenubLogin } from '@/components/openub-login';
+import { OpenubLogin, useOperator } from '@/components/openub-login';
 
 interface Conn {
   id: string;
@@ -254,6 +254,9 @@ export default function ConnPage() {
 
 function ConnForm({ form, stores, onClose, onSaved }: { form: Form; stores: Store[]; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState(form);
+  // 오픈업은 운영사(더비서) 계정: 운영사에게만 고를 수 있게
+  const operator = useOperator();
+  const kindOpts = operator ? KIND_OPTS : KIND_OPTS.filter((o) => o.value !== 'openub');
   const [busy, setBusy] = useState(false);
   const def = CONN_KINDS[f.kind];
   const scope = def.scope === 'hq' ? 'hq' : f.scope;
@@ -296,7 +299,7 @@ function ConnForm({ form, stores, onClose, onSaved }: { form: Form; stores: Stor
               value={f.kind}
               disabled={!f.isNew}
               onChange={(kind) => setF({ ...f, kind, config: {} })}
-              options={KIND_OPTS}
+              options={kindOpts}
             />
           </div>
           <div>
