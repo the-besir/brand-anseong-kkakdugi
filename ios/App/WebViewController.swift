@@ -487,6 +487,8 @@ final class NativeStt {
     private var ended = false
     /// 계속 듣기 (깍두기가 대답을 읽는 동안 "깍두기야" 듣기): 말이 끊겨도 끝내지 않고, 문장이 끝나면 엔진은 그대로 두고 다음 인식을 이어 붙인다
     private var continuous = false
+    /// 계속 듣기에서 서버 인식(잡음 · 섞인 소리에 강함)을 쓸지. 실패하면 이 휴대폰 안 인식으로 바꾼다
+    private var useServer = true
     private var rec: SFSpeechRecognizer?
 
     func handle(_ body: [String: Any]) {
@@ -540,6 +542,12 @@ final class NativeStt {
         self.rec = rec
         let input = engine.inputNode
         input.removeTap(onBus: 0)
+        // 대답을 읽는 중 듣기(계속 듣기): 휴대폰 음성 처리(에코 제거 · 잡음 줄이기)를 켜서 스피커에서 나오는 대답 소리보다
+        // 내 목소리가 잘 들리게 한다. 다른 소리를 줄이는 것(ducking)은 가장 약하게. 보통 듣기는 끈다 (엔진이 멈춘 때만 바꿀 수 있다)
+        if input.isVoiceProcessingEnabled != continuous { try? input.setVoiceProcessingEnabled(continuous) }
+        if continuous, #available(iOS 17.0, *) {
+            input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+        }
         let fmt = input.outputFormat(forBus: 0)
         guard fmt.sampleRate > 0 else { return fail(id, "audio-capture") }
         input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak self] buf, _ in self?.req?.append(buf) }
@@ -554,8 +562,11 @@ final class NativeStt {
         guard let rec else { return }
         let r = SFSpeechAudioBufferRecognitionRequest()
         r.shouldReportPartialResults = true
-        if rec.supportsOnDeviceRecognition { r.requiresOnDeviceRecognition = true }
+        // 계속 듣기는 서버 인식이 섞인 소리에서 '깍두기야'를 더 잘 잡는다 (안 되면 휴대폰 안 인식)
+        if rec.supportsOnDeviceRecognition { r.requiresOnDeviceRecognition = !(continuous && useServer) }
         r.addsPunctuation = false
+        // 부르는 말을 먼저 떠올리게 한다
+        r.contextualStrings = ["깍두기야", "깍두기", "깍두기 야"]
         let old = task
         req = r
         text = ""
@@ -581,6 +592,8 @@ final class NativeStt {
                 if err != nil {
                     // 계속 듣기: 인식이 끊겨도(말 없음 · 시간 제한) 엔진은 그대로 두고 다시 붙인다
                     if self.continuous && !self.ended && self.engine.isRunning {
+                        // 서버 인식이 안 되면(인터넷 · 횟수) 휴대폰 안 인식으로
+                        if !r.requiresOnDeviceRecognition, self.text.isEmpty { self.useServer = false }
                         self.req = nil
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                             if id == self.cur, !self.ended, self.engine.isRunning { self.recognize(id, partial: partial) }
