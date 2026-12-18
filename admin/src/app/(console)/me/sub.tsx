@@ -4,16 +4,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@the-besir/ui';
 
-/** 마이페이지 하위 화면 맨 위: ‹ 뒤로 + 제목 */
-export function MeSub({ title, back = '/me', backLabel = '마이페이지', width = 640, children }: { title: string; back?: string; backLabel?: string; width?: number; children: ReactNode }) {
+/** 마이페이지 하위 화면 틀: 제목 · ‹ 뒤로는 위 제목 줄(shell ME_SUBS)이 보여 준다 */
+export function MeSub({ width = 640, children }: { title?: string; back?: string; backLabel?: string; width?: number; children: ReactNode }) {
   return (
     <div className="col" style={{ gap: 14, maxWidth: width }}>
-      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-        <Link className="btn sm ghost" href={back} aria-label={`${backLabel}로`}>
-          ← {backLabel}
-        </Link>
-        <b style={{ fontSize: 18 }}>{title}</b>
-      </div>
       {children}
     </div>
   );

@@ -16,6 +16,16 @@ const SIDE_COLLAPSED = 'hq.sideCollapsed';
 
 /** 마이페이지(/me): 메뉴 권한과 상관없이 누구나. 헤더 프로필 버튼을 누르면 온다 */
 const ME_MENU = { label: '마이페이지', title: '마이페이지', sub: '내 정보 · 휴대폰 권한 · 알림 · 깍두기' };
+/** 마이페이지 하위 화면: 위 제목 줄에 제목과 ‹ 뒤로를 함께 (화면 안에 제목 · 뒤로 줄을 또 두지 않는다) */
+const ME_SUBS: Record<string, { title: string; back: string }> = {
+  '/me/account': { title: '내 정보', back: '/me' },
+  '/me/perms': { title: '휴대폰 권한', back: '/me' },
+  '/me/notify': { title: '알림', back: '/me' },
+  '/me/ai': { title: '깍두기 (AI 비서)', back: '/me' },
+  '/me/connect': { title: 'AI 연결', back: '/me' },
+  '/me/voice': { title: '음성 설정', back: '/me/ai' },
+  '/me/usage': { title: 'AI 사용량', back: '/me/ai' },
+};
 
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
@@ -90,6 +100,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useWake();
   const subNow = view === 'more' || view === 'me' ? undefined : subOf(view, pathname);
   const menu = view === 'more' ? null : view === 'me' ? ME_MENU : (subNow ?? HQ_MENUS[view]);
+  const meSub = view === 'me' ? ME_SUBS[pathname.replace(/\/$/, '')] : undefined;
   const bottom: { key: HqMenuKey | 'more'; label: string; icon: IconName }[] = [
     { key: 'dash', label: '홈', icon: 'dash' },
     { key: 'sales', label: '매출', icon: 'sales' },
@@ -247,8 +258,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </>
             ) : (
               <>
-                <h1>{menu?.title ?? '전체 메뉴'}</h1>
-                {menu && <div className="sub">{menu.sub}</div>}
+                {meSub ? (
+                  <h1 className="top-back">
+                    <Link href={meSub.back} aria-label="뒤로" className="top-back-btn">
+                      <Icon name="chevL" size={22} />
+                    </Link>
+                    {meSub.title}
+                  </h1>
+                ) : (
+                  <>
+                    <h1>{menu?.title ?? '전체 메뉴'}</h1>
+                    {menu && <div className="sub">{menu.sub}</div>}
+                  </>
+                )}
               </>
             )}
           </div>

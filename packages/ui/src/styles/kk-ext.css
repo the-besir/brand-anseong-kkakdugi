@@ -1839,3 +1839,8 @@ html[data-theme='dark'] .seg button.on {
 /* 제목 줄 오른쪽 버튼 자리 (AI 비서 승인함) */
 .top .topacts{display:flex;gap:8px;align-items:center;flex:none}.top .topacts:empty{display:none}
 @media (max-width:700px){.topacts .aibox-btn{height:38px;padding:0 12px;font-size:12.5px}}
+
+/* 마이페이지 하위 화면: 제목 줄에 ‹ 뒤로 + 제목 */
+.top h1.top-back{display:flex;align-items:center;gap:2px}
+.top .top-back-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin-left:-8px;border-radius:10px;color:inherit;text-decoration:none}
+.top .top-back-btn:active{background:var(--line)}
