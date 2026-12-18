@@ -78,6 +78,10 @@ const prefOn = () => {
 };
 /** 답이 이보다 오래 안 오면 포기한다 (맥미니 AI 대기열을 기다릴 수 있어 넉넉히) */
 const ANSWER_WAIT = 120_000;
+/** 대답을 읽고 나서 다음 질문을 이만큼 기다린다 (부르지 않고 바로 이어서 묻기). 말이 없으면 닫는다 */
+const CONV_WAIT = 60_000;
+/** 읽는 중에 "깍두기야" (읽어 주는 소리의 '깍두기'와 헷갈리지 않게 '야'까지) */
+const BARGE_RE = /(깍|깎|각|까|꺽)\s?(두|뚜|뚝|투)\s?기\s?(야|아)/;
 
 const WK = {
   on: false,
@@ -112,6 +116,10 @@ const WK = {
   chatId: '',
   /** 3D 화면이 대화로 빠져나가는 중 */
   leaving: false,
+  /** 이어서 묻기: 이 시각까지 말이 없으면 닫는다 (대답을 읽을 때마다 늘어난다) */
+  convUntil: 0,
+  /** 읽는 중 "깍두기야" 듣기 */
+  barge: null as SpeechRecognitionLike | null,
 };
 let router: ReturnType<typeof useRouter> | null = null;
 
@@ -264,7 +272,7 @@ export const wakeOn = () => WK.on;
 function show(stage: Stage, title: string, sub = '', heard = '') {
   if (stage === 'think' && WK.stage !== 'think') WK.pgT0 = performance.now();
   WK.leaving = false;
-  if (stage !== 'say') WK.inChat = false;
+  // 대화 화면으로 넘어온 뒤로는 닫을 때까지 대화 화면에서 (위쪽 작은 막대로 듣기 · 생각 · 읽기를 보여 준다)
   Object.assign(WK, { stage, title, sub, heard });
   emit();
 }
@@ -279,6 +287,11 @@ const chatFocus = (id: string | null, speaking = false) =>
 /** 3D 깍두기 화면 → AI 비서 대화로: 화면을 옮기고 깍두기가 아래(구슬)로 작아지며 빠져나간다 */
 async function toChat(id: string) {
   const my = WK.gen;
+  if (WK.inChat) {
+    if (location.pathname !== '/ai') router?.push('/ai');
+    chatFocus(id);
+    return;
+  }
   if (location.pathname !== '/ai') router?.push('/ai');
   chatFocus(id);
   WK.leaving = true;
@@ -716,7 +729,7 @@ function listen(follow: boolean) {
   show(
     follow ? 'follow' : 'listen',
     '듣고 있어요',
-    follow ? '이어서 말씀하세요 · 끝내시려면 “고마워”' : '말씀하세요',
+    follow ? '이어서 질문하세요 · 끝내시려면 “고마워”' : '말씀하세요',
   );
   const finish = (raw: string) => {
     if (my !== WK.gen) return;
@@ -728,6 +741,8 @@ function listen(follow: boolean) {
     const t = raw.trim() ? heardFix(stripWake(raw)) : '';
     if (t.length >= 2 || isYes(t)) return void run(t);
     if (follow) {
+      // 이어서 묻기: 기다리는 시간 안이면 조용히 다시 듣는다
+      if (Date.now() < WK.convUntil) return void listen(true);
       show(
         'idle',
         '필요하시면 불러 주세요',
@@ -929,6 +944,7 @@ async function run(text: string) {
     WK.chatId = it.id;
     await toChat(it.id);
     if (my !== WK.gen) return;
+    if (it.status === 'RUNNING') show('think', '답을 쓰고 있어요…', '', t);
     const t0 = Date.now();
     while (it.status === 'RUNNING' && Date.now() - t0 < ANSWER_WAIT) {
       await sleep(1500);
@@ -971,8 +987,10 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   WK.sayText = text;
   // AI 비서 대화로 넘어왔으면 3D 화면 없이 대화 말풍선을 보며 듣는다.
   // 아니면 깍두기 화면에서: 지금 말하는 문장을 가운데, 한 말은 위 · 할 말은 아래 (가사처럼)
-  if (chat) chatFocus(WK.chatId, true);
-  else show('say', '', '');
+  if (chat) {
+    chatFocus(WK.chatId, true);
+    show('say', '깍두기가 읽고 있어요', text.length > 40 && bargeOk() ? '“깍두기야” 하면 멈추고 다시 들어요' : '');
+  } else show('say', '', '');
   if (!/^잘 못/.test(text)) WK.lastSay = text;
   // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서, 닫고 스피커로 바뀔 틈을 둔 뒤 말한다 (“네, 말씀하세요”와 같게)
   if (isIOS()) {
@@ -989,17 +1007,88 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
       if (chat) toast(`소리를 못 냈어요: ${g.err || ''}`, 3500);
       else show('hello', text, `소리를 못 냈어요: ${g.err || ''}`);
     }
-  } else r = await speakWait(text, '깍두기', { inline: true });
+  } else {
+    // 긴 대답: 읽는 동안 "깍두기야" 하면 멈추고 다시 듣는다
+    const stopBarge = bargeIn(my, text);
+    r = await speakWait(text, '깍두기', { inline: true });
+    stopBarge();
+  }
   if (chat) chatFocus(null);
   if (my !== WK.gen) return;
   if (r === 'stop') return end();
-  const ask = !o.end && (o.ask || !!WK.pending || asksBack(text));
-  if (ask) {
+  // 대답을 다 읽어도 끄지 않고 그대로 다음 질문을 기다린다 (CONV_WAIT 동안 말이 없으면 닫는다).
+  // 끝인사(고마워 등 end)만 닫는다
+  if (!o.end) {
+    WK.convUntil = Date.now() + CONV_WAIT;
     setTimeout(() => my === WK.gen && listen(true), 450);
     return;
   }
   end();
   setTimeout(closeSpeakIfDone, 1800);
+}
+
+/**
+ * 읽는 중에 "깍두기야"를 들을 수 있는지: 아이폰 앱(휴대폰 음성 인식이 스피커를 그대로 둔다) · 음성 인식이 되는 PC 브라우저.
+ * 아이폰 사파리는 마이크를 열면 소리가 수화기로 가고, 안드로이드는 음성 인식이 시작될 때 읽던 소리를 멈추게 할 수 있어 아직 안 한다
+ */
+const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+const bargeOk = () => !isAndroid() && ((isIOS() && !!appRec()) || (!isIOS() && srMode()));
+
+/**
+ * 읽는 중 "깍두기야" 듣기. 들으면 읽기를 멈추고 “네, 말씀하세요” → 다시 듣기 (onWake).
+ * 읽어 주는 소리도 마이크에 들어오므로 '깍두기야'까지 들려야 하고, 대답에 '깍두기야'가 있으면 하지 않는다. 멈추는 함수를 돌려준다
+ */
+function bargeIn(my: number, spoken: string): () => void {
+  const SR = !bargeOk() ? null : (appRec() ?? (srMode() ? speechRec() : null));
+  if (!SR || BARGE_RE.test(spoken)) return () => {};
+  let stopped = false;
+  let r: SpeechRecognitionLike | null = null;
+  const start = () => {
+    if (stopped || my !== WK.gen) return;
+    try {
+      r = new SR();
+    } catch {
+      return;
+    }
+    Object.assign(r, { lang: 'ko-KR', continuous: true, interimResults: true, maxAlternatives: 3 });
+    WK.barge = r;
+    const t0 = Date.now();
+    r.onresult = (e) => {
+      if (stopped || my !== WK.gen) return;
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const alts = Array.from(e.results[i]).map((a) => a.transcript);
+        if (!alts.some((a) => BARGE_RE.test(a))) continue;
+        stopped = true;
+        logVoice({ kind: 'wake', engine: 'sr', raw: `읽는 중: ${alts[0]}` });
+        try {
+          r?.abort();
+        } catch {}
+        WK.barge = null;
+        stopSpeak();
+        void onWake('');
+        return;
+      }
+    };
+    r.onerror = () => {};
+    r.onend = () => {
+      if (WK.barge === r) WK.barge = null;
+      // 말이 끊겨 끝나면 읽는 동안 다시 듣는다 (바로 끝나기를 되풀이하면 잠깐 쉬고)
+      if (!stopped && my === WK.gen) setTimeout(start, Date.now() - t0 < 1000 ? 1200 : 150);
+    };
+    try {
+      r.start();
+    } catch {}
+  };
+  // 읽기 시작 소리와 겹치지 않게 조금 뒤에
+  const t = setTimeout(start, 900);
+  return () => {
+    stopped = true;
+    clearTimeout(t);
+    try {
+      r?.abort();
+    } catch {}
+    if (WK.barge === r) WK.barge = null;
+  };
 }
 
 function end(user?: string) {
@@ -1009,6 +1098,7 @@ function end(user?: string) {
   WK.busy = false;
   WK.pending = '';
   WK.inChat = false;
+  WK.convUntil = 0;
   chatFocus(null);
   WK.said = '';
   WK.saidNote = '';
@@ -1286,7 +1376,27 @@ export function WakeLayer() {
           <button onClick={() => setBlocked(false)}>✕</button>
         </div>
       )}
-      {S && (
+      {S && WK.inChat && (
+        // AI 비서 대화 화면에서는 3D 화면 없이 위쪽 작은 막대로: 대답 말풍선을 보면서 이어서 묻는다
+        <div className={`wkbar st-${S}`} role="status" aria-live="polite">
+          <Cube cls={`mini ${S}`} />
+          <div className="wkbar-t">
+            <b>{WK.title}</b>
+            {WK.said || WK.saidNote ? <span className={WK.said ? '' : 'mut'}>{WK.said ? `“${WK.said}”` : WK.saidNote}</span> : WK.sub && <span>{WK.sub}</span>}
+          </div>
+          {!srMode() && (S === 'listen' || S === 'follow') && (
+            <div className="lvl" id="wklvl">
+              {Array.from({ length: 5 }, (_, k) => (
+                <i key={k} />
+              ))}
+            </div>
+          )}
+          <button className="wkbar-x" onClick={() => end('btn')} aria-label="깍두기 끝내기">
+            끝내기
+          </button>
+        </div>
+      )}
+      {S && !WK.inChat && (
         <div
           className={`wkov wk3d st-${S}${WK.leaving ? ' wk-leave' : ''}`}
           role="dialog"
