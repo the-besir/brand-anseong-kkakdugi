@@ -1066,7 +1066,8 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
  * 아이폰 사파리는 마이크를 열면 소리가 수화기로 가고, 안드로이드는 음성 인식이 시작될 때 읽던 소리를 멈추게 할 수 있어 아직 안 한다
  */
 const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
-const bargeOk = () => !isAndroid() && ((isIOS() && !!appRec()) || (!isIOS() && srMode()));
+// 안드로이드도 켠다 (2026-12-18): '깍두기야'는 다시 부르는 것이라 읽던 대답이 멈춰도 된다
+const bargeOk = () => (isIOS() && !!appRec()) || (isAndroid() && !!(appRec() || srMode())) || (!isIOS() && srMode());
 
 /**
  * 읽는 중 "깍두기야" 듣기. 들으면 읽기를 멈추고 “네, 말씀하세요” → 다시 듣기 (onWake).
