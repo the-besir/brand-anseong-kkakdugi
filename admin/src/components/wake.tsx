@@ -328,6 +328,11 @@ function abortRec() {
     WK.rec?.abort();
   } catch {}
   WK.rec = null;
+  // 읽는 중 '깍두기야' 듣기도 끈다 (켜 둔 채로 소리를 내면 휴대폰이 재생을 막는다)
+  try {
+    WK.barge?.abort();
+  } catch {}
+  WK.barge = null;
   stopRecord();
 }
 /** 홈 화면에 추가한 웹앱(주소창 없음) — 앱(웹뷰)이 아닌 크롬 바로가기 */
@@ -725,6 +730,8 @@ export async function dictate(
 }
 
 async function onWake(rest: string) {
+  // 읽는 중 · 듣는 중에 다시 부름
+  const interrupted = !!(WK.barge || WK.rec) || WK.stage === 'say' || WK.stage === 'paused';
   WK.gen++;
   WK.busy = true;
   WK.pending = '';
@@ -741,10 +748,27 @@ async function onWake(rest: string) {
     micClose();
     await new Promise((r) => setTimeout(r, 250));
   }
-  // 알아들었다는 효과음 → "네, 말씀하세요"
-  const c = await playChime();
+  // 읽는 중에 다시 불렀으면(음성 인식 · 읽기를 막 끔) 휴대폰이 소리를 다시 낼 수 있게 잠깐 틈을 둔다.
+  // 틈 없이 바로 내면 '소리를 못 냈어요'가 나고 한 번 더 불러야 했다
+  if (interrupted) {
+    await sleep(isIOS() || isAndroid() ? 550 : 150);
+    if (!WK.busy || my !== WK.gen) return;
+  }
+  // 알아들었다는 효과음 → "네, 말씀하세요" (못 냈으면 잠깐 뒤 한 번 더)
+  let c = await playChime();
   if (!WK.busy || my !== WK.gen) return;
-  const g = await playShort(GREET);
+  if (!c.ok) {
+    await sleep(400);
+    if (!WK.busy || my !== WK.gen) return;
+    c = await playChime();
+  }
+  let g = await playShort(GREET);
+  if (!WK.busy || my !== WK.gen) return;
+  if (!g.ok) {
+    await sleep(400);
+    if (!WK.busy || my !== WK.gen) return;
+    g = await playShort(GREET);
+  }
   if (!WK.busy || my !== WK.gen) return;
   // 소리를 못 냈으면 화면에 이유를 보여 준다 (음성 설정 › 소리 시험에서 자세히)
   if (!g.ok || !c.ok)
@@ -760,7 +784,7 @@ async function onWake(rest: string) {
 }
 
 /** 명령 한 번 듣기 */
-function listen(follow: boolean) {
+function listen(follow: boolean, beep = true) {
   WK.busy = true;
   const my = ++WK.gen;
   WK.said = '';
@@ -794,6 +818,13 @@ function listen(follow: boolean) {
     void say(MISS, { ask: true });
   };
 
+  // 말할 차례라는 신호음 '삐' 뒤에 듣기 시작 (마이크가 열리기 전에 내야 스피커로 또렷하게 나온다)
+  if (beep) {
+    void playChime('listen').then(() => my === WK.gen && setTimeout(() => my === WK.gen && go(), 60));
+    return;
+  }
+  go();
+  function go() {
   // 앱은 휴대폰 자체 음성 인식으로 명령을 받아 적는다 (서버 받아쓰기 대신). 마이크는 앱이 쓰게 놓아 준다
   const native = !srMode() && !!appRec();
   const SR = srMode() ? speechRec() : appRec();
@@ -845,7 +876,7 @@ function listen(follow: boolean) {
         ended = true;
         clearTimeout(guard);
         WK.rec = null;
-        listen(follow);
+        listen(follow, false);
       } else {
         if (native && e.error === 'not-allowed') micHelp();
         const why: Record<string, string> = {
@@ -922,6 +953,7 @@ function listen(follow: boolean) {
     }
     finish(t);
   })();
+  }
 }
 
 /** 들은 말 처리: 승인 대답 → 닫기 · 잡담 → AI 비서 */

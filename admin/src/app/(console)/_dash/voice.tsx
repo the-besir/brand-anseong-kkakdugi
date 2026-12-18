@@ -35,11 +35,12 @@ let TTSA: HTMLAudioElement | null = null;
 let CHA: HTMLAudioElement | null = null;
 const CHIME: Record<string, string> = {};
 /** 띵-동 두 음 (0.32초). 부를 때는 올라가고(open), 닫을 때는 내려간다(close). 파일 없이 만들어 WAV 로 */
-function chimeUri(kind: 'open' | 'close' = 'open') {
+function chimeUri(kind: 'open' | 'close' | 'listen' = 'open') {
   if (CHIME[kind]) return CHIME[kind];
-  const [f1, f2, vol] = kind === 'open' ? [880, 1318.5, 0.45] : [1318.5, 880, 0.36];
+  // listen: 말할 차례라는 짧은 '삐' 한 번
+  const [f1, f2, vol] = kind === 'open' ? [880, 1318.5, 0.45] : kind === 'close' ? [1318.5, 880, 0.36] : [1568, 0, 0.4];
   const sr = 22050,
-    n = Math.floor(sr * 0.32);
+    n = Math.floor(sr * (kind === 'listen' ? 0.16 : 0.32));
   const pcm = new Int16Array(n);
   const tone = (f: number, t0: number, len: number, i: number) => {
     const t = i / sr - t0;
@@ -48,7 +49,7 @@ function chimeUri(kind: 'open' | 'close' = 'open') {
     return env * (Math.sin(2 * Math.PI * f * t) + 0.25 * Math.sin(4 * Math.PI * f * t));
   };
   for (let i = 0; i < n; i++)
-    pcm[i] = Math.max(-1, Math.min(1, vol * (tone(f1, 0, 0.32, i) + tone(f2, 0.11, 0.21, i)))) * 0x7fff;
+    pcm[i] = Math.max(-1, Math.min(1, vol * (tone(f1, 0, 0.32, i) + (f2 ? tone(f2, 0.11, 0.21, i) : 0)))) * 0x7fff;
   const b = new ArrayBuffer(44 + n * 2);
   const v = new DataView(b);
   const w = (o: number, x: string) => [...x].forEach((c, k) => v.setUint8(o + k, c.charCodeAt(0)));
@@ -71,7 +72,7 @@ function chimeUri(kind: 'open' | 'close' = 'open') {
   return (CHIME[kind] = 'data:audio/wav;base64,' + btoa(str));
 }
 /** 깍두기가 알아들었다는 효과음 (close: 닫을 때) */
-export async function playChime(kind: 'open' | 'close' = 'open'): Promise<SoundReport> {
+export async function playChime(kind: 'open' | 'close' | 'listen' = 'open'): Promise<SoundReport> {
   if (!CHA) {
     CHA = new Audio();
     CHA.setAttribute('playsinline', '');
