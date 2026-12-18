@@ -109,6 +109,17 @@ export const speaking = () => !!VP.parts.length && !VP.done && !VP.paused;
 export const speakingTitle = () => (VP.parts.length && !VP.done ? VP.title : '');
 /** 지금 읽는 문장들과 위치 (깍두기 화면 가사) */
 export const speechLines = () => ({ parts: VP.parts, idx: VP.idx, loading: VP.loading, done: VP.done, inline: VP.inline });
+/**
+ * 읽던 대답이 도중에 끊겼는지: 재생 실패로 멈췄거나(playFail), 휴대폰이 소리를 빼앗아 재생이 멈춘 채로 있음.
+ * 읽는 중 "깍두기야"를 듣는 음성 인식이 소리를 빼앗으면 이렇게 된다 (wake.tsx bargeIn 이 다시 부른 것으로 본다)
+ */
+export const readingHalted = () =>
+  VP.parts.length > 0 && !VP.done && (VP.paused || (VP.mode === 'group' && !!TTSA && TTSA.paused && !VP.waiting && !VP.loading));
+/** 읽는 중 듣기가 켜져 있으면 '소리를 재생하지 못했어요' 알림을 띄우지 않는다 (바로 다시 듣기로 넘어가서) */
+let FAIL_QUIET = false;
+export const setPlayFailQuiet = (b: boolean) => {
+  FAIL_QUIET = b;
+};
 
 // ───────── 설정 (기존 D.settings 대신 이 기기 localStorage)
 function ttsSet<T>(k: string, def: T): T {
@@ -369,7 +380,7 @@ const setSeg = (pct: number) => {
 const playFail = () => {
   VP.paused = true;
   emit();
-  toast('소리를 재생하지 못했어요. ▶ 버튼을 눌러 주세요', 3500);
+  if (!FAIL_QUIET) toast('소리를 재생하지 못했어요. ▶ 버튼을 눌러 주세요', 3500);
 };
 
 function vpPlayGroup(k: number, my: number): void {

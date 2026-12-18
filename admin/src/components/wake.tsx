@@ -16,6 +16,8 @@ import {
   speaking,
   speakWait,
   speechLines,
+  readingHalted,
+  setPlayFailQuiet,
   stopSpeak,
   unlockAudio,
   useVoice,
@@ -1178,8 +1180,28 @@ function bargeIn(my: number, spoken: string): () => void {
   };
   // 읽기 시작 소리와 겹치지 않게 조금 뒤에
   const t = setTimeout(start, 900);
+  // 휴대폰에 따라 "깍두기야"를 듣는 음성 인식이 소리를 빼앗아 읽기만 멈추고 끝나는 일이 있다(말소리를 듣는 순간 등).
+  // 읽기가 0.6초 넘게 끊겨 있으면 다시 부른 것으로 보고 바로 “네, 말씀하세요” → 질문 듣기 ([정지] 버튼은 빼고)
+  setPlayFailQuiet(true);
+  let halt = 0;
+  const watch = setInterval(() => {
+    if (stopped || my !== WK.gen) return;
+    if (!readingHalted() || WK.stopBtn) return void (halt = 0);
+    if (++halt < 2) return;
+    stopped = true;
+    clearInterval(watch);
+    logVoice({ kind: 'wake', engine: 'sr', raw: '읽는 중: 읽기가 끊겨 다시 부른 것으로' });
+    try {
+      r?.abort();
+    } catch {}
+    WK.barge = null;
+    stopSpeak();
+    void onWake('');
+  }, 300);
   return () => {
     stopped = true;
+    clearInterval(watch);
+    setPlayFailQuiet(false);
     clearTimeout(t);
     try {
       r?.abort();
