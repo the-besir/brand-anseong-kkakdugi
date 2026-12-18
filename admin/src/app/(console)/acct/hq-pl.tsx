@@ -57,7 +57,7 @@ export function HqPlTab() {
   const [sales, setSales] = useState<Record<string, SalesMonthly['rows']>>({});
   const [bills, setBills] = useState<BillLite[]>([]);
   const [loading, setLoading] = useState(true);
-  const [ctl, setCtl] = useLocal('pl', { margin: 15, cost: {} as Record<string, number> });
+  const [ctl, setCtl] = useLocal('pl', { margin: 37, cost: {} as Record<string, number> });
   const [fee] = useLocal('logiFee', LOGI_FEE0);
   const [logi, setLogi] = useState<Record<string, LogiResp['months'][number]>>({});
   const [expT, setExpT] = useState<Record<string, number>>({});
