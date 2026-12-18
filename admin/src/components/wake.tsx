@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChatItem } from '@the-besir/shared';
-import { getDevicePerms, toast } from '@the-besir/ui';
+import { askDevicePerm, getDevicePerms, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { learn, loadTpl, score, threshold } from '@/lib/kws';
 import { openWakeSetup, WakeSetupHint, WakeSetupSheet } from './wake-setup';
@@ -341,7 +341,9 @@ function micHelp(go = true) {
   toast(
     isIOS()
       ? '마이크가 막혀 있어요. 설정 › 깍두기 본사(또는 Safari) › 마이크를 허용해 주세요.'
-      : '마이크가 막혀 있어요. 주소창 왼쪽 아이콘 › 마이크 › 허용으로 바꿔 주세요.',
+      : inApp()
+        ? '마이크가 막혀 있어요. 휴대폰 설정 › 애플리케이션 › 깍두기 본사 › 권한 › 마이크를 허용해 주세요.'
+        : '마이크가 막혀 있어요. 주소창 왼쪽 아이콘 › 마이크 › 허용으로 바꿔 주세요.',
     5000,
   );
 }
@@ -1315,6 +1317,18 @@ export function WakeLayer() {
   }, [allowed]);
   useEffect(() => {
     if (!allowed) return;
+    // 앱(권한 다리 kkPerm 있음): 웹뷰의 사이트 권한이 아니라 휴대폰의 앱 마이크 권한으로 본다.
+    // 'denied' = 휴대폰이 더는 묻지 못하는 상태(설정에서만 켬). 설정에서 켜고 돌아오면 다시 읽어 안내를 닫는다
+    if (inApp() && (window as unknown as { kkPerm?: unknown }).kkPerm) {
+      const check = () => void getDevicePerms().then((p) => setBlocked(p?.mic === 'denied'));
+      const t = setTimeout(check, 2500);
+      const vis = () => document.visibilityState === 'visible' && check();
+      document.addEventListener('visibilitychange', vis);
+      return () => {
+        clearTimeout(t);
+        document.removeEventListener('visibilitychange', vis);
+      };
+    }
     const t = setTimeout(async () => {
       try {
         const p = await navigator.permissions.query({
@@ -1369,10 +1383,20 @@ export function WakeLayer() {
           <span>
             “깍두기야”를 들으려면{' '}
             {isIOS()
-              ? '설정 › 이 앱(또는 Safari) › 마이크'
-              : '주소창 왼쪽 아이콘 › 마이크'}{' '}
+              ? inApp()
+                ? '설정 › 깍두기 본사 › 마이크'
+                : '설정 › 이 앱(또는 Safari) › 마이크'
+              : inApp()
+                ? '휴대폰 설정 › 애플리케이션 › 깍두기 본사 › 권한 › 마이크'
+                : '주소창 왼쪽 아이콘 › 마이크'}{' '}
             › <b>허용</b>으로 바꿔 주세요.
           </span>
+          {inApp() && (
+            // 앱: 다시 물을 수 있으면 휴대폰이 묻고, 아니면 설정의 이 앱 화면을 연다
+            <a className="micwarn-go" onClick={() => askDevicePerm('mic')}>
+              마이크 켜기 ›
+            </a>
+          )}
           <button onClick={() => setBlocked(false)}>✕</button>
         </div>
       )}

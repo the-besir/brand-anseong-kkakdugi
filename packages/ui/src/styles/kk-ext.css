@@ -1961,3 +1961,5 @@ html[data-theme='light'] .wkbar {
 .ai-speak-stop i{width:10px;height:10px;border-radius:2px;background:currentColor}
 .ai-speak-stop:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.ai-speak-wave i{animation:none;transform:scaleY(.6)}}
+/* 마이크 차단 안내(앱): 휴대폰 권한 묻기 · 설정 열기 */
+.micwarn .micwarn-go{align-self:flex-start;margin-top:2px;font-weight:800;color:#e5484d;cursor:pointer}
