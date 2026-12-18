@@ -673,6 +673,15 @@ function vpJump(k: number) {
   VP.my = TTSN;
   vpPlay(k);
 }
+/** 휴대폰이 소리를 빼앗아 끊긴 읽기를 그 자리부터 다시 (wake.tsx bargeIn) */
+export function readingResume() {
+  if (!VP.parts.length || VP.done) return;
+  if (VP.paused) return vpToggle();
+  if (VP.mode === 'group' && TTSA && TTSA.paused && !TTSA.ended) {
+    TTSA.play()?.catch(() => {});
+    emit();
+  }
+}
 function vpToggle() {
   if (VP.paused) {
     VP.paused = false;
