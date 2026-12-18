@@ -8,7 +8,7 @@ import type { ChatAction, ChatItem } from '@the-besir/shared';
 import { toast, SkChat } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { KCube } from '@/components/kcube';
-import { dictate, useWake, wakeAvailable } from '@/components/wake';
+import { dictate, useWake, wakeAvailable, wakeBarOn } from '@/components/wake';
 import { PHASE2 } from '@/lib/phase';
 import { Svg } from '../_dash/ui';
 import { speechLines, stopSpeak, useVoice } from '../_dash/voice';
@@ -502,8 +502,10 @@ async function copyAnswer(s: string) {
 function SpeakBar() {
   useVoice();
   const L = speechLines();
-  // 깍두기 호출 대답(읽기 팝업 없이 읽는 것)만. 팝업으로 읽는 건 팝업에 닫기가 있다
-  if (!L.parts.length || L.done || !L.inline) return null;
+  useWake();
+  // 깍두기 호출 대답(읽기 팝업 없이 읽는 것)만. 팝업으로 읽는 건 팝업에 닫기가 있다.
+  // 깍두기 대화 막대(위쪽)가 떠 있으면 거기에 같이 보여 주므로 여기는 안 띄운다 (막대 하나로)
+  if (!L.parts.length || L.done || !L.inline || wakeBarOn()) return null;
   const now = L.loading ? '목소리를 준비하고 있어요' : (L.parts[Math.max(0, L.idx)] ?? '').replace(/\*\*/g, '');
   return (
     <div className={`ai-speak${L.loading ? ' ld' : ''}`} role="status">

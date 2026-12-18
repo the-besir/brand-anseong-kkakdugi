@@ -1963,3 +1963,7 @@ html[data-theme='light'] .wkbar {
 @media (prefers-reduced-motion:reduce){.ai-speak-wave i{animation:none;transform:scaleY(.6)}}
 /* 마이크 차단 안내(앱): 휴대폰 권한 묻기 · 설정 열기 */
 .micwarn .micwarn-go{align-self:flex-start;margin-top:2px;font-weight:800;color:#e5484d;cursor:pointer}
+.wkbar-t .wkbar-tip {
+  font-size: 11.5px;
+  opacity: 0.55;
+}

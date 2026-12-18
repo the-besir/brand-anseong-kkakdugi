@@ -268,6 +268,8 @@ const kstHour = () =>
 const srMode = () => !!speechRec() && !WK.srFail;
 export const wakeAvailable = () => !!speechRec() || canRecord();
 export const wakeOn = () => WK.on;
+/** 대화 화면 위쪽 깍두기 막대가 떠 있음 (AI 비서 화면의 '말하는 중' 막대는 이때 안 띄운다: 한 막대로) */
+export const wakeBarOn = () => WK.inChat && !!WK.stage;
 
 function show(stage: Stage, title: string, sub = '', heard = '') {
   if (stage === 'think' && WK.stage !== 'think') WK.pgT0 = performance.now();
@@ -996,7 +998,7 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   // 아니면 깍두기 화면에서: 지금 말하는 문장을 가운데, 한 말은 위 · 할 말은 아래 (가사처럼)
   if (chat) {
     chatFocus(WK.chatId, true);
-    show('say', '깍두기가 읽고 있어요', text.length > 40 && bargeOk() ? '“깍두기야” 하면 멈추고 다시 들어요' : '');
+    show('say', '깍두기가 말하는 중', text.length > 40 && bargeOk() ? '“깍두기야” 하면 멈추고 다시 들어요' : '');
   } else show('say', '', '');
   if (!/^잘 못/.test(text)) WK.lastSay = text;
   // 아이폰은 마이크가 열려 있으면 소리가 수화기로 작게 나와서, 닫고 스피커로 바뀔 틈을 둔 뒤 말한다 (“네, 말씀하세요”와 같게)
@@ -1022,7 +1024,8 @@ async function say(text: string, o: { ask?: boolean; end?: boolean } = {}) {
   }
   if (chat) chatFocus(null);
   if (my !== WK.gen) return;
-  if (r === 'stop') return end();
+  // 정지를 누르면: 대화 화면에서는 읽기만 멈추고 다음 질문을 듣는다, 3D 화면에서는 닫는다
+  if (r === 'stop' && !chat) return end();
   // 대답을 다 읽어도 끄지 않고 그대로 다음 질문을 기다린다 (CONV_WAIT 동안 말이 없으면 닫는다).
   // 끝인사(고마워 등 end)만 닫는다
   if (!o.end) {
@@ -1139,6 +1142,28 @@ const Cube = ({ cls = '' }: { cls?: string }) => (
     </div>
   </div>
 );
+
+/** 위쪽 막대의 '말하는 중': 지금 읽는 문장 + 정지 (AI 비서 화면 입력창 위 막대와 합침) */
+function SayLine() {
+  useVoice();
+  const L = speechLines();
+  const reading = !!L.parts.length && !L.done;
+  const now = !reading ? WK.sayText : L.loading ? '목소리를 준비하고 있어요' : (L.parts[Math.max(0, L.idx)] ?? '').replace(/\*\*/g, '');
+  return (
+    <>
+      <div className="wkbar-t">
+        <b>깍두기가 말하는 중</b>
+        <span>{now}</span>
+        {reading && WK.sub && <span className="wkbar-tip">{WK.sub}</span>}
+      </div>
+      {reading && (
+        <button className="wkbar-x" onClick={stopSpeak} aria-label="말하기 멈추기">
+          정지
+        </button>
+      )}
+    </>
+  );
+}
 
 /** 말하는 중: 음악 앱 가사처럼 지금 문장이 가운데(또렷), 위는 한 말 · 아래는 할 말(흐리게) */
 function Lyrics() {
@@ -1411,10 +1436,14 @@ export function WakeLayer() {
         // AI 비서 대화 화면에서는 3D 화면 없이 위쪽 작은 막대로: 대답 말풍선을 보면서 이어서 묻는다
         <div className={`wkbar st-${S}`} role="status" aria-live="polite">
           <Cube cls={`mini ${S}`} />
-          <div className="wkbar-t">
-            <b>{WK.title}</b>
-            {WK.said || WK.saidNote ? <span className={WK.said ? '' : 'mut'}>{WK.said ? `“${WK.said}”` : WK.saidNote}</span> : WK.sub && <span>{WK.sub}</span>}
-          </div>
+          {S === 'say' ? (
+            <SayLine />
+          ) : (
+            <div className="wkbar-t">
+              <b>{WK.title}</b>
+              {WK.said || WK.saidNote ? <span className={WK.said ? '' : 'mut'}>{WK.said ? `“${WK.said}”` : WK.saidNote}</span> : WK.sub && <span>{WK.sub}</span>}
+            </div>
+          )}
           {!srMode() && (S === 'listen' || S === 'follow') && (
             <div className="lvl" id="wklvl">
               {Array.from({ length: 5 }, (_, k) => (
