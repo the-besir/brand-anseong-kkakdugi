@@ -1834,3 +1834,6 @@ html[data-theme='dark'] .seg button.on {
 /* AI 비서 입력창: 휴대폰 키보드가 올라오면 키보드 바로 위에 (bottom 은 화면이 키보드 높이로 넣음), 예시 칩은 접고 */
 @media (max-width:860px){.composer .cmd input{font-size:16px}.composer.kbd{z-index:60;padding-bottom:8px}.composer.kbd .chips{display:none}}
 @media (max-width:860px){body.kb-open .bnav2,body.kb-open .bnav{display:none!important}}
+/* 제목 줄 오른쪽 버튼 자리 (AI 비서 승인함) */
+.top .topacts{display:flex;gap:8px;align-items:center;flex:none}.top .topacts:empty{display:none}
+@media (max-width:700px){.topacts .aibox-btn{height:38px;padding:0 12px;font-size:12.5px}}

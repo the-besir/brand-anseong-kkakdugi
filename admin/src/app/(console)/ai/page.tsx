@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ChatAction, ChatItem } from '@the-besir/shared';
 import { toast, SkChat } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { KCube } from '@/components/kcube';
-import { dictate, useWake, wakeAvailable, wakeOn } from '@/components/wake';
+import { dictate, useWake, wakeAvailable } from '@/components/wake';
 import { PHASE2 } from '@/lib/phase';
 import { Svg } from '../_dash/ui';
 
@@ -56,6 +57,8 @@ function AiChat() {
   const q = sp.get('q');
   const focus = sp.get('focus');
   const [boxOpen, setBoxOpen] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById('top-acts')), []);
   // 휴대폰 키보드 높이: 입력창이 키보드 바로 위에 붙어 다니게 (아이폰은 키보드가 화면을 덮기만 해서 visualViewport 로 잰다)
   // 안드로이드 앱은 키보드만큼 화면이 줄어들어서, 입력창을 누른 채 화면이 줄었으면 키보드가 열린 것으로 본다
   const [kb, setKb] = useState<number | null>(null);
@@ -121,7 +124,6 @@ function AiChat() {
   }, []);
   const [canVoice, setCanVoice] = useState(false);
   useEffect(() => setCanVoice(wakeAvailable()), []);
-  const wk = canVoice && wakeOn();
   // 입력창 🎙: 받아 적어 입력창에 넣고 바로 보낸다 (기존 voice('ai'))
   const [hearing, setHearing] = useState(false);
   const mic = async () => {
@@ -231,32 +233,22 @@ function AiChat() {
   const I = items ?? [];
   const rv = I.filter((t) => t.status === 'REVIEW');
 
-  const head = (
-    <div className="aihead">
-      <KCube size={40} spin={wk || running} className="aihead-cube" />
-      <div className="grow" style={{ minWidth: 0 }}>
-        <div className="nm">깍두기</div>
-        <div className="st">
-          {running ? (
-            '답을 쓰고 있어요…'
-          ) : wk ? (
-            <>
-              <span className="livedot" />
-              “깍두기야” 하고 부르면 바로 대답해요
-            </>
-          ) : (
-            '적거나 아래 마이크를 눌러 말해 보세요'
-          )}
-        </div>
-      </div>
-      {/* 승인함: 승인을 기다리는 일이 생기면 빨간 원에 숫자 */}
-      <button className="aibox-btn" onClick={() => setBoxOpen(true)} aria-label={`승인함${rv.length ? ` ${rv.length}건` : ''}`}>
-        <Svg k="check" s={16} />
+  // 승인함: 제목(AI 비서) 줄 오른쪽. 승인을 기다리는 일이 생기면 빨간 원에 숫자
+  const head =
+    slot &&
+    createPortal(
+      <button className="aibox-btn" onClick={() => setBoxOpen(true)} aria-label={`승인함${rv.length ? ` ${rv.length}건` : ''}`} title="승인함">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M3 13.5h4.2l1.6 2.6h6.4l1.6-2.6H21" />
+          <path d="M5.2 6.6 3 13.5V19a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 19v-5.5l-2.2-6.9" />
+          <path d="M8 10V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V10" />
+          <path d="M10.5 6.5h3M10.5 9h3" />
+        </svg>
         <span>승인함</span>
         {rv.length > 0 && <b className="aibox-n">{rv.length > 99 ? '99+' : rv.length}</b>}
-      </button>
-    </div>
-  );
+      </button>,
+      slot,
+    );
 
   const box = boxOpen && (
     <div className="aibox-ov" onClick={() => setBoxOpen(false)}>

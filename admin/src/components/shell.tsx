@@ -253,6 +253,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             )}
           </div>
           <div className="grow" />
+          {/* 화면이 제목 줄 오른쪽에 버튼을 둘 자리 (AI 비서 승인함 등, createPortal) */}
+          <div id="top-acts" className="topacts" />
         </div>
         {menuOn(view) ? (
           children
