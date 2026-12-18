@@ -38,9 +38,11 @@ const compact = (ymd: string) => ymd.replace(/-/g, '');
 export class KiwoomClient {
   private readonly cookies = new Map<string, string>();
   private token?: string;
+  /** 관리자 사이트 주소 (연동 계정의 접속 사이트, 없으면 기본) */
+  constructor(private readonly base = BASE) {}
 
   private async request(path: string, init: RequestInit = {}) {
-    const res = await fetch(BASE + path, {
+    const res = await fetch(this.base + path, {
       ...init,
       redirect: 'manual',
       headers: {

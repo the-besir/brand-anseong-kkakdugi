@@ -43,6 +43,17 @@ function view(
 type Linked = { storeId: string; store: string; key: string; url: string };
 
 /** 매장 이름에서 '점' · 괄호를 뺀 짧은 이름 (경기광주점 → 경기광주) */
+/** 'm.kiwoompaypos.co.kr/login' · 'https://…/' → 'https://m.kiwoompaypos.co.kr' */
+export function siteOrigin(v: string) {
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) throw new Error();
+    return u.origin;
+  } catch {
+    throw new BadRequestException('접속 사이트 주소를 확인해 주세요. 예: https://m.kiwoompaypos.co.kr');
+  }
+}
+
 export function shortStoreName(name: string): string {
   return name
     .replace(/\(.*?\)/g, '')
@@ -143,6 +154,11 @@ export class ConnectionsService {
       if (!v) throw new BadRequestException(`${f.label}을(를) 넣어 주세요.`);
       if (f.options && !f.options.some((o) => o.value === v)) {
         throw new BadRequestException(`${f.label}을(를) 확인해 주세요.`);
+      }
+      // 사이트 주소는 https://호스트 만 남긴다 (뒤 경로 · 슬래시 없이)
+      if (d.kind === 'kiwoom_pos' && f.key === 'site') {
+        config.site = siteOrigin(v);
+        continue;
       }
       config[f.key] = v;
     }

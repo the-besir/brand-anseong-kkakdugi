@@ -13,12 +13,16 @@ export interface ConnField {
   storeOnly?: boolean;
 }
 
+/** 키움포스 관리자 사이트 기본 주소 (연동 계정에 접속 사이트를 비워 두면 이것) */
+export const KIWOOM_SITE = 'https://m.kiwoompaypos.co.kr';
+
 export const CONN_KINDS = {
   kiwoom_pos: {
     label: '키움POS',
     scope: 'any',
     hint: '본사 회사 계정 하나로 여러 매장을 보거나(매장 정보의 POS 매장 ID 에 키움 매장코드), 매장마다 그 매장 계정을 넣는다. 매장 계정을 넣으면 그 매장은 키움으로 매출을 받는다',
     fields: [
+      { key: 'site', label: '접속 사이트 주소 (비우면 https://m.kiwoompaypos.co.kr)', optional: true },
       { key: 'companyCode', label: '회사코드' },
       { key: 'storeCode', label: '매장코드 (키움 매장 번호, 예: 0002 · 모르면 비워 두기)', optional: true, storeOnly: true },
     ],

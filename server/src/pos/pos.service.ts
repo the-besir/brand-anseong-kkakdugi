@@ -1,6 +1,7 @@
 import { menuOf, NOT_MENU_GROUPS } from './menu-names';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { Job, Prisma, Store } from '@prisma/client';
+import { KIWOOM_SITE } from '@the-besir/shared';
 import { decryptField } from '../common/crypto';
 import { dbDate, kstDate } from '../common/kst';
 import { FatalJobError, JobWorker } from '../jobs/job-worker';
@@ -355,6 +356,7 @@ export class PosService {
       const cfg = (acct?.config ?? null) as {
         companyCode?: string;
         storeCode?: string;
+        site?: string;
       } | null;
       const storeCode = (cfg?.storeCode || store.posStoreId || '').trim();
       if (!storeCode) {
@@ -376,6 +378,7 @@ export class PosService {
         password,
         companyCode,
         storeCode,
+        site: cfg?.site || KIWOOM_SITE,
       };
     }
     throw new FatalJobError(`${store.name}: 수집할 수 있는 POS 가 아니에요.`);
@@ -394,7 +397,7 @@ export class PosService {
       password: a.password,
       ...(a.vendor === 'okpos'
         ? { site: a.site }
-        : { companyCode: a.companyCode, storeCode: a.storeCode }),
+        : { companyCode: a.companyCode, storeCode: a.storeCode, site: a.site }),
     };
   }
 
@@ -578,7 +581,7 @@ export class PosService {
         products: (date) => c.products(date),
       };
     }
-    const c = new KiwoomClient();
+    const c = new KiwoomClient(a.site);
     await this.login(
       a.acct,
       store,
