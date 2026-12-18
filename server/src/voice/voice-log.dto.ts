@@ -15,6 +15,8 @@ import {
 } from 'class-validator';
 
 export const VOICE_KINDS = [
+  /** 대답을 읽는 중 '깍두기야' 듣기에 들린 말 (못 알아들은 것) */
+  'barge',
   'wake',
   'tap',
   'cmd',

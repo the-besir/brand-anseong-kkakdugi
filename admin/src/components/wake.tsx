@@ -99,6 +99,9 @@ const WK = {
   /** 받아쓰기가 내 말을 어떤 글로 적었는지 (3D 깍두기 아래에 그대로 보여 준다). 못 적었으면 saidNote 에 이유 */
   said: '',
   saidNote: '',
+  /** 대답을 읽는 동안 '깍두기야' 듣기: 켜졌는지 · 마이크에 들린 말 (화면 아래에 그대로 보여 준다) */
+  bargeOn: false,
+  bargeTxt: '',
   /** 떠 있는 버튼 옆에 잠깐 보이는 '들은 말' */
   hint: '',
   hear: false,
@@ -177,6 +180,7 @@ export function delVoiceLog(at: string) {
 // ───────── 서버 기록 (api/v1/ai/voice-log): 모았다가 3초마다 · 20개마다 · 화면을 떠날 때 보낸다
 type VoiceEvent = {
   kind:
+    | 'barge'
     | 'wake'
     | 'tap'
     | 'cmd'
@@ -1165,7 +1169,15 @@ const bargeOk = () => (isIOS() && !!appRec()) || (isAndroid() && !!(appRec() || 
  */
 function bargeIn(my: number, spoken: string): () => void {
   const SR = !bargeOk() ? null : (appRec() ?? (srMode() ? speechRec() : null));
-  if (!SR || BARGE_RE.test(spoken)) return () => {};
+  WK.bargeTxt = '';
+  WK.bargeOn = false;
+  if (!SR || BARGE_RE.test(spoken)) {
+    WK.bargeTxt = !SR ? '이 휴대폰은 읽는 중 “깍두기야” 듣기를 못 해요' : '대답에 “깍두기야”가 있어 이번엔 듣지 않아요';
+    emit();
+    return () => {};
+  }
+  let last = '';
+  let shownT = 0;
   let stopped = false;
   let r: SpeechRecognitionLike | null = null;
   const start = () => {
@@ -1177,11 +1189,21 @@ function bargeIn(my: number, spoken: string): () => void {
     }
     Object.assign(r, { lang: 'ko-KR', continuous: true, interimResults: true, maxAlternatives: 3 });
     WK.barge = r;
+    WK.bargeOn = true;
+    emit();
     const t0 = Date.now();
     r.onresult = (e) => {
       if (stopped || my !== WK.gen) return;
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const alts = Array.from(e.results[i]).map((a) => a.transcript);
+        // 들린 말을 화면에 (0.3초에 한 번)
+        last = alts[0] ?? last;
+        const n = Date.now();
+        if (n - shownT > 300) {
+          shownT = n;
+          WK.bargeTxt = last.slice(-40);
+          emit();
+        }
         if (!alts.some((a) => BARGE_RE.test(a))) continue;
         stopped = true;
         logVoice({ kind: 'wake', engine: 'sr', raw: `읽는 중: ${alts[0]}` });
@@ -1194,9 +1216,17 @@ function bargeIn(my: number, spoken: string): () => void {
         return;
       }
     };
-    r.onerror = () => {};
+    r.onerror = (e) => {
+      if (e.error && e.error !== 'aborted' && e.error !== 'no-speech') {
+        WK.bargeTxt = '듣기 오류: ' + e.error;
+        emit();
+      }
+    };
     r.onend = () => {
       if (WK.barge === r) WK.barge = null;
+      // 못 알아들은 채 끝난 말: 서버 기록에 남겨 무엇이 들렸는지 본다
+      if (last && !stopped) logVoice({ kind: 'barge', engine: 'sr', raw: last.slice(-200) });
+      last = '';
       // 말이 끊겨 끝나면 읽는 동안 다시 듣는다 (바로 끝나기를 되풀이하면 잠깐 쉬고)
       if (!stopped && my === WK.gen) setTimeout(start, Date.now() - t0 < 1000 ? 1200 : 150);
     };
@@ -1219,7 +1249,9 @@ function bargeIn(my: number, spoken: string): () => void {
     readingResume();
   }, 300);
   return () => {
+    if (last && !stopped) logVoice({ kind: 'barge', engine: 'sr', raw: last.slice(-200) });
     stopped = true;
+    WK.bargeOn = false;
     clearInterval(watch);
     setPlayFailQuiet(false);
     clearTimeout(t);
@@ -1241,6 +1273,8 @@ function end(user?: string) {
   chatFocus(null);
   WK.said = '';
   WK.saidNote = '';
+  WK.bargeOn = false;
+  WK.bargeTxt = '';
   abortRec();
   hide();
   if (user && user !== 'orb') stopSpeak();
@@ -1656,7 +1690,15 @@ export function WakeLayer() {
             </div>
             <div className="wk-shadow" />
             {S === 'say' ? (
-              <Lyrics />
+              <>
+                <Lyrics />
+                {(WK.bargeOn || WK.bargeTxt) && (
+                  <div className="wk-said none" style={{ marginTop: 8 }}>
+                    <span className="wk-said-l">{WK.bargeOn ? '🎙 “깍두기야” 듣는 중 · 들린 말' : '🎙'}</span>
+                    <i>{WK.bargeTxt || '…'}</i>
+                  </div>
+                )}
+              </>
             ) : (
               <>
                 <div className="wk-t">{WK.title}</div>
