@@ -90,8 +90,11 @@ function AiChat() {
   // 키보드가 열려 있는 동안 아래 메뉴는 숨긴다 (입력창이 키보드에 바로 붙게)
   useEffect(() => {
     document.body.classList.toggle('kb-open', kb !== null);
+    // 키보드가 열리면 마지막 말이 입력창 바로 위에 오게 다시 내린다 (여백이 줄어 자리가 바뀌므로)
+    if (kb !== null) requestAnimationFrame(() => toEnd(false));
     return () => document.body.classList.remove('kb-open');
-  }, [kb]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kb !== null]);
   const endRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [text, setText] = useState('');

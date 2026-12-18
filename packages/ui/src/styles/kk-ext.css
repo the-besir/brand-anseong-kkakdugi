@@ -1834,6 +1834,8 @@ html[data-theme='dark'] .seg button.on {
 /* AI 비서 입력창: 휴대폰 키보드가 올라오면 키보드 바로 위에 (bottom 은 화면이 키보드 높이로 넣음), 예시 칩은 접고 */
 @media (max-width:860px){.composer .cmd input{font-size:16px}.composer.kbd{z-index:60;padding-bottom:8px}.composer.kbd .chips{display:none}}
 @media (max-width:860px){body.kb-open .bnav2,body.kb-open .bnav{display:none!important}}
+/* 키보드가 열리면 아래 메뉴 자리(본문 아래 여백 120 + 입력창 자리 96)가 그대로 남아 마지막 말과 입력창 사이가 크게 벌어지던 것: 입력창 높이만큼만 남긴다 */
+@media (max-width:860px){body.kb-open .main{padding-bottom:0!important}body.kb-open .chatwrap:has(>.composer){padding-bottom:78px}body.kb-open .aichat .chat{padding-bottom:6px}}
 /* 제목 줄 오른쪽 버튼 자리 (AI 비서 승인함) */
 .top .topacts{display:flex;gap:8px;align-items:center;flex:none}.top .topacts:empty{display:none}
 @media (max-width:700px){.topacts .aibox-btn{height:38px;padding:0 12px;font-size:12.5px}}
