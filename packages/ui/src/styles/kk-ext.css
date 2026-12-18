@@ -1831,3 +1831,6 @@ html[data-theme='dark'] .seg button.on {
 @media (max-width:700px){.aibox-ov{align-items:flex-end}.aibox{width:100%;height:auto;max-height:86vh;border-left:0;border-top:1px solid var(--line2);border-radius:22px 22px 0 0}.aibox-h{padding-top:14px}.aichat .msg.ai .bubble{max-width:calc(100% - 40px);padding:12px 15px}.aichat .mini3d{width:30px}}
 /* 설정 줄 링크 */
 .setrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);text-decoration:none;color:inherit}.setrow:hover{border-color:var(--line2);background:rgba(127,127,127,.06)}
+/* AI 비서 입력창: 휴대폰 키보드가 올라오면 키보드 바로 위에 (bottom 은 화면이 키보드 높이로 넣음), 예시 칩은 접고 */
+@media (max-width:860px){.composer .cmd input{font-size:16px}.composer.kbd{z-index:60;padding-bottom:8px}.composer.kbd .chips{display:none}}
+@media (max-width:860px){body.kb-open .bnav2,body.kb-open .bnav{display:none!important}}

@@ -56,6 +56,39 @@ function AiChat() {
   const q = sp.get('q');
   const focus = sp.get('focus');
   const [boxOpen, setBoxOpen] = useState(false);
+  // 휴대폰 키보드 높이: 입력창이 키보드 바로 위에 붙어 다니게 (아이폰은 키보드가 화면을 덮기만 해서 visualViewport 로 잰다)
+  // 안드로이드 앱은 키보드만큼 화면이 줄어들어서, 입력창을 누른 채 화면이 줄었으면 키보드가 열린 것으로 본다
+  const [kb, setKb] = useState<number | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    let base = window.innerHeight;
+    const f = () => {
+      base = Math.max(base, window.innerHeight);
+      const typing = document.activeElement === inputRef.current;
+      const cover = vv ? Math.round(window.innerHeight - vv.height - vv.offsetTop) : 0;
+      if (cover > 80) setKb(cover);
+      else if (typing && base - window.innerHeight > 150) setKb(0);
+      else setKb(null);
+    };
+    vv?.addEventListener('resize', f);
+    vv?.addEventListener('scroll', f);
+    window.addEventListener('resize', f);
+    document.addEventListener('focusin', f);
+    document.addEventListener('focusout', f);
+    f();
+    return () => {
+      vv?.removeEventListener('resize', f);
+      vv?.removeEventListener('scroll', f);
+      window.removeEventListener('resize', f);
+      document.removeEventListener('focusin', f);
+      document.removeEventListener('focusout', f);
+    };
+  }, []);
+  // 키보드가 열려 있는 동안 아래 메뉴는 숨긴다 (입력창이 키보드에 바로 붙게)
+  useEffect(() => {
+    document.body.classList.toggle('kb-open', kb !== null);
+    return () => document.body.classList.remove('kb-open');
+  }, [kb]);
   const endRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [text, setText] = useState('');
@@ -316,7 +349,7 @@ function AiChat() {
           <p>매출 · 발주 · 리뷰 · 일정부터 업계 뉴스까지, 적으면 바로 답해요</p>
         </div>
       )}
-      <div className="composer">
+      <div className={`composer${kb !== null ? ' kbd' : ''}`} style={kb !== null ? { bottom: kb } : undefined}>
         <div className="chips">
           {CHIPS.map((c) => (
             <button key={c} className="chip" onClick={() => send(c)}>
