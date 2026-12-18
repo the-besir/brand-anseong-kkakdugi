@@ -320,6 +320,9 @@ function abortRec() {
   WK.rec = null;
   stopRecord();
 }
+/** 홈 화면에 추가한 웹앱(주소창 없음) — 앱(웹뷰)이 아닌 크롬 바로가기 */
+const standalone = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.('(display-mode: standalone)').matches;
 const micBlocked = (e: unknown) =>
   /NotAllowed|Permission|denied|not-allowed/i.test(
     String((e as Error)?.name ?? '') + String((e as Error)?.message ?? e),
@@ -343,7 +346,9 @@ function micHelp(go = true) {
       ? '마이크가 막혀 있어요. 설정 › 깍두기 본사(또는 Safari) › 마이크를 허용해 주세요.'
       : inApp()
         ? '마이크가 막혀 있어요. 휴대폰 설정 › 애플리케이션 › 깍두기 본사 › 권한 › 마이크를 허용해 주세요.'
-        : '마이크가 막혀 있어요. 주소창 왼쪽 아이콘 › 마이크 › 허용으로 바꿔 주세요.',
+        : standalone()
+          ? '마이크가 막혀 있어요. Chrome › ⋮ › 설정 › 사이트 설정 › 마이크에서 이 사이트를 허용해 주세요.'
+          : '마이크가 막혀 있어요. 주소창 왼쪽 아이콘 › 마이크 › 허용으로 바꿔 주세요.',
     5000,
   );
 }
@@ -1388,7 +1393,9 @@ export function WakeLayer() {
                 : '설정 › 이 앱(또는 Safari) › 마이크'
               : inApp()
                 ? '휴대폰 설정 › 애플리케이션 › 깍두기 본사 › 권한 › 마이크'
-                : '주소창 왼쪽 아이콘 › 마이크'}{' '}
+                : standalone()
+                  ? 'Chrome › ⋮ › 설정 › 사이트 설정 › 마이크 › 이 사이트'
+                  : '주소창 왼쪽 아이콘 › 마이크'}{' '}
             › <b>허용</b>으로 바꿔 주세요.
           </span>
           {inApp() && (
