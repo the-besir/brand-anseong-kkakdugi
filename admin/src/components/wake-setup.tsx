@@ -59,7 +59,7 @@ export function WakeSetupSheet({ onReady }: { onReady: () => void }) {
   return (
     <Modal title="“깍두기야”로 부르기 설정" onClose={() => setOpen(false)}>
       <div className="sm mut" style={{ lineHeight: 1.6 }}>
-        조용한 곳에서 평소처럼 “깍두기야” 하고 5번 불러 주세요. 끝나면 바로 “깍두기야”를 듣기 시작해요. 다시 등록 · 알아듣는 정도는 설정 › 음성 설정에서 바꿀 수 있어요.
+        조용한 곳에서 평소처럼 “깍두기야” 하고 5번 불러 주세요. 끝나면 바로 “깍두기야”를 듣기 시작해요. 다시 등록 · 알아듣는 정도는 마이페이지 › 깍두기 › 음성 설정에서 바꿀 수 있어요.
       </div>
       <VoiceEnroll
         auto

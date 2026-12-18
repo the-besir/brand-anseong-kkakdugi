@@ -14,8 +14,8 @@ import { orbTap, useWake, wakeOn } from './wake';
 
 const SIDE_COLLAPSED = 'hq.sideCollapsed';
 
-/** 개인 설정(/me): 메뉴 권한과 상관없이 누구나. 프로필 레이어 > 설정 */
-const ME_MENU = { label: '설정', title: '설정', sub: '내 정보 · 비밀번호 · 알림 · AI 연결' };
+/** 마이페이지(/me): 메뉴 권한과 상관없이 누구나. 헤더 프로필 버튼을 누르면 온다 */
+const ME_MENU = { label: '마이페이지', title: '마이페이지', sub: '내 정보 · 휴대폰 권한 · 알림 · 깍두기' };
 
 const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 

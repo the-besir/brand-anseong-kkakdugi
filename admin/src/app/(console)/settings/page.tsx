@@ -66,8 +66,8 @@ function Settings() {
   const [tab, setTab] = useState<TabKey>(initial);
 
   if (!me) return null;
-  // 내 비밀번호 · 화면 모드 등 개인 설정은 프로필 > 설정(/me). 여기는 대표 · 운영자용 계정 관리
-  if (!isAdmin) return <Empty>계정 · 권한 관리는 대표만 할 수 있어요. 내 비밀번호는 오른쪽 위 프로필 › 설정에서 바꿔요.</Empty>;
+  // 내 비밀번호 · 화면 모드 등 개인 설정은 프로필 › 마이페이지(/me). 여기는 대표 · 운영자용 계정 관리
+  if (!isAdmin) return <Empty>계정 · 권한 관리는 대표만 할 수 있어요. 내 비밀번호는 오른쪽 위 프로필(마이페이지)에서 바꿔요.</Empty>;
   const current = TABS.some((t) => t.key === tab) ? tab : 'hq';
   return (
     <div className="col" style={{ gap: 14 }}>

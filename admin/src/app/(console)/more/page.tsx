@@ -58,8 +58,8 @@ export default function MorePage() {
         ))}
       <div className="card">
         <Link href="/me" className="nav">
-          <Icon name="settings" />
-          설정
+          <Icon name="user" />
+          마이페이지
         </Link>
       </div>
     </div>

@@ -1,23 +1,23 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { ProfileMenu as Menu } from '@the-besir/ui';
-import { logout, useMe } from '@the-besir/web/client';
+import { usePathname, useRouter } from 'next/navigation';
+import { Icon } from '@the-besir/ui';
+import { useMe } from '@the-besir/web/client';
 
 export const ROLE: Record<string, string> = { OPERATOR: '운영자', ADMIN: '대표', STAFF: '본사 직원' };
 
-/** 본사 콘솔 헤더 우측 프로필: 이름 · 다크 모드 · 설정 · 로그아웃. 비밀번호 · 알림 · AI 연결 · 계정 삭제는 설정(/me) 화면에 */
+/** 본사 콘솔 헤더 우측 프로필 버튼: 레이어 없이 마이페이지(/me)로 간다 (다크 모드 · 비밀번호 · 로그아웃 등은 거기서) */
 export function ProfileMenu() {
   const { me } = useMe();
   const router = useRouter();
+  const pathname = usePathname();
   if (!me) return null;
-  const role = me.user.kind === 'OPERATOR' ? ROLE.OPERATOR : ROLE[me.user.hqRole ?? ''];
+  const here = pathname === '/me' || pathname.startsWith('/me/');
   return (
-    <Menu
-      name={me.user.name}
-      sub={[role, me.user.email].filter(Boolean).join(' · ')}
-      onSettings={() => router.push('/me')}
-      onLogout={() => void logout()}
-    />
+    <div className="profile">
+      <button className="avatar" aria-label="마이페이지" aria-current={here ? 'page' : undefined} aria-expanded={here} onClick={() => router.push('/me')}>
+        <Icon name="user" size={18} />
+      </button>
+    </div>
   );
 }
