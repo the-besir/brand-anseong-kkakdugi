@@ -77,14 +77,17 @@ export class UsersService {
     if (await this.prisma.user.findUnique({ where: { email } })) {
       throw new ConflictException('이미 쓰고 있는 이메일이에요.');
     }
+    const op = d.hqRole === 'OPERATOR';
+    if (op && actor.kind !== 'OPERATOR')
+      throw new ForbiddenException('관리자 계정은 관리자만 만들 수 있어요.');
     const u = await this.prisma.user.create({
       data: {
-        kind: 'HQ',
+        kind: op ? 'OPERATOR' : 'HQ',
         name: d.name.trim(),
         email,
         password: await hashSecret(d.password),
-        hqRole: d.hqRole,
-        canApprove: d.canApprove ?? d.hqRole === 'ADMIN',
+        hqRole: op ? null : (d.hqRole as 'ADMIN' | 'STAFF'),
+        canApprove: op || (d.canApprove ?? d.hqRole === 'ADMIN'),
       },
       include: userInclude,
     });
@@ -93,7 +96,7 @@ export class UsersService {
       action: 'user.create',
       target: 'User',
       targetId: u.id,
-      diff: { kind: 'HQ', email, hqRole: d.hqRole },
+      diff: { kind: op ? 'OPERATOR' : 'HQ', email, hqRole: d.hqRole },
     });
     return view(u);
   }
@@ -126,7 +129,9 @@ export class UsersService {
   async update(actor: AuthUser, id: string, d: UpdateUserDto) {
     const u = await this.get(id);
     this.assertCanManage(actor, u);
-    if (id === actor.id && (d.active === false || d.hqRole === 'STAFF')) {
+    const cur = u.kind === 'OPERATOR' ? 'OPERATOR' : u.hqRole;
+    const roleChange = !!d.hqRole && d.hqRole !== cur;
+    if (id === actor.id && (d.active === false || roleChange)) {
       throw new BadRequestException(
         '내 계정을 끄거나 내 역할을 낮출 수는 없어요.',
       );
@@ -134,6 +139,18 @@ export class UsersService {
     if (u.kind === 'OWNER' && (d.hqRole || d.canApprove !== undefined)) {
       throw new BadRequestException('점주 계정에는 본사 역할을 줄 수 없어요.');
     }
+    // 관리자(OPERATOR)로 올리거나 관리자를 대표 · 직원으로 바꾸는 건 관리자만
+    if (
+      roleChange &&
+      (d.hqRole === 'OPERATOR' || cur === 'OPERATOR') &&
+      actor.kind !== 'OPERATOR'
+    )
+      throw new ForbiddenException('관리자 역할은 관리자만 바꿀 수 있어요.');
+    const roleData = !roleChange
+      ? {}
+      : d.hqRole === 'OPERATOR'
+        ? { kind: 'OPERATOR' as const, hqRole: null, canApprove: true }
+        : { kind: 'HQ' as const, hqRole: d.hqRole as 'ADMIN' | 'STAFF' };
     if (d.username && d.username !== u.username) {
       if (u.kind !== 'OWNER')
         throw new BadRequestException('아이디는 점주 계정에만 있어요.');
@@ -144,8 +161,8 @@ export class UsersService {
       where: { id },
       data: {
         name: d.name?.trim(),
-        hqRole: d.hqRole,
         canApprove: d.canApprove,
+        ...roleData,
         active: d.active,
         username: d.username,
         ...phoneData,
@@ -344,7 +361,7 @@ export class UsersService {
   /** 운영자 계정은 운영자만 바꾼다 */
   private assertCanManage(actor: AuthUser, target: { kind: string }) {
     if (target.kind === 'OPERATOR' && actor.kind !== 'OPERATOR') {
-      throw new ForbiddenException('운영자 계정은 바꿀 수 없어요.');
+      throw new ForbiddenException('관리자 계정은 바꿀 수 없어요.');
     }
   }
 

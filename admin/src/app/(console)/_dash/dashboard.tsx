@@ -43,6 +43,8 @@ import { askAi, Delta, goHref, Html, Pc, Svg } from './ui';
 import { PHASE2, menuOn } from '@/lib/phase';
 import { SkList } from '@the-besir/ui';
 import { orbTap } from '@/components/wake';
+import { honorific } from '@/components/profile-menu';
+import { useMe } from '@the-besir/web/client';
 import { acctStats, useAcctStats } from './acct-stats';
 
 const typeTag = (t: StoreRow['type']) => (t === 'DIRECT' ? <span className="tag blu">직영</span> : <span className="tag">가맹</span>);
@@ -81,6 +83,7 @@ const QUICK: [string, string, string, string][] = [
 ];
 
 export function DashTopM({ k }: { k: KkData }) {
+  const { me } = useMe();
   const router = useRouter();
   const td = today(),
     ym = td.slice(0, 7);
@@ -113,7 +116,7 @@ export function DashTopM({ k }: { k: KkData }) {
       <div className="m2-head">
         <div>
           <div className="m2-hi">
-            {greeting()}, 대표님 · {dLabel(td)}
+            {greeting()}, {me ? honorific(me.user) : '대표님'} · {dLabel(td)}
           </div>
           <div className="m2-title">안성깍두기 본사</div>
         </div>

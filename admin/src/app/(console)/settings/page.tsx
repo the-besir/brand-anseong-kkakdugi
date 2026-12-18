@@ -2,10 +2,20 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { HQ_MENU_GROUPS, HQ_MENUS, HQ_ROLE_SPLIT, type HqMenuKey } from '@the-besir/shared';
+import {
+  HQ_MENU_GROUPS,
+  HQ_MENUS,
+  HQ_ROLE_SPLIT,
+  type HqMenuKey,
+} from '@the-besir/shared';
 import { menuOn } from '@/lib/phase';
 import { Card, Empty, Select, toast, SkTable } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { ROLE } from '@/components/profile-menu';
+
+type Role = 'ADMIN' | 'STAFF' | 'OPERATOR';
+const roleOf = (u: { kind: string; hqRole: 'ADMIN' | 'STAFF' | null }): Role =>
+  u.kind === 'OPERATOR' ? 'OPERATOR' : (u.hqRole ?? 'STAFF');
 
 type Access = 'NONE' | 'READ' | 'WRITE';
 
@@ -46,9 +56,20 @@ const TABS = [
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
-const ACCESS_LABEL: Record<Access, string> = { NONE: '없음', READ: '보기', WRITE: '수정' };
+const ACCESS_LABEL: Record<Access, string> = {
+  NONE: '없음',
+  READ: '보기',
+  WRITE: '수정',
+};
 const dt = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+  iso
+    ? new Date(iso).toLocaleString('ko-KR', {
+        month: 'numeric',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '–';
 
 /** 계정 메뉴: 본사 · 점주 계정 · 권한 · 계정 요청. 계정 관리는 대표만 (서버도 같은 규칙) */
 export default function SettingsPage() {
@@ -62,25 +83,40 @@ export default function SettingsPage() {
 function Settings() {
   const { me } = useMe();
   const initial = (useSearchParams().get('tab') as TabKey | null) ?? 'hq';
-  const isAdmin = !!me?.user.full || me?.user.kind === 'OPERATOR' || me?.user.hqRole === 'ADMIN';
+  const isAdmin =
+    !!me?.user.full ||
+    me?.user.kind === 'OPERATOR' ||
+    me?.user.hqRole === 'ADMIN';
   const [tab, setTab] = useState<TabKey>(initial);
 
   if (!me) return null;
   // 내 비밀번호 · 화면 모드 등 개인 설정은 프로필 › 마이페이지(/me). 여기는 대표 · 운영자용 계정 관리
-  if (!isAdmin) return <Empty>계정 · 권한 관리는 대표만 할 수 있어요. 내 비밀번호는 오른쪽 위 프로필(마이페이지)에서 바꿔요.</Empty>;
+  if (!isAdmin)
+    return (
+      <Empty>
+        계정 · 권한 관리는 대표만 할 수 있어요. 내 비밀번호는 오른쪽 위
+        프로필(마이페이지)에서 바꿔요.
+      </Empty>
+    );
   const current = TABS.some((t) => t.key === tab) ? tab : 'hq';
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="seg" style={{ alignSelf: 'flex-start' }}>
         {TABS.map((t) => (
-          <button key={t.key} className={current === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
+          <button
+            key={t.key}
+            className={current === t.key ? 'on' : ''}
+            onClick={() => setTab(t.key)}
+          >
             {t.label}
           </button>
         ))}
       </div>
       {current === 'hq' && <HqUsers selfId={me.user.id} />}
       {current === 'owner' && <OwnerUsers />}
-      {current === 'request' && <AccountRequests onGoOwner={() => setTab('owner')} />}
+      {current === 'request' && (
+        <AccountRequests onGoOwner={() => setTab('owner')} />
+      )}
     </div>
   );
 }
@@ -88,7 +124,14 @@ function Settings() {
 function useUsers(kind: 'HQ' | 'OWNER') {
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const reload = useCallback(() => {
-    api<UserRow[]>(`users?kind=${kind}`)
+    // 본사 계정 탭에는 관리자(더비서 운영 계정)도 같이 보인다
+    (kind === 'HQ'
+      ? Promise.all([
+          api<UserRow[]>('users?kind=OPERATOR'),
+          api<UserRow[]>('users?kind=HQ'),
+        ]).then(([a, b]) => [...a, ...b])
+      : api<UserRow[]>(`users?kind=${kind}`)
+    )
       .then(setRows)
       .catch((e: Error) => toast(e.message));
   }, [kind]);
@@ -136,17 +179,31 @@ function HqUsers({ selfId }: { selfId: string }) {
             </thead>
             <tbody>
               {rows.map((u) => (
-                <tr key={u.id} onClick={() => setOpenId(openId === u.id ? null : u.id)} style={{ cursor: 'pointer' }}>
+                <tr
+                  key={u.id}
+                  onClick={() => setOpenId(openId === u.id ? null : u.id)}
+                  style={{ cursor: 'pointer' }}
+                >
                   <td>
                     <b>{u.name}</b>
-                    {u.id === selfId && <span className="tag" style={{ marginLeft: 6 }}>나</span>}
+                    {u.id === selfId && (
+                      <span className="tag" style={{ marginLeft: 6 }}>
+                        나
+                      </span>
+                    )}
                   </td>
                   <td>{u.email}</td>
                   <td>
-                    {u.hqRole === 'ADMIN' ? '대표' : '직원'}
-                    {u.canApprove && u.hqRole !== 'ADMIN' && <span className="tag" style={{ marginLeft: 6 }}>승인</span>}
+                    {ROLE[roleOf(u)]}
+                    {u.canApprove && roleOf(u) === 'STAFF' && (
+                      <span className="tag" style={{ marginLeft: 6 }}>
+                        승인
+                      </span>
+                    )}
                   </td>
-                  <td className={u.active ? 'grn' : 'mut'}>{u.active ? '사용 중' : '중지'}</td>
+                  <td className={u.active ? 'grn' : 'mut'}>
+                    {u.active ? '사용 중' : '중지'}
+                  </td>
                   <td className="mut">{dt(u.lastLoginAt)}</td>
                 </tr>
               ))}
@@ -155,18 +212,32 @@ function HqUsers({ selfId }: { selfId: string }) {
         )}
       </Card>
       {openId && rows?.find((u) => u.id === openId) && (
-        <HqUserEditor key={openId} user={rows.find((u) => u.id === openId)!} self={openId === selfId} onSaved={reload} />
+        <HqUserEditor
+          key={openId}
+          user={rows.find((u) => u.id === openId)!}
+          self={openId === selfId}
+          onSaved={reload}
+        />
       )}
     </>
   );
 }
 
 function NewHqForm({ onDone }: { onDone: () => void }) {
-  const [f, setF] = useState({ name: '', email: '', password: '', hqRole: 'STAFF' as 'ADMIN' | 'STAFF' });
+  const { me } = useMe();
+  const [f, setF] = useState({
+    name: '',
+    email: '',
+    password: '',
+    hqRole: 'STAFF' as Role,
+  });
   const submit = async () => {
     try {
       await api('users/hq', { body: f });
-      toast(`${f.name} 계정을 만들었어요. 비밀번호를 직접 전달해 주세요.`, 3500);
+      toast(
+        `${f.name} 계정을 만들었어요. 비밀번호를 직접 전달해 주세요.`,
+        3500,
+      );
       onDone();
     } catch (e) {
       toast((e as Error).message);
@@ -177,15 +248,27 @@ function NewHqForm({ onDone }: { onDone: () => void }) {
       <div className="grid g2">
         <div>
           <label>이름</label>
-          <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <input
+            value={f.name}
+            onChange={(e) => setF({ ...f, name: e.target.value })}
+          />
         </div>
         <div>
           <label>로그인 이메일</label>
-          <input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+          <input
+            type="email"
+            value={f.email}
+            onChange={(e) => setF({ ...f, email: e.target.value })}
+          />
         </div>
         <div>
           <label>처음 비밀번호 (6자 이상)</label>
-          <input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={f.password}
+            onChange={(e) => setF({ ...f, password: e.target.value })}
+          />
         </div>
         <div>
           <label>역할</label>
@@ -195,11 +278,22 @@ function NewHqForm({ onDone }: { onDone: () => void }) {
             options={[
               { value: 'STAFF', label: '직원 (메뉴별 권한)' },
               { value: 'ADMIN', label: '대표 (모든 권한)' },
+              ...(me?.user.kind === 'OPERATOR'
+                ? [
+                    {
+                      value: 'OPERATOR' as Role,
+                      label: '관리자 (더비서 · 모든 권한)',
+                    },
+                  ]
+                : []),
             ]}
           />
         </div>
       </div>
-      <div className="row" style={{ marginTop: 10, justifyContent: 'flex-end' }}>
+      <div
+        className="row"
+        style={{ marginTop: 10, justifyContent: 'flex-end' }}
+      >
         <button className="btn pri" onClick={submit}>
           만들기
         </button>
@@ -208,10 +302,21 @@ function NewHqForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function HqUserEditor({ user, self, onSaved }: { user: UserRow; self: boolean; onSaved: () => void }) {
+function HqUserEditor({
+  user,
+  self,
+  onSaved,
+}: {
+  user: UserRow;
+  self: boolean;
+  onSaved: () => void;
+}) {
+  const { me } = useMe();
+  const role = roleOf(user);
+  const iAmOp = me?.user.kind === 'OPERATOR';
   const [perms, setPerms] = useState<Record<string, Access>>(user.permissions);
   const [password, setPassword] = useState('');
-  const isStaff = user.hqRole === 'STAFF';
+  const isStaff = role === 'STAFF';
 
   const patch = async (body: Record<string, unknown>, msg: string) => {
     try {
@@ -224,7 +329,10 @@ function HqUserEditor({ user, self, onSaved }: { user: UserRow; self: boolean; o
   };
   const savePerms = async () => {
     try {
-      await api(`users/${user.id}/permissions`, { method: 'PUT', body: { permissions: perms } });
+      await api(`users/${user.id}/permissions`, {
+        method: 'PUT',
+        body: { permissions: perms },
+      });
       toast('메뉴 권한을 저장했어요.');
       onSaved();
     } catch (e) {
@@ -244,18 +352,44 @@ function HqUserEditor({ user, self, onSaved }: { user: UserRow; self: boolean; o
   return (
     <Card title={`${user.name} · ${user.email}`}>
       <div className="row wrap" style={{ gap: 8, marginBottom: 14 }}>
-        {!self && (
-          <button className="btn sm" onClick={() => patch({ hqRole: isStaff ? 'ADMIN' : 'STAFF' }, '역할을 바꿨어요.')}>
-            {isStaff ? '대표로 바꾸기' : '직원으로 바꾸기'}
-          </button>
+        {!self && (iAmOp || role !== 'OPERATOR') && (
+          <div className="seg">
+            {(['STAFF', 'ADMIN', ...(iAmOp ? ['OPERATOR'] : [])] as Role[]).map(
+              (r) => (
+                <button
+                  key={r}
+                  className={role === r ? 'on' : ''}
+                  onClick={() =>
+                    role !== r &&
+                    patch({ hqRole: r }, `${ROLE[r]}(으)로 바꿨어요.`)
+                  }
+                >
+                  {ROLE[r]}
+                </button>
+              ),
+            )}
+          </div>
         )}
         {isStaff && (
-          <button className="btn sm" onClick={() => patch({ canApprove: !user.canApprove }, '승인 권한을 바꿨어요.')}>
+          <button
+            className="btn sm"
+            onClick={() =>
+              patch({ canApprove: !user.canApprove }, '승인 권한을 바꿨어요.')
+            }
+          >
             {user.canApprove ? '승인 권한 빼기' : '승인 권한 주기'}
           </button>
         )}
         {!self && (
-          <button className="btn sm ghost" onClick={() => patch({ active: !user.active }, user.active ? '계정을 중지했어요.' : '계정을 다시 켰어요.')}>
+          <button
+            className="btn sm ghost"
+            onClick={() =>
+              patch(
+                { active: !user.active },
+                user.active ? '계정을 중지했어요.' : '계정을 다시 켰어요.',
+              )
+            }
+          >
             {user.active ? '사용 중지' : '다시 사용'}
           </button>
         )}
@@ -266,43 +400,65 @@ function HqUserEditor({ user, self, onSaved }: { user: UserRow; self: boolean; o
           <label>메뉴 권한</label>
           {!HQ_ROLE_SPLIT && (
             <div className="xs mut" style={{ margin: '2px 0 6px' }}>
-              지금은 권한을 나누지 않아 모든 본사 계정이 대표와 같은 메뉴 · 기능을 써요. 여기 설정은 저장만 되고, 권한을 나눌 때부터 적용돼요.
+              지금은 권한을 나누지 않아 모든 본사 계정이 대표와 같은 메뉴 ·
+              기능을 써요. 여기 설정은 저장만 되고, 권한을 나눌 때부터 적용돼요.
             </div>
           )}
           <table>
             <tbody>
-              {HQ_MENU_GROUPS.flatMap((g) => g.keys).filter(menuOn).map((k: HqMenuKey) => (
-                <tr key={k}>
-                  <td>{HQ_MENUS[k].label}</td>
-                  <td align="right">
-                    <div className="seg">
-                      {(['NONE', 'READ', 'WRITE'] as Access[]).map((a) => (
-                        <button key={a} className={(perms[k] ?? 'NONE') === a ? 'on' : ''} onClick={() => setPerms({ ...perms, [k]: a })}>
-                          {ACCESS_LABEL[a]}
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {HQ_MENU_GROUPS.flatMap((g) => g.keys)
+                .filter(menuOn)
+                .map((k: HqMenuKey) => (
+                  <tr key={k}>
+                    <td>{HQ_MENUS[k].label}</td>
+                    <td align="right">
+                      <div className="seg">
+                        {(['NONE', 'READ', 'WRITE'] as Access[]).map((a) => (
+                          <button
+                            key={a}
+                            className={(perms[k] ?? 'NONE') === a ? 'on' : ''}
+                            onClick={() => setPerms({ ...perms, [k]: a })}
+                          >
+                            {ACCESS_LABEL[a]}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
-          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
+          <div
+            className="row"
+            style={{ justifyContent: 'flex-end', marginTop: 10 }}
+          >
             <button className="btn pri" onClick={savePerms}>
               권한 저장
             </button>
           </div>
         </>
       ) : (
-        <div className="note">대표는 모든 메뉴를 보고 고칠 수 있고, 승인도 할 수 있어요.</div>
+        <div className="note">
+          {role === 'OPERATOR' ? '관리자(더비서)' : '대표'}는 모든 메뉴를 보고
+          고칠 수 있고, 승인도 할 수 있어요.
+        </div>
       )}
 
       {!self && (
         <div style={{ marginTop: 16 }}>
           <label>비밀번호 재설정 (6자 이상)</label>
           <div className="row">
-            <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <button className="btn" onClick={resetPassword} disabled={password.length < 6}>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button
+              className="btn"
+              onClick={resetPassword}
+              disabled={password.length < 6}
+            >
               바꾸기
             </button>
           </div>
@@ -324,7 +480,13 @@ function useStores() {
   return stores;
 }
 
-function StorePicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+function StorePicker({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
   const stores = useStores();
   return (
     <div className="row wrap" style={{ gap: 6 }}>
@@ -337,7 +499,11 @@ function StorePicker({ value, onChange }: { value: string[]; onChange: (v: strin
               key={s.id}
               type="button"
               className={`btn sm ${on ? 'pri' : 'ghost'}`}
-              onClick={() => onChange(on ? value.filter((v) => v !== s.id) : [...value, s.id])}
+              onClick={() =>
+                onChange(
+                  on ? value.filter((v) => v !== s.id) : [...value, s.id],
+                )
+              }
             >
               {s.name}
             </button>
@@ -348,22 +514,44 @@ function StorePicker({ value, onChange }: { value: string[]; onChange: (v: strin
 }
 
 /** 아이디 입력: 소문자로 맞추고 쓸 수 없는 글자는 뺀다 (서버 규칙: 영문 소문자로 시작, 4~20자) */
-const toUsername = (v: string) => v.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 20);
+const toUsername = (v: string) =>
+  v
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '')
+    .slice(0, 20);
 
 function OwnerUsers() {
   const { rows, reload } = useUsers('OWNER');
   const [adding, setAdding] = useState(false);
-  const [f, setF] = useState({ name: '', username: '', password: '', phone: '', storeIds: [] as string[] });
-  const [editStores, setEditStores] = useState<{ id: string; storeIds: string[] } | null>(null);
-  const [editLogin, setEditLogin] = useState<{ id: string; username: string; password: string } | null>(null);
+  const [f, setF] = useState({
+    name: '',
+    username: '',
+    password: '',
+    phone: '',
+    storeIds: [] as string[],
+  });
+  const [editStores, setEditStores] = useState<{
+    id: string;
+    storeIds: string[];
+  } | null>(null);
+  const [editLogin, setEditLogin] = useState<{
+    id: string;
+    username: string;
+    password: string;
+  } | null>(null);
 
   const create = async () => {
     try {
-      const u = await api<UserRow>('users/owner', { body: { ...f, phone: f.phone || undefined } });
+      const u = await api<UserRow>('users/owner', {
+        body: { ...f, phone: f.phone || undefined },
+      });
       setF({ name: '', username: '', password: '', phone: '', storeIds: [] });
       setAdding(false);
       reload();
-      toast(`${u.name} 점주 계정을 만들었어요. 아이디와 비밀번호를 직접 전달해 주세요.`, 3500);
+      toast(
+        `${u.name} 점주 계정을 만들었어요. 아이디와 비밀번호를 직접 전달해 주세요.`,
+        3500,
+      );
     } catch (e) {
       toast((e as Error).message);
     }
@@ -373,21 +561,32 @@ function OwnerUsers() {
     if (!editLogin) return;
     try {
       if (editLogin.username !== (u.username ?? '')) {
-        await api(`users/${u.id}`, { method: 'PATCH', body: { username: editLogin.username } });
+        await api(`users/${u.id}`, {
+          method: 'PATCH',
+          body: { username: editLogin.username },
+        });
       }
       if (editLogin.password) {
-        await api(`users/${u.id}/password`, { body: { password: editLogin.password } });
+        await api(`users/${u.id}/password`, {
+          body: { password: editLogin.password },
+        });
       }
       setEditLogin(null);
       reload();
-      toast('저장했어요. 점주님께 바뀐 내용을 전달해 주세요. 기존 로그인은 모두 풀려요.', 3500);
+      toast(
+        '저장했어요. 점주님께 바뀐 내용을 전달해 주세요. 기존 로그인은 모두 풀려요.',
+        3500,
+      );
     } catch (e) {
       toast((e as Error).message);
     }
   };
   const toggleActive = async (u: UserRow) => {
     try {
-      await api(`users/${u.id}`, { method: 'PATCH', body: { active: !u.active } });
+      await api(`users/${u.id}`, {
+        method: 'PATCH',
+        body: { active: !u.active },
+      });
       reload();
     } catch (e) {
       toast((e as Error).message);
@@ -396,7 +595,10 @@ function OwnerUsers() {
   const saveStores = async () => {
     if (!editStores) return;
     try {
-      await api(`users/${editStores.id}/stores`, { method: 'PUT', body: { storeIds: editStores.storeIds } });
+      await api(`users/${editStores.id}/stores`, {
+        method: 'PUT',
+        body: { storeIds: editStores.storeIds },
+      });
       setEditStores(null);
       reload();
     } catch (e) {
@@ -418,11 +620,19 @@ function OwnerUsers() {
           <div className="grid g2">
             <div>
               <label>점주 이름</label>
-              <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+              <input
+                value={f.name}
+                onChange={(e) => setF({ ...f, name: e.target.value })}
+              />
             </div>
             <div>
               <label>휴대폰 번호 (선택)</label>
-              <input inputMode="tel" placeholder="010-0000-0000" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+              <input
+                inputMode="tel"
+                placeholder="010-0000-0000"
+                value={f.phone}
+                onChange={(e) => setF({ ...f, phone: e.target.value })}
+              />
             </div>
             <div>
               <label>아이디 (영문 소문자 · 숫자 4~20자)</label>
@@ -431,18 +641,40 @@ function OwnerUsers() {
                 autoCapitalize="none"
                 placeholder="예: anseong01"
                 value={f.username}
-                onChange={(e) => setF({ ...f, username: toUsername(e.target.value) })}
+                onChange={(e) =>
+                  setF({ ...f, username: toUsername(e.target.value) })
+                }
               />
             </div>
             <div>
               <label>처음 비밀번호 (6자 이상)</label>
-              <input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={f.password}
+                onChange={(e) => setF({ ...f, password: e.target.value })}
+              />
             </div>
           </div>
           <label style={{ marginTop: 10 }}>매장</label>
-          <StorePicker value={f.storeIds} onChange={(storeIds) => setF({ ...f, storeIds })} />
-          <div className="row" style={{ marginTop: 10, justifyContent: 'flex-end' }}>
-            <button className="btn pri" onClick={create} disabled={!f.name || f.username.length < 4 || f.password.length < 6 || !f.storeIds.length}>
+          <StorePicker
+            value={f.storeIds}
+            onChange={(storeIds) => setF({ ...f, storeIds })}
+          />
+          <div
+            className="row"
+            style={{ marginTop: 10, justifyContent: 'flex-end' }}
+          >
+            <button
+              className="btn pri"
+              onClick={create}
+              disabled={
+                !f.name ||
+                f.username.length < 4 ||
+                f.password.length < 6 ||
+                !f.storeIds.length
+              }
+            >
               만들기
             </button>
           </div>
@@ -451,7 +683,10 @@ function OwnerUsers() {
       {!rows ? (
         <SkTable rows={5} cols={6} title={false} card={false} />
       ) : rows.length === 0 ? (
-        <Empty>아직 점주 계정이 없어요. 점주를 추가하고 아이디 · 비밀번호를 전달해 주세요.</Empty>
+        <Empty>
+          아직 점주 계정이 없어요. 점주를 추가하고 아이디 · 비밀번호를 전달해
+          주세요.
+        </Empty>
       ) : (
         <table>
           <thead>
@@ -469,7 +704,11 @@ function OwnerUsers() {
               <tr key={u.id} className={u.active ? '' : 'mut'}>
                 <td>
                   <b>{u.name}</b>
-                  {!u.active && <span className="tag" style={{ marginLeft: 6 }}>중지</span>}
+                  {!u.active && (
+                    <span className="tag" style={{ marginLeft: 6 }}>
+                      중지
+                    </span>
+                  )}
                 </td>
                 <td>
                   {editLogin?.id === u.id ? (
@@ -479,14 +718,28 @@ function OwnerUsers() {
                         autoCapitalize="none"
                         placeholder="아이디"
                         value={editLogin.username}
-                        onChange={(e) => setEditLogin({ ...editLogin, username: toUsername(e.target.value) })}
+                        onChange={(e) =>
+                          setEditLogin({
+                            ...editLogin,
+                            username: toUsername(e.target.value),
+                          })
+                        }
                       />
                       <input
                         type="password"
                         autoComplete="new-password"
-                        placeholder={u.username ? '새 비밀번호 (바꿀 때만)' : '비밀번호 (6자 이상)'}
+                        placeholder={
+                          u.username
+                            ? '새 비밀번호 (바꿀 때만)'
+                            : '비밀번호 (6자 이상)'
+                        }
                         value={editLogin.password}
-                        onChange={(e) => setEditLogin({ ...editLogin, password: e.target.value })}
+                        onChange={(e) =>
+                          setEditLogin({
+                            ...editLogin,
+                            password: e.target.value,
+                          })
+                        }
                       />
                       <div className="row">
                         <button
@@ -494,13 +747,17 @@ function OwnerUsers() {
                           onClick={() => saveLogin(u)}
                           disabled={
                             editLogin.username.length < 4 ||
-                            (!!editLogin.password && editLogin.password.length < 6) ||
+                            (!!editLogin.password &&
+                              editLogin.password.length < 6) ||
                             (!u.username && !editLogin.password)
                           }
                         >
                           저장
                         </button>
-                        <button className="btn sm ghost" onClick={() => setEditLogin(null)}>
+                        <button
+                          className="btn sm ghost"
+                          onClick={() => setEditLogin(null)}
+                        >
                           취소
                         </button>
                       </div>
@@ -514,18 +771,34 @@ function OwnerUsers() {
                 <td>
                   {editStores?.id === u.id ? (
                     <div className="col">
-                      <StorePicker value={editStores.storeIds} onChange={(storeIds) => setEditStores({ id: u.id, storeIds })} />
+                      <StorePicker
+                        value={editStores.storeIds}
+                        onChange={(storeIds) =>
+                          setEditStores({ id: u.id, storeIds })
+                        }
+                      />
                       <div className="row">
                         <button className="btn sm pri" onClick={saveStores}>
                           저장
                         </button>
-                        <button className="btn sm ghost" onClick={() => setEditStores(null)}>
+                        <button
+                          className="btn sm ghost"
+                          onClick={() => setEditStores(null)}
+                        >
                           취소
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <span onClick={() => setEditStores({ id: u.id, storeIds: u.stores.map((s) => s.id) })} style={{ cursor: 'pointer' }}>
+                    <span
+                      onClick={() =>
+                        setEditStores({
+                          id: u.id,
+                          storeIds: u.stores.map((s) => s.id),
+                        })
+                      }
+                      style={{ cursor: 'pointer' }}
+                    >
                       {u.stores.map((s) => s.name).join(', ')} ✎
                     </span>
                   )}
@@ -534,10 +807,22 @@ function OwnerUsers() {
                 <td className="mut">{dt(u.lastLoginAt)}</td>
                 <td align="right">
                   <div className="row" style={{ justifyContent: 'flex-end' }}>
-                    <button className="btn sm" onClick={() => setEditLogin({ id: u.id, username: u.username ?? '', password: '' })}>
+                    <button
+                      className="btn sm"
+                      onClick={() =>
+                        setEditLogin({
+                          id: u.id,
+                          username: u.username ?? '',
+                          password: '',
+                        })
+                      }
+                    >
                       {u.username ? '아이디 · 비밀번호' : '아이디 만들기'}
                     </button>
-                    <button className="btn sm ghost" onClick={() => toggleActive(u)}>
+                    <button
+                      className="btn sm ghost"
+                      onClick={() => toggleActive(u)}
+                    >
                       {u.active ? '중지' : '다시 사용'}
                     </button>
                   </div>
@@ -555,9 +840,13 @@ function OwnerUsers() {
 
 function AccountRequests({ onGoOwner }: { onGoOwner: () => void }) {
   const [rows, setRows] = useState<AccountRequestRow[] | null>(null);
-  const [issued, setIssued] = useState<{ username: string; password: string; name: string; storeName: string; created: boolean } | null>(
-    null,
-  );
+  const [issued, setIssued] = useState<{
+    username: string;
+    password: string;
+    name: string;
+    storeName: string;
+    created: boolean;
+  } | null>(null);
   const [busy, setBusy] = useState('');
   const [ids, setIds] = useState<Record<string, string>>({});
   const reload = useCallback(() => {
@@ -567,20 +856,38 @@ function AccountRequests({ onGoOwner }: { onGoOwner: () => void }) {
   }, []);
   useEffect(reload, [reload]);
   const setStatus = async (id: string, status: 'done' | 'rejected') => {
-    if (status === 'done' && !confirm('계정을 발급하지 않고 처리 완료로만 바꿀까요? (점주 계정 탭에서 이미 처리한 경우)')) return;
+    if (
+      status === 'done' &&
+      !confirm(
+        '계정을 발급하지 않고 처리 완료로만 바꿀까요? (점주 계정 탭에서 이미 처리한 경우)',
+      )
+    )
+      return;
     try {
-      await api(`account-requests/${id}`, { method: 'PATCH', body: { status } });
+      await api(`account-requests/${id}`, {
+        method: 'PATCH',
+        body: { status },
+      });
       reload();
     } catch (e) {
       toast((e as Error).message);
     }
   };
   const issue = async (r: AccountRequestRow) => {
-    if (!confirm(`${r.store?.name ?? ''} ${r.name} 점주님께 임시 비밀번호를 발급할까요? 이미 계정이 있으면 비밀번호가 바뀌고 기존 로그인은 풀려요.`))
+    if (
+      !confirm(
+        `${r.store?.name ?? ''} ${r.name} 점주님께 임시 비밀번호를 발급할까요? 이미 계정이 있으면 비밀번호가 바뀌고 기존 로그인은 풀려요.`,
+      )
+    )
       return;
     setBusy(r.id);
     try {
-      setIssued(await api(`account-requests/${r.id}/issue`, { method: 'POST', body: { username: ids[r.id] || undefined } }));
+      setIssued(
+        await api(`account-requests/${r.id}/issue`, {
+          method: 'POST',
+          body: { username: ids[r.id] || undefined },
+        }),
+      );
       reload();
     } catch (e) {
       toast((e as Error).message);
@@ -603,23 +910,32 @@ function AccountRequests({ onGoOwner }: { onGoOwner: () => void }) {
           <div className="grid g2">
             <div>
               <div className="xs mut">아이디</div>
-              <div style={{ fontSize: 26, fontWeight: 800 }}>{issued.username}</div>
+              <div style={{ fontSize: 26, fontWeight: 800 }}>
+                {issued.username}
+              </div>
             </div>
             <div>
               <div className="xs mut">임시 비밀번호</div>
-              <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: 2 }}>{issued.password}</div>
+              <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: 2 }}>
+                {issued.password}
+              </div>
             </div>
           </div>
           <div className="note" style={{ marginTop: 8 }}>
-            {issued.created ? '점주 계정을 새로 만들었어요. ' : '기존 점주 계정의 비밀번호를 바꿨어요. '}임시 비밀번호는 지금 한 번만 보여요. 점주님께
-            직접 전달하고, 포털에 들어가서 <b>비밀번호</b> 메뉴에서 바꾸도록 안내해 주세요.
+            {issued.created
+              ? '점주 계정을 새로 만들었어요. '
+              : '기존 점주 계정의 비밀번호를 바꿨어요. '}
+            임시 비밀번호는 지금 한 번만 보여요. 점주님께 직접 전달하고, 포털에
+            들어가서 <b>비밀번호</b> 메뉴에서 바꾸도록 안내해 주세요.
           </div>
         </Card>
       )}
       <Card title="점주 계정 요청">
         <div className="note" style={{ marginBottom: 12 }}>
-          점주가 로그인 화면에서 남긴 요청이에요. <b>발급</b>을 누르면 요청한 번호의 점주 계정이 있으면 그 계정의 비밀번호를, 없으면 넣은 아이디로
-          계정을 만들어 임시 비밀번호를 발급하고 처리 완료로 바꿔요. 새 계정이면 아이디를 먼저 넣어 주세요. 계정을 직접 손보려면{' '}
+          점주가 로그인 화면에서 남긴 요청이에요. <b>발급</b>을 누르면 요청한
+          번호의 점주 계정이 있으면 그 계정의 비밀번호를, 없으면 넣은 아이디로
+          계정을 만들어 임시 비밀번호를 발급하고 처리 완료로 바꿔요. 새 계정이면
+          아이디를 먼저 넣어 주세요. 계정을 직접 손보려면{' '}
           <a
             href="#"
             onClick={(e) => {
@@ -655,28 +971,50 @@ function AccountRequests({ onGoOwner }: { onGoOwner: () => void }) {
                   <td>{r.phone}</td>
                   <td className="mut">{dt(r.createdAt)}</td>
                   <td className={r.status === 'open' ? 'yel' : 'mut'}>
-                    {r.status === 'open' ? '대기' : r.status === 'done' ? '처리 완료' : '반려'}
+                    {r.status === 'open'
+                      ? '대기'
+                      : r.status === 'done'
+                        ? '처리 완료'
+                        : '반려'}
                   </td>
                   <td align="right">
                     {r.status !== 'rejected' && (
-                      <div className="row" style={{ justifyContent: 'flex-end' }}>
+                      <div
+                        className="row"
+                        style={{ justifyContent: 'flex-end' }}
+                      >
                         <input
                           style={{ width: 130 }}
                           autoComplete="off"
                           autoCapitalize="none"
                           placeholder="새 계정 아이디"
                           value={ids[r.id] ?? ''}
-                          onChange={(e) => setIds({ ...ids, [r.id]: toUsername(e.target.value) })}
+                          onChange={(e) =>
+                            setIds({
+                              ...ids,
+                              [r.id]: toUsername(e.target.value),
+                            })
+                          }
                         />
-                        <button className={`btn sm ${r.status === 'open' ? 'pri' : ''}`} onClick={() => issue(r)} disabled={busy === r.id}>
+                        <button
+                          className={`btn sm ${r.status === 'open' ? 'pri' : ''}`}
+                          onClick={() => issue(r)}
+                          disabled={busy === r.id}
+                        >
                           {r.status === 'open' ? '발급' : '다시 발급'}
                         </button>
                         {r.status === 'open' && (
                           <>
-                            <button className="btn sm ghost" onClick={() => setStatus(r.id, 'done')}>
+                            <button
+                              className="btn sm ghost"
+                              onClick={() => setStatus(r.id, 'done')}
+                            >
                               처리만 완료
                             </button>
-                            <button className="btn sm ghost" onClick={() => setStatus(r.id, 'rejected')}>
+                            <button
+                              className="btn sm ghost"
+                              onClick={() => setStatus(r.id, 'rejected')}
+                            >
                               반려
                             </button>
                           </>

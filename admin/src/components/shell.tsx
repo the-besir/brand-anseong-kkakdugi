@@ -10,6 +10,7 @@ import { useMe } from '@the-besir/web/client';
 import { badgeText, useBadges } from '@/lib/badges';
 import { menuIcon } from '@/lib/menus';
 import { openConsult } from './consult-panel';
+import { honorific } from './profile-menu';
 import { orbTap, useWake, wakeOn } from './wake';
 
 const SIDE_COLLAPSED = 'hq.sideCollapsed';
@@ -252,7 +253,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <>
                 <div className="hi">
                   {greeting()}
-                  {me ? `, ${me.user.name}님` : ''}
+                  {me ? `, ${honorific(me.user)}` : ''}
                 </div>
                 <h1>안성깍두기 본사</h1>
               </>

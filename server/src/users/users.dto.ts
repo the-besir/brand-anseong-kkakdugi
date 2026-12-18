@@ -21,7 +21,8 @@ export class CreateHqUserDto {
   @IsString()
   @MinLength(6, { message: '비밀번호는 6자 이상이에요.' })
   password!: string;
-  @IsIn(['ADMIN', 'STAFF']) hqRole!: 'ADMIN' | 'STAFF';
+  /** OPERATOR = 관리자(더비서 운영 계정). 관리자만 만든다 */
+  @IsIn(['ADMIN', 'STAFF', 'OPERATOR']) hqRole!: 'ADMIN' | 'STAFF' | 'OPERATOR';
   @IsOptional() @IsBoolean() canApprove?: boolean;
 }
 
@@ -37,7 +38,8 @@ export class CreateOwnerDto {
 
 export class UpdateUserDto {
   @IsOptional() @IsString() @Length(1, 30) name?: string;
-  @IsOptional() @IsIn(['ADMIN', 'STAFF']) hqRole?: 'ADMIN' | 'STAFF';
+  @IsOptional() @IsIn(['ADMIN', 'STAFF', 'OPERATOR']) hqRole?:
+    'ADMIN' | 'STAFF' | 'OPERATOR';
   @IsOptional() @IsBoolean() canApprove?: boolean;
   @IsOptional() @IsBoolean() active?: boolean;
   @IsOptional() @IsString() @Length(9, 20) phone?: string;
