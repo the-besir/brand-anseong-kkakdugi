@@ -120,6 +120,10 @@ const WK = {
   convUntil: 0,
   /** 읽는 중 "깍두기야" 듣기 */
   barge: null as SpeechRecognitionLike | null,
+  /** 앱: 마이크가 막혀 허용 버튼 카드를 띄움. ask = 휴대폰이 다시 물을 수 있음, denied = 설정에서만, granted = 앱은 허용인데 음성 인식이 막힘 */
+  micNeed: '' as '' | 'ask' | 'denied' | 'granted',
+  /** 사람이 비서를 눌러 막힌 것: 허용되면 바로 다시 듣는다 */
+  micRetry: false,
 };
 let router: ReturnType<typeof useRouter> | null = null;
 
@@ -335,11 +339,12 @@ const micBlocked = (e: unknown) =>
  */
 function micHelp(go = true) {
   if (inApp() && (window as unknown as { kkPerm?: unknown }).kkPerm) {
+    // 토스트 대신 버튼 카드: 누르면 휴대폰이 바로 묻거나(ask), 설정의 이 앱 화면을 연다(denied)
     void getDevicePerms().then((p) => {
-      if (go && p?.mic === 'denied') {
-        (window as unknown as { kkPerm: (a: string, n: string) => void }).kkPerm('settings', 'mic');
-        toast('휴대폰 설정에서 마이크를 켜고 돌아와 주세요.', 5000);
-      } else toast('마이크를 허용해야 깍두기가 들을 수 있어요. 비서를 다시 누르면 다시 물어봐요.', 4500);
+      const m = p?.mic;
+      WK.micNeed = m === 'granted' ? 'granted' : m === 'ask' ? 'ask' : 'denied';
+      WK.micRetry = go;
+      emit();
     });
     return;
   }
@@ -561,6 +566,27 @@ function wakeLoop() {
 
 // ───────── 대화
 /** 🎙 버튼 · 떠 있는 버튼: 부르지 않고 바로 말하기 */
+/** 마이크 허용 카드의 버튼 */
+function micAllow() {
+  if (WK.micNeed === 'granted') {
+    // 앱 권한은 있는데 휴대폰 음성 인식(구글)이 막힌 것: 설정의 이 앱 화면을 연다
+    (window as unknown as { kkPerm: (a: string, n: string) => void }).kkPerm('settings', 'mic');
+    return;
+  }
+  askDevicePerm('mic');
+}
+/** 휴대폰이 마이크 허용을 알려 오면(묻는 창에서 허용 · 설정에서 켜고 돌아옴) 카드를 닫고, 비서를 누른 거였으면 바로 다시 듣는다 */
+function onPermState(e: Event) {
+  if (!WK.micNeed) return;
+  const mic = (e as CustomEvent<{ items?: { mic?: string } }>).detail?.items?.mic;
+  if (mic !== 'granted' || WK.micNeed === 'granted') return;
+  const retry = WK.micRetry;
+  WK.micNeed = '';
+  WK.micRetry = false;
+  emit();
+  if (retry) wakeNow();
+}
+
 export function wakeNow() {
   unlockAudio();
   micPrime();
@@ -1330,6 +1356,10 @@ export function WakeLayer() {
 
   // 마이크가 막혀 있으면 안내 (기존 micWarn)
   const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    window.addEventListener('kk-perm', onPermState);
+    return () => window.removeEventListener('kk-perm', onPermState);
+  }, []);
   // 기기 · 브라우저에 따라 달라지는 것은 화면이 뜬 뒤에 그린다 (서버 그림과 어긋나지 않게)
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -1407,7 +1437,32 @@ export function WakeLayer() {
         )}
       </button>
       {WK.hint && <div className="wkfabh show">들은 말: {WK.hint}</div>}
-      {blocked && WK.on === false && prefOn() && (
+      {WK.micNeed && (
+        <div className="micwarn">
+          <b>🎙 마이크를 허용해 주세요</b>
+          <span>
+            {WK.micNeed === 'ask'
+              ? '깍두기가 말을 들으려면 마이크 허용이 필요해요.'
+              : WK.micNeed === 'denied'
+                ? '휴대폰 설정 › 권한 › 마이크를 허용으로 바꾸고 돌아오면 바로 들어요.'
+                : '휴대폰 음성 인식이 마이크를 못 쓰고 있어요. 설정에서 마이크 권한을 확인해 주세요.'}
+          </span>
+          <button className="micwarn-btn" onClick={micAllow}>
+            {WK.micNeed === 'ask' ? '마이크 허용하기' : '설정 열기'}
+          </button>
+          <button
+            onClick={() => {
+              WK.micNeed = '';
+              WK.micRetry = false;
+              emit();
+            }}
+            aria-label="닫기"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+      {!WK.micNeed && blocked && WK.on === false && prefOn() && (
         <div className="micwarn">
           <b>🎙 마이크가 차단돼 있어요</b>
           <span>

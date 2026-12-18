@@ -1967,3 +1967,4 @@ html[data-theme='light'] .wkbar {
   font-size: 11.5px;
   opacity: 0.55;
 }
+.micwarn button.micwarn-btn{position:static;align-self:stretch;margin-top:6px;padding:9px 12px;border-radius:10px;background:#e5484d;color:#fff;font-weight:800;font-size:13.5px}
