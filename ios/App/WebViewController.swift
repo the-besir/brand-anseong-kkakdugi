@@ -485,11 +485,14 @@ final class NativeStt {
     private var silence: Timer?
     private var cap: Timer?
     private var ended = false
+    /// 계속 듣기 (깍두기가 대답을 읽는 동안 "깍두기야" 듣기): 말이 끊겨도 끝내지 않고, 문장이 끝나면 엔진은 그대로 두고 다음 인식을 이어 붙인다
+    private var continuous = false
+    private var rec: SFSpeechRecognizer?
 
     func handle(_ body: [String: Any]) {
         let id = body["id"] as? Int ?? 0
         switch body["action"] as? String ?? "" {
-        case "start": start(id, lang: body["lang"] as? String ?? "ko-KR", partial: body["partial"] as? Bool ?? true)
+        case "start": start(id, lang: body["lang"] as? String ?? "ko-KR", partial: body["partial"] as? Bool ?? true, continuous: body["continuous"] as? Bool ?? false)
         case "stop": if id == cur { endAudio() }
         case "cancel": if id == cur { finish(id, send: false) }
         default: break
@@ -508,8 +511,9 @@ final class NativeStt {
         finish(id, send: true)
     }
 
-    private func start(_ id: Int, lang: String, partial: Bool) {
+    private func start(_ id: Int, lang: String, partial: Bool, continuous: Bool) {
         if cur != 0 { finish(cur, send: true) }
+        self.continuous = continuous
         cur = id
         ended = false
         text = ""
@@ -531,43 +535,64 @@ final class NativeStt {
         guard let rec = SFSpeechRecognizer(locale: Locale(identifier: lang)), rec.isAvailable else {
             return fail(id, "service-not-allowed")
         }
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers])
-        try? session.setActive(true)
-        let r = SFSpeechAudioBufferRecognitionRequest()
-        r.shouldReportPartialResults = true
-        if rec.supportsOnDeviceRecognition { r.requiresOnDeviceRecognition = true }
-        r.addsPunctuation = false
-        req = r
+        // 이미 녹음 겸용이면 다시 정하지 않는다: 읽어 주는 소리가 나오는 중에 바꾸면 소리가 끊긴다(버벅임)
+        AppAudio.recordable()
+        self.rec = rec
         let input = engine.inputNode
         input.removeTap(onBus: 0)
         let fmt = input.outputFormat(forBus: 0)
         guard fmt.sampleRate > 0 else { return fail(id, "audio-capture") }
-        input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak r] buf, _ in r?.append(buf) }
+        input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { [weak self] buf, _ in self?.req?.append(buf) }
         engine.prepare()
         do { try engine.start() } catch { return fail(id, "audio-capture") }
+        recognize(id, partial: partial)
+        cap = Timer.scheduledTimer(withTimeInterval: continuous ? 180 : 20, repeats: false) { [weak self] _ in self?.endAudio() }
+    }
+
+    /// 인식 한 번 (계속 듣기면 문장이 끝날 때마다 엔진은 둔 채 새로 붙인다)
+    private func recognize(_ id: Int, partial: Bool) {
+        guard let rec else { return }
+        let r = SFSpeechAudioBufferRecognitionRequest()
+        r.shouldReportPartialResults = true
+        if rec.supportsOnDeviceRecognition { r.requiresOnDeviceRecognition = true }
+        r.addsPunctuation = false
+        let old = task
+        req = r
+        text = ""
+        old?.cancel()
         task = rec.recognitionTask(with: r) { [weak self] res, err in
             DispatchQueue.main.async {
-                guard let self, id == self.cur else { return }
+                // 바꿔 붙이기 전 인식의 늦은 결과 · 취소는 버린다
+                guard let self, id == self.cur, r === self.req else { return }
                 if let res {
                     self.text = res.bestTranscription.formattedString
                     if res.isFinal {
                         self.emit(id, ["type": "final", "text": self.text])
+                        if self.continuous && !self.ended { return self.recognize(id, partial: partial) }
                         return self.finish(id, send: true)
                     }
                     if partial { self.emit(id, ["type": "partial", "text": self.text]) }
-                    // 말이 끊기면 끝낸다
+                    // 말이 끊기면 끝낸다 (계속 듣기는 끝내지 않는다)
                     self.silence?.invalidate()
-                    self.silence = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: false) { _ in self.endAudio() }
+                    if !self.continuous {
+                        self.silence = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: false) { _ in self.endAudio() }
+                    }
                 }
                 if err != nil {
+                    // 계속 듣기: 인식이 끊겨도(말 없음 · 시간 제한) 엔진은 그대로 두고 다시 붙인다
+                    if self.continuous && !self.ended && self.engine.isRunning {
+                        self.req = nil
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            if id == self.cur, !self.ended, self.engine.isRunning { self.recognize(id, partial: partial) }
+                        }
+                        return
+                    }
                     // 끝낸 뒤 결과 없이 끝난 것 · 말이 없었던 것
                     if !self.text.isEmpty { self.emit(id, ["type": "final", "text": self.text]) } else { self.emit(id, ["type": "error", "error": "no-speech"]) }
                     self.finish(id, send: true)
                 }
             }
         }
-        cap = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in self?.endAudio() }
     }
 
     /// 듣기를 멈추고 마지막 결과를 기다린다 (1.5초 안에 안 오면 들은 데까지)
@@ -589,6 +614,7 @@ final class NativeStt {
     private func finish(_ id: Int, send: Bool) {
         guard id == cur else { return }
         cur = 0
+        continuous = false
         silence?.invalidate()
         cap?.invalidate()
         task?.cancel()

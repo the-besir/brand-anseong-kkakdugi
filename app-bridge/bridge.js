@@ -19,7 +19,7 @@
  *  9. 휴대폰 음성 인식(받아쓰기): window.KKSpeechRecognition — 브라우저 SpeechRecognition 과 같은 모양(start · stop · abort,
  *     onresult · onerror · onend). 앱이 휴대폰 안 음성 인식(아이폰 Apple 음성 인식 · 안드로이드 음성 인식)으로 받아 적고
  *     window.__kkStt({ id, type: 'partial' | 'final' | 'error' | 'end', text, error }) 로 돌려준다. 서버 받아쓰기 대신 쓴다(무료 · 횟수 제한 없음)
- * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' } | { type: 'wake', action } | { type: 'perm', action, name } | { type: 'stt', action: 'start' | 'stop' | 'cancel', id, lang, partial }
+ * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' } | { type: 'wake', action } | { type: 'perm', action, name } | { type: 'stt', action: 'start' | 'stop' | 'cancel', id, lang, partial, continuous }
  */
 (function () {
   if (window.__kkApp) return;
@@ -146,7 +146,7 @@
     sttCur = this;
     this._id = ++sttSeq;
     this._done = false;
-    post({ type: 'stt', action: 'start', id: this._id, lang: this.lang || 'ko-KR', partial: !!this.interimResults });
+    post({ type: 'stt', action: 'start', id: this._id, lang: this.lang || 'ko-KR', partial: !!this.interimResults, continuous: !!this.continuous });
   };
   KKRec.prototype.stop = function () {
     if (sttCur === this && !this._done) post({ type: 'stt', action: 'stop', id: this._id });
