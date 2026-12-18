@@ -5,6 +5,9 @@ import { Kpi, SkKpis, SkList, SkWrap, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { SvForm } from './sv-form';
 import { SvView } from './sv-view';
+import { canSeeMenu } from '@/lib/menus';
+import { useSalesData } from '../sales/sales-data';
+import { healthLv, healthOf } from '../sales/health';
 import { SV_FALLBACK, dLabel, kstToday, scoreTag, type Inspection, type Overview, type TplGroup } from './sv-items';
 
 /** 매장 점검: 기존 본사앱 viewSv (매장별 QSC 점검 카드 · 개선 요청 · 점검표 팝업 · 점검 기록 보기) */
@@ -16,6 +19,9 @@ export default function SvPage() {
   const [form, setForm] = useState<{ storeId: string; name: string; rec?: Inspection } | null>(null);
   const [view, setView] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
+  // 매장 진단 점수 (매출을 볼 수 있는 사람만 받는다)
+  const [dx, setDx] = useState<Record<string, number>>({});
+  const canSales = canSeeMenu(me?.access, 'sales');
   const td = kstToday();
 
   const reload = useCallback(() => {
@@ -53,6 +59,7 @@ export default function SvPage() {
     );
   return (
     <>
+      {canSales && <HealthScores onData={setDx} />}
       <div className="grid g4" style={{ marginBottom: 14 }}>
         <Kpi label="이번 달 점검" value={`${k?.thisMonth ?? 0}회`} />
         <Kpi
@@ -89,6 +96,11 @@ export default function SvPage() {
             <div className="row wrap" style={{ gap: '6px 10px', alignItems: 'center' }}>
               <b style={{ fontSize: 16 }}>{s.name}</b>
               {sc != null ? <span className={`tag ${scoreTag(sc)}`}>점검 {sc}점</span> : <span className="tag">점검 기록 없음</span>}
+              {dx[s.storeId] != null && (
+                <a href="/sales?tab=health" className={`tag ${healthLv(dx[s.storeId])[1]}`} title="매출 › 매장 진단 (최근 3개월 매출 · 발주 기준)">
+                  매장 진단 {dx[s.storeId]}점
+                </a>
+              )}
               <span className="grow" />
               {canWrite && (
                 <button className="btn sm pri" onClick={() => setForm({ storeId: s.storeId, name: s.name })}>
@@ -156,4 +168,15 @@ export default function SvPage() {
       )}
     </>
   );
+}
+
+/** 매장 진단 점수만 받아서 올려 준다 (화면에는 안 보임) */
+function HealthScores({ onData }: { onData: (m: Record<string, number>) => void }) {
+  const h = healthOf(useSalesData());
+  const key = h ? h.R.map((r) => `${r.s.id}:${r.score}`).join(',') : '';
+  useEffect(() => {
+    if (h) onData(Object.fromEntries(h.R.map((r) => [r.s.id, r.score])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return null;
 }

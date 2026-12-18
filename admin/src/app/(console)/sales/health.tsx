@@ -4,8 +4,8 @@ import { addYm, costRows, fmt, salesOf, sum, today, ymNow, type SalesData } from
 import { K } from './ui';
 import { SkCards, SkKpis, SkWrap } from '@the-besir/ui';
 
-/* ===== 매장 진단 (기존 salesHealth): 같은 매장 전년 대비 · 발주/매출(원가율) · 발주 간격 · 매출 규모로 위험 매장을 먼저 찾기 ===== */
-export function SalesHealth({ data }: { data: SalesData }) {
+/** 매장 진단 점수 (매출 › 매장 진단 · 매장 점검 배지에서 같이 쓴다). 받는 중이면 null */
+export function healthOf(data: SalesData) {
   const now = ymNow();
   const yms = [3, 2, 1].map((i) => addYm(now, -i));
   const prevY = (ym: string) => Number(ym.slice(0, 4)) - 1 + ym.slice(4);
@@ -15,13 +15,7 @@ export function SalesHealth({ data }: { data: SalesData }) {
   yms.forEach((ym) => data.days(ym));
   const loading = years.map((y) => data.monthly(y)).some((m) => m === undefined) || !data.stores || orders === undefined;
   const open = (data.stores || []).filter((s) => s.status !== 'CLOSED');
-  if (loading)
-    return (
-      <SkWrap label="매장 진단을 불러오는 중" className="sk-page">
-        <SkKpis n={4} />
-        <SkCards n={4} cols={1} lines={2} />
-      </SkWrap>
-    );
+  if (loading) return null;
   const CR: Record<string, { sales: number; cost: number }> = {};
   yms.forEach((ym) => costRows(data, ym).rows.forEach((r) => { const x = (CR[r.s.id] = CR[r.s.id] || { sales: 0, cost: 0 }); x.sales += r.sales || 0; x.cost += r.cost || 0; }));
   const tot = Object.values(CR).filter((x) => x.sales > 0);
@@ -56,12 +50,27 @@ export function SalesHealth({ data }: { data: SalesData }) {
       return { s, yoy, lastYoy, lastM, ratio, gap, score: Math.max(0, score), why, todo };
     })
     .sort((a, b) => a.score - b.score);
+  const range = Number(yms[0].slice(5)) + '~' + Number(yms[2].slice(5)) + '월';
+  return { R, avgR, range };
+}
+export const healthLv = (sc: number) => (sc >= 85 ? ['양호', 'grn'] : sc >= 65 ? ['주의', 'yel'] : ['위험', 'red']);
+
+/* ===== 매장 진단 (기존 salesHealth): 같은 매장 전년 대비 · 발주/매출(원가율) · 발주 간격 · 매출 규모로 위험 매장을 먼저 찾기 ===== */
+export function SalesHealth({ data }: { data: SalesData }) {
+  const h = healthOf(data);
+  if (!h)
+    return (
+      <SkWrap label="매장 진단을 불러오는 중" className="sk-page">
+        <SkKpis n={4} />
+        <SkCards n={4} cols={1} lines={2} />
+      </SkWrap>
+    );
+  const { R, avgR, range } = h;
   if (!R.length) return <div className="empty">매장 데이터가 없어요</div>;
-  const lv = (sc: number) => (sc >= 85 ? ['양호', 'grn'] : sc >= 65 ? ['주의', 'yel'] : ['위험', 'red']);
+  const lv = healthLv;
   const P = (v: number | null) => (v == null ? '—' : (v >= 0 ? '+' : '') + Math.round(v * 100) + '%');
   const cnt: Record<string, number> = { 위험: 0, 주의: 0, 양호: 0 };
   R.forEach((r) => cnt[lv(r.score)[0]]++);
-  const range = Number(yms[0].slice(5)) + '~' + Number(yms[2].slice(5)) + '월';
   return (
     <>
       <div className="card" style={{ marginBottom: 14 }}>
