@@ -64,10 +64,15 @@ model RefreshToken {
   device    String?
   expiresAt DateTime
   revokedAt DateTime?
+  /// 한 번 로그인에서 갱신으로 이어진 토큰들의 묶음. 도난으로 보이면 이 묶음(그 기기)만 끊는다. 비어 있으면 예전 토큰(묶음 = 자기 id)
+  familyId     String?
+  /// 이 토큰을 갱신해 새로 준 토큰 id. 응답을 못 받은 브라우저가 헌 토큰을 다시 내면, 새 토큰이 아직 안 쓰였을 때 되살려 준다
+  replacedById String?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([familyId])
 }
 
 model AuditLog {

@@ -19,7 +19,7 @@ export interface BffOptions {
   loginPath: string;
 }
 
-const ACCESS_MAX_AGE = 60 * 15;
+const ACCESS_MAX_AGE = 60 * 60;
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 30;
 
 interface Tokens {

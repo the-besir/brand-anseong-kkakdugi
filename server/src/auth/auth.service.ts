@@ -94,7 +94,12 @@ export class AuthService {
     return this.issue(user, ip, device, 'auth.owner-login');
   }
 
-  /** 갱신 토큰은 한 번만 쓴다. 이미 쓴 토큰이 다시 오면 도난으로 보고 그 사용자의 모든 로그인을 끊는다 */
+  /**
+   * 갱신 토큰은 한 번만 쓴다. 이미 쓴 토큰이 다시 오면:
+   * - 1분 안: 동시 요청 → 새 토큰
+   * - 그 뒤 새로 준 토큰이 아직 한 번도 안 쓰였으면: 응답을 못 받은 것(중계 60초 초과 · 앱 전환 · 탭 닫음) → 그 새 토큰을 버리고 다시 준다
+   * - 그 밖: 도난으로 보고 그 로그인 묶음(그 기기)만 끊는다. 다른 기기 로그인은 그대로
+   */
   async refresh(
     refreshToken: string,
     ip?: string,
@@ -106,14 +111,19 @@ export class AuthService {
     });
     if (!row) throw new UnauthorizedException('다시 로그인해 주세요.');
     const now = new Date();
+    const family = row.familyId ?? row.id;
+    const dev = device ?? row.device ?? undefined;
+    const inGrace = (revokedAt: Date) =>
+      row.expiresAt > now &&
+      now.getTime() - revokedAt.getTime() < ROTATE_GRACE_MS;
+
     if (row.revokedAt) {
-      const rotatedJustNow =
-        row.expiresAt > now &&
-        now.getTime() - row.revokedAt.getTime() < ROTATE_GRACE_MS;
-      if (rotatedJustNow && row.user.active) {
-        return this.tokensFor(row.user, device ?? row.device ?? undefined);
+      if (inGrace(row.revokedAt) && row.user.active) {
+        return strip(await this.tokensFor(row.user, dev, family));
       }
-      await this.revokeAll(row.userId);
+      const recovered = await this.recoverLost(row, now, family, dev, ip);
+      if (recovered) return recovered;
+      await this.revokeFamily(family, now);
       await this.audit.log({
         actor: { id: row.userId, kind: row.user.kind },
         action: 'auth.refresh-reuse',
@@ -124,22 +134,73 @@ export class AuthService {
     if (row.expiresAt < now || !row.user.active) {
       throw new UnauthorizedException('다시 로그인해 주세요.');
     }
+    const next = await this.tokensFor(row.user, dev, family);
     await this.prisma.refreshToken.update({
       where: { id: row.id },
-      data: { revokedAt: now },
+      data: { revokedAt: now, replacedById: next.id },
     });
-    return this.tokensFor(row.user, device ?? row.device ?? undefined);
+    return strip(next);
   }
 
-  /** 그 사용자의 로그인을 모두 끊는다. 막 갱신돼 유예 중인 토큰도 만료시켜 다시 못 쓰게 한다 */
-  private async revokeAll(userId: string) {
-    const now = new Date();
+  /** 헌 토큰 다음에 준 토큰이 아직 안 쓰였으면 응답을 못 받은 것으로 보고 새로 준다. 아니면 null */
+  private async recoverLost(
+    row: {
+      id: string;
+      userId: string;
+      replacedById: string | null;
+      expiresAt: Date;
+      user: User;
+    },
+    now: Date,
+    family: string,
+    device: string | undefined,
+    ip: string | undefined,
+  ): Promise<Tokens | null> {
+    // 로그아웃 · 강제 종료 · 도난 처리로 끊긴 토큰은 만료가 당겨져 있다
+    if (!row.replacedById || row.expiresAt <= now || !row.user.active) {
+      return null;
+    }
+    // 다음 토큰이 아직 안 쓰였을 때만, 한 요청만 이긴다(동시에 두 번 오면 진 쪽은 아래에서 유예로)
+    const won = await this.prisma.refreshToken.updateMany({
+      where: { id: row.replacedById, revokedAt: null, expiresAt: { gt: now } },
+      data: { revokedAt: now, expiresAt: now },
+    });
+    if (won.count === 1) {
+      const next = await this.tokensFor(row.user, device, family);
+      await this.prisma.refreshToken.update({
+        where: { id: row.id },
+        data: { revokedAt: now, replacedById: next.id },
+      });
+      await this.audit.log({
+        actor: { id: row.userId, kind: row.user.kind },
+        action: 'auth.refresh-recover',
+        ip,
+      });
+      return strip(next);
+    }
+    // 같은 헌 토큰으로 막 되살린 요청이 있었으면(유예 시간 안) 이것도 동시 요청
+    const again = await this.prisma.refreshToken.findUnique({
+      where: { id: row.id },
+    });
+    if (
+      again?.revokedAt &&
+      again.expiresAt > now &&
+      now.getTime() - again.revokedAt.getTime() < ROTATE_GRACE_MS
+    ) {
+      return strip(await this.tokensFor(row.user, device, family));
+    }
+    return null;
+  }
+
+  /** 그 로그인 묶음(기기 하나)의 토큰을 모두 끊는다. 유예 중인 토큰도 만료를 당겨 다시 못 쓰게 한다 */
+  private async revokeFamily(family: string, now: Date) {
+    const where = { OR: [{ familyId: family }, { id: family }] };
     await this.prisma.refreshToken.updateMany({
-      where: { userId, revokedAt: null },
+      where: { ...where, revokedAt: null },
       data: { revokedAt: now },
     });
     await this.prisma.refreshToken.updateMany({
-      where: { userId, expiresAt: { gt: now } },
+      where: { ...where, expiresAt: { gt: now } },
       data: { expiresAt: now },
     });
   }
@@ -253,21 +314,32 @@ export class AuthService {
       data: { lastLoginAt: new Date() },
     });
     await this.audit.log({ actor: user, action, ip });
-    return this.tokensFor(user, device);
+    return strip(await this.tokensFor(user, device));
   }
 
-  private async tokensFor(user: User, device?: string): Promise<Tokens> {
+  /** familyId 가 없으면 새 로그인(새 묶음, 묶음 = 자기 id) */
+  private async tokensFor(
+    user: User,
+    device?: string,
+    familyId?: string,
+  ): Promise<Tokens & { id: string }> {
     const payload: JwtPayload = { sub: user.id, kind: user.kind };
     const accessToken = await this.jwt.signAsync(payload);
     const refreshToken = randomToken();
-    await this.prisma.refreshToken.create({
+    const row = await this.prisma.refreshToken.create({
       data: {
         userId: user.id,
         tokenHash: sha256(refreshToken),
         device: device?.slice(0, 200),
+        familyId,
         expiresAt: new Date(Date.now() + REFRESH_DAYS * 86_400_000),
       },
     });
-    return { accessToken, refreshToken };
+    return { accessToken, refreshToken, id: row.id };
   }
 }
+
+const strip = ({ accessToken, refreshToken }: Tokens): Tokens => ({
+  accessToken,
+  refreshToken,
+});
