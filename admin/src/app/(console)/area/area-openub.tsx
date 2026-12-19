@@ -29,6 +29,8 @@ export interface ObResult {
   pattern: { weekday: number[]; weekdayPct: number; weekendPct: number; femalePct: number; malePct: number } | null;
   near: ObBuilding[];
   at: string;
+  /** 맥미니 오픈업 계정이 아니라 서버가 로그인 없이 찾은 결과 (오픈업이 주지 않은 칸은 빈칸) */
+  anon?: boolean;
 }
 
 /** 만 원 → '1.2억 원' / '3,400만 원' (기존 obWon) */
@@ -101,6 +103,16 @@ export function OpenubResult({ r, onAlt }: { r: ObResult; onAlt: (addr: string) 
           </div>
         </div>
       )}
+      {!r.pattern && r.anon && (
+        <>
+          <div className="sm b" style={{ marginTop: 12 }}>
+            요일별 매출 비중
+          </div>
+          <div className="xs mut" style={{ marginTop: 4 }}>
+            — (로그인 없이 조회해서 오픈업이 이 건물의 요일별 매출 · 남녀 비율을 주지 않았어요)
+          </div>
+        </>
+      )}
       {r.pattern && (
         <>
           <div className="sm b" style={{ marginTop: 12 }}>
@@ -157,7 +169,7 @@ export function OpenubResult({ r, onAlt }: { r: ObResult; onAlt: (addr: string) 
         </>
       )}
       <div className="xs mut" style={{ marginTop: 10 }}>
-        출처: 오픈업(openub.com) 추정치 · 맥미니의 오픈업 계정으로 {at(r.at)} 조회
+        출처: 오픈업(openub.com) 추정치 · {r.anon ? '로그인 없이' : '맥미니의 오픈업 계정으로'} {at(r.at)} 조회
       </div>
     </div>
   );

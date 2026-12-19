@@ -18,6 +18,7 @@ import { RoutinesService } from '../routines/routines.service';
 import { asksHq } from '../mkt/sns-rules';
 import { minutesSince, numbersOnly } from './collector-rules';
 import { fromCollector, type OpenubJobParams } from '../geo/openub-rules';
+import { OpenubDirect, type OpenubCompParams } from '../geo/openub-direct';
 import {
   NEAR_RADIUS,
   nearFromOpenub,
@@ -30,6 +31,11 @@ type Workers = Record<
   { at: string; version?: string; profiles?: string[] }
 >;
 const WORKERS = 'collector.workers';
+/** 오픈업 예비 조회(로그인 없이 서버가 직접)를 맡은 작업의 worker 이름 */
+const OPENUB_DIRECT_WORKER = 'server-openub-direct';
+const OPENUB_DIRECT_KINDS = ['openub.area', 'openub.comp'];
+/** 경쟁점은 건물 270곳까지 묻는다. 이보다 오래 걸리면 리스 정리가 실패로 둔다 */
+const OPENUB_DIRECT_LEASE_MS = 15 * 60_000;
 /** 계정 화면 '맥미니에서 로그인'이 다루는 계정 종류 → 작업 · 프로필 */
 const LOGIN = {
   naver_place: { job: 'naver.login', prefix: 'naver', label: '네이버' },
@@ -74,6 +80,7 @@ export class CollectorService {
     private readonly notifications: NotificationsService,
     private readonly pos: PosService,
     private readonly jette: JetteService,
+    private readonly openubDirect: OpenubDirect,
   ) {
     routines.define({
       key: 'collector.stats',
@@ -336,7 +343,9 @@ export class CollectorService {
     const j = await this.prisma.job.findUnique({ where: { id } });
     if (!j || j.worker !== worker)
       throw new NotFoundException('맡은 작업이 아니에요.');
-    const s = await this.prisma.setting.findUnique({ where: { key: askKey(id) } });
+    const s = await this.prisma.setting.findUnique({
+      where: { key: askKey(id) },
+    });
     const v = (s?.value ?? null) as AskState | null;
     if (!v?.answer) return { answer: null };
     await this.prisma.setting.deleteMany({ where: { key: askKey(id) } });
@@ -348,7 +357,9 @@ export class CollectorService {
     if (!this.on)
       throw new BadRequestException('맥미니 수집기가 아직 연결되지 않았어요.');
     if (!(await this.alive()))
-      throw new BadRequestException('맥미니 수집기가 꺼져 있어요. 맥미니를 확인해 주세요.');
+      throw new BadRequestException(
+        '맥미니 수집기가 꺼져 있어요. 맥미니를 확인해 주세요.',
+      );
     const a = await this.prisma.externalAccount.findUnique({
       where: { kind_scope: { kind: 'openub', scope: 'hq' } },
     });
@@ -357,10 +368,17 @@ export class CollectorService {
         '연동 화면에서 오픈업 이름 · 휴대폰 번호를 먼저 넣어 주세요.',
       );
     const cur = await this.prisma.job.findFirst({
-      where: { kind: 'openub.login', status: { in: ['QUEUED', 'LEASED', 'RUNNING'] } },
+      where: {
+        kind: 'openub.login',
+        status: { in: ['QUEUED', 'LEASED', 'RUNNING'] },
+      },
     });
     if (cur) return { jobId: cur.id };
-    const j = await this.jobs.enqueue('openub.login', {}, { maxAttempts: 1, priority: 0 });
+    const j = await this.jobs.enqueue(
+      'openub.login',
+      {},
+      { maxAttempts: 1, priority: 0 },
+    );
     return { jobId: j.id };
   }
 
@@ -369,7 +387,9 @@ export class CollectorService {
     const j = await this.prisma.job.findUnique({ where: { id: jobId } });
     if (!j || j.kind !== 'openub.login')
       throw new NotFoundException('로그인 요청을 찾지 못했어요.');
-    const s = await this.prisma.setting.findUnique({ where: { key: askKey(jobId) } });
+    const s = await this.prisma.setting.findUnique({
+      where: { key: askKey(jobId) },
+    });
     const v = (s?.value ?? null) as AskState | null;
     return {
       status: j.status,
@@ -382,10 +402,14 @@ export class CollectorService {
   /** 본사 화면에서 넣은 인증번호를 맥미니에 전한다 */
   async openubCode(jobId: string, code: string) {
     const c = code.replace(/\D/g, '');
-    if (c.length < 4) throw new BadRequestException('인증번호를 숫자로 넣어 주세요.');
-    const s = await this.prisma.setting.findUnique({ where: { key: askKey(jobId) } });
+    if (c.length < 4)
+      throw new BadRequestException('인증번호를 숫자로 넣어 주세요.');
+    const s = await this.prisma.setting.findUnique({
+      where: { key: askKey(jobId) },
+    });
     const v = (s?.value ?? null) as AskState | null;
-    if (!v) throw new BadRequestException('지금은 인증번호를 기다리고 있지 않아요.');
+    if (!v)
+      throw new BadRequestException('지금은 인증번호를 기다리고 있지 않아요.');
     await this.prisma.setting.update({
       where: { key: askKey(jobId) },
       data: { value: { ...v, answer: c } },
@@ -450,12 +474,24 @@ export class CollectorService {
     const j = await this.prisma.job.findUnique({ where: { id } });
     if (!j || j.worker !== worker)
       throw new NotFoundException('맡은 작업이 아니에요.');
-    await this.jobs.fail(
-      worker,
-      id,
-      error.slice(0, 1000),
-      retry && !needsLogin,
-    );
+    // 오픈업 로그인이 풀려 맥미니가 못 찾으면 서버가 로그인 없이 바로 이어서 찾는다
+    if (needsLogin && OPENUB_DIRECT_KINDS.includes(j.kind)) {
+      await this.prisma.job.update({
+        where: { id },
+        data: {
+          status: 'RUNNING',
+          worker: OPENUB_DIRECT_WORKER,
+          leaseUntil: new Date(Date.now() + 4 * OPENUB_DIRECT_LEASE_MS),
+        },
+      });
+      void this.runOpenubDirect(id);
+    } else
+      await this.jobs.fail(
+        worker,
+        id,
+        error.slice(0, 1000),
+        retry && !needsLogin,
+      );
     // 답글 등록 중 로그인이 풀렸으면 그 계정을 '만료'로
     // (작업에 저장된 params 에는 프로필이 없어 매장으로 다시 고른다)
     const sid = (j.params as { storeId?: string })?.storeId;
@@ -479,7 +515,10 @@ export class CollectorService {
         (j.params ?? {}) as Record<string, unknown>,
         `POS 로그인 실패: ${error.slice(0, 150)}`,
       );
-    if (j.kind === 'openub.login' || (j.kind.startsWith('openub.') && needsLogin))
+    if (
+      j.kind === 'openub.login' ||
+      (j.kind.startsWith('openub.') && needsLogin)
+    )
       await this.prisma.externalAccount.updateMany({
         where: { kind: 'openub', scope: 'hq' },
         data: {
@@ -542,7 +581,8 @@ export class CollectorService {
     if (needsLogin && j.kind.startsWith('openub.') && j.kind !== 'openub.login')
       await this.notifications.notifyOperators({
         kind: 'collector.login',
-        title: '오픈업 로그인이 풀렸어요 · 상권 화면 [오픈업 로그인]에서 인증번호로 다시 로그인해 주세요',
+        title:
+          '오픈업 로그인이 풀렸어요 · 상권 화면 [오픈업 로그인]에서 인증번호로 다시 로그인해 주세요',
         body: `${j.kind} · ${error.slice(0, 200)}`,
         link: '/area',
       });
@@ -603,6 +643,107 @@ export class CollectorService {
   // ───────── 루틴
 
   /** 맥미니 수집기가 최근에 연락했는지 (오픈업 조회처럼 바로 맡길 때 확인) */
+  /** 오픈업을 맥미니(로그인한 계정)로 찾을 수 있나: 맥미니가 켜져 있고 오픈업 로그인이 살아 있을 때만 */
+  async openubViaCollector() {
+    if (!this.on || !(await this.alive())) return false;
+    const a = await this.prisma.externalAccount.findUnique({
+      where: { kind_scope: { kind: 'openub', scope: 'hq' } },
+      select: { status: true },
+    });
+    return a?.status === 'connected';
+  }
+
+  /**
+   * 오픈업 예비 조회: 맥미니 대신 서버가 로그인 없이 찾는 작업을 만든다. 화면은 맥미니 작업과 똑같이 jobId 로 묻는다.
+   * 결과에는 anon: true 가 붙는다. 오픈업이 로그인 없이 주지 않은 칸은 화면에서 빈칸.
+   */
+  async startOpenubDirect(
+    kind: 'openub.area' | 'openub.comp',
+    params: Prisma.InputJsonValue,
+  ) {
+    const j = await this.prisma.job.create({
+      data: {
+        kind,
+        params,
+        priority: 0,
+        maxAttempts: 1,
+        attempts: 1,
+        status: 'RUNNING',
+        worker: OPENUB_DIRECT_WORKER,
+        startedAt: new Date(),
+        // 차례를 기다리는 동안 리스 정리에 걸리지 않게 넉넉히 (시작할 때 다시 15분으로)
+        leaseUntil: new Date(Date.now() + 4 * OPENUB_DIRECT_LEASE_MS),
+      },
+    });
+    void this.runOpenubDirect(j.id);
+    return j;
+  }
+
+  /** 예비 조회는 종류별로 2개씩만 동시에 (전체 매장 찾기가 한꺼번에 와도 오픈업이 막지 않게) */
+  private readonly directSlots: Record<string, number> = {};
+  private readonly directWait: Record<string, (() => void)[]> = {};
+
+  private async runOpenubDirect(id: string) {
+    const j = await this.prisma.job.findUnique({ where: { id } });
+    if (!j) return;
+    const k = j.kind;
+    if ((this.directSlots[k] ?? 0) >= 2)
+      await new Promise<void>((res) => (this.directWait[k] ??= []).push(res));
+    this.directSlots[k] = (this.directSlots[k] ?? 0) + 1;
+    try {
+      await this.prisma.job.updateMany({
+        where: { id, worker: OPENUB_DIRECT_WORKER, status: 'RUNNING' },
+        data: { leaseUntil: new Date(Date.now() + OPENUB_DIRECT_LEASE_MS) },
+      });
+      await this.runOpenubDirectNow(j);
+    } finally {
+      this.directSlots[k]--;
+      this.directWait[k]?.shift()?.();
+    }
+  }
+
+  private async runOpenubDirectNow(j: {
+    id: string;
+    kind: string;
+    params: Prisma.JsonValue;
+  }) {
+    const id = j.id;
+    const p = (j.params ?? {}) as Record<string, unknown>;
+    const done = { worker: OPENUB_DIRECT_WORKER, status: 'RUNNING' as const };
+    try {
+      const raw =
+        j.kind === 'openub.comp'
+          ? await this.openubDirect.comp(p as unknown as OpenubCompParams)
+          : await this.openubDirect.area(p as unknown as OpenubJobParams);
+      const saved = await this.apply(
+        j.kind as CollectorKind,
+        p as Record<string, string | null | undefined>,
+        raw,
+      );
+      await this.prisma.job.updateMany({
+        where: { id, ...done },
+        data: {
+          status: 'DONE',
+          result: { ...saved, anon: true },
+          error: null,
+          finishedAt: new Date(),
+        },
+      });
+    } catch (e) {
+      this.logger.warn(
+        `오픈업 예비 조회 실패 ${j.kind}: ${(e as Error).message}`,
+      );
+      await this.prisma.job.updateMany({
+        where: { id, ...done },
+        data: {
+          status: 'FAILED',
+          error: (e as Error).message.slice(0, 1000),
+          finishedAt: new Date(),
+        },
+      });
+    }
+  }
+
   async alive() {
     const s = await this.prisma.setting.findUnique({ where: { key: WORKERS } });
     const all = (s?.value ?? {}) as unknown as Workers;
@@ -903,7 +1044,11 @@ export class CollectorService {
     if (kind === 'openub.keepalive' || kind === 'openub.login') {
       await this.prisma.externalAccount.updateMany({
         where: { kind: 'openub', scope: 'hq' },
-        data: { status: 'connected', message: '맥미니 로그인됨', checkedAt: new Date() },
+        data: {
+          status: 'connected',
+          message: '맥미니 로그인됨',
+          checkedAt: new Date(),
+        },
       });
       return { loggedIn: true };
     }

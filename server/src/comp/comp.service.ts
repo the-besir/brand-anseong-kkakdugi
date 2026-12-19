@@ -53,7 +53,7 @@ export class CompService {
       orderBy: [{ storeId: 'asc' }, { at: 'desc' }],
     });
     return {
-      enabled: await this.collector.alive(),
+      enabled: true,
       radius: NEAR_RADIUS,
       scans: rows.map((r) => ({
         storeId: r.storeId,
@@ -66,17 +66,14 @@ export class CompService {
 
   /**
    * 매장 반경 800m 안 쭈꾸미 · 낙지 · 오징어 가게를 오픈업에서 찾는다 (기존 본사앱 compScan).
-   * 오픈업이 로그인 없는 조회를 막아 맥미니 수집기(openub.comp, 모든 브랜드 공용 오픈업 계정)에 맡긴다.
+   * 맥미니 수집기(openub.comp, 모든 브랜드 공용 오픈업 계정)에 맡기고, 맥미니가 꺼졌거나 로그인이 풀렸으면
+   * 서버가 로그인 없이 직접 찾는다(OpenubDirect). 가게 이름 · 건물 월매출은 로그인 없이도 나온다.
    * 결과는 수집기가 끝내면 CollectorService 가 CompetitorScan 으로 저장한다. 화면은 jobId 로 진행을 묻는다.
    * 매장 좌표가 없으면 주소로 좌표를 찾아 매장에도 넣어 둔다.
    */
   async scan(actor: AuthUser, storeId: string) {
     const s = await this.prisma.store.findUnique({ where: { id: storeId } });
     if (!s) throw new NotFoundException('매장을 찾을 수 없어요.');
-    if (!(await this.collector.alive()))
-      throw new BadRequestException(
-        '맥미니 수집기가 꺼져 있어서 찾을 수 없어요. 맥미니를 확인해 주세요.',
-      );
     let { lat, lng } = s;
     if (lat == null || lng == null) {
       if (!s.address)
@@ -111,20 +108,23 @@ export class CompService {
       },
     });
     if (cur) return { jobId: cur.id };
-    const j = await this.jobs.enqueue(
-      'openub.comp',
-      {
-        storeId: s.id,
-        lat,
-        lng,
-        radius: NEAR_RADIUS,
-        toks: obCover(lat, lng, NEAR_RADIUS),
-        cat: OB_CAT,
-        re: NEAR_RE,
-        max: NEAR_MAX_BUILDINGS,
-      },
-      { maxAttempts: 1, priority: 0 },
-    );
+    const params = {
+      storeId: s.id,
+      lat,
+      lng,
+      radius: NEAR_RADIUS,
+      toks: obCover(lat, lng, NEAR_RADIUS),
+      cat: OB_CAT,
+      re: NEAR_RE,
+      max: NEAR_MAX_BUILDINGS,
+    };
+    // 맥미니가 꺼졌거나 오픈업 로그인이 풀렸으면 서버가 로그인 없이 바로 찾는다
+    const j = (await this.collector.openubViaCollector())
+      ? await this.jobs.enqueue('openub.comp', params, {
+          maxAttempts: 1,
+          priority: 0,
+        })
+      : await this.collector.startOpenubDirect('openub.comp', params);
     await this.audit.log({
       actor,
       action: 'comp.scan',

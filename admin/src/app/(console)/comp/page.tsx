@@ -183,7 +183,7 @@ const dtShort = (iso: string) => {
 const won = (v: number) => (v >= 10000 ? `${Math.round(v / 1000) / 10}억` : `${Math.round(v).toLocaleString('ko-KR')}만`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** 매장 반경 800m 쭈꾸미 · 낙지 · 오징어 가게 (맥미니가 오픈업에서 찾는다) */
+/** 매장 반경 800m 쭈꾸미 · 낙지 · 오징어 가게 (맥미니가 오픈업에서 찾는다. 맥미니가 꺼졌거나 로그인이 풀렸으면 서버가 로그인 없이) */
 function CompNear({ op }: { op: Store[] }) {
   const [scans, setScans] = useState<Record<string, Scan>>({});
   const [radius, setRadius] = useState(800);
@@ -217,8 +217,8 @@ function CompNear({ op }: { op: Store[] }) {
           if (!quiet) toast(`${s.name} 주변 ${r.places.length}곳을 찾았어요`);
           return true;
         }
-        if (st.status === 'FAILED' || st.status === 'CANCELED') throw new Error(`${s.name}: ${st.error || '맥미니가 찾지 못했어요'}`);
-        if (Date.now() > until) throw new Error(`${s.name}: 8분 안에 끝나지 않았어요. 맥미니를 확인해 주세요`);
+        if (st.status === 'FAILED' || st.status === 'CANCELED') throw new Error(`${s.name}: ${st.error || '오픈업에서 찾지 못했어요'}`);
+        if (Date.now() > until) throw new Error(`${s.name}: 8분 안에 끝나지 않았어요. 잠시 뒤 다시 찾아 주세요`);
       }
     } catch (e) {
       toast((e as Error).message, 4000);
@@ -248,7 +248,7 @@ function CompNear({ op }: { op: Store[] }) {
     <>
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
         <span className="sm mut grow">
-          매장 반경 {radius >= 1000 ? `${radius / 1000}km` : `${radius}m`} 안의 쭈꾸미 · 낙지 · 오징어 가게를 맥미니가 오픈업에서 찾아요 (매장당 1~3분)
+          매장 반경 {radius >= 1000 ? `${radius / 1000}km` : `${radius}m`} 안의 쭈꾸미 · 낙지 · 오징어 가게를 오픈업에서 찾아요 (매장당 1~3분)
         </span>
         <button className="btn pri" disabled={!!all || !op.length} onClick={scanAll}>
           {all ? `찾는 중 · ${all.i} / ${all.n} 끝남` : '전체 매장 찾기'}
@@ -323,7 +323,7 @@ function CompNear({ op }: { op: Store[] }) {
         );
       })}
       <div className="xs mut">
-        출처: 오픈업(openub.com) 건물별 매장 목록 · 추정 매출 (맥미니의 오픈업 계정으로 조회). 이름에 쭈꾸미 · 주꾸미 · 쭈삼 · 낙지 · 문어 · 오징어가 들어간
+        출처: 오픈업(openub.com) 건물별 매장 목록 · 추정 매출 (맥미니의 오픈업 계정으로, 로그인이 풀렸을 땐 로그인 없이 조회). 이름에 쭈꾸미 · 주꾸미 · 쭈삼 · 낙지 · 문어 · 오징어가 들어간
         가게만, 우리 매장은 빼요. 직접 경쟁 = 이름에 쭈꾸미 · 주꾸미 · 쭈삼이 들어간 곳. 매출은 가게 한 곳이 아니라 그 가게가 있는 건물 전체 추정치예요.
       </div>
     </>

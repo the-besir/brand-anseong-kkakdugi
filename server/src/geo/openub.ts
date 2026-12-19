@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { CollectorService } from '../collector/collector.service';
 import { JobsService } from '../jobs/jobs.service';
@@ -12,8 +8,9 @@ import { GeoSearch } from './geo-search';
 import { OB_CAT, obCover, type OpenubJobParams } from './openub-rules';
 
 /**
- * 오픈업 상권 매출 조회. 오픈업이 로그인 없는 조회를 막아(2026-12, 401) 맥미니 수집기가
- * 오픈업 계정으로 로그인해 둔 브라우저(모든 브랜드 공용 프로필 shared/openub)에서 조회한다.
+ * 오픈업 상권 매출 조회. 맥미니 수집기가 오픈업 계정으로 로그인해 둔 브라우저(모든 브랜드 공용 프로필
+ * shared/openub)에서 조회한다. 맥미니가 꺼졌거나 로그인이 풀렸으면 서버가 로그인 없이 직접 조회한다
+ * (OpenubDirect · 결과에 anon: true).
  * 1) 여기서 위치를 찾고 작업(openub.area)을 넣는다 2) 수집기가 오픈업 원본을 돌려주면
  * CollectorService 가 openub-rules.fromCollector 로 정리해 작업 결과로 남긴다 3) 화면이 작업을 몇 초마다 묻는다
  */
@@ -28,10 +25,6 @@ export class Openub {
 
   /** 매장 이름 · 주소 → 위치를 찾고 맥미니에 조회를 맡긴다 */
   async lookup(q: string, actor?: AuthUser) {
-    if (!(await this.collector.alive()))
-      throw new BadRequestException(
-        '맥미니 수집기가 꺼져 있어서 오픈업을 조회할 수 없어요. 맥미니를 확인해 주세요.',
-      );
     const hits = await this.geo.search(q);
     const p0 = hits[0];
     if (!p0)
@@ -49,12 +42,18 @@ export class Openub {
       cat: OB_CAT,
       ...(actor ? { by: { id: actor.id, name: actor.name } } : {}),
     };
-    const j = await this.jobs.enqueue(
-      'openub.area',
-      params as unknown as Prisma.InputJsonValue,
-      // 사람이 화면에서 기다리는 일이라 먼저, 다시 시도하지 않는다
-      { maxAttempts: 1, priority: 0 },
-    );
+    // 맥미니가 꺼졌거나 오픈업 로그인이 풀렸으면 서버가 로그인 없이 바로 찾는다
+    const j = (await this.collector.openubViaCollector())
+      ? await this.jobs.enqueue(
+          'openub.area',
+          params as unknown as Prisma.InputJsonValue,
+          // 사람이 화면에서 기다리는 일이라 먼저, 다시 시도하지 않는다
+          { maxAttempts: 1, priority: 0 },
+        )
+      : await this.collector.startOpenubDirect(
+          'openub.area',
+          params as unknown as Prisma.InputJsonValue,
+        );
     return { jobId: j.id, place: p0.address, lat: p0.lat, lng: p0.lng };
   }
 
@@ -90,6 +89,7 @@ export class Openub {
         none?: string;
         monthSales?: number | null;
         place?: string;
+        anon?: boolean;
       } | null;
       const failed = j.status === 'FAILED' || j.status === 'CANCELED';
       return {
@@ -101,6 +101,7 @@ export class Openub {
         status: j.status,
         ok: j.status === 'DONE' && !!r && !r.none,
         monthSales: r && !r.none ? (r.monthSales ?? null) : null,
+        anon: !!r?.anon,
         error: failed ? j.error : (r?.none ?? null),
       };
     });

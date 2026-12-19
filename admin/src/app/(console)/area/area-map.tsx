@@ -294,7 +294,7 @@ export function AreaMap({
     const set = (v: Partial<typeof ob>) => run === obRun.current && setOb((o) => ({ ...o, ...v }));
     setOb({ busy: true, res: null, err: '', stage: '위치를 찾는 중…' });
     try {
-      // 1) 위치를 찾고 맥미니(오픈업 로그인 브라우저)에 조회를 맡긴다 2) 끝날 때까지 몇 초마다 묻는다
+      // 1) 위치를 찾고 맥미니(오픈업 로그인 브라우저)에 조회를 맡긴다 (맥미니가 꺼졌거나 로그인이 풀렸으면 서버가 로그인 없이) 2) 끝날 때까지 몇 초마다 묻는다
       const job = await api<{ jobId: string; place: string; lat: number; lng: number }>(`geo/openub?q=${encodeURIComponent(t)}`);
       setFound({ name: t, address: job.place, lat: job.lat, lng: job.lng, kind: 'place' });
       focus.current = { id: null, prev: null };
@@ -310,10 +310,10 @@ export function AreaMap({
         }
         if (st.status === 'FAILED' || st.status === 'CANCELED') {
           loadHist();
-          return set({ busy: false, err: st.error || '맥미니가 오픈업 조회에 실패했어요' });
+          return set({ busy: false, err: st.error || '오픈업 조회에 실패했어요' });
         }
-        if (Date.now() > until) return set({ busy: false, err: '3분 안에 맥미니가 답하지 않았어요. 맥미니가 켜져 있는지 확인해 주세요' });
-        set({ stage: st.status === 'QUEUED' ? '맥미니에 맡겼어요 · 차례를 기다리는 중… (최대 30초)' : '맥미니가 오픈업에서 찾는 중…' });
+        if (Date.now() > until) return set({ busy: false, err: '3분 안에 오픈업 조회가 끝나지 않았어요. 잠시 뒤 다시 조회해 주세요' });
+        set({ stage: st.status === 'QUEUED' ? '맥미니에 맡겼어요 · 차례를 기다리는 중… (최대 30초)' : '오픈업에서 찾는 중…' });
         await new Promise((r) => setTimeout(r, 2500));
       }
     } catch (e) {
