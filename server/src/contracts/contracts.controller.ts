@@ -14,6 +14,8 @@ import type { Request } from 'express';
 import { CurrentUser, Menu, Public } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import {
+  ArchiveDto,
+  ArchiveUploadDto,
   ContractDto,
   HqSignDto,
   OpenDto,
@@ -43,6 +45,35 @@ export class ContractsController {
   @Menu('contract', 'READ')
   list(@Query('kind') kind?: string) {
     return this.svc.list(kind);
+  }
+
+  @Post('archive/upload')
+  @Menu('contract', 'WRITE')
+  archiveUpload(@CurrentUser() actor: AuthUser, @Body() d: ArchiveUploadDto) {
+    return this.svc.archiveUpload(actor, d);
+  }
+
+  @Post('archive')
+  @Menu('contract', 'WRITE')
+  archiveCreate(@CurrentUser() actor: AuthUser, @Body() d: ArchiveDto) {
+    return this.svc.archiveSave(actor, null, d);
+  }
+
+  @Patch('archive/:id')
+  @Menu('contract', 'WRITE')
+  archiveUpdate(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() d: ArchiveDto,
+  ) {
+    return this.svc.archiveSave(actor, id, d);
+  }
+
+  /** 보관 파일을 잠깐 열 주소 (10분) */
+  @Get(':id/file')
+  @Menu('contract', 'READ')
+  file(@Param('id') id: string) {
+    return this.svc.archiveFile(id);
   }
 
   @Get(':id')

@@ -4,12 +4,15 @@ import {
   IsArray,
   IsDateString,
   IsIn,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
   Length,
   Matches,
+  Max,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 
@@ -58,4 +61,38 @@ export class OpenDto {
 export class SignDto extends OpenDto {
   @IsString() signature!: string;
   @IsOptional() @IsObject() inputs?: Record<string, unknown>;
+}
+
+/** 종이 · PDF 계약서 보관 (기존 본사앱 archiveForm) */
+export class ArchiveDto {
+  @IsString() @Length(1, 120) title!: string;
+  @IsIn(['가맹', '본사', '기타']) category!: string;
+  @IsOptional() @IsString() storeId?: string | null;
+  @IsOptional() @IsDateString() startsAt?: string | null;
+  @IsOptional() @IsDateString() endsAt?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) amount?: string;
+  @IsOptional() @IsString() @MaxLength(500) fileUrl?: string;
+  @IsOptional() @IsString() @MaxLength(1000) memo?: string;
+  /** archive/upload 로 올린 파일. null 이면 파일을 뺀다 */
+  @IsOptional() @IsString() fileId?: string | null;
+}
+
+export const ARCHIVE_MIME = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+];
+
+export class ArchiveUploadDto {
+  @IsString() @Length(1, 200) name!: string;
+  @IsIn(ARCHIVE_MIME, {
+    message: 'PDF 나 사진(jpg · png · webp · heic)만 올릴 수 있어요.',
+  })
+  mime!: string;
+  @IsInt()
+  @Min(1)
+  @Max(50 * 1024 * 1024, { message: '파일 하나는 50MB까지 올릴 수 있어요.' })
+  size!: number;
 }

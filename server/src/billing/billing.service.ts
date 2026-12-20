@@ -14,6 +14,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { formatBizNo } from '../common/biz';
+import { decryptForView } from '../common/crypto';
 import { dbDate, kstDate, ymdOf } from '../common/kst';
 import { byStoreCode } from '../common/sort';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -327,8 +328,66 @@ export class BillingService {
     return rows.map((b) => this.view(b));
   }
 
+  /** 청구서 한 장: 화면 · 인쇄용으로 매장 사업자 · 점주 연락처 · 본사 정보 · 보낸 기록까지 */
   async detail(id: string) {
-    return this.view(await this.find(id));
+    const b = await this.find(id);
+    const [st, set, sends, owners] = await Promise.all([
+      this.prisma.store.findUnique({ where: { id: b.storeId } }),
+      this.settings(),
+      this.prisma.auditLog.findMany({
+        where: { target: 'Billing', targetId: id, action: 'billing.send' },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        select: { createdAt: true },
+      }),
+      this.prisma.storeMember.count({
+        where: { storeId: b.storeId, user: { kind: 'OWNER', active: true } },
+      }),
+    ]);
+    return {
+      ...this.view(b),
+      doc: {
+        bizName: st?.bizName ?? null,
+        bizNo: st?.bizNo ? formatBizNo(st.bizNo) : null,
+        bizOwner: st?.bizOwner ?? null,
+        bizAddress: st?.bizAddress || st?.address || null,
+        ownerPhone: decryptForView(st?.ownerPhone ?? null),
+        ownerEmail: st?.ownerEmail ?? null,
+        hqBizNo: set.hqBizNo ?? null,
+        bank: set.bank ?? null,
+      },
+      ownerAccounts: owners,
+      sentAt: sends.map((x) => x.createdAt.toISOString()),
+    };
+  }
+
+  /** 점주 앱으로 청구서 다시 보내기 (알림함 + 푸시). 발행 때 한 번 가고, 독촉 · 재안내용 */
+  async send(actor: AuthUser, id: string) {
+    const b = await this.find(id);
+    if (b.status === 'CANCELED')
+      throw new BadRequestException('취소된 청구서예요.');
+    const v = this.view(b);
+    const owners = await this.prisma.storeMember.count({
+      where: { storeId: b.storeId, user: { kind: 'OWNER', active: true } },
+    });
+    if (!owners)
+      throw new BadRequestException(
+        '이 매장에 연결된 점주 계정이 없어요. 문자나 메일로 보내 주세요.',
+      );
+    await this.notifications.notifyStoreOwners([b.storeId], {
+      kind: 'billing.send',
+      title: `${v.kindName} 청구 ${b.no} · ${(v.left || b.amount).toLocaleString('ko-KR')}원`,
+      body: `${v.status === 'OVERDUE' ? '납부 기한이 지났어요. ' : ''}납부 기한 ${v.dueAt ?? ''}`,
+      link: '/settle',
+    });
+    await this.audit.log({
+      actor,
+      action: 'billing.send',
+      target: 'Billing',
+      targetId: id,
+      diff: { no: b.no, owners },
+    });
+    return this.detail(id);
   }
 
   async pay(actor: AuthUser, id: string, d: PayDto) {

@@ -38,7 +38,7 @@ export default function ContractPage() {
 
 /** 계약서: 기존 본사앱 viewContract (전자계약 목록 · 가맹계약 만료 현황 · 작성 · 보관)
  *  전자계약은 api/v1/contracts. 카카오 알림톡 자동 발송은 알림톡 연결 후(그 전에는 문구 복사 · 문자 · 메일).
- *  종이/PDF 보관은 아직 서버에 저장하지 않는다. */
+ *  종이/PDF 보관은 api/v1/contracts/archive (파일은 비공개 저장소). */
 function ContractLegacy() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('가맹');
@@ -177,7 +177,7 @@ function ContractLegacy() {
                 </div>
               ) : (
                 <div className="xs mut" style={{ marginTop: 6 }}>
-                  {c.startDate ?? ''} ~ {c.endDate ?? ''} {c.amount ? `· ${c.amount}` : ''} {c.fileUrl ? '· 파일 링크 있음' : ''}
+                  {c.startDate ?? ''} ~ {c.endDate ?? ''} {c.amount ? `· ${c.amount}` : ''} {c.hasFile ? '· 파일 있음' : c.fileUrl ? '· 파일 링크 있음' : ''}
                 </div>
               )}
             </div>
@@ -206,7 +206,22 @@ function ContractLegacy() {
           }}
         />
       )}
-      {archive && <ArchiveForm c={archive.c} category={tab === 'expiry' ? '본사' : tab} stores={stores} onClose={() => setArchive(null)} />}
+      {archive && (
+        <ArchiveForm
+          c={archive.c}
+          category={tab === 'expiry' ? '가맹' : tab}
+          stores={stores}
+          onClose={() => setArchive(null)}
+          onSaved={() => {
+            setArchive(null);
+            load();
+            // 가맹 보관이면 매장 계약 기간이 바뀌므로 매장도 다시 읽는다
+            api<CStore[]>('stores')
+              .then((ss) => setStores(ss.filter((s) => s.type !== 'PARTNER')))
+              .catch(() => undefined);
+          }}
+        />
+      )}
       {detail && (
         <ContractDetail
           key={detail.id}
@@ -256,6 +271,7 @@ function Expiry({
           {fr.map((s) => {
             const d = s.contractEnd ? daysBetween(td, s.contractEnd) : null;
             const c = contracts.find((x) => x.storeId === s.id && x.kind !== '보관');
+            const kept = !c && contracts.some((x) => x.storeId === s.id && x.kind === '보관' && x.category === '가맹');
             return (
               <tr key={s.id}>
                 <td>{s.name}</td>
@@ -269,7 +285,7 @@ function Expiry({
                     <span className={d < 0 ? 'red' : d <= 90 ? 'yel' : ''}>{d < 0 ? `만료 ${-d}일 지남` : `D-${d}`}</span>
                   )}
                 </td>
-                <td>{c ? <span className={`tag ${CST[c.status ?? '작성중']}`}>{c.status}</span> : '—'}</td>
+                <td>{c ? <span className={`tag ${CST[c.status ?? '작성중']}`}>{c.status}</span> : kept ? <span className="tag">종이 보관</span> : '—'}</td>
                 <td>
                   <button className="btn sm ghost" onClick={() => onInfo(s.id)}>
                     정보

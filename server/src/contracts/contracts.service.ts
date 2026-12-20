@@ -28,7 +28,14 @@ import { validSignature } from '../notices/notice-rules';
 import { NotificationsService } from '../notifications/notifications.service';
 import { addDays } from '../orders/order-rules';
 import { PrismaService } from '../prisma/prisma.service';
-import type { ContractDto, SignerDto } from './contracts.dto';
+import { randomBytes } from 'node:crypto';
+import { StorageService } from '../files/storage.service';
+import type {
+  ArchiveDto,
+  ArchiveUploadDto,
+  ContractDto,
+  SignerDto,
+} from './contracts.dto';
 import {
   FRANCHISE_YEARS,
   HQ_SIGNER,
@@ -37,6 +44,15 @@ import {
 } from './templates';
 
 type Full = Contract & { signers: ContractSigner[] };
+/** 종이 · PDF 로 받아 둔 계약서 (서명 절차 없음) */
+const ARCHIVE = 'archive';
+const ARCHIVE_EXT: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+};
 type Inputs = Record<string, string>;
 const STATUS_KO = {
   DRAFT: '작성중',
@@ -67,6 +83,7 @@ export class ContractsService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly throttle: ThrottleService,
+    private readonly storage: StorageService,
   ) {}
 
   templates() {
@@ -94,7 +111,11 @@ export class ContractsService {
         where: { type: 'FRANCHISE', status: { not: 'CLOSED' } },
       }),
       this.prisma.contract.findMany({
-        where: { storeId: { not: null }, tpl: 'franchise' },
+        // 전자 가맹계약서 + 가맹 구분으로 보관한 종이 · PDF 계약서
+        where: {
+          storeId: { not: null },
+          OR: [{ tpl: 'franchise' }, { tpl: ARCHIVE, kind: '가맹' }],
+        },
         orderBy: { createdAt: 'desc' },
         select: { id: true, storeId: true, status: true, endsAt: true },
       }),
@@ -405,11 +426,12 @@ export class ContractsService {
 
   async remove(actor: AuthUser, id: string) {
     const c = await this.find(id);
-    if (c.status !== 'DRAFT' && c.status !== 'CANCELED')
+    if (c.tpl !== ARCHIVE && c.status !== 'DRAFT' && c.status !== 'CANCELED')
       throw new BadRequestException(
         '작성중이거나 폐기한 계약서만 지울 수 있어요.',
       );
     await this.prisma.contract.delete({ where: { id } });
+    if (c.tpl === ARCHIVE && c.fileId) await this.dropFile(c.fileId);
     await this.audit.log({
       actor,
       action: 'contract.delete',
@@ -417,6 +439,144 @@ export class ContractsService {
       targetId: id,
       diff: { title: c.title, status: c.status },
     });
+  }
+
+  // ───────── 종이 · PDF 계약서 보관 (서명 절차 없이 완료본으로 둔다)
+
+  /** 보관 파일 올릴 자리: 비공개 저장소에 브라우저가 바로 올린다 */
+  async archiveUpload(actor: AuthUser, d: ArchiveUploadDto) {
+    const ext = ARCHIVE_EXT[d.mime] ?? 'bin';
+    const key = `contract/${kstDate().slice(0, 7)}/${randomBytes(12).toString('hex')}.${ext}`;
+    const uploadUrl = await this.storage.signUpload(
+      key,
+      this.storage.privateBucket,
+      false,
+    );
+    const f = await this.prisma.fileObject.create({
+      data: {
+        key,
+        name: d.name.trim().slice(0, 200) || `계약서.${ext}`,
+        mime: d.mime,
+        size: d.size,
+        uploadedBy: actor.id,
+      },
+    });
+    return { id: f.id, uploadUrl };
+  }
+
+  async archiveSave(actor: AuthUser, id: string | null, d: ArchiveDto) {
+    const prev = id ? await this.find(id) : null;
+    if (prev && prev.tpl !== ARCHIVE)
+      throw new BadRequestException('보관 계약서가 아니에요.');
+    const storeId = d.storeId || null;
+    if (
+      storeId &&
+      !(await this.prisma.store.findUnique({ where: { id: storeId } }))
+    )
+      throw new BadRequestException('없는 매장이에요.');
+    const start = toYmd(d.startsAt);
+    const end = toYmd(d.endsAt);
+    if (start && end && end < start)
+      throw new BadRequestException('종료일이 시작일보다 빨라요.');
+    let fileId = prev?.fileId ?? null;
+    if (d.fileId !== undefined && d.fileId !== fileId) {
+      if (d.fileId) {
+        const f = await this.prisma.fileObject.findUnique({
+          where: { id: d.fileId },
+        });
+        if (!f?.key.startsWith('contract/'))
+          throw new BadRequestException('파일을 다시 올려 주세요.');
+      }
+      if (fileId) await this.dropFile(fileId);
+      fileId = d.fileId || null;
+    }
+    const fields = {
+      memo: d.memo?.trim() ?? '',
+      amount: d.amount?.trim() ?? '',
+      fileUrl: d.fileUrl?.trim() ?? '',
+    };
+    if (fields.fileUrl && !/^https?:\/\//.test(fields.fileUrl))
+      throw new BadRequestException(
+        '파일 링크는 https:// 로 시작하는 주소로 넣어 주세요.',
+      );
+    const data = {
+      title: d.title.trim(),
+      kind: d.category,
+      storeId,
+      fields,
+      fileId,
+      startsAt: start ? dbDate(start) : null,
+      endsAt: end ? dbDate(end) : null,
+    };
+    const c = prev
+      ? await this.prisma.contract.update({
+          where: { id: prev.id },
+          data: {
+            ...data,
+            events: this.addEvent(prev, `보관 내용 수정 (${actor.name})`),
+          },
+        })
+      : await this.prisma.contract.create({
+          data: {
+            ...data,
+            tpl: ARCHIVE,
+            status: 'SIGNED',
+            signedAt: start ? dbDate(start) : new Date(),
+            createdBy: actor.id,
+            events: [
+              { at: new Date().toISOString(), ev: `보관 등록 (${actor.name})` },
+            ],
+          },
+        });
+    // 가맹 계약서를 보관하면 매장 계약 기간도 맞춘다 (매장에 더 늦은 만료일이 있으면 그대로)
+    if (d.category === '가맹' && storeId && end) {
+      const st = await this.prisma.store.findUnique({ where: { id: storeId } });
+      const cur = st?.contractEnd ? ymdOf(st.contractEnd) : null;
+      if (!cur || cur <= end)
+        await this.prisma.store.update({
+          where: { id: storeId },
+          data: {
+            contractEnd: dbDate(end),
+            ...(start ? { contractStart: dbDate(start) } : {}),
+          },
+        });
+    }
+    await this.audit.log({
+      actor,
+      action: prev ? 'contract.archive-update' : 'contract.archive',
+      target: 'Contract',
+      targetId: c.id,
+      diff: { title: c.title, storeId, file: !!fileId },
+    });
+    return this.detail(c.id);
+  }
+
+  async archiveFile(id: string) {
+    const c = await this.find(id);
+    if (!c.fileId) throw new NotFoundException('올린 파일이 없어요.');
+    const f = await this.prisma.fileObject.findUnique({
+      where: { id: c.fileId },
+    });
+    if (!f) throw new NotFoundException('파일을 찾을 수 없어요.');
+    const got = await this.storage.signDownloads(
+      [f.key],
+      this.storage.privateBucket,
+      600,
+    );
+    const url = got[f.key];
+    if (!url) throw new BadRequestException('파일 주소를 만들지 못했어요.');
+    return { url, name: f.name, mime: f.mime };
+  }
+
+  private async dropFile(fileId: string) {
+    const f = await this.prisma.fileObject.findUnique({
+      where: { id: fileId },
+    });
+    if (!f) return;
+    await this.storage
+      .remove([f.key], this.storage.privateBucket)
+      .catch(() => false);
+    await this.prisma.fileObject.delete({ where: { id: f.id } });
   }
 
   // ───────── 서명 페이지 (로그인 없이, 링크 토큰 + 휴대폰 뒤 4자리)
@@ -749,6 +909,14 @@ export class ContractsService {
       signed: c.signers.filter((s) => s.signedAt).length,
       signerCount: c.signers.length,
       signerStatus: c.signers.map((s) => this.signerBrief(s)),
+      ...(c.tpl === ARCHIVE
+        ? {
+            archive: {
+              ...((c.fields ?? {}) as Inputs),
+              hasFile: !!c.fileId,
+            },
+          }
+        : {}),
     };
   }
 }

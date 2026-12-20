@@ -63,10 +63,10 @@
 |---|---|---|---|
 | logi | 대부분 | `admin/(console)/logi`, `server/src/orders`, `server/src/jette` (제때 발주 수집은 2026-12-17 맥미니 수집기로: 제때가 서버 쪽 로그인을 HTTP 400 으로 막음, JETTE_VIA=server 로 되돌림) | 점주 PIN 대신 아이디 계정 |
 | notice | 다 됨 (협의 기록 · 동의 현황 인쇄 · PDF 포함) | `admin/(console)/notice`, `server/src/notices` | — |
-| contract · sign | 콘솔 · 서버 연결됨 (작성 · 저장 · 서명 요청 · 본사 서명 · 폐기 · 삭제 · 문구 복사 · 문자 · 메일) | `admin/(console)/contract`, `server/src/contracts`, `portal/sign/[token]` | 카카오 알림톡 자동 발송(솔라피), 종이 · PDF 보관 계약서 저장 |
+| contract · sign | 콘솔 · 서버 연결됨 (작성 · 저장 · 서명 요청 · 본사 서명 · 폐기 · 삭제 · 문구 복사 · 문자 · 메일) | `admin/(console)/contract`, `server/src/contracts`, `portal/sign/[token]` | 카카오 알림톡 자동 발송(솔라피). (종이 · PDF 보관 계약서: 2026-12-20 `contracts/archive`, 파일은 비공개 저장소 `contract/`, 가맹이면 매장 계약 기간도 맞춤) |
 | open | 대부분 | `admin/(console)/open`, `server/src/leads` | (홈페이지 창업 문의 → 리드 자동 등록은 2026-12-16 완료) |
 | sv | 대부분 | `admin/(console)/sv`, `server/src/inspections` | |
-| acct | 대부분 | `admin/(console)/acct`, `server/src/billing`, `server/src/acct` | 청구서 인쇄 · 발송 |
+| acct | 대부분 | `admin/(console)/acct`, `server/src/billing`, `server/src/acct` | 알림톡 발송(2차). (청구서 인쇄 · PDF, 점주 앱 알림 다시 보내기 `bills/:id/send`, 문자 · 메일 앱으로 열기: 2026-12-20) |
 | cal | 대부분 | `admin/(console)/cal`, `server/src/calendar` (구글 연동: 캘린더 화면 [구글 계정 연결] → 구글 로그인, 브랜드 캘린더 자동 고르기 · 직접 고르기 — 2026-12-16) | 서버에 OAuth 클라이언트(GOOGLE_OAUTH_CLIENT_ID · SECRET)를 넣어야 연결 버튼이 켜진다 |
 | area | 대부분 | `admin/(console)/area`, `server/src/areas`, `server/src/geo` (주소 · 장소 검색: 네이버 지오코딩 → 네이버 지역 검색 → 카카오 로컬 순, 키 있는 것만 · 오픈업 매출 바로 조회 `geo/openub`: 위 검색으로 위치 → 맥미니 수집기(`openub.area`, 모든 브랜드 공용 오픈업 계정 프로필 `shared/openub`)가 로그인한 오픈업 화면에서 조회 → 건물 합계 추정 월매출 · 업종 · 요일 · 성별 · 160m 안 옆 건물. 오픈업이 로그인 없는 조회를 막아(401) 2026-12-16 바꿈) | (조회 기록은 2026-12-16 완료: 상권 화면 '최근 조회', 오픈업 조회 작업을 1년 보관 · 조회한 계정 · 누르면 그때 결과) |
 | sales | 일부 | `admin/(console)/sales`, `server/src/sales` | (고객 분석 2026-12-16: 네이버 방문자 리뷰의 몇 번째 방문 · 동행 · 목적 · 예약 · 대기 + POS 평균 영수증 단가. 영수증 단가 분포 · 카드 유형 2026-12-17: 맥미니 수집기가 오케이포스 영수증별 상세(bill010) · 키움포스 영수증 목록 · 신용카드 승인 내역을 매일 모아 ReceiptDaily 에, 지난 1년은 'POS 영수증 채우기' 루틴. POS 수집 전체를 맥미니 수집기로 옮김(오케이포스가 브라우저 전용으로 바꿈, POS_VIA=server 로 되돌림)) |

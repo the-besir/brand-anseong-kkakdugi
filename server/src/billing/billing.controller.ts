@@ -99,6 +99,12 @@ export class BillingController {
     return this.billing.unpay(actor, id);
   }
 
+  @Post('bills/:id/send')
+  @Menu('acct', 'WRITE')
+  send(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.billing.send(actor, id);
+  }
+
   @Post('bills/:id/cancel')
   @Menu('acct', 'WRITE')
   cancel(@CurrentUser() actor: AuthUser, @Param('id') id: string) {

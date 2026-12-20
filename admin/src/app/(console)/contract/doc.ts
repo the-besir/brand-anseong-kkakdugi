@@ -36,6 +36,8 @@ export interface Contract {
   memo?: string;
   amount?: string;
   fileUrl?: string;
+  /** 보관: 올린 PDF · 사진이 있는지 */
+  hasFile?: boolean;
   docHash?: string;
   updatedAt?: string;
   audit?: { at: string; ev: string }[];
@@ -87,16 +89,40 @@ export interface SrvContract {
   events?: { at: string; ev: string }[];
   warnings?: string[];
   signers?: SrvSigner[];
+  /** 종이 · PDF 보관 계약서 (tpl archive) */
+  archive?: { memo?: string; amount?: string; fileUrl?: string; hasFile: boolean };
 }
 const ST_KO: Record<SrvContract['status'], CStatus> = { DRAFT: '작성중', SENT: '서명대기', SIGNED: '완료', EXPIRED: '만료', CANCELED: '폐기' };
 
 /** 서버 응답 → 화면용 계약서 */
 export function fromServer(s: SrvContract): Contract {
   const tpl = (['franchise', 'disclosure', 'nda', 'blank'] as TplKey[]).find((k) => k === s.tpl);
+  const cat = (['가맹', '본사', '기타'] as CKind[]).find((k) => k === s.kind) ?? '기타';
+  if (s.tpl === 'archive')
+    return {
+      id: s.id,
+      title: s.title,
+      kind: '보관',
+      category: cat,
+      status: ST_KO[s.status],
+      body: '',
+      storeId: s.storeId ?? '',
+      storeName: s.storeName,
+      fields: {},
+      signers: [],
+      startDate: s.startsAt ?? undefined,
+      endDate: s.endsAt ?? undefined,
+      memo: s.archive?.memo || undefined,
+      amount: s.archive?.amount || undefined,
+      fileUrl: s.archive?.fileUrl || undefined,
+      hasFile: !!s.archive?.hasFile,
+      updatedAt: s.updatedAt,
+      full: true,
+    };
   return {
     id: s.id,
     title: s.title,
-    kind: (['가맹', '본사', '기타'] as CKind[]).find((k) => k === s.kind) ?? '기타',
+    kind: cat,
     status: ST_KO[s.status],
     body: s.body ?? '',
     storeId: s.storeId ?? '',
