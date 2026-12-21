@@ -10,7 +10,6 @@ import {
   delVoiceLog,
   fixRules,
   flushVoice,
-  hasBrowserStt,
   hearOnce,
   logFix,
   logVoice,
@@ -34,7 +33,7 @@ import './me-n.css';
 const kstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
 const dt = (iso: string) =>
   new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
-const eng = (e: string) => (e === 'sr' ? '브라우저' : '서버 Gemini');
+const eng = (e: string) => (e === 'sr' ? '브라우저' : '휴대폰 음성 인식');
 const rate = (a: number, b: number) => (b ? a / b : 0);
 const pctN = (v: number) => `${Math.round(v * 1000) / 10}%`;
 const sec = (ms: number | null) => (ms == null ? '—' : `${(ms / 1000).toFixed(1)}초`);
@@ -462,7 +461,6 @@ function RecentLog() {
 function VoiceTestN({ onSaved }: { onSaved?: () => void }) {
   const [lines, setLines] = useState(DEMO_LINES.join('\n'));
   const [place, setPlace] = useState('');
-  const [force, setForce] = useState<'auto' | 'stt'>('auto');
   const [run, setRun] = useState<{ id: string; engine: 'sr' | 'stt'; device: string; place: string } | null>(null);
   const [idx, setIdx] = useState(-1);
   const [phase, setPhase] = useState<'' | 'listen' | 'hear' | 'score'>('');
@@ -470,11 +468,9 @@ function VoiceTestN({ onSaved }: { onSaved?: () => void }) {
   const [res, setRes] = useState<Res[]>([]);
   const stop = useRef(false);
   const skip = useRef(false);
-  const [canSr, setCanSr] = useState(false);
   const [editL, setEditL] = useState(false);
 
   useEffect(() => {
-    setCanSr(hasBrowserStt());
     try {
       const l = localStorage.getItem(LINES_KEY);
       if (l) setLines(l);
@@ -493,7 +489,7 @@ function VoiceTestN({ onSaved }: { onSaved?: () => void }) {
     setPartial('');
     setPhase('listen');
     skip.current = false;
-    const h = await hearOnce({ force: force === 'stt' ? 'stt' : undefined, onSpeech: () => setPhase('hear'), onPartial: setPartial });
+    const h = await hearOnce({ onSpeech: () => setPhase('hear'), onPartial: setPartial });
     if (stop.current || skip.current) return null;
     const x = score(i, L[i], h.raw, h.ms);
     setPhase('score');
@@ -517,7 +513,7 @@ function VoiceTestN({ onSaved }: { onSaved?: () => void }) {
     try {
       localStorage.setItem(LINES_KEY, lines);
     } catch {}
-    const r = { id: crypto.randomUUID(), engine: force === 'stt' ? ('stt' as const) : currentEngine(), device: deviceTag(), place: place.trim() };
+    const r = { id: crypto.randomUUID(), engine: currentEngine(), device: deviceTag(), place: place.trim() };
     setRun(r);
     setRes([]);
     stop.current = false;
@@ -578,21 +574,6 @@ function VoiceTestN({ onSaved }: { onSaved?: () => void }) {
               <span>장소 · 상황 메모</span>
               <input className="tb-in" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="예: 사무실 조용함 / 본점 저녁 영업 중" maxLength={80} />
             </label>
-            <div className="tb-ai-vt-e">
-              <span>받아쓰기</span>
-              {canSr ? (
-                <div className="tb-seg" role="group" aria-label="받아쓰기 방식">
-                  <button type="button" aria-pressed={force === 'auto'} onClick={() => setForce('auto')}>
-                    이 기기 기본 (브라우저)
-                  </button>
-                  <button type="button" aria-pressed={force === 'stt'} onClick={() => setForce('stt')}>
-                    서버 Gemini (비교용)
-                  </button>
-                </div>
-              ) : (
-                <b>이 기기 기본 (서버 Gemini)</b>
-              )}
-            </div>
             <button type="button" className="tb-btn tb-btn-pri" onClick={() => void start()}>
               <Icon name="mic" size={16} />
               시험 시작 · {L.length}문장
@@ -681,7 +662,7 @@ function VoiceTestN({ onSaved }: { onSaved?: () => void }) {
             </div>
           </dl>
           <p className="tb-ai-vt-meta">
-            {run?.engine === 'sr' ? '브라우저 받아쓰기' : '서버 Gemini'} · {run?.device}
+            {run?.engine === 'sr' ? '브라우저 받아쓰기' : '휴대폰 음성 인식'} · {run?.device}
             {run?.place ? ` · ${run.place}` : ''}
             <span className="tb-grow" />
             <button type="button" className="tb-btn tb-ai-sm" onClick={exportCsv}>
