@@ -31,6 +31,7 @@ import {
 } from './lib-n';
 import { AreaDetail, DrawView, FoundView, HitsView, IdleView, ObErr, ObWait, ResultView, SearchBox, type PlaceCheck, type Tool } from './panel-n';
 import { AreaFormN } from './form-n';
+import { loadNaverN } from './naver-n';
 import { ConfirmN, IC, Ico, PanelHead } from './ui-n';
 
 /* =====================================================================
@@ -197,14 +198,22 @@ export function MapN({
     if (v) setQ(v);
   }, []);
 
-  /* ---------- 지도 만들기 (OpenStreetMap 기본 지도) ---------- */
+  /* ---------- 지도 만들기: NEXT_PUBLIC_NAVER_MAP_CLIENT_ID 가 있으면 네이버 지도, 없거나 인증 실패면 OpenStreetMap ---------- */
+  const [osmOnly, setOsmOnly] = useState(false);
   useEffect(() => {
     let dead = false;
-    loadLeaflet()
+    const el = mapEl.current;
+    const key = osmOnly ? '' : (process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID ?? '');
+    const fallback = () => {
+      if (dead) return;
+      toast('네이버 지도 인증에 실패해서 기본 지도로 보여 줘요 (NCP 에 이 주소가 등록됐는지 확인)', 5000);
+      setOsmOnly(true);
+    };
+    (key ? loadNaverN(key, fallback).catch(() => loadLeaflet()) : loadLeaflet())
       .then((Lf) => {
-        if (dead || !mapEl.current) return;
+        if (dead || !el) return;
         L.current = Lf;
-        const m = Lf.map(mapEl.current, { zoomControl: false }).setView([37.1, 127.2], 9);
+        const m = Lf.map(el, { zoomControl: false }).setView([37.1, 127.2], 9);
         m.attributionControl.setPrefix(false);
         Lf.control.zoom({ position: 'bottomright', zoomInTitle: '확대', zoomOutTitle: '축소' }).addTo(m);
         // 확대 · 축소 바로 위에 빈 칸을 하나 두고 React 가 '전체 보기' 버튼을 그린다 (지도 조절은 오른쪽 아래 한곳에)
@@ -216,7 +225,7 @@ export function MapN({
           },
         });
         setZc(new Slot({ position: 'bottomright' }).addTo(m).getContainer());
-        Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+        if (!Lf.naver) Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
         // 겹치는 순서: 매장 반경 < 상권 < 찾은 자리 < 그리는 중
         (
           [
@@ -244,12 +253,15 @@ export function MapN({
       .catch((e: Error) => setMapErr(e.message));
     return () => {
       dead = true;
+      setMapOk(false);
       map.current?.remove();
       map.current = null;
       G.current = null;
       setZc(null);
+      if (el) el.innerHTML = '';
+      didFit.current = false;
     };
-  }, []);
+  }, [osmOnly]);
 
   // 칸 크기가 바뀌면(탭 전환 · 메뉴 접기 · 시안 바꾸기) 지도에 알린다
   useEffect(() => {
@@ -641,7 +653,7 @@ export function MapN({
           loadHist();
           return set({ busy: false, err: s.error || '오픈업 조회에 실패했어요' });
         }
-        if (Date.now() > until) return set({ busy: false, err: '3분 안에 답이 오지 않았어요. 조회를 맡는 맥미니가 켜져 있는지 확인해 주세요' });
+        if (Date.now() > until) return set({ busy: false, err: '3분 안에 오픈업 조회가 끝나지 않았어요. 잠시 뒤 다시 조회해 주세요' });
         set({ stage: s.status === 'QUEUED' ? '조회 차례를 기다리는 중이에요 (길면 30초)' : '오픈업에서 이 건물을 찾는 중이에요' });
         await new Promise((r) => setTimeout(r, 2500));
       }

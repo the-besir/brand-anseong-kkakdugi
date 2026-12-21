@@ -321,7 +321,7 @@ function Places({
             </button>
           </div>
           {!r.sc ? (
-            <p className="tb-empty">아직 찾지 않았어요. 찾기를 누르면 맥미니가 오픈업에서 주변 가게를 찾아요.</p>
+            <p className="tb-empty">아직 찾지 않았어요. 찾기를 누르면 오픈업에서 주변 가게를 찾아요.</p>
           ) : !r.P.length ? (
             <p className="tb-empty">반경 안에 쭈꾸미 · 낙지 · 오징어 음식점이 없어요</p>
           ) : (
@@ -421,8 +421,8 @@ export function NearN({ stores, storesErr, onRetryStores }: { stores: Store[] | 
           if (!quiet) toast(`${storeShort(s.name)} 주변 ${r.places.length}곳을 찾았어요`);
           return true;
         }
-        if (st.status === 'FAILED' || st.status === 'CANCELED') throw new Error(`${storeShort(s.name)}: ${st.error || '맥미니가 찾지 못했어요'}`);
-        if (Date.now() > until) throw new Error(`${storeShort(s.name)}: 8분 안에 끝나지 않았어요. 맥미니를 확인해 주세요`);
+        if (st.status === 'FAILED' || st.status === 'CANCELED') throw new Error(`${storeShort(s.name)}: ${st.error || '오픈업에서 찾지 못했어요'}`);
+        if (Date.now() > until) throw new Error(`${storeShort(s.name)}: 8분 안에 끝나지 않았어요. 잠시 뒤 다시 찾아 주세요`);
       }
     } catch (e) {
       toast((e as Error).message, 4000);
@@ -478,7 +478,7 @@ export function NearN({ stores, storesErr, onRetryStores }: { stores: Store[] | 
       </section>
       <Places m={m} sel={sel} setSel={setSel} busy={busy} all={all} onScan={(s) => void scan(s)} boxRef={box} />
       <p className="tb-foot">
-        출처: 오픈업(openub.com) 건물별 매장 목록 · 추정 매출 (맥미니의 오픈업 계정으로 조회). 이름에 쭈꾸미 · 주꾸미 · 쭈삼 · 낙지 · 문어 · 오징어가 들어간 가게만, 우리 매장은 빼요.
+        출처: 오픈업(openub.com) 건물별 매장 목록 · 추정 매출 (맥미니의 오픈업 계정으로, 로그인이 풀렸을 땐 로그인 없이 조회). 이름에 쭈꾸미 · 주꾸미 · 쭈삼 · 낙지 · 문어 · 오징어가 들어간 가게만, 우리 매장은 빼요.
         직접 경쟁 = 이름에 쭈꾸미 · 주꾸미 · 쭈삼이 들어간 곳. 경쟁 셈 · 보통 · 덜함은 우리 매장끼리 견준 것으로, 직접 경쟁점이 많고 가까울수록 세요(매장 바로 앞 1점 ~ 반경 끝 0점을 더해 위 3분의 1이 경쟁 셈). 매출은 가게 한 곳이 아니라 그 가게가 있는 건물 전체 추정치예요.
         {m.last ? ` 마지막으로 찾은 때 ${dtShort(m.last)}.` : ''}
       </p>

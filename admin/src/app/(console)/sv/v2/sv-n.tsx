@@ -11,6 +11,9 @@ import { SvReq } from './req-n';
 import { SvStores } from './stores-n';
 import { SvFormN } from './form-n';
 import { SvViewN } from './view-n';
+import { canSeeMenu } from '@/lib/menus';
+import { useSalesData } from '../../sales/sales-data';
+import { healthOf } from '../../sales/health';
 import './sv-n.css';
 
 /* =====================================================================
@@ -36,6 +39,9 @@ export function SvN() {
   // 방금 완료로 바꾼 요청: 다시 불러온 목록에 아직 남아 있어도 화면에서는 뺀다
   const [done, setDone] = useState<Set<string>>(new Set());
   const today = kstToday();
+  // 매장 진단 점수 (매출을 볼 수 있는 사람만 받는다)
+  const [dx, setDx] = useState<Record<string, number>>({});
+  const canSales = canSeeMenu(me?.access, 'sales');
 
   const reload = useCallback(() => {
     setErr('');
@@ -89,7 +95,7 @@ export function SvN() {
           <SvTop m={m} tpl={tpl} onView={setView} onForm={openForm} />
         </TbPanel>
         <SvReq m={m} tpl={tpl} today={today} canWrite={canWrite} onDone={finish} onView={setView} />
-        <SvStores m={m} canWrite={canWrite} onView={setView} onForm={openForm} />
+        <SvStores m={m} dx={dx} canWrite={canWrite} onView={setView} onForm={openForm} />
         <p className="tb-foot">
           {`점검표는 맛 · 품질, 서비스, 청결 · 위생, 브랜드 · 운영 ${tpl.reduce((n, g) => n + g.items.length, 0)}개 항목을 좋음 2 · 보통 1 · 미흡 0으로 매겨 100점으로 바꿔요. 85점 이상 양호, ${LOW}~84점 보통, ${LOW}점 아래는 낮음이에요. 미흡 항목은 사진과 함께 7일 기한의 개선 요청이 되고, 점검 보기에서 점주 소통으로 바로 보낼 수 있어요. ${DUE_DAYS}일 넘게 점검이 없으면 방문할 때가 된 매장이에요. 매출 › 매장 진단에서 위험 · 주의로 나온 매장도 함께 챙겨 주세요.`}
         </p>
@@ -98,6 +104,7 @@ export function SvN() {
 
   return (
     <>
+      {canSales && <HealthScores onData={setDx} />}
       {acts && canWrite && ov?.stores.length
         ? createPortal(
             <button type="button" className="tb-btn tb-btn-pri" onClick={() => setForm({})}>
@@ -199,4 +206,15 @@ function LoadFail({ msg, onRetry }: { msg: string; onRetry: () => void }) {
       </p>
     </TbPanel>
   );
+}
+
+/** 매장 진단 점수만 받아서 올려 준다 (화면에는 안 보임) */
+function HealthScores({ onData }: { onData: (m: Record<string, number>) => void }) {
+  const h = healthOf(useSalesData());
+  const key = h ? h.R.map((r) => `${r.s.id}:${r.score}`).join(',') : '';
+  useEffect(() => {
+    if (h) onData(Object.fromEntries(h.R.map((r) => [r.s.id, r.score])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return null;
 }

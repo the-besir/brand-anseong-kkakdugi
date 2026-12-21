@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { TbPanel, TbSpark, TbTag } from '@the-besir/ui';
 import { dLabel } from '../sv-items';
 import { CATS, DUE_DAYS, NEED, lvOf, mdLabel, type StoreRow, type SvM } from './model';
 import { WhyTag } from './top-n';
+import { healthLv } from '../../sales/health';
 
 /* =====================================================================
  * 매장별 점검: 챙길 이유 순. 한 줄 = 매장 · 최근 점수와 흐름 · 영역 넷 · 마지막 방문 · 남은 요청 · 지난 점검 · 점검하기
@@ -18,7 +20,10 @@ export function SvStores({
   canWrite,
   onView,
   onForm,
+  dx = {},
 }: {
+  /** 매장 진단 점수 (매출을 볼 수 있는 사람만, 매출 › 매장 진단과 같은 계산) */
+  dx?: Record<string, number>;
   m: SvM;
   canWrite: boolean;
   onView: (id: string) => void;
@@ -72,6 +77,11 @@ export function SvStores({
                   {r.type === 'DIRECT' ? <TbTag tone="info">직영</TbTag> : null}
                 </b>
                 <WhyTag why={r.why} />
+                {dx[r.storeId] != null ? (
+                  <Link href="/sales?tab=health" title="매출 › 매장 진단 (최근 3개월 매출 · 발주 기준)">
+                    <TbTag tone={healthLv(dx[r.storeId])[0] === '양호' ? undefined : 'warn'}>매장 진단 {dx[r.storeId]}점</TbTag>
+                  </Link>
+                ) : null}
               </span>
               <span role="cell" className="sc">
                 {r.last && r.score != null ? (

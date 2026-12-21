@@ -557,6 +557,11 @@ export function ResultView({
           <h3 className="tb-h3">요일별 매출 비중 (%)</h3>
           <Week p={r.pattern} />
         </section>
+      ) : r.anon ? (
+        <section className="tb-area-sec">
+          <h3 className="tb-h3">요일별 매출 비중 (%)</h3>
+          <p className="tb-foot">로그인 없이 조회해서 오픈업이 이 건물의 요일별 매출 · 남녀 비율을 주지 않았어요.</p>
+        </section>
       ) : null}
       {variant === 'b' ? (
         <section className="tb-area-sec">{big}</section>
@@ -598,7 +603,7 @@ export function ResultView({
         </section>
       ) : null}
       <p className="tb-foot">
-        출처: 오픈업(openub.com) 추정치 · <span className="tb-area-nw">오픈업 계정으로 {mdhm(r.at)} 조회</span>
+        출처: 오픈업(openub.com) 추정치 · <span className="tb-area-nw">{r.anon ? '로그인 없이' : '오픈업 계정으로'} {mdhm(r.at)} 조회</span>
       </p>
     </Pane>
   );
