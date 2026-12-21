@@ -202,7 +202,7 @@
   justify-self: end;
 }
 .tb-logi-pd-r .a .tb-btn.tb-btn {
-  height: 32px;
+  height: var(--tb-btn-h-s);
 }
 .tb-logi-pd-r.is-off .nm b,
 .tb-logi-pd-r.is-off .pr b,
@@ -592,7 +592,7 @@
     align-self: end;
   }
   html[data-tb='n'] .tb-logi-pd-r .a .tb-btn.tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-logi-pd-g.tb-logi-pd-g {
     margin-top: 12px;
@@ -611,7 +611,7 @@
   /* 점주 포털: 주소 단추는 폭을 나눠 엄지로, 계정 목록은 한 칸 */
   html[data-tb='n'] .tb-logi-url-a .tb-btn {
     flex: 1 1 0;
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-logi-pth .tb-hero-c > .tb-sec-h {
     flex-wrap: wrap;
@@ -628,7 +628,7 @@
   }
   html[data-tb='n'] .tb-logi-pth .tb-hero-c > .tb-sec-h .tb-sec-a .tb-btn {
     flex: 1;
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-logi-ow {
     grid-template-columns: minmax(0, 1fr);
@@ -642,7 +642,7 @@
   html[data-tb='n'] .tb-logi-ow-more.tb-btn {
     display: flex;
     width: 100%;
-    height: 40px;
+    height: var(--tb-btn-h-m);
     margin-top: 12px;
   }
   html[data-tb='n'] .tb-logi-pth .tb-kv > div {
@@ -656,7 +656,7 @@
     min-height: 176px;
   }
   html[data-tb='n'] .tb-logi-nt-f .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-logi-nt-f .tb-btn-pri {
     min-width: 88px;
@@ -682,7 +682,7 @@
   }
   html[data-tb='n'] .tb-logi-jh .tb-hero-c > .tb-sec-h .tb-sec-a .tb-btn {
     flex: 1;
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-logi-jc {
     grid-template-columns: minmax(0, 1fr);
@@ -693,7 +693,7 @@
   }
   html[data-tb='n'] .tb-logi-jc .a .tb-btn {
     flex: 1 1 0;
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   /* 매장별: [매장 | 건수] / [막대] / [금액 · 마지막 · 앱 발주] */
   html[data-tb='n'] .tb-logi-js-h {

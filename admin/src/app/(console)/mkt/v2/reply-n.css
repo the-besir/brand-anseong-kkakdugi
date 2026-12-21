@@ -831,7 +831,7 @@
   html[data-tb='n'] .tb .tb-mkt-rp .tb-mkt-rp-more > .tb-btn {
     flex: none;
     width: 40px;
-    height: 40px;
+    height: var(--tb-btn-h-m);
     padding: 0;
     justify-content: center;
   }

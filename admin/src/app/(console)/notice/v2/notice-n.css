@@ -1188,7 +1188,7 @@
   background: var(--tb-danger-strong);
 }
 .tb .tb-notice-danger-t.tb-btn {
-  height: 36px;
+  height: var(--tb-btn-h-xs);
   padding: 0 8px;
   font: var(--tb-body-xs);
   font-weight: 500;
@@ -1613,7 +1613,7 @@
     padding: 16px 20px 12px;
   }
   html[data-tb='n'] .tb .tb-notice .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb .tb-notice .tb-chip {
     height: 40px;
@@ -1873,7 +1873,7 @@
   html[data-tb='n'] .tb-notice-dlg .tb-btn,
   html[data-tb='n'] .tb-notice-dlg .tb-chip,
   html[data-tb='n'] .tb .tb-notice-picks button {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-notice-g3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));

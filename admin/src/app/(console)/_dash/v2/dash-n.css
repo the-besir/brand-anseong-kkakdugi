@@ -1250,7 +1250,7 @@
   }
   html[data-tb='n'] .tb .tb-dash a.tb-btn-text,
   html[data-tb='n'] .tb .tb-dash-dp-f {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
 
   /* 숫자 네 칸: 아래 설명 줄은 잘리지 않게 줄 바꿈 */
@@ -1272,7 +1272,7 @@
     grid-row: auto;
   }
   html[data-tb='n'] .tb .tb-dash-todo-l .tb-btn {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
 
   /* 인사이트 머리말: 제목 아래 설명 */

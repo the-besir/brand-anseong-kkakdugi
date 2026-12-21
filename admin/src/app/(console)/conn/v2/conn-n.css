@@ -904,7 +904,7 @@
     }
     html[data-tb='n'] .tb-conn-todo li > .tb-btn {
       grid-area: fx;
-      height: 40px;
+      height: var(--tb-btn-h-m);
     }
     html[data-tb='n'] .tb .tb-conn-todo .t span {
       display: block;
@@ -1034,7 +1034,7 @@
   html[data-tb='n'] .tb .tb-conn-acts .tb-btn,
   html[data-tb='n'] .tb .tb-conn-kh .tb-btn-text,
   html[data-tb='n'] .tb-conn-hero .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb .tb-conn-dlg-x {
     width: 40px;
@@ -1046,7 +1046,7 @@
   }
   html[data-tb='n'] .tb-conn-dlg-f .tb-btn,
   html[data-tb='n'] .tb .tb-conn-dlg-side .tb-btn-text {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
 }
 
@@ -1156,7 +1156,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    height: 40px;
+    height: var(--tb-btn-h-m);
     padding: 0 16px;
     border-radius: var(--tb-r-m);
     background: var(--tb-ctl-bg);

@@ -369,7 +369,7 @@
 }
 .tb-cal-n .tb-btn.tb-cal-add {
   gap: 4px;
-  height: 28px;
+  height: var(--tb-btn-h-s);
   padding: 0 8px 0 6px;
   font: var(--tb-label);
 }
@@ -1986,7 +1986,7 @@
   html[data-tb='n'] .tb-cal-n .tb-cal-ctl > .tb-btn,
   html[data-tb='n'] .tb-cal-n .tb-cal-ctl .tb-step,
   html[data-tb='n'] .tb-cal-n .tb-cal-ctl .tb-step > button {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-cal-n .tb-cal-ctl > .tb-grow {
     display: none;
@@ -2165,7 +2165,7 @@
     order: -1;
   }
   html[data-tb='n'] .tb-cal-dlg-f .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-cal-dlg-f .tb-cal-del {
     margin-right: auto;
@@ -2245,7 +2245,7 @@
 
   /* 고른 날 칸의 '하루 보기' 같은 글자 단추 */
   html[data-tb='n'] .tb-cal-n .tb-btn.tb-btn-text {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
 }
 
@@ -2313,7 +2313,7 @@
   }
   html[data-tb='n'] .tb-cal-dlg-f .tb-btn {
     flex: 1 1 0;
-    height: 48px;
+    height: var(--tb-btn-h-l);
   }
   html[data-tb='n'] .tb-cal-dlg-f .tb-btn-pri {
     flex-grow: 2;
@@ -2377,7 +2377,7 @@
   }
   html[data-tb='n'] .tb-cal-gg-a .tb-sel-btn {
     width: 100%;
-    height: 44px;
+    height: var(--tb-btn-h-l);
   }
   html[data-tb='n'] .tb-cal-gg-a .tb-sel-l {
     display: none;
@@ -2390,7 +2390,7 @@
   }
   html[data-tb='n'] .tb .tb-cal-gg-a > .tb-btn {
     width: 100%;
-    height: 44px;
+    height: var(--tb-btn-h-l);
     padding: 0 8px;
     border: 0;
     background: var(--tb-ctl-bg);

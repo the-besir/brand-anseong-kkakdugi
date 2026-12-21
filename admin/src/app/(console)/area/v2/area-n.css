@@ -1984,7 +1984,7 @@ html[data-tb] .tb .tb-area-range {
     height: 40px;
   }
   html[data-tb='n'] .tb .tb-area-n .tb-btn-text {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
   /* ⋯ 단추: 크레아 공용 단추 안쪽 여백(16)에 눌려 아이콘이 2px 로 줄던 것 */
   html[data-tb='n'] .tb .tb-btn.tb-area-ib {

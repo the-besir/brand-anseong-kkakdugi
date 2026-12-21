@@ -1339,7 +1339,7 @@
   }
   /* 누르는 칸은 40 이상 (작은 버튼 · 글자 버튼) */
   html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka, .tb-mkt-dlg) .tb-btn:is(.is-s, .tb-btn-text) {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
 
   /* 전환(.tb-seg)은 줄보다 길면 전환 안에서 옆으로 밀어 본다 */

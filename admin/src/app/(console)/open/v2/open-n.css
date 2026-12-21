@@ -1141,7 +1141,7 @@
   }
   html[data-tb='n'] .tb-open-ctl .tb-chip,
   html[data-tb='n'] .tb-open-ctl .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
 
   /* A 단계 줄: 윗줄 단계 이름 · 몇 명 ··· 막대, 아랫줄 사람 이름 칩 (줄바꿈) */
@@ -1260,7 +1260,7 @@
   }
   html[data-tb='n'] .tb-open-todo li > .tb-btn {
     grid-area: go;
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
 
   /* 단계별 목록 */
@@ -1304,7 +1304,7 @@
     display: none;
   }
   html[data-tb='n'] .tb-open-row .act .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-open-row .who em,
   html[data-tb='n'] .tb-open-row .nx em,
@@ -1389,7 +1389,7 @@
     flex: none;
   }
   html[data-tb='n'] .tb-open-dlg .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   /* 단계 흐름: 옆으로 밀어 본다 */
   html[data-tb='n'] .tb-open-steps ol {

@@ -312,6 +312,6 @@
     height: 40px;
   }
   html[data-tb='n'] .tb-acctb-do > .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
 }

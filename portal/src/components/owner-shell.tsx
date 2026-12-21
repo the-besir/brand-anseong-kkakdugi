@@ -6,6 +6,7 @@ import { OWNER_TABS, type OwnerTabKey } from '@the-besir/shared';
 import { homeTab, ownerTabs, tabOn } from '@/lib/phase';
 import { Icon, NotificationBell, type IconName, type NotificationItem } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { BRAND, storeShort } from '@/lib/brand';
 
 const loadNotes = () => api<NotificationItem[]>('notifications');
 const readNotes = (ids?: string[]) => api<void>('notifications/read', { body: { ids } });
@@ -20,14 +21,14 @@ const TAB_ICON: Record<OwnerTabKey, IconName> = {
 };
 
 /**
- * 점주 앱 레이아웃: 웹에서도 휴대폰처럼 폭 480px 한 단(.op-frame, kk-owner-phone.css).
- * 위에 붙는 앱 바(로고 · 매장 이름 · 알림), 아래 탭(.bnav2). 화면 이름은 아래 탭에 있어 위 큰 제목은 두지 않는다. 프로필 기능(새로고침 · 비밀번호 · 로그아웃 …)은 '마이'(/my) 화면.
+ * 점주 앱 레이아웃 (2차, 2026-12-21): 웹에서도 휴대폰처럼 폭 480 한 단(.on-frame, app/owner-n.css).
+ * 위 줄 56(로고 · 매장 이름 · 알림), 아래 탭. 화면마다 큰 제목(24)을 둔다 — 본사 폰 화면과 같은 규칙. 프로필 기능(새로고침 · 비밀번호 · 로그아웃 …)은 '마이'(/my) 화면.
  */
 export function OwnerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { me } = useMe();
-  const storeName = me?.stores.map((s) => s.name).join(' · ') ?? '';
+  const storeName = me?.stores.map((s) => storeShort(s.name)).join(' · ') ?? '';
   const seg = pathname.split('/')[1];
   const isMy = seg === 'my';
   const tab: OwnerTabKey = seg in OWNER_TABS ? (seg as OwnerTabKey) : homeTab;
@@ -66,36 +67,33 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div id="app">
-      <div className="main op-main">
-        <header className={`op-appbar ${scrolled ? 'scrolled' : ''}`}>
-          <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
-          <b className="owner-store">{storeName}</b>
-          <span className="grow" />
-          {me && <NotificationBell load={loadNotes} markRead={readNotes} go={(l) => router.push(l)} />}
-        </header>
-        {isMy || tabOn(tab) ? (
-          children
-        ) : (
-          <div className="card empty" style={{ padding: 32 }}>
-            {OWNER_TABS[tab]} 탭은 준비 중이에요.
-          </div>
-        )}
-      </div>
+    <div className="tb on-frame">
+      <header className={`on-top ${scrolled ? 'is-scrolled' : ''}`}>
+        <img className="on-logo" src={BRAND.logo} alt={BRAND.name} />
+        <span className="on-store">{storeName}</span>
+        {me && <NotificationBell load={loadNotes} markRead={readNotes} go={(l) => router.push(l)} />}
+      </header>
+      <main className="on-main">
+        {isMy || tabOn(tab) ? children : <p className="on-empty">{OWNER_TABS[tab]} 탭은 준비 중이에요.</p>}
+      </main>
 
-      {/* 아래 탭 (웹에서도 휴대폰처럼 늘 아래 탭) */}
-      <nav className="bnav2" style={{ gridTemplateColumns: `repeat(${ownerTabs.length + 1}, 1fr)` }}>
-        {ownerTabs.map((k) => (
-          <button key={k} className={(tapped ?? cur) === k ? 'on' : ''} onClick={() => go(k)}>
-            <Icon name={TAB_ICON[k]} />
-            {OWNER_TABS[k]}
-            {k === 'notice' && unread > 0 && <span className="bd">{unread > 99 ? '99+' : unread}</span>}
+      {/* 아래 탭 (웹에서도 휴대폰처럼 늘 아래 탭). 본사 폰 화면과 같은 모양: 고른 칸은 회색 알약 */}
+      <nav className="on-bnav" aria-label="점주 메뉴">
+        {[...ownerTabs, 'my' as const].map((k) => (
+          <button
+            key={k}
+            type="button"
+            className="on-bnav-i"
+            aria-current={(tapped ?? cur) === k ? 'page' : undefined}
+            onClick={() => go(k)}
+          >
+            <span className="on-bnav-ic">
+              <Icon name={k === 'my' ? 'user' : TAB_ICON[k]} size={20} />
+              {k === 'notice' && unread > 0 && <span className="on-bnav-n">{unread > 99 ? '99+' : unread}</span>}
+            </span>
+            {k === 'my' ? '마이' : OWNER_TABS[k]}
           </button>
         ))}
-        <button className={(tapped ?? cur) === 'my' ? 'on' : ''} onClick={() => go('my')}>
-          <Icon name="user" />
-          마이
-        </button>
       </nav>
     </div>
   );

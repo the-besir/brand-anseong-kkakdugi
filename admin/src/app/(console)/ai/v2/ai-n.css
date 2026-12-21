@@ -1543,7 +1543,7 @@ html[data-mood='krea'] .tb-ai-solo[data-dock='a'] .tb-ai-q {
   html[data-tb='n'] .tb .tb-ai-chip,
   html[data-tb='n'] .tb .tb-ai-tools > .tb-btn.tb-ai-tool {
     flex: none;
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb .tb-ai-tools > .tb-btn.tb-ai-tool {
     padding: 0 12px 0 8px;
@@ -1577,7 +1577,7 @@ html[data-mood='krea'] .tb-ai-solo[data-dock='a'] .tb-ai-q {
   html[data-tb='n'] .tb-ai .tb-btn.tb-btn-text,
   html[data-tb='n'] .tb-ai-drw .tb-btn.tb-btn-text,
   html[data-tb='n'] .tb .tb-ai-go {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb .tb-ai-his-r {
     min-height: 40px;

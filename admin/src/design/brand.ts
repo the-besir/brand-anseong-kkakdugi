@@ -7,6 +7,8 @@ export const BRAND = {
   name: '안성깍두기',
   /** 본사 콘솔 이름 */
   consoleName: '안성깍두기 본사',
+  /** 운영 회사 (로그인 화면 아래 한 줄) */
+  company: '주식회사 푸름에프엔비',
   /** 상단 로고 (admin/public 아래). 밝은 바탕용은 글자가 진한 것, 어두운 바탕용은 글자가 흰 것 */
   logo: '/logo-k.png',
   logoOnDark: '/logo-w.png',

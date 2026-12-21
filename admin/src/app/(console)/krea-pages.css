@@ -337,7 +337,7 @@ html[data-mood='krea'] .tb-main .note.red {
 }
 /* 옛 버튼: 알약 · 그라데이션 대신 Krea 버튼. 덩어리 위 기본은 흰 버튼 */
 html[data-mood='krea'] body .tb-main .btn {
-  height: 36px !important;
+  height: var(--tb-btn-h-m) !important;
   padding: 0 16px !important;
   border: 0 !important;
   border-radius: var(--tb-r-m) !important;
@@ -350,7 +350,7 @@ html[data-mood='krea'] body .tb-main .btn:hover {
   background: var(--cool-25) !important;
 }
 html[data-mood='krea'] body .tb-main .btn.sm {
-  height: 32px !important;
+  height: var(--tb-btn-h-s) !important;
   padding: 0 12px !important;
 }
 html[data-mood='krea'] body .tb-main .btn.pri {
@@ -612,7 +612,7 @@ html[data-mood='krea'] .tb-settings-x[data-face='c'] b .me {
 
 /* ---------- 승인함 A · B · C: 종류 상자 높이를 옆 상태 칸(44)에 맞춘다 (검토 메모 2026-12-19) ---------- */
 html[data-mood='krea'] .tb .tb-approvals-ctl .tb-sel-btn {
-  height: 44px;
+  height: var(--tb-btn-h-m);
   border-radius: var(--tb-r-m);
 }
 

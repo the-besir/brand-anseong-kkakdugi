@@ -13,7 +13,8 @@
     "./styles/kk-owner-phone.css": "./src/styles/kk-owner-phone.css",
     "./styles/tb-tokens.css": "./src/styles/tb-tokens.css",
     "./styles/tb.css": "./src/styles/tb.css",
-    "./styles/tb-krea.css": "./src/styles/tb-krea.css"
+    "./styles/tb-krea.css": "./src/styles/tb-krea.css",
+    "./styles/tb-login.css": "./src/styles/tb-login.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

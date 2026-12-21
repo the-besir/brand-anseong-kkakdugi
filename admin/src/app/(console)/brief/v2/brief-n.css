@@ -1298,7 +1298,7 @@
 
   /* 누르는 칸은 40 이상: 글자 링크는 높이를, 작은 듣기 단추는 보이는 크기 그대로 누르는 범위만 넓힌다 */
   html[data-tb='n'] .tb .tb-brief-x .tb-btn-text {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-brief-x .tb-brief-say {
     position: relative;

@@ -1232,10 +1232,10 @@ html[data-mood] .tb .tb-stores-sns:hover {
   }
   html[data-tb='n'] .tb-stores-todo li > .tb-btn {
     grid-area: a;
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb .tb-stores-x .tb-btn.tb-btn-text {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
 
   /* 매장 목록 거르기 줄 */
@@ -1252,7 +1252,7 @@ html[data-mood] .tb .tb-stores-sns:hover {
   }
   html[data-tb='n'] .tb .tb-stores-tbar .tb-stores-in,
   html[data-tb='n'] .tb .tb-stores-sel .tb-sel-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb .tb-stores-tbar > .tb-chips {
     flex: 0 1 auto;
@@ -1356,7 +1356,7 @@ html[data-mood] .tb .tb-stores-sns:hover {
     height: 40px;
   }
   html[data-tb='n'] .tb-stores-dlg-f .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
 }
 
@@ -1395,7 +1395,7 @@ html[data-mood] .tb .tb-stores-sns:hover {
   }
   html[data-tb='n'] .tb-stores-br > .tb-btn {
     grid-area: a;
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-stores-br .o {
     grid-area: o;
@@ -1456,6 +1456,6 @@ html[data-mood] .tb .tb-stores-sns:hover {
   }
   html[data-tb='n'] .tb-stores-dlg-f .tb-btn {
     flex: 1 1 0;
-    height: 48px;
+    height: var(--tb-btn-h-l);
   }
 }

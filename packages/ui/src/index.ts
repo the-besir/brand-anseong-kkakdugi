@@ -4,6 +4,7 @@ export { Card, Kpi, Empty } from './components/card';
 export { ThemeToggle, themeInitScript } from './components/theme';
 export { toast, Toaster, type ToastKind } from './components/toast';
 export { PasswordInput } from './components/password-input';
+export { LoginShell } from './components/login-shell';
 export { Modal } from './components/modal';
 export { DeleteAccountModal, PasswordModal, ProfileMenu } from './components/profile-menu';
 export { Select, type SelectOption } from './components/select';

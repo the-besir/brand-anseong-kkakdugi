@@ -90,7 +90,7 @@
   gap: 8px;
 }
 .tb-logi-todo .a .tb-btn {
-  height: 32px;
+  height: var(--tb-btn-h-s);
 }
 .tb-logi-done {
   margin: 12px 0 0;
@@ -399,7 +399,7 @@
   justify-self: end;
 }
 .tb-logi-o-a .tb-btn.tb-btn {
-  height: 32px;
+  height: var(--tb-btn-h-s);
 }
 .tb-logi-o-j {
   grid-column: 1 / -1;
@@ -526,7 +526,7 @@
   color: var(--white);
 }
 .tb-logi-o-acts .tb-btn.tb-btn {
-  height: 32px;
+  height: var(--tb-btn-h-s);
 }
 .tb-logi-btn-dan.tb-btn.tb-btn {
   color: var(--tb-danger-text);
@@ -1557,7 +1557,7 @@
     height: 40px;
   }
   html[data-tb='n'] .tb :is(.tb-logi-today, .tb-logi-hist, .tb-logi-month) .tb-btn.tb-btn-text {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
 
   /* 발주 한 건: [매장 · 번호 | 금액] / [품목] / [상태 · 버튼 | 펼치기] */
@@ -1580,7 +1580,7 @@
   }
   html[data-tb='n'] .tb-logi-o-a .tb-btn.tb-btn,
   html[data-tb='n'] .tb-logi-o-acts .tb-btn.tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-logi-o-x.tb-logi-o-x {
     width: 40px;
@@ -1710,7 +1710,7 @@
   }
   html[data-tb='n'] .tb-logi-dlg-f .tb-btn,
   html[data-tb='n'] .tb-logi-dlg .tb-in:not(.tb-logi-ta) {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-logi-dlg-f .tb-logi-px-sum {
     flex-basis: 100%;
@@ -1789,7 +1789,7 @@
     grid-area: a;
   }
   html[data-tb='n'] .tb-logi-todo .a .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   /* 발주 한 건의 품목 줄: '외 6개' 같은 꼬리만 다음 줄로 넘어가지 않게 */
   html[data-tb='n'] .tb-logi-o-i .t {
@@ -1853,7 +1853,7 @@
   }
   html[data-tb='n'] .tb-logi-dlg-f .tb-btn {
     flex: 1 1 0;
-    height: 48px;
+    height: var(--tb-btn-h-l);
   }
   html[data-tb='n'] .tb-logi-dlg-f .tb-btn-pri {
     flex-grow: 2;

@@ -322,7 +322,7 @@
     overflow-y: auto;
   }
   html[data-tb='n'] body .modal[role='dialog'] .btn {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
 }
 

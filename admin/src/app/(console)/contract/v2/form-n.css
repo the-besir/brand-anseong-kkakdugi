@@ -941,7 +941,7 @@
   }
   html[data-tb='n'] .tb-contract-dlg .tb-btn,
   html[data-tb='n'] .tb-contract-dlg .tb-chip {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-contract-fa > .l,
   html[data-tb='n'] .tb-contract-fc > .l,

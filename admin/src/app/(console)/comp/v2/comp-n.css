@@ -1821,7 +1821,7 @@
   }
   html[data-tb='n'] .tb .tb-comp-pl-dh .tb-btn {
     grid-area: b;
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   /* 가게 줄: 거리는 이름 첫 줄에 맞추고, 이름 · 칩 줄이 겹치지 않게 사이 4 */
   html[data-tb='n'] .tb .tb-comp-pl-l li {

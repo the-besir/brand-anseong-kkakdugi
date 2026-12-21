@@ -4,7 +4,9 @@ import { use, useEffect, useRef, useState } from 'react';
 import { Modal, SkBlock, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { ContractDoc } from '@/components/contract-doc';
+import { St } from '@/components/on';
 import { SignaturePad, type SignaturePadHandle } from '@/components/signature-pad';
+import { BRAND } from '@/lib/brand';
 
 interface Peek {
   title: string;
@@ -73,13 +75,15 @@ export default function SignPage({ params }: { params: Promise<{ token: string }
   if (err)
     return (
       <Shell>
-        <div className="card red">{err}</div>
+        <div className="on-err" role="alert" style={{ marginTop: 24 }}>
+          {err}
+        </div>
       </Shell>
     );
   if (!peek)
     return (
       <Shell>
-        <div className="card">
+        <div style={{ marginTop: 24 }}>
           <SkBlock lines={4} />
         </div>
       </Shell>
@@ -88,36 +92,38 @@ export default function SignPage({ params }: { params: Promise<{ token: string }
   if (!doc)
     return (
       <Shell>
-        <div className="card">
-          <div className="xs mut">전자서명 요청</div>
-          <h2 style={{ margin: '6px 0 4px', fontSize: 19 }}>{peek.title}</h2>
-          <div className="sm mut">
+        <header className="on-login-h">
+          <p style={{ marginTop: 0 }}>전자서명 요청</p>
+          <h1 style={{ marginTop: 8 }}>{peek.title}</h1>
+          <p>
             {peek.name}님 ({peek.role}) · {peek.statusName}
-          </div>
-          {peek.needsAuth && (
-            <form
-              className="col"
-              style={{ marginTop: 14, gap: 8 }}
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (last4.length === 4) void open(last4);
-              }}
-            >
+          </p>
+        </header>
+        {peek.needsAuth && (
+          <form
+            className="on-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (last4.length === 4) void open(last4);
+            }}
+          >
+            <div className="on-fld">
               <label htmlFor="l4">본인 확인: 휴대폰 번호 뒤 4자리</label>
               <input
                 id="l4"
+                className="tb-field"
                 inputMode="numeric"
                 autoComplete="off"
                 maxLength={4}
                 value={last4}
                 onChange={(e) => setLast4(e.target.value.replace(/\D/g, ''))}
               />
-              <button className="btn pri" disabled={busy || last4.length !== 4}>
-                {busy ? '확인 중…' : '문서 열기'}
-              </button>
-            </form>
-          )}
-        </div>
+            </div>
+            <button className="tb-btn tb-btn-pri is-l is-w" disabled={busy || last4.length !== 4}>
+              {busy ? '확인 중…' : '문서 열기'}
+            </button>
+          </form>
+        )}
       </Shell>
     );
 
@@ -176,24 +182,23 @@ export default function SignPage({ params }: { params: Promise<{ token: string }
 
   return (
     <Shell>
-      <div className="card no-print" style={{ marginBottom: 12 }}>
-        <div className="row wrap" style={{ gap: 8 }}>
-          <b className="grow">{doc.title}</b>
-          <span className={`ot-tag ${doc.status === 'SIGNED' ? 'g' : myDone ? 'b' : 'y'}`}>
-            {doc.status === 'SIGNED' ? '완료' : myDone ? '내 서명 완료' : '서명 필요'}
-          </span>
+      <div className="no-print" style={{ padding: '16px 0 24px' }}>
+        <div className="on-art-h">
+          {doc.status === 'SIGNED' ? <St tone="success">완료</St> : myDone ? <St tone="info">내 서명 완료</St> : <St tone="warning">서명 필요</St>}
         </div>
-        <div className="xs mut" style={{ marginTop: 6 }}>
+        <h1 className="on-art-t" style={{ fontSize: 24, lineHeight: '32px' }}>
+          {doc.title}
+        </h1>
+        <p className="on-art-d" style={{ marginTop: 8 }}>
           {doc.signers.map((s) => `${s.role} ${s.name} ${s.signedAt ? '서명 ' + dt(s.signedAt) : '대기'}`).join(' · ')}
-        </div>
+        </p>
         {!myDone && doc.status === 'SENT' && (
-          <div className="note" style={{ marginTop: 10 }}>
-            ① 빈칸({doc.me.fields.join(', ') || '없음'})을 채우고 ② "여기에 서명"을 눌러 서명한 뒤 ③ 서명 자리 {doc.me.spots}곳을 모두 눌러 주세요.
+          <div className="on-note" style={{ marginTop: 16 }}>
+            ① 빈칸({doc.me.fields.join(', ') || '없음'})을 채우고 ② &quot;여기에 서명&quot;을 눌러 서명한 뒤 ③ 서명 자리 {doc.me.spots}곳을 모두 눌러 주세요.
           </div>
         )}
       </div>
-
-      <div className="card cdoc-card">
+      <div className="on-doc cdoc-card">
         <ContractDoc
           body={doc.body}
           fields={doc.fields}
@@ -207,7 +212,7 @@ export default function SignPage({ params }: { params: Promise<{ token: string }
           onSpot={myDone || doc.status !== 'SENT' ? undefined : tapSpot}
         />
         {(doc.docHash || doc.hash) && (
-          <div className="xs mut" style={{ marginTop: 16, wordBreak: 'break-all' }}>
+          <p className="on-cap" style={{ marginTop: 16, wordBreak: 'break-all' }}>
             문서 지문 {doc.docHash}
             {doc.hash && (
               <>
@@ -215,45 +220,41 @@ export default function SignPage({ params }: { params: Promise<{ token: string }
                 완료본 지문 {doc.hash} · 완료 {dt(doc.signedAt)}
               </>
             )}
-          </div>
+          </p>
         )}
       </div>
-
       {!myDone && doc.status === 'SENT' ? (
-        <div className="card no-print" style={{ position: 'sticky', bottom: 0, marginTop: 12 }}>
-          <div className="row wrap" style={{ gap: 8 }}>
-            <button className="btn" onClick={() => setPadOpen(true)}>
+        <div className="on-sign-bar no-print">
+          <div className="on-sign-bar-r">
+            <button type="button" className="tb-btn is-s" onClick={() => setPadOpen(true)}>
               {sig ? '서명 다시 하기' : '서명 그리기'}
             </button>
             {sig && left > 0 && (
-              <button className="btn ghost" onClick={() => setApplied(new Set(mySpotIds))}>
+              <button type="button" className="tb-btn is-s" onClick={() => setApplied(new Set(mySpotIds))}>
                 남은 {left}곳에 모두 넣기
               </button>
             )}
-            <span className="grow" />
-            <span className="xs mut">
+            <span className="on-cap">
               서명 {allSpots.length - left}/{allSpots.length} · 빈칸 {doc.me.fields.length - missing.length}/{doc.me.fields.length}
             </span>
           </div>
-          <label className="xs" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 10 }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={agree} onChange={(e) => setAgree(e.target.checked)} />위 내용을 모두 읽고 동의하며
-            전자서명합니다
+          <label className="on-check">
+            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />위 내용을 모두 읽고 동의하며 전자서명합니다
           </label>
-          <button className="btn pri" style={{ width: '100%', marginTop: 10 }} onClick={submit} disabled={busy}>
+          <button type="button" className="tb-btn tb-btn-pri is-l is-w" onClick={submit} disabled={busy}>
             {busy ? '보내는 중…' : '서명 완료하기'}
           </button>
         </div>
       ) : (
-        <div className="row no-print" style={{ marginTop: 12 }}>
-          <span className="grow sm mut">
+        <div className="on-sign-bar no-print">
+          <p className="on-cap">
             {doc.status === 'SIGNED' ? '모든 서명이 끝났어요. 인쇄해서 PDF 로 저장할 수 있어요.' : '내 서명은 끝났어요. 다른 서명자가 서명하면 완료돼요.'}
-          </span>
-          <button className="btn" onClick={() => window.print()}>
+          </p>
+          <button type="button" className="tb-btn is-l is-w" onClick={() => window.print()}>
             인쇄 · PDF 저장
           </button>
         </div>
       )}
-
       {padOpen && (
         <Modal
           title="서명"
@@ -283,17 +284,17 @@ export default function SignPage({ params }: { params: Promise<{ token: string }
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div id="app">
-      <div className="main" style={{ maxWidth: 760, margin: '0 auto' }}>
-        <div className="brand no-print" style={{ padding: '0 0 14px' }}>
-          <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
-          <div>
-            <b>안성깍두기 전자계약</b>
-            <small>주식회사 푸름에프엔비</small>
-          </div>
+    <div className="tb on-frame is-wide">
+      <main className="on-solo" style={{ paddingBottom: 0 }}>
+        <div className="on-sign-h no-print">
+          <img className="on-logo" src={BRAND.logo} alt={BRAND.name} />
+          <span style={{ display: 'flex', flexDirection: 'column' }}>
+            <b>전자계약</b>
+            <small>{BRAND.company}</small>
+          </span>
         </div>
         {children}
-      </div>
+      </main>
     </div>
   );
 }

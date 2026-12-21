@@ -1396,7 +1396,7 @@ html[data-tb] .tb .tb-settings-q input:focus {
   gap: 0;
 }
 .tb .tb-settings-pr-g .a .tb-btn-text {
-  height: 24px;
+  height: var(--tb-btn-h-xs);
   padding: 0 4px;
   font: var(--tb-caption);
 }
@@ -1647,7 +1647,7 @@ html[data-tb] .tb .tb-settings-q input:focus {
       flex-wrap: wrap;
     }
     html[data-tb='n'] .tb-settings-rq .a .tb-btn {
-      height: 40px;
+      height: var(--tb-btn-h-m);
     }
     /* 계정 요청 · 지난 요청: [매장 · 이름 | 시각] / [상태 · 휴대폰 | 다시 발급] */
     html[data-tb='n'] .tb-settings-past-h {
@@ -1677,7 +1677,7 @@ html[data-tb] .tb .tb-settings-q input:focus {
       grid-area: a;
     }
     html[data-tb='n'] .tb-settings-past-r .a .tb-btn {
-      height: 40px;
+      height: var(--tb-btn-h-m);
       margin: -8px -4px -8px 0;
     }
 
@@ -1711,7 +1711,7 @@ html[data-tb] .tb .tb-settings-q input:focus {
     }
     html[data-tb='n'] .tb-settings-todo li > .tb-btn {
       grid-area: b;
-      height: 40px;
+      height: var(--tb-btn-h-m);
     }
 
     /* 점주 계정: 찾기 칸은 한 줄 전체, 거르기는 두 칸씩 */
@@ -1765,7 +1765,7 @@ html[data-tb] .tb .tb-settings-q input:focus {
       min-height: 40px;
     }
     html[data-tb='n'] .tb .tb-settings-ol-r .a .tb-btn {
-      height: 40px;
+      height: var(--tb-btn-h-m);
     }
   }
 }
@@ -1803,7 +1803,7 @@ html[data-tb] .tb .tb-settings-q input:focus {
     flex-wrap: wrap;
   }
   html[data-tb='n'] .tb .tb-settings-pr-g .a .tb-btn-text {
-    height: 40px;
+    height: var(--tb-btn-h-m);
     padding: 0 8px;
   }
   html[data-tb='n'] .tb-settings-pr-g .a {
@@ -1821,7 +1821,7 @@ html[data-tb] .tb .tb-settings-q input:focus {
   }
   html[data-tb='n'] .tb .tb-settings-dlg-f .tb-btn,
   html[data-tb='n'] .tb .tb-settings-inl .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
 }
 

@@ -1293,7 +1293,7 @@
   }
   html[data-tb='n'] .tb .tb-contract-x .tb-btn,
   html[data-tb='n'] .tb .tb-contract-x .tb-chip {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
 
   /* 대표 칸 아래 알림: 12px 글자 링크 대신 설명 한 줄 + 아래에 조용한 버튼(40) */

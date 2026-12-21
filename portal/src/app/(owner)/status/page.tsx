@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { SkChart, SkChips, SkKpis, SkList, SkWrap, ChipBar } from '@the-besir/ui';
+import { SkChart, SkChips, SkKpis, SkList, SkWrap } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
+import { Icon } from '@the-besir/ui';
+import { LoadFail, PageH, Sec, St } from '@/components/on';
 import { addDays, addMonths, manK, won } from '@/lib/format';
 
 interface Row {
@@ -33,12 +35,12 @@ function Bars({ rows, hi }: { rows: [string, number, string][]; hi: string }) {
     if (el) el.scrollLeft = el.scrollWidth;
   }, [rows.length, hi]);
   return (
-    <div className="kbars" ref={box}>
+    <div className="on-bars" ref={box} role="img" aria-label="발주 금액 막대">
       {rows.map(([l, v, sub]) => (
-        <div key={l} className={`kb${hi === l ? ' on' : ''}`} title={`${l} ${won(v)}`}>
-          <span className="kv">{v ? manK(v) : ''}</span>
+        <div key={l} className={`on-b${hi === l ? ' is-on' : ''}`} title={`${l} ${won(v)}`}>
+          <span className="on-b-v">{v ? manK(v) : ''}</span>
           <i style={{ height: Math.max(v ? 4 : 0, Math.round((v / mx) * 120)) }} />
-          <span className="kl">{sub}</span>
+          <span className="on-b-l">{sub}</span>
         </div>
       ))}
     </div>
@@ -73,7 +75,7 @@ export default function StatusTab() {
       .catch((e: Error) => setErr(e.message));
   }, []);
 
-  if (err) return <div className="card red">불러오지 못했어요: {err}</div>;
+  if (err) return <LoadFail msg={err} />;
   // 받기 전: 일 · 월 · 년 칸 → 발주 · 평균 칸 → 그래프 → 품목 목록 모양
   if (!D)
     return (
@@ -144,99 +146,122 @@ export default function StatusTab() {
     .sort((a, b) => b[1][1] - a[1][1])
     .slice(0, 8);
 
+  const MODES = [
+    ['d', '일'],
+    ['m', '월'],
+    ['y', '년'],
+  ] as const;
+
   return (
-    <div className="owner-pg">
-      <ChipBar
-        label="기간"
-        style={{ marginBottom: 12 }}
-        items={[
-          ['d', '일'],
-          ['m', '월'],
-          ['y', '년'],
-        ] as const}
-        value={mode}
-        onChange={setMode}
-      />
-      <div className="kgrid">
-        <div className="card kk">
-          <div className="l">{lab} 발주</div>
-          <div className="v">{manK(tot)}원</div>
-          <div className="s">
-            {P.length}건
-            {pct != null && (
-              <>
-                {' '}
-                · 이전 대비{' '}
-                <b className={pct >= 0 ? 'red' : 'grn'}>
-                  {pct >= 0 ? '▲' : '▼'}
-                  {Math.abs(pct)}%
-                </b>
-              </>
-            )}
-          </div>
-        </div>
-        <div className="card kk">
-          <div className="l">1회 평균</div>
-          <div className="v">{P.length ? `${manK(tot / P.length)}원` : '—'}</div>
-          <div className="s">최근 발주 {O[0] ? O[0].d.slice(5).replace('-', '/') : '—'}</div>
-        </div>
-      </div>
-      <div className="card" style={{ marginTop: 12 }}>
-        <b>{mode === 'd' ? '일별' : mode === 'm' ? '월별' : '연도별'} 발주 금액</b>
-        <Bars rows={rows} hi={hi} />
-      </div>
-      {top.length > 0 && (
-        <div className="card" style={{ marginTop: 12 }}>
-          <b>{lab} 많이 시킨 품목</b>
-          {top.map(([n, [q, a]], i) => (
-            <div key={n} className="row" style={{ padding: '7px 0', borderBottom: '1px solid var(--line)' }}>
-              <span className="xs mut" style={{ width: 18 }}>
-                {i + 1}
-              </span>
-              <span className="sm grow brk">{n}</span>
-              <span className="xs mut">{q}개</span>
-              <b className="sm" style={{ width: 72, textAlign: 'right' }}>
-                {manK(a)}
-              </b>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="card" style={{ marginTop: 12 }}>
-        <b>최근 발주</b>
-        {O.slice(0, 15).map((o) => (
-          <details key={o.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
-            <summary className="row" style={{ listStyle: 'none', cursor: 'pointer' }}>
-              <span className={`ot-tag ${o.src === 'jette' ? 'b' : 'y'}`}>{o.src === 'jette' ? '제때' : '앱'}</span>
-              <span className="sm grow">
-                {o.d.slice(5).replace('-', '/')} · {o.it.length}품목 <span className="xs mut">{o.ret ? '반품' : o.st}</span>
-              </span>
-              <b className="sm">{won(o.tot)}</b>
-            </summary>
-            <div className="xs brk" style={{ margin: '6px 0 0 4px', lineHeight: 1.8 }}>
-              {o.it.map(([n, q, a], i) => (
-                <div key={i}>
-                  {n} × {q} <span className="mut">{won(a)}</span>
-                </div>
-              ))}
-              {o.ship && (
-                <div className="mut">
-                  배송 {o.ship} · {o.no}
-                </div>
-              )}
-            </div>
-          </details>
+    <div className="on-pg">
+      <PageH title="현황" sub="제때 · 앱 발주를 합친 금액이에요 (부가세 포함)" />
+      <div className="on-seg" role="group" aria-label="기간 단위">
+        {MODES.map(([k, l]) => (
+          <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>
+            {l}
+          </button>
         ))}
       </div>
-      <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn sm op-wide" onClick={() => download(O)} disabled={!O.length}>
-          발주 기록 받기 (엑셀)
-        </button>
-        <span className="grow" />
+
+      <div className="on-hero">
+        <div className="on-hero-l">{lab} 발주</div>
+        <div className="on-hero-v">
+          {manK(tot)}
+          <small>원</small>
+        </div>
+        <p className="on-hero-s">
+          {P.length}건
+          {pct != null && (
+            <>
+              {' · 이전 대비 '}
+              <span className={pct >= 0 ? 'on-up' : 'on-down'}>
+                {pct >= 0 ? '▲' : '▼'} {Math.abs(pct)}%
+              </span>
+            </>
+          )}
+        </p>
+        <dl className="on-hero-2">
+          <div>
+            <dt>1회 평균</dt>
+            <dd>{P.length ? `${manK(tot / P.length)}원` : '없음'}</dd>
+          </div>
+          <div>
+            <dt>최근 발주</dt>
+            <dd>{O[0] ? O[0].d.slice(5).replace('-', '/') : '없음'}</dd>
+          </div>
+        </dl>
       </div>
-      <div className="xs mut" style={{ marginTop: 8 }}>
-        제때 발주는 본사가 제때 기록을 가져와 보여 줘요. 금액은 부가세 포함이에요.
-      </div>
+
+      <Sec title={`${mode === 'd' ? '일별' : mode === 'm' ? '월별' : '연도별'} 발주 금액`}>
+        <Bars rows={rows} hi={hi} />
+        <div className="on-bars-base" />
+      </Sec>
+
+      {top.length > 0 && (
+        <Sec title={`${lab} 많이 시킨 품목`}>
+          <div className="on-list">
+            {top.map(([n, [q, a]], i) => (
+              <div key={n} className="on-li">
+                <span className="on-rank">{i + 1}</span>
+                <div className="on-li-x">
+                  <div className="on-li-n">{n}</div>
+                  <div className="on-li-s">{q}개</div>
+                </div>
+                <div className="on-li-v">{manK(a)}</div>
+              </div>
+            ))}
+          </div>
+        </Sec>
+      )}
+
+      <Sec
+        title="최근 발주"
+        actions={
+          <button type="button" className="tb-btn is-s" onClick={() => download(O)} disabled={!O.length}>
+            <Icon name="download" size={16} />
+            엑셀로 받기
+          </button>
+        }
+        note="제때 발주는 본사가 제때 기록을 가져와 보여 줘요"
+      >
+        <div className="on-list">
+          {O.slice(0, 15).map((o) => (
+            <details key={o.id} className="on-det">
+              <summary>
+                <span className="on-src">
+                  <St tone={o.src === 'jette' ? 'neutral' : 'info'} dot={false}>
+                    {o.src === 'jette' ? '제때' : '앱'}
+                  </St>
+                </span>
+                <div className="on-li-x">
+                  <div className="on-li-n">
+                    {o.d.slice(5).replace('-', '/')} · {o.it.length}품목
+                  </div>
+                  <div className="on-li-s">{o.ret ? '반품' : o.st}</div>
+                </div>
+                <div className="on-li-v">{won(o.tot)}</div>
+                <span className="on-chev"><Icon name="chevD" size={16} /></span>
+              </summary>
+              <div className="on-det-b">
+                {o.it.map(([n, q, a], i) => (
+                  <div key={i} className="on-it">
+                    <span>
+                      {n} × {q}
+                    </span>
+                    <span>{won(a)}</span>
+                  </div>
+                ))}
+                {o.ship && (
+                  <div className="on-cap">
+                    배송 {o.ship}
+                    {o.no ? ` · ${o.no}` : ''}
+                  </div>
+                )}
+              </div>
+            </details>
+          ))}
+        </div>
+      </Sec>
     </div>
   );
 }

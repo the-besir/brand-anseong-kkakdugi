@@ -1170,7 +1170,7 @@ html[data-mood='krea'] .tb .tb-approvals-d .tb-approvals-why .tb-chip {
   html[data-tb='n'] .tb .tb-approvals-grow .qa .tb-btn,
   html[data-tb='n'] .tb .tb-apq-nav .tb-btn,
   html[data-tb='n'] .tb .tb-apq-k .tb-chip {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
 }
 

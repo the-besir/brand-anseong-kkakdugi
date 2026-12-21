@@ -81,7 +81,7 @@
   html[data-tb='n'] .tb-main .routines-tw td:nth-child(6) .btn,
   html[data-tb='n'] .tb-main .routines-ctl .btn,
   html[data-tb='n'] .tb-main .routines-ctl select {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb-main .routines-tw td:nth-child(2) .btn {
     margin-left: -12px;
@@ -193,7 +193,7 @@
     overflow-y: auto;
   }
   html[data-tb='n'] body:has(.routines-tw) .modal.mx .btn {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] body:has(.routines-tw) .modal.mx .xs {
     font-size: 12px !important;

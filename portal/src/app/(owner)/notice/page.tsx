@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { SkList, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { SignaturePad, type SignaturePadHandle } from '@/components/signature-pad';
+import { Empty, LoadFail, PageH, St } from '@/components/on';
 import { dlx, dtx, useNoticeData, type OwnerNotice } from '@/lib/notices';
 
 const CONSENT_TAG: Record<string, string> = { AD: '광고 동의 요청', PROMO: '판촉 동의 요청', ACCOUNT: '계정 사용 동의 요청', ETC: '동의 요청' };
@@ -11,13 +12,22 @@ const CONSENT_TAG: Record<string, string> = { AD: '광고 동의 요청', PROMO:
 /** 공지 탭: 기존 점주앱 renderTalk(공지 · 필수품목 협의) + consentCard(동의서 서명) */
 export default function NoticeTab() {
   const { data, err, load } = useNoticeData();
-  if (err) return <div className="card red">불러오지 못했어요: {err}</div>;
-  if (!data) return <SkList rows={4} avatar={false} />; // 공지 카드 모양
-  if (!data.notices.length) return <div className="card mut">본사 공지가 아직 없어요</div>;
+  const todo = data?.unread ?? 0;
   return (
-    <div className="owner-pg">
-      {data.notices.map((n) =>
-        n.type === 'CONSENT' ? <ConsentCard key={n.id} n={n} onDone={load} /> : <NoticeCard key={n.id} n={n} onDone={load} />,
+    <div className="on-pg">
+      <PageH title="공지" sub={data && todo ? `확인하거나 답할 것 ${todo}건` : '본사 공지 · 필수품목 협의 · 동의 요청'} />
+      {err ? (
+        <LoadFail msg={err} retry={() => void load()} />
+      ) : !data ? (
+        <SkList rows={4} avatar={false} />
+      ) : !data.notices.length ? (
+        <Empty>본사 공지가 아직 없어요</Empty>
+      ) : (
+        <div className="on-cards">
+          {data.notices.map((n) =>
+            n.type === 'CONSENT' ? <ConsentCard key={n.id} n={n} onDone={load} /> : <NoticeCard key={n.id} n={n} onDone={load} />,
+          )}
+        </div>
       )}
     </div>
   );
@@ -41,51 +51,48 @@ function NoticeCard({ n, onDone }: { n: OwnerNotice; onDone: () => Promise<void>
     }
   };
   return (
-    <div className={`card ot-n${n.unread ? ' new' : ''}`}>
-      <div className="row wrap">
-        <span className={`ot-tag ${nego ? 'y' : 'b'}`}>{nego ? '필수품목 협의' : '공지'}</span>
-        {nego && n.status === 'closed' && <span className="ot-tag g">결과 통지됨</span>}
-        <span className="grow" />
-        <span className="xs mut">{dtx(n.createdAt)}</span>
+    <article className="on-card on-art">
+      <div className="on-art-h">
+        <St tone={nego ? 'warning' : 'neutral'} dot={false}>
+          {nego ? '필수품목 협의' : '공지'}
+        </St>
+        {nego && n.status === 'closed' && <St tone="success">결과 통지됨</St>}
+        <time>{dtx(n.createdAt)}</time>
       </div>
-      <div className="b brk" style={{ fontSize: 16, marginTop: 8 }}>
+      <h2 className="on-art-t">
+        {n.unread && <span className="on-new" aria-label="새 공지" />}
         {n.title}
-      </div>
-      {nego && n.endsAt && <div className="xs mut">의견 마감 {dlx(n.endsAt)}</div>}
-      <div className="sm brk" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
-        {n.body}
-      </div>
+      </h2>
+      {nego && n.endsAt && <p className="on-art-d">의견 마감 {dlx(n.endsAt)}</p>}
+      <div className="on-art-b">{n.body}</div>
       {n.result && (
-        <div className="note" style={{ marginTop: 10 }}>
-          <b>협의 결과</b>
-          <div className="brk" style={{ whiteSpace: 'pre-wrap' }}>{n.result}</div>
+        <div className="on-note">
+          <div className="on-note-h">협의 결과</div>
+          <div className="on-pre">{n.result}</div>
         </div>
       )}
       {nego && open && (
-        <>
-          <label className="xs mut" style={{ display: 'block', marginTop: 10 }}>
-            의견 (없으면 비워 두셔도 돼요)
-          </label>
-          <textarea rows={3} style={{ width: '100%' }} maxLength={2000} value={op} onChange={(e) => setOp(e.target.value)} />
-        </>
+        <div className="on-fld" style={{ marginTop: 16 }}>
+          <label htmlFor={`op-${n.id}`}>의견 (없으면 비워 두셔도 돼요)</label>
+          <textarea id={`op-${n.id}`} className="tb-field" rows={3} maxLength={2000} value={op} onChange={(e) => setOp(e.target.value)} />
+        </div>
       )}
-      <div className="row wrap" style={{ marginTop: 10 }}>
-        {n.ack?.readAt && <span className="ot-tag g">확인함 {dtx(n.ack.readAt)}</span>}
-        {n.ack?.opinion && <span className="ot-tag">의견 보냄</span>}
-        <span className="grow" />
+      <div className="on-art-f">
+        {n.ack?.readAt && <St tone="success">확인함 {dtx(n.ack.readAt)}</St>}
+        {n.ack?.opinion && <St tone="info">의견 보냄</St>}
         {nego && open ? (
-          <button className={`btn ${n.ack ? '' : 'pri'}`} onClick={() => void ack(true)} disabled={busy}>
+          <button type="button" className="tb-btn tb-btn-dark" onClick={() => void ack(true)} disabled={busy}>
             {n.ack?.opinion ? '의견 고쳐 보내기' : '확인 · 의견 보내기'}
           </button>
         ) : (
           !n.ack?.readAt && (
-            <button className="btn pri" onClick={() => void ack(false)} disabled={busy}>
+            <button type="button" className="tb-btn tb-btn-dark" onClick={() => void ack(false)} disabled={busy}>
               확인했어요
             </button>
           )
         )}
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -138,72 +145,89 @@ function ConsentCard({ n, onDone }: { n: OwnerNotice; onDone: () => Promise<void
   };
 
   return (
-    <div className={`card ot-n${done ? '' : ' new'}`}>
-      <div className="row wrap">
-        <span className="ot-tag r">{CONSENT_TAG[n.consentKind ?? 'ETC']}</span>
-        {done && <span className="ot-tag g">서명 완료</span>}
-        <span className="grow" />
-        <span className="xs mut">{dtx(n.createdAt)}</span>
+    <article className="on-card on-art">
+      <div className="on-art-h">
+        <St tone="danger" dot={false}>
+          {CONSENT_TAG[n.consentKind ?? 'ETC']}
+        </St>
+        {done && <St tone="success">서명 완료</St>}
+        <time>{dtx(n.createdAt)}</time>
       </div>
-      <div className="b brk" style={{ fontSize: 16, marginTop: 8 }}>
+      <h2 className="on-art-t">
+        {!done && <span className="on-new" aria-label="답할 것" />}
         {n.title}
-      </div>
-      {n.endsAt && <div className="xs mut">동의 마감 {dlx(n.endsAt)}</div>}
-      <div className="sm brk" style={{ whiteSpace: 'pre-wrap', marginTop: 8, lineHeight: 1.7 }}>
-        {n.body}
-      </div>
+      </h2>
+      {n.endsAt && <p className="on-art-d">동의 마감 {dlx(n.endsAt)}</p>}
+      <div className="on-art-b">{n.body}</div>
       {done ? (
-        <div className="note" style={{ marginTop: 12 }}>
-          <b>서명 완료</b> · {a?.signerName} · {dtx(a?.agreedAt ?? null)}
-          {a?.signature && (
-            <div style={{ marginTop: 6, background: '#fff', borderRadius: 10, padding: 4 }}>
-              <img src={a.signature} alt="내 서명" style={{ width: '100%', maxWidth: 360, height: 'auto' }} />
-            </div>
-          )}
-          <div className="xs mut" style={{ marginTop: 6 }}>
-            철회하려면 요청 탭에서 &quot;동의 철회&quot;로 보내 주세요.
+        <div className="on-note">
+          <div className="on-note-h">
+            서명 완료 <span>{a?.signerName} · {dtx(a?.agreedAt ?? null)}</span>
           </div>
+          {a?.signature && <img className="on-sig-img" src={a.signature} alt="내 서명" />}
+          <p className="on-cap" style={{ marginTop: 8 }}>
+            철회하려면 요청 탭에서 &quot;동의 철회&quot;로 보내 주세요.
+          </p>
         </div>
       ) : n.status !== 'active' ? null : (
         <>
-          <div className="cs-g">
-            <div>
-              <label className="xs mut">점주 이름</label>
-              <input placeholder="예: 홍길동" autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <div className="on-form">
+            <div className="on-fld">
+              <label htmlFor={`cn-${n.id}`}>점주 이름</label>
+              <input id={`cn-${n.id}`} className="tb-field" placeholder="예: 홍길동" autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
             </div>
-            <div>
-              <label className="xs mut">생년월일</label>
-              <input placeholder="예: 1980-05-17" inputMode="numeric" maxLength={10} value={f.birth} onChange={(e) => setF({ ...f, birth: bdFmt(e.target.value) })} />
+            <div className="on-fld">
+              <label htmlFor={`cb-${n.id}`}>생년월일</label>
+              <input
+                id={`cb-${n.id}`}
+                className="tb-field"
+                placeholder="예: 1980-05-17"
+                inputMode="numeric"
+                maxLength={10}
+                value={f.birth}
+                onChange={(e) => setF({ ...f, birth: bdFmt(e.target.value) })}
+              />
             </div>
-            <div>
-              <label className="xs mut">연락처</label>
-              <input placeholder="010-0000-0000" inputMode="tel" autoComplete="tel" maxLength={13} value={f.phone} onChange={(e) => setF({ ...f, phone: phFmt(e.target.value) })} />
+            <div className="on-fld">
+              <label htmlFor={`cp-${n.id}`}>연락처</label>
+              <input
+                id={`cp-${n.id}`}
+                className="tb-field"
+                placeholder="010-0000-0000"
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={13}
+                value={f.phone}
+                onChange={(e) => setF({ ...f, phone: phFmt(e.target.value) })}
+              />
             </div>
+            <div className="on-fld on-sig">
+              <div className="on-sig-h">
+                <span className="on-lab">아래 칸에 손가락으로 서명해 주세요</span>
+                <button type="button" className="tb-btn tb-btn-text" onClick={() => pad.current?.clear()}>
+                  지우기
+                </button>
+              </div>
+              <SignaturePad ref={pad} />
+            </div>
+            <label className="on-check">
+              <input type="checkbox" checked={f.agree} onChange={(e) => setF({ ...f, agree: e.target.checked })} />위 내용을 읽고 동의합니다
+            </label>
           </div>
-          <div className="row" style={{ marginTop: 10 }}>
-            <span className="xs mut grow">아래 칸에 손가락으로 서명해 주세요</span>
-            <button className="btn sm ghost" onClick={() => pad.current?.clear()}>
-              지우기
+          <div className="on-btns">
+            <button type="button" className="tb-btn tb-btn-pri is-l is-w" onClick={sign} disabled={busy}>
+              {busy ? '보내는 중…' : '동의하고 서명하기'}
             </button>
+            {a?.disagreedAt ? (
+              <div className="on-note">동의하지 않음으로 응답했어요 ({dtx(a.disagreedAt)}). 마음이 바뀌면 위에서 서명하시면 돼요.</div>
+            ) : (
+              <button type="button" className="tb-btn is-l is-w" onClick={() => void disagree()} disabled={busy}>
+                동의하지 않음
+              </button>
+            )}
           </div>
-          <SignaturePad ref={pad} />
-          <label className="xs op-check" style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 10 }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={f.agree} onChange={(e) => setF({ ...f, agree: e.target.checked })} />위 내용을 읽고 동의합니다
-          </label>
-          <button className="btn pri op-cta" style={{ width: '100%', marginTop: 10 }} onClick={sign} disabled={busy}>
-            {busy ? '보내는 중…' : '동의하고 서명하기'}
-          </button>
-          {a?.disagreedAt ? (
-            <div className="note" style={{ marginTop: 10 }}>
-              동의하지 않음으로 응답했어요 ({dtx(a.disagreedAt)}). 마음이 바뀌면 위에서 서명하시면 돼요.
-            </div>
-          ) : (
-            <button className="btn" style={{ width: '100%', marginTop: 8 }} onClick={() => void disagree()} disabled={busy}>
-              동의하지 않음
-            </button>
-          )}
         </>
       )}
-    </div>
+    </article>
   );
 }

@@ -173,7 +173,7 @@ html[data-mood='krea'] .tb .tb-df[aria-expanded='true'] {
   border-top: 1px solid var(--tb-line);
 }
 .tb-dp-f .tb-btn-text {
-  height: 32px;
+  height: var(--tb-btn-h-s);
   padding: 0 8px;
 }
 
@@ -210,12 +210,12 @@ html[data-mood='krea'] .tb .tb-df[aria-expanded='true'] {
   padding-top: 12px;
 }
 .tb-dp.is-sheet .tb-dp-f .tb-btn-text {
-  height: 44px;
+  height: var(--tb-btn-h-l);
   padding: 0 12px;
   font-size: 15px;
 }
 .tb-dp.is-sheet .tb-dp-close {
-  height: 44px;
+  height: var(--tb-btn-h-l);
   margin-left: auto;
   padding: 0 20px;
   font-size: 15px;

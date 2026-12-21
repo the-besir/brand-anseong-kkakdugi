@@ -2,13 +2,15 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { PasswordInput } from '@the-besir/ui';
+import { LoginShell, PasswordInput } from '@the-besir/ui';
+import '@the-besir/ui/styles/tb-login.css';
+import { BRAND } from '@/design/brand';
 import { api } from '@the-besir/web/client';
 
 /** 로그인 정보 저장: 이메일만 이 브라우저에 둔다. 비밀번호는 브라우저 비밀번호 관리자에 맡긴다 */
 const SAVED_EMAIL = 'kk.admin.email';
 
-/** 기존 본사앱 로그인 화면(왼쪽 소개 + 오른쪽 로그인 카드). 구글·연결 코드 로그인은 이메일 로그인으로 바꿨다 */
+/** 본사 로그인: 노을 통 배경 위 왼쪽 소개 + 오른쪽 유리 카드 (LoginShell, 2026-12-21). 구글·연결 코드 로그인은 이메일 로그인으로 바꿨다 */
 function LoginForm() {
   const next = useSearchParams().get('next') || '/';
   const [email, setEmail] = useState('');
@@ -37,68 +39,64 @@ function LoginForm() {
         if (remember) localStorage.setItem(SAVED_EMAIL, email.trim());
         else localStorage.removeItem(SAVED_EMAIL);
       } catch {}
-      window.location.href = next.startsWith('/') ? next : '/';
+      window.location.href = next.startsWith('/') ? next : `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/`;
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
   };
 
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
   return (
-    <div className="auth">
-      <div className="orb" />
-      <div className="auth-hero">
-        <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
-        <h1>
+    <LoginShell
+      logo={`${base}${BRAND.logo}`}
+      logoAlt={BRAND.name}
+      title={
+        <>
           본사 운영을
           <br />
-          <em>AI 비서</em> 하나로
-        </h1>
-        <p>매출 · 메뉴 판매 · 발주 · 계약 · 리뷰와 SNS까지. 깍두기가 매일 챙기고 먼저 알려드려요.</p>
-        <div className="auth-feat">
-          <span>📈 실시간 매출</span>
-          <span>🧾 정산 · 로열티</span>
-          <span>⭐ 리뷰 관리</span>
-          <span>📣 인스타 · 스레드 · 카카오</span>
-          <span>🚚 물류 발주</span>
-        </div>
-      </div>
-      <form className="login card" onSubmit={submit}>
-        <h2>로그인</h2>
-        <div className="lsub">안성깍두기 본사</div>
-        <div className="brand">
-          <img className="blogo" src="/logo-w.png" alt="안성깍두기" />
-          <div>
-            <b>깍두기 비서</b>
-            <small>안성깍두기 본사 · 주식회사 푸름에프엔비</small>
-          </div>
-        </div>
-        <div className="col">
+          AI 비서 하나로
+        </>
+      }
+      desc="매출 · 메뉴 판매 · 발주 · 계약 · 리뷰와 SNS까지. 깍두기가 매일 챙기고 먼저 알려 드려요."
+      tags={['실시간 매출', '정산 · 로열티', '리뷰 관리', '인스타 · 스레드 · 카카오', '물류 발주']}
+      caption={`${BRAND.name} 본사 · ${BRAND.company}`}
+    >
+      <form onSubmit={submit}>
+        <h2 className="tbl-t">본사 로그인</h2>
+        <p className="tbl-st">본사에서 받은 이메일로 들어와요.</p>
+        <div className="tbl-fld">
           <label htmlFor="em">이메일</label>
-          <input id="em" type="email" placeholder="name@company.com" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <label htmlFor="pw">비밀번호</label>
-          <PasswordInput
-            id="pw"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+          <input
+            id="em"
+            className="tbl-in"
+            type="email"
+            placeholder="name@company.com"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
           />
-          <label className="remember">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            로그인 정보 저장
-          </label>
         </div>
-        {/* 휴대폰에서는 로그인 버튼이 화면 아래쪽 (kk-ext.css .auth .lfoot) */}
-        <div className="col lfoot">
-          {error && <div className="red sm">{error}</div>}
-          <button className="btn pri" style={{ width: '100%', marginTop: 8 }} disabled={busy}>
-            {busy ? '확인 중…' : '로그인'}
-          </button>
-          <div className="xs mut">계정이 없으면 대표님께 요청해 주세요.</div>
+        <div className="tbl-fld">
+          <label htmlFor="pw">비밀번호</label>
+          <PasswordInput id="pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
+        <label className="tbl-check">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          이메일 저장
+        </label>
+        {error && (
+          <p className="tbl-err" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="tbl-btn" disabled={busy}>
+          {busy ? '확인 중…' : '로그인'}
+        </button>
+        <p className="tbl-foot">계정이 없으면 대표님께 요청해 주세요</p>
       </form>
-    </div>
+    </LoginShell>
   );
 }
 

@@ -23,7 +23,7 @@
   html[data-tb='n'] .tb-main .my-sub .tb-btn-text,
   html[data-tb='n'] .tb-main .my-sub .btn,
   html[data-tb='n'] .tb-main .my-page > .btn {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
   /* 켜고 끄는 칸: 보이는 크기는 그대로, 누르는 자리만 위아래로 넓힌다 */
   html[data-tb='n'] .tb .my-sub .tb-ai-sw::after {
@@ -247,7 +247,7 @@
     overflow-y: auto;
   }
   html[data-tb='n'] body:has(.my-page, .my-sub) .modal.mx :is(.btn, .pw-eye) {
-    min-height: 40px;
+    min-height: var(--tb-btn-h-m);
   }
 }
 

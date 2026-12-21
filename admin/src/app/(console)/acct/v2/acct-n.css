@@ -1578,7 +1578,7 @@
 
   /* 글자 버튼도 누르기 좋게 40 */
   html[data-tb='n'] .tb .tb-acct-n .tb-btn.tb-btn-text {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
 
   /* 요약 줄(이름 · 값): 이름은 꺾여도 값은 한 줄로 */
@@ -1943,7 +1943,7 @@
     margin-left: auto;
   }
   html[data-tb='n'] .tb :is(.tb-acctb-tb, .tb-acctm-bills) td:last-child .tb-btn {
-    height: 40px;
+    height: var(--tb-btn-h-m);
   }
   html[data-tb='n'] .tb :is(.tb-acctb-tb, .tb-acctm-bills, .tb-acctm-tax) .tb-acctb-nm,
   html[data-tb='n'] .tb :is(.tb-acctb-tb, .tb-acctm-bills, .tb-acctm-tax) .tb-acctb-sub,
