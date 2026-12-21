@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -72,6 +73,83 @@ export class StoresService {
       diff: { name: s.name },
     });
     return view(s);
+  }
+
+  /**
+   * 매장 지우기 (시험 매장 정리용): 매장과 그 매장의 매출 · 리뷰 · 발주 · 청구 · 점검 · 공지 확인 · 요청 · 계약서 ·
+   * 연동 계정 · 수집 작업을 모두 지운다. 상권 · 창업 문의 · 승인 기록은 남기고 매장 연결만 끊는다.
+   * 대표(ADMIN) · 운영사만, 매장 이름을 똑같이 적어야 지운다. 점주 계정은 남는다(매장 연결만 빠짐).
+   */
+  async remove(actor: AuthUser, id: string, confirmName: string) {
+    if (!(actor.full || actor.kind === 'OPERATOR' || actor.hqRole === 'ADMIN'))
+      throw new ForbiddenException(
+        '매장 삭제는 대표 · 운영사 계정만 할 수 있어요.',
+      );
+    const st = await this.prisma.store.findUnique({ where: { id } });
+    if (!st) throw new NotFoundException('매장을 찾을 수 없어요.');
+    if ((confirmName ?? '').trim() !== st.name)
+      throw new BadRequestException('매장 이름을 똑같이 적어 주세요.');
+    const where = { storeId: id };
+    const counts = await this.prisma.$transaction(
+      async (tx) => {
+        const n: Record<string, number> = {};
+        const del = async (k: string, p: Promise<{ count: number }>) => {
+          n[k] = (await p).count;
+        };
+        await del('dailySales', tx.dailySales.deleteMany({ where }));
+        await del('receiptDaily', tx.receiptDaily.deleteMany({ where }));
+        await del('hourlySales', tx.hourlySales.deleteMany({ where }));
+        await del('menuSales', tx.menuSales.deleteMany({ where }));
+        await del('liveSales', tx.liveSales.deleteMany({ where }));
+        await del('monthlySales', tx.monthlySales.deleteMany({ where }));
+        await del('reviews', tx.review.deleteMany({ where }));
+        await del('competitorScans', tx.competitorScan.deleteMany({ where }));
+        await del('socialMetrics', tx.socialMetricDaily.deleteMany({ where }));
+        await del(
+          'inspectionActions',
+          tx.inspectionAction.deleteMany({ where }),
+        );
+        await del('inspections', tx.inspection.deleteMany({ where }));
+        await del('orders', tx.order.deleteMany({ where }));
+        await del('billings', tx.billing.deleteMany({ where }));
+        await del('noticeTargets', tx.noticeTarget.deleteMany({ where }));
+        await del('noticeAcks', tx.noticeAck.deleteMany({ where }));
+        await del('ownerRequests', tx.ownerRequest.deleteMany({ where }));
+        await del('accountRequests', tx.accountRequest.deleteMany({ where }));
+        await del('contracts', tx.contract.deleteMany({ where }));
+        await del(
+          'accounts',
+          tx.externalAccount.deleteMany({ where: { scope: id } }),
+        );
+        await del('jobs', tx.job.deleteMany({ where: { scope: id } }));
+        // 기록은 남기고 매장 연결만 끊는다
+        await tx.area.updateMany({ where, data: { storeId: null } });
+        await tx.lead.updateMany({ where, data: { storeId: null } });
+        await tx.approval.updateMany({ where, data: { storeId: null } });
+        const socials = await tx.socialAccount.findMany({
+          where: { storeIds: { has: id } },
+          select: { id: true, storeIds: true },
+        });
+        for (const a of socials)
+          await tx.socialAccount.update({
+            where: { id: a.id },
+            data: { storeIds: a.storeIds.filter((x) => x !== id) },
+          });
+        n.socialAccountsUnlinked = socials.length;
+        // 점주 연결(StoreMember)은 매장과 같이 지워진다 (onDelete Cascade)
+        await tx.store.delete({ where: { id } });
+        return n;
+      },
+      { timeout: 120_000, maxWait: 10_000 },
+    );
+    await this.audit.log({
+      actor,
+      action: 'store.delete',
+      target: 'Store',
+      targetId: id,
+      diff: { name: st.name, type: st.type, status: st.status, ...counts },
+    });
+    return { ok: true, name: st.name, deleted: counts };
   }
 
   async update(actor: AuthUser, id: string, d: StoreDto) {

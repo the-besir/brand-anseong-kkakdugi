@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { CurrentUser, Menu } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { assertCanListStores } from './store-view';
-import { StoreDto } from './stores.dto';
+import { DeleteStoreDto, StoreDto } from './stores.dto';
 import { StoresService } from './stores.service';
 
 /**
@@ -39,5 +39,16 @@ export class StoresController {
     @Body() d: StoreDto,
   ) {
     return this.stores.update(actor, id, d);
+  }
+
+  /** 매장 지우기: 대표 · 운영사만, body.name 에 매장 이름을 똑같이 */
+  @Post(':id/delete')
+  @Menu('stores', 'WRITE')
+  remove(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() d: DeleteStoreDto,
+  ) {
+    return this.stores.remove(actor, id, d.name);
   }
 }

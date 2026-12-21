@@ -50,3 +50,8 @@ export class StoreDto {
   @IsOptional() @IsString() @MaxLength(200) bizAddress?: string;
   @IsOptional() @IsString() @MaxLength(100) taxEmail?: string;
 }
+
+export class DeleteStoreDto {
+  /** 실수로 지우지 않게 매장 이름을 똑같이 적는다 */
+  @IsString() @MaxLength(100) name!: string;
+}
