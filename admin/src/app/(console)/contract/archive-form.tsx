@@ -6,10 +6,10 @@ import { api } from '@the-besir/web/client';
 import type { CStore } from './contract-form';
 import type { CKind, Contract } from './doc';
 
-const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic';
+export const ARCHIVE_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic';
 
 /** 보관 파일을 비공개 저장소에 올린다: 서버에서 올릴 주소를 받고 브라우저가 바로 올림 */
-async function uploadArchive(f: File) {
+export async function uploadArchive(f: File) {
   const r = await api<{ id: string; uploadUrl: string }>('contracts/archive/upload', {
     body: { name: f.name, mime: f.type || 'application/pdf', size: f.size },
   });
@@ -215,7 +215,7 @@ export function ArchiveForm({
             <input
               ref={inp}
               type="file"
-              accept={ACCEPT}
+              accept={ARCHIVE_ACCEPT}
               hidden
               onChange={(e) => {
                 pick(e.target.files?.[0]);

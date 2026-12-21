@@ -8,6 +8,7 @@ import { Icon, SkBlock, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { Ask, ContractDialog } from '../../contract/v2/dialog-n';
 import { won } from '@/lib/format';
+import { printBill } from '../bill-print';
 import { kstToday } from '../shared';
 import type { BillModalProps } from './acct-n';
 import { wonS } from './acct-kit';
@@ -41,6 +42,18 @@ interface Bill {
   memo: string | null;
   items: { name: string; amount: number; taxable: boolean }[];
   payments: { amount: number; paidAt: string; memo: string | null }[];
+  doc?: {
+    bizName: string | null;
+    bizNo: string | null;
+    bizOwner: string | null;
+    bizAddress: string | null;
+    ownerPhone: string | null;
+    ownerEmail: string | null;
+    hqBizNo: string | null;
+    bank: string | null;
+  };
+  ownerAccounts?: number;
+  sentAt?: string[];
 }
 
 const md = (ymd: string | null) => (ymd ? `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8))}` : '');
@@ -64,9 +77,7 @@ ${b.ownerName ? `${b.ownerName} 점주님, ` : ''}${b.kindName} 청구서를 보
 ■ 청구 내용: ${b.kind === 'SUPPLY' ? `${b.period} 발주 ${b.items.length}건` : b.items.map((i) => i.name).join(', ')}
 ■ 청구 금액: ${won(b.amount)} (부가세 포함)
 ■ 납부 기한: ${b.dueAt ?? ''}
-■ 입금 계좌: ${bank || '(본사에 문의)'}
-
-점주 앱 정산 탭에서도 볼 수 있어요.`;
+■ 입금 계좌: ${b.doc?.bank || bank || '(본사에 문의)'}`;
 
 type AskKind = 'cancel' | 'unpay';
 
@@ -149,6 +160,13 @@ export function BillN({ id, canWrite, bank, onClose, onChanged }: BillModalProps
       () => toast('안내 문구를 복사했어요'),
       () => toast('복사하지 못했어요'),
     );
+
+  const phone = (b.doc?.ownerPhone ?? '').replace(/[^\d]/g, '');
+  const email = b.doc?.ownerEmail ?? '';
+  const subject = `[안성깍두기] ${b.storeName} ${b.kindName} 청구서 (${b.period})`;
+  const sendApp = () =>
+    confirm(`${b.storeName} 점주 앱으로 이 청구서 알림을 보낼까요?`) &&
+    void run(() => api(`billing/bills/${b.id}/send`, { method: 'POST' }), '점주 앱으로 보냈어요');
 
   const askText: Record<AskKind, ReactNode> = {
     cancel: '이 청구서를 취소할까요? 기록은 남고 미수금에서 빠져요.',
@@ -333,7 +351,53 @@ export function BillN({ id, canWrite, bank, onClose, onChanged }: BillModalProps
             </button>
           </header>
           <textarea className="tb-in" readOnly rows={14} value={text} aria-label="안내 문구" />
-          <p>카카오톡이나 문자에 붙여 보내요. 점주 앱 정산 탭에서도 볼 수 있어요.</p>
+          <div className="tb-bill-send">
+            <button type="button" className="tb-btn is-s" onClick={() => printBill(b, bank)}>
+              인쇄 · PDF
+            </button>
+            {canWrite && !canceled ? (
+              <button type="button" className="tb-btn is-s" disabled={busy || !b.ownerAccounts} onClick={sendApp}>
+                점주 앱 알림
+              </button>
+            ) : null}
+            {!canceled ? (
+              <>
+                <a
+                  className="tb-btn is-s"
+                  aria-disabled={!phone}
+                  style={phone ? undefined : { opacity: 0.5 }}
+                  href={phone ? `sms:${phone}?&body=${encodeURIComponent(text)}` : undefined}
+                  onClick={(e) => {
+                    if (!phone) {
+                      e.preventDefault();
+                      toast('매장 정보에 점주 휴대폰 번호가 없어요');
+                    }
+                  }}
+                >
+                  문자
+                </a>
+                <a
+                  className="tb-btn is-s"
+                  aria-disabled={!email}
+                  style={email ? undefined : { opacity: 0.5 }}
+                  href={email ? `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}` : undefined}
+                  onClick={(e) => {
+                    if (!email) {
+                      e.preventDefault();
+                      toast('매장 정보에 점주 이메일이 없어요');
+                    }
+                  }}
+                >
+                  메일
+                </a>
+              </>
+            ) : null}
+          </div>
+          <p>
+            {b.ownerAccounts ? `[점주 앱 알림]은 점주 앱 계정 ${b.ownerAccounts}개로 알림 · 푸시를 다시 보내요(발행할 때 한 번 갔어요).` : '이 매장에 연결된 점주 앱 계정이 없어요.'} 문자 · 메일은
+            이 문구로 문자 · 메일 앱을 열어요. PDF 는 [인쇄 · PDF]에서 저장해 붙여요.
+            {b.sentAt?.length ? ` 다시 보낸 날: ${b.sentAt.map((t) => md(t.slice(0, 10))).join(', ')}` : ''}
+          </p>
         </aside>
       </div>
     </ContractDialog>

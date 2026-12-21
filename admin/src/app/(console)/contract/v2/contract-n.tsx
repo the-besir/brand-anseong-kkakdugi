@@ -178,7 +178,22 @@ export function ContractN() {
           }}
         />
       )}
-      {archive && <ArchiveN c={archive.c} category={tab === 'expiry' ? '본사' : tab} stores={stores ?? []} onClose={closeArchive} />}
+      {archive && (
+        <ArchiveN
+          c={archive.c}
+          category={tab === 'expiry' ? '가맹' : tab}
+          stores={stores ?? []}
+          onClose={closeArchive}
+          onSaved={() => {
+            setArchive(null);
+            load();
+            // 가맹 보관이면 매장 계약 기간이 바뀌므로 매장도 다시 읽는다
+            api<CStore[]>('stores')
+              .then((ss) => setStores(ss.filter((s) => s.type !== 'PARTNER')))
+              .catch(() => undefined);
+          }}
+        />
+      )}
       {detail && (
         <ContractDetailN
           key={detail.id}

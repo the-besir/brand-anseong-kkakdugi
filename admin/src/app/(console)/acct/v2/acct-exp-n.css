@@ -483,3 +483,11 @@
     white-space: nowrap;
   }
 }
+
+/* 청구서 창: 안내 문구 아래 인쇄 · 보내기 버튼 줄 */
+.tb-bill-send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}

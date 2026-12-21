@@ -1031,3 +1031,15 @@
     padding: 24px 20px;
   }
 }
+
+/* 종이 보관: 파일 고르기 줄 */
+.tb-arc-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tb-arc-file .tb-arc-none {
+  color: var(--tb-mute, #888);
+  font-size: 13px;
+}
