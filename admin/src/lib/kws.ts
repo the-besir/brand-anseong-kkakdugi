@@ -290,7 +290,7 @@ export function saveTpl(t: WakeTpl | null) {
   else localStorage.removeItem(KEY);
 }
 
-/** 서버 받아쓰기로 "깍두기야"가 맞았던 소리를 배운다 (최근 4개까지) */
+/** "깍두기야"가 맞았던 소리를 배운다 (최근 4개까지) */
 export function learn(pcm: Float32Array) {
   const t = loadTpl();
   if (!t) return;

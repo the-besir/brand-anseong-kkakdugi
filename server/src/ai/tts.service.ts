@@ -27,7 +27,7 @@ const usageKey = (d = new Date()) =>
 
 /**
  * 읽어주기 목소리 (기존 kkTts). 문장 묶음을 WAV 한 개로 만들어 base64 로 돌려준다.
- * 순서: Google Cloud(GOOGLE_TTS_API_KEY, 종류별 매달 무료 범위 안에서) → Gemini · OpenAI(tts.providers.ts).
+ * 순서: Google Cloud(GOOGLE_TTS_API_KEY, 종류별 매달 무료 범위 안에서) → OpenAI(tts.providers.ts, Gemini 는 쓰지 않음).
  * 다 실패하면 503 → 화면이 기기 목소리로 읽는다.
  * 같은 문장은 여러 기기가 다시 부르므로 메모리에 최근 것을 둔다.
  */

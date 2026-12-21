@@ -6,7 +6,6 @@ import {
   cancelHear,
   currentEngine,
   fixRules,
-  hasBrowserStt,
   hearOnce,
   logVoice,
   flushVoice,
@@ -136,7 +135,6 @@ export function download(name: string, text: string) {
 export function VoiceTest({ onSaved }: { onSaved?: () => void }) {
   const [lines, setLines] = useState(DEFAULT_LINES.join('\n'));
   const [place, setPlace] = useState('');
-  const [force, setForce] = useState<'auto' | 'stt'>('auto');
   const [run, setRun] = useState<{
     id: string;
     engine: 'sr' | 'stt';
@@ -149,10 +147,8 @@ export function VoiceTest({ onSaved }: { onSaved?: () => void }) {
   const [res, setRes] = useState<Res[]>([]);
   const stop = useRef(false);
   const skip = useRef(false);
-  const [canSr, setCanSr] = useState(false);
 
   useEffect(() => {
-    setCanSr(hasBrowserStt());
     try {
       const l = localStorage.getItem(LINES_KEY);
       if (l) setLines(l);
@@ -175,7 +171,6 @@ export function VoiceTest({ onSaved }: { onSaved?: () => void }) {
     setPhase('listen');
     skip.current = false;
     const h = await hearOnce({
-      force: force === 'stt' ? 'stt' : undefined,
       onSpeech: () => setPhase('hear'),
       onPartial: setPartial,
     });
@@ -205,7 +200,7 @@ export function VoiceTest({ onSaved }: { onSaved?: () => void }) {
     } catch {}
     const r = {
       id: crypto.randomUUID(),
-      engine: force === 'stt' ? ('stt' as const) : currentEngine(),
+      engine: currentEngine(),
       device: deviceTag(),
       place: place.trim(),
     };
@@ -291,23 +286,6 @@ export function VoiceTest({ onSaved }: { onSaved?: () => void }) {
                 placeholder="예: 사무실 조용함 / 본점 저녁 영업 중"
                 maxLength={80}
               />
-            </label>
-            <label className="sm">
-              받아쓰기{' '}
-              <select
-                style={{ width: 'auto' }}
-                value={force}
-                onChange={(e) => setForce(e.target.value as 'auto' | 'stt')}
-              >
-                <option value="auto">
-                  {canSr
-                    ? '이 기기 기본 (브라우저)'
-                    : '이 기기 기본 (서버 Gemini)'}
-                </option>
-                {canSr && (
-                  <option value="stt">서버 Gemini 로 고정 (비교용)</option>
-                )}
-              </select>
             </label>
             <button className="btn pri" onClick={() => void start()}>
               🎙 시험 시작 ({L.length}문장)
@@ -414,7 +392,7 @@ export function VoiceTest({ onSaved }: { onSaved?: () => void }) {
             </div>
             <span className="grow" />
             <div className="xs mut" style={{ alignSelf: 'flex-end' }}>
-              {run?.engine === 'sr' ? '브라우저 받아쓰기' : '서버 Gemini'} ·{' '}
+              {run?.engine === 'sr' ? '브라우저 받아쓰기' : '휴대폰 음성 인식'} ·{' '}
               {run?.device}
               {run?.place ? ` · ${run.place}` : ''}
             </div>

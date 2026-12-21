@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '@the-besir/ui';
-import { api } from '@the-besir/web/client';
 import { wakeOn, wakeStart, wakeStop } from '@/components/wake';
 import {
   build,
@@ -15,8 +14,7 @@ import {
   type Sens,
   type WakeTpl,
 } from '@/lib/kws';
-import { canRecord, recordVoice, speechRec, wavB64 } from '@/lib/wake-audio';
-import { wakeMatch } from '@/lib/wake-rules';
+import { canRecord, recordVoice, speechRec } from '@/lib/wake-audio';
 
 const N = 5;
 const SENS: Record<Sens, string> = {
@@ -89,17 +87,6 @@ export function VoiceEnroll({ auto, onDone }: { auto?: boolean; onDone?: (t: Wak
         if (!f || f.total < 0.35 || f.total > 1.8) {
           setMsg('“깍두기야” 한 마디만 말씀해 주세요');
           await new Promise((r) => setTimeout(r, 1200));
-          continue;
-        }
-        // 정말 "깍두기야"였는지 서버 받아쓰기로 한 번 확인 (안 되면 그냥 받는다)
-        const said = await api<{ text: string }>('ai/stt', {
-          body: { audio: wavB64(pcm), mime: 'audio/wav', mode: 'wake' },
-        })
-          .then((r) => r.text.trim())
-          .catch(() => null);
-        if (said !== null && said && !wakeMatch(said)) {
-          setMsg(`“${said}”로 들렸어요. 다시 한 번`);
-          await new Promise((r) => setTimeout(r, 1400));
           continue;
         }
         got.push(f.f);

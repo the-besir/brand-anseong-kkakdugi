@@ -6,15 +6,12 @@ import { BriefSummaryController } from './brief-summary.controller';
 import { ClaudeClient } from './claude.client';
 import { LocalAiController } from './local-ai.controller';
 import { LocalAiService } from './local-ai.service';
-import { SttController } from './stt.controller';
-import { SttService } from './stt.service';
 import { TtsController } from './tts.controller';
 import { TtsService } from './tts.service';
 
 @Module({
   controllers: [
     TtsController,
-    SttController,
     LocalAiController,
     BriefSummaryController,
     AiUsageController,
@@ -23,7 +20,6 @@ import { TtsService } from './tts.service';
     AiService,
     ClaudeClient,
     TtsService,
-    SttService,
     LocalAiService,
     AiUsageService,
   ],

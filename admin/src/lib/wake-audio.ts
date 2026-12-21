@@ -32,7 +32,7 @@ export interface SpeechRecognitionLike {
   stop(): void;
   abort(): void;
 }
-/** 브라우저 받아쓰기 (크롬 · 엣지 · 안드로이드 크롬). 아이폰 · 앱 안에서는 끊기고 막혀서 녹음 + 서버 받아쓰기를 쓴다 */
+/** 브라우저 받아쓰기 (크롬 · 엣지 · 안드로이드 크롬). 아이폰 · 앱 안에서는 끊기고 막혀서 쓰지 않는다 */
 export function speechRec(): SRCtor | null {
   if (typeof window === 'undefined' || inApp() || isIOS()) return null;
   const w = window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor };
@@ -40,8 +40,8 @@ export function speechRec(): SRCtor | null {
 }
 
 /**
- * 앱 안: 휴대폰 자체 음성 인식(app-bridge 9번 window.KKSpeechRecognition). 서버 받아쓰기 대신 명령 · 받아쓰기에 쓴다(무료 · 횟수 제한 없음).
- * 예전 앱 버전에는 없고, 이 휴대폰에서 못 쓰면(appRecFail) 녹음 + 서버 받아쓰기로 돌아간다
+ * 앱 안: 휴대폰 자체 음성 인식(app-bridge 9번 window.KKSpeechRecognition). 명령 · 받아쓰기에 쓴다(무료 · 횟수 제한 없음).
+ * 예전 앱 버전에는 없고, 이 휴대폰에서 못 쓰면(appRecFail) 말로 묻기가 안 된다고 안내한다
  */
 let APP_REC_FAIL = false;
 export function appRec(): SRCtor | null {

@@ -263,20 +263,14 @@ function pcmToWav(pcm: Buffer, rate: number) {
 }
 
 /**
- * 환경변수로 공급자를 만든다.
- * TTS_PROVIDER 가 없으면 키가 있는 쪽(Gemini 먼저)을 쓰고, 둘 다 없으면 null → 화면이 기기 목소리로 읽는다.
+ * 환경변수로 공급자를 만든다 (Google Cloud 다음 예비).
+ * Gemini 는 쓰지 않는다: 무료 한도가 끝나면 막혀서 뺐다. OPENAI_API_KEY 가 있으면 OpenAI, 없으면 null → 화면이 기기 목소리로 읽는다.
  */
 export function ttsProviderFromEnv(
   env: (k: string) => string | undefined,
 ): TtsProvider | null {
-  const gemini = env('GEMINI_API_KEY'),
-    openai = env('OPENAI_API_KEY');
-  const want =
-    (env('TTS_PROVIDER') as TtsProviderKey | undefined) ||
-    (gemini ? 'gemini' : openai ? 'openai' : undefined);
-  if (want === 'gemini' && gemini)
-    return new GeminiTts(gemini, env('GEMINI_TTS_MODEL') || undefined);
-  if (want === 'openai' && openai)
+  const openai = env('OPENAI_API_KEY');
+  if (openai)
     return new OpenAiTts(openai, env('OPENAI_TTS_MODEL') || undefined);
   return null;
 }

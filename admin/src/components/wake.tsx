@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChatItem } from '@the-besir/shared';
 import { askDevicePerm, getDevicePerms, toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
-import { learn, loadTpl, score, threshold } from '@/lib/kws';
+import { loadTpl, score, threshold } from '@/lib/kws';
 import { openWakeSetup, WakeSetupHint, WakeSetupSheet } from './wake-setup';
 import { cer, deviceTag } from '@/lib/voice-metrics';
 import {
@@ -36,7 +36,6 @@ import {
   appRec,
   appRecFail,
   stopRecord,
-  wavB64,
   type SpeechRecognitionLike,
 } from '@/lib/wake-audio';
 import {
@@ -49,7 +48,6 @@ import {
   sayText,
   smallTalk,
   stripWake,
-  sttJunk,
   voiceFix,
   wakeMatch,
   type VoiceFix,
@@ -62,7 +60,8 @@ import {
  * - 크롬 · 엣지 · 안드로이드 크롬: 브라우저 받아쓰기로 계속 듣는다(무료).
  * - 앱 안: "깍두기야"는 말소리 구간을 녹음해 내 목소리 견본(lib/kws)과 휴대폰 안에서 비교하고,
  *   그다음 명령 · 받아쓰기는 휴대폰 자체 음성 인식(app-bridge 9번 KKSpeechRecognition, 무료)으로 받아 적는다.
- * - 아이폰 사파리 · 파이어폭스 · 예전 앱 버전: 말소리 구간만 녹음해 서버 받아쓰기(/ai/stt, Gemini)로 글을 만든다.
+ * - 아이폰 사파리 · 파이어폭스 · 예전 앱 버전: "깍두기야"는 내 목소리 견본으로만 알아듣고, 명령은 받아 적을 수 없어 입력창으로 안내한다.
+ *   서버 받아쓰기(Gemini)는 쓰지 않는다 (무료 한도가 끝나면 호출이 통째로 멈췄다).
  * 켜고 끄기는 이 기기에 기억한다(kk.wake). 마이크 권한이 이미 있으면 다음에 열 때 바로 듣는다.
  */
 
@@ -125,7 +124,6 @@ const WK = {
   miss: 0,
   rec: null as SpeechRecognitionLike | null,
   srFail: false,
-  lastStt: 0,
   pgT0: 0,
   /** 말하는 중인 대답 (짧은 말은 한 줄, 긴 말은 읽기 문장들) */
   sayText: '',
@@ -411,31 +409,19 @@ function micHelp(go = true) {
   );
 }
 
-async function stt(pcm: Float32Array, mode: 'wake' | 'cmd') {
-  try {
-    const r = await api<{ text: string }>('ai/stt', {
-      body: { audio: wavB64(pcm), mime: 'audio/wav', mode },
-    });
-    if (mode === 'cmd') {
-      WK.said = (r.text || '').trim();
-      WK.saidNote = !WK.said ? '아무 글도 안 나왔어요' : sttJunk(r.text) ? '말이 아닌 소리로 보고 버렸어요' : '';
-    }
-    return sttJunk(r.text) ? '' : r.text.trim();
-  } catch (e) {
-    if (mode === 'cmd') {
-      const m = String((e as Error)?.message || e);
-      WK.said = '';
-      WK.saidNote = /503|Unavailable|받아쓰기/i.test(m) || m.length > 60 ? '서버 받아쓰기가 안 돼요 (서버 받아쓰기 엔진 없음)' : '서버 받아쓰기 실패: ' + m;
-    }
-    return '';
-  }
-}
+/** 받아 적을 방법이 없는 기기 (아이폰 사파리 · 파이어폭스 · 휴대폰 음성 인식이 없는 예전 앱) */
+const NO_STT = '이 기기에서는 말로 묻기가 안 돼요. 입력창에 적어 주시거나 크롬 · 앱 최신 버전을 써 주세요.';
 
 // ───────── 켜고 끄기
 /** quiet: 앱을 열 때 저절로 켜는 것 (안내 말 없이) */
 export async function wakeStart(quiet = false) {
   if (!wakeAvailable())
     return toast('이 브라우저에서는 마이크를 쓸 수 없어요.');
+  // 브라우저 받아쓰기가 없으면 "깍두기야"는 내 목소리 견본으로만 알아듣는다 → 견본이 없으면 등록부터
+  if (!srMode() && !loadTpl()) {
+    if (!quiet) openWakeSetup();
+    return;
+  }
   unlockAudio();
   micPrime();
   WK.on = true;
@@ -566,49 +552,17 @@ function wakeLoop() {
     const dur = pcm ? pcm.length / 16000 : 0;
     if (!pcm || dur < 0.3 || dur > 5.5 || speaking()) return void again(60);
 
-    // 내 목소리를 등록했으면 휴대폰 안에서 먼저 견본과 비교한다 (lib/kws.ts)
+    // 내 목소리 견본과 휴대폰 안에서만 비교한다 (lib/kws.ts). 서버 받아쓰기로 확인하지 않는다
     const tpl = loadTpl();
-    const k = tpl ? score(tpl, pcm) : null;
-    if (tpl && k) {
+    if (!tpl) return void wakeStop(true);
+    const k = score(tpl, pcm);
+    if (k) {
       const thr = threshold(tpl);
-      const tag = `내 목소리 ${k.s.toFixed(2)} / ${thr.toFixed(2)}`;
       if (k.s <= thr) {
-        // 바로 부른 것으로. 뒤에 명령이 이어졌으면 그 부분만 서버로 받아 적는다
-        const t0 = performance.now();
-        let rest = '';
-        if (k.total > k.tplSec + 0.7) {
-          const t = await stt(pcm, 'wake');
-          rest = wakeMatch(t)?.rest ?? '';
-        }
         if (my !== WK.gen || WK.busy) return;
-        logVoice({
-          kind: 'wake',
-          engine: 'stt',
-          raw: tag,
-          ms: performance.now() - t0,
-        });
-        return void onWake(rest.length >= 2 ? heardFix(rest) : '');
-      }
-      // 꽤 다르면 서버로 보내지도 않는다 (모든 말을 보내던 것을 줄인다)
-      if (k.s > thr * 2.2) return void again(60);
-    }
-
-    if (Date.now() - WK.lastStt > 900) {
-      WK.lastStt = Date.now();
-      const t0 = performance.now();
-      const t = await stt(pcm, 'wake');
-      if (t) setHint(t);
-      const m = wakeMatch(t);
-      if (m && my === WK.gen && !WK.busy) {
-        logVoice({
-          kind: 'wake',
-          engine: 'stt',
-          raw: k ? `${t} (${`내 목소리 ${k.s.toFixed(2)}`})` : t,
-          ms: performance.now() - t0,
-        });
-        // 견본과 조금 달랐지만 맞았던 소리는 배워서 다음엔 바로 알아듣는다
-        if (k) learn(pcm);
-        return void onWake(m.rest.length >= 2 ? heardFix(m.rest) : '');
+        logVoice({ kind: 'wake', engine: 'stt', raw: `내 목소리 ${k.s.toFixed(2)} / ${thr.toFixed(2)}` });
+        // 뒤에 이어 말한 명령은 받아 적지 않고, "네, 말씀하세요" 뒤에 다시 듣는다
+        return void onWake('');
       }
     }
     again(60);
@@ -655,12 +609,11 @@ export function orbTap() {
 }
 
 /**
- * 한 번 받아 적는다 (고치기 · 기록 없이). 인식률 시험은 force: 'stt' 로 서버 받아쓰기를 고정할 수 있다.
+ * 한 번 받아 적는다 (고치기 · 기록 없이).
  * ms: 말이 끝난 뒤 글이 나올 때까지
  */
 export async function hearOnce(
   o: {
-    force?: 'stt';
     onPartial?: (t: string) => void;
     onSpeech?: () => void;
   } = {},
@@ -673,7 +626,7 @@ export async function hearOnce(
     if (WK.on && !WK.busy) setTimeout(wakeLoop, 300);
   };
   // 앱은 휴대폰 자체 음성 인식(서버 받아쓰기 대신)
-  const SR = o.force === 'stt' ? null : srMode() ? speechRec() : appRec();
+  const SR = srMode() ? speechRec() : appRec();
   if (SR && !srMode()) micClose();
   if (SR) {
     const r0 = await new Promise<{ raw: string; ms: number | null }>((res) => {
@@ -708,7 +661,7 @@ export async function hearOnce(
       };
       r.onerror = (e) => {
         if (e.error === 'not-allowed') micHelp();
-        // 앱: 이 휴대폰에서 음성 인식을 못 쓰면 다음부터 녹음 + 서버 받아쓰기로
+        // 앱: 이 휴대폰에서 음성 인식을 못 쓰면 다음부터 '말로 묻기 안 됨' 안내로
         else if (
           !srMode() &&
           ['network', 'service-not-allowed', 'language-not-supported'].includes(e.error)
@@ -730,34 +683,16 @@ export async function hearOnce(
     resume();
     return { ...r0, engine: 'sr' };
   }
-  try {
-    const pcm = await recordVoice({
-      end: 750,
-      waitStart: 8000,
-      maxSpeech: 20000,
-      onSpeech: o.onSpeech,
-    });
-    if (!pcm) {
-      resume();
-      return { raw: '', engine: 'stt', ms: null };
-    }
-    const t0 = performance.now();
-    const raw = await stt(pcm, 'cmd');
-    resume();
-    return { raw, engine: 'stt', ms: performance.now() - t0 };
-  } catch (e) {
-    if (micBlocked(e)) micHelp();
-    resume();
-    return { raw: '', engine: 'stt', ms: null };
-  }
+  // 받아 적을 방법이 없는 기기 (서버 받아쓰기는 쓰지 않는다)
+  toast(NO_STT, 4000);
+  resume();
+  return { raw: '', engine: 'stt', ms: null };
 }
 
 /** 듣는 중인 것을 멈춘다 (시험 건너뛰기 · 멈추기). 기다리던 hearOnce 는 그때까지 들은 말로 끝난다 */
 export const cancelHear = () => abortRec();
 /** 지금 이 기기의 받아쓰기 방식 */
 export const currentEngine = (): 'sr' | 'stt' => (srMode() ? 'sr' : 'stt');
-/** 브라우저 받아쓰기를 쓸 수 있는 기기인지 (시험에서 서버 받아쓰기와 비교할 수 있는지) */
-export const hasBrowserStt = () => !!speechRec();
 
 /** 입력창 🎙 (기존 voice(where)): 한 번 받아 적어 고친 말을 돌려준다. 말이 없으면 '' */
 export async function dictate(
@@ -912,7 +847,7 @@ function listen(follow: boolean, beep = true) {
         ) &&
         canRecord()
       ) {
-        // 이 휴대폰에서 음성 인식을 못 쓰면 녹음 + 서버 받아쓰기로
+        // 이 휴대폰에서 음성 인식을 못 쓰면 다음부터 '말로 묻기 안 됨' 안내로
         if (native) appRecFail();
         else WK.srFail = true;
         ended = true;
@@ -949,52 +884,11 @@ function listen(follow: boolean, beep = true) {
     return;
   }
 
-  void (async () => {
-    let pcm: Float32Array | null = null;
-    let lvT = 0;
-    try {
-      pcm = await recordVoice({
-        end: 750,
-        waitStart: follow ? 8000 : 7000,
-        maxSpeech: 20000,
-        onSpeech: () =>
-          my === WK.gen &&
-          show(
-            WK.stage === 'follow' ? 'follow' : 'listen',
-            '듣는 중…',
-            '천천히 끝까지 말씀하세요',
-          ),
-        onLevel: (v) => {
-          const n = performance.now();
-          if (n - lvT < 70) return;
-          lvT = n;
-          document.querySelectorAll<HTMLElement>('#wklvl i').forEach((x, k) => {
-            x.style.height =
-              Math.max(
-                6,
-                Math.round(
-                  6 + v * 28 * (0.55 + 0.45 * Math.abs(Math.sin(n / 120 + k))),
-                ),
-              ) + 'px';
-          });
-        },
-      });
-      WK.micUsed = true;
-    } catch (e) {
-      if (micBlocked(e)) micHelp();
-      return finish('');
-    }
-    if (my !== WK.gen) return;
-    if (!pcm) return finish('');
-    show('think', '알아듣는 중…');
-    const t = await stt(pcm, 'cmd');
-    if (my !== WK.gen) return;
-    if (t) {
-      WK.heard = stripWake(t);
-      emit();
-    }
-    finish(t);
-  })();
+  // 받아 적을 방법이 없는 기기: 입력창으로 안내하고 닫는다 (서버 받아쓰기는 쓰지 않는다)
+  WK.said = '';
+  WK.saidNote = '이 기기는 음성 인식을 못 써요';
+  emit();
+  void say(NO_STT, { end: true });
   }
 }
 
