@@ -561,6 +561,7 @@ REST, 접두어 `/api/v1`. 응답은 `packages/shared`의 zod 스키마로 검�
   - 맥미니가 꺼져 있으면 대화는 5분(상담 10분) 뒤 '끊겼어요'로 바뀌고, 글쓰기는 55초 뒤 '맥미니 AI 가 답하지 않았어요'를 띄운다. 구독 한도에 걸리면 작업자가 10분 쉬고, 그동안 대화는 실패로 알린다.
   - 사용량은 `AiUsage`(executor `local`, 모델 · 토큰)에 그대로 남는다.
   - 브랜드마다 서버 1 : 구독 1 : 맥미니(또는 맥 사용자 계정) 1. 구독은 구독자 본인 사용이 기준이라, 점주 대화까지 열기 전에 Anthropic 약관을 확인한다.
+- **서버 AI 작업자(2026-12-21, `AI_VIA=local` 이고 `CLAUDE_CODE_OAUTH_TOKEN` 이 있으면 돈다).** 맥미니 작업자와 같은 일을 서버 안에서 한다(`server/src/ai/server-ai.runner.ts`). 같은 대기열에서 일을 빌려 가 이미지에 깔린 Claude Code(`claude -p`)로 처리하고, 구독 로그인은 `CLAUDE_CODE_OAUTH_TOKEN`(맥에서 `claude setup-token`). 본사 데이터 도구는 작업마다 띄우는 `server/bin/ai-mcp-proxy.mjs` 가 작업자 창구(127.0.0.1, 띄울 때마다 바뀌는 비밀값)로 넘긴다. Claude Code 에는 PATH · HOME · 토큰만 넘기고 서버 비밀값은 넘기지 않는다. 맥미니 작업자와 같이 켜도 겹치지 않는다(대기열이 하나씩 빌려 줌). 사용 기록은 맥미니와 같이 executor `local`, 작업자 이름은 `server-<호스트>-ai`.
 - `AI_VIA` 를 비우면 예전처럼 server 의 `AiService` · `ClaudeClient` 가 Claude API 를 직접 부른다(예비 경로). 인증은 브랜드 Claude Console 조직의 API 키(`ANTHROPIC_API_KEY`). 모델은 `AI_MODEL`(기본 claude-opus-5-5) · 대화만 `AI_CHAT_MODEL`.
 - 구독 로그인 토큰(`claude setup-token`, `CLAUDE_CODE_OAUTH_TOKEN`)을 **클라우드 서버**에 넣어 부르는 방식은 쓰지 않는다. 구독 AI 는 브랜드 맥미니에서만 돈다.
 - 7.6 의 MCP 커넥터(브랜드가 자기 Claude 앱에 붙여 쓰기)는 쓰지 않는다. 같은 도구를 로컬 AI 작업자가 쓴다.

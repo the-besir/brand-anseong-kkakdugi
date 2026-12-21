@@ -6,6 +6,7 @@ import { BriefSummaryController } from './brief-summary.controller';
 import { ClaudeClient } from './claude.client';
 import { LocalAiController } from './local-ai.controller';
 import { LocalAiService } from './local-ai.service';
+import { ServerAiRunner } from './server-ai.runner';
 import { TtsController } from './tts.controller';
 import { TtsService } from './tts.service';
 
@@ -21,6 +22,7 @@ import { TtsService } from './tts.service';
     ClaudeClient,
     TtsService,
     LocalAiService,
+    ServerAiRunner,
     AiUsageService,
   ],
   exports: [AiService, ClaudeClient, LocalAiService],

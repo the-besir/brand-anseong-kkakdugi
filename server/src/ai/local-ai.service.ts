@@ -176,6 +176,11 @@ export class LocalAiService {
     return h.tool(params(j), name, input);
   }
 
+  /** 오래 걸리는 일: 맡은 시간을 늘린다 (서버 AI 작업자가 1분마다) */
+  async extendLease(worker: string, id: string) {
+    await this.jobs.extend(worker, id);
+  }
+
   async file(worker: string, id: string, i: number) {
     const { j, h } = await this.mine(worker, id);
     const f = ((params(j)._files ?? []) as LocalFile[])[i];

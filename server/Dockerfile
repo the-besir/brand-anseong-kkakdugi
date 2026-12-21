@@ -3,6 +3,8 @@
 FROM node:22-slim
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
+# 서버 AI 작업자가 부르는 Claude Code. CLAUDE_CODE_OAUTH_TOKEN(구독 토큰)이 있으면 켜진다
+RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile --filter "server..."
