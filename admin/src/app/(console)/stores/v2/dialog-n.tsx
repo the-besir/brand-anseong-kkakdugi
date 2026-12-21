@@ -119,15 +119,16 @@ export function StoreDialog({
   // 매장 지우기는 대표 · 운영사만 (서버도 같은 기준으로 막는다)
   const canDelete = !isNew && canWrite && !!me && (!!me.user.full || me.user.kind === 'OPERATOR' || me.user.hqRole === 'ADMIN');
   const remove = async () => {
-    const name = store.name ?? '';
+    const full = store.name ?? '';
+    const name = short(store);
     const typed = window.prompt(
       `'${name}'을(를) 지우면 이 매장의 매출 · 리뷰 · 발주 · 청구 · 점검 · 계약서 · 연동 계정 기록이 모두 지워지고 되돌릴 수 없어요.\n시험 매장 정리용이에요. 지우려면 매장 이름을 똑같이 적어 주세요.`,
     );
     if (typed == null) return;
-    if (typed.trim() !== name) return toast('매장 이름이 달라서 지우지 않았어요');
+    if (typed.trim() !== name && typed.trim() !== full) return toast(`매장 이름이 달라서 지우지 않았어요. '${name}'라고 적어 주세요`);
     setBusy(true);
     try {
-      await api(`stores/${store.id}/delete`, { body: { name } });
+      await api(`stores/${store.id}/delete`, { body: { name: full } });
       toast(`${name}을(를) 지웠어요`);
       setDirty(false);
       onSaved(null);

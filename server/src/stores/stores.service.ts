@@ -87,7 +87,9 @@ export class StoresService {
       );
     const st = await this.prisma.store.findUnique({ where: { id } });
     if (!st) throw new NotFoundException('매장을 찾을 수 없어요.');
-    if ((confirmName ?? '').trim() !== st.name)
+    // 화면은 브랜드명을 뗀 이름('테스트점(시험용)')을 보여 주므로 그 이름도 받는다
+    const typed = (confirmName ?? '').trim();
+    if (!typed || (typed !== st.name && !st.name.endsWith(` ${typed}`)))
       throw new BadRequestException('매장 이름을 똑같이 적어 주세요.');
     const where = { storeId: id };
     const counts = await this.prisma.$transaction(
