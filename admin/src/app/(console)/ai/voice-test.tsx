@@ -36,10 +36,10 @@ const DEFAULT_LINES = [
   '매출 떨어진 매장 알려줘',
   '다음 주 화요일 일정 알려줘',
 ];
-const LINES_KEY = 'kk.voiceTestLines';
-const isWakeLine = (s: string) => /^\s*깍두기야?[\s.!?~]*$/.test(s);
+export const LINES_KEY = 'kk.voiceTestLines';
+export const isWakeLine = (s: string) => /^\s*깍두기야?[\s.!?~]*$/.test(s);
 
-type Res = {
+export type Res = {
   i: number;
   expected: string;
   raw: string;
@@ -51,14 +51,14 @@ type Res = {
   wake: boolean;
 };
 
-const pct = (a: number, b: number) =>
+export const pct = (a: number, b: number) =>
   b ? `${Math.round((a / b) * 1000) / 10}%` : '-';
-const cerTxt = (v: number | null | undefined) =>
+export const cerTxt = (v: number | null | undefined) =>
   v == null ? '-' : `${Math.round(v * 1000) / 10}%`;
 const avg = (a: number[]) =>
   a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 
-function score(
+export function score(
   i: number,
   expected: string,
   raw: string,
@@ -108,7 +108,7 @@ export function summarize(R: Res[]) {
   };
 }
 
-function csv(rows: (string | number | boolean | null)[][]) {
+export function csv(rows: (string | number | boolean | null)[][]) {
   return (
     '﻿' +
     rows

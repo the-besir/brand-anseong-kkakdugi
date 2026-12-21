@@ -1,0 +1,1861 @@
+/*
+ * 물류 · 발주 2차 (?skin=n) 전용 모양. 모든 이름은 .tb-logi- 로 시작한다 (공용 이름은 다시 정하지 않는다).
+ * 값은 tb-tokens.css 의 뜻 이름만. 글자: 토큰만 (최소 12px). 여백: 4의 배수 (예외 2).
+ */
+
+/* ===== 제목 줄 오른쪽: 마감 상태 (오늘 발주 탭이 아닐 때) ===== */
+.tb-logi-cut.tb-btn {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== 상태 이름표: 확정 전(새로 들어옴) = 파랑 ===== */
+.tb-logi-lv-new.tb-lv {
+  background: var(--tb-info-soft);
+  color: var(--tb-info-text);
+}
+
+/* ===== 조절 줄 끝 설명 ===== */
+.tb-logi-ctl-n {
+  margin-left: auto;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+/* 좁은 화면에서 숫자 칸이 두 칸이 되면 설명 줄이 큰 숫자 바로 밑에 붙게 */
+.tb-logi-hero .tb-hero-d.tb-hero-d {
+  align-self: start;
+}
+.tb-logi-none.tb-hero-v.tb-hero-v {
+  color: var(--tb-text-3);
+}
+.tb-logi-at {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+  white-space: nowrap;
+}
+
+/* ===================================================================
+ * 오늘 발주
+ * =================================================================== */
+.tb-logi-today a.tb-btn,
+.tb-logi-today a.tb-link {
+  text-decoration: none;
+}
+.tb-logi-today a.tb-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* A 아직 안 한 매장 */
+.tb-logi-todo {
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.tb-logi-todo li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-logi-todo .tb-lv {
+  justify-self: start;
+}
+.tb-logi-todo p {
+  margin: 0;
+}
+.tb-logi-todo .t {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-logi-todo .t span {
+  margin-left: 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-logi-todo .d {
+  overflow: hidden;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-todo .a {
+  display: flex;
+  gap: 8px;
+}
+.tb-logi-todo .a .tb-btn {
+  height: 32px;
+}
+.tb-logi-done {
+  margin: 12px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-logi-done b {
+  margin-right: 8px;
+  font-weight: 600;
+  color: var(--tb-text);
+}
+
+/* B 매장 판 */
+.tb-logi-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+}
+.tb-logi-bc {
+  padding: 8px 12px;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+}
+/* 아직: 빈 자리처럼 점선 칸 · 저장만: 주황 · 반려 · 취소: 빨강 · 발주함: 옅은 회색 */
+.tb-logi-bc.is-none {
+  background: var(--tb-surface);
+  outline: 1px dashed var(--cool-400);
+  outline-offset: -1px;
+}
+.tb-logi-bc.is-draft {
+  background: var(--tb-warning-bg);
+}
+.tb-logi-bc.is-rej,
+.tb-logi-bc.is-cancel {
+  background: var(--tb-danger-bg);
+}
+.tb-logi-bc p {
+  margin: 0;
+}
+.tb-logi-bc .n {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-logi-bc .n > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-logi-bc .s {
+  display: flex;
+  gap: 8px;
+  min-height: 18px;
+  margin-top: 4px;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-logi-bc .s .tb-link {
+  font: var(--tb-caption);
+  font-weight: 600;
+}
+
+/* C 최근 7일 */
+.tb-logi-wk {
+  padding-top: 4px;
+}
+.tb-logi-wk-r {
+  display: grid;
+  grid-template-columns: 112px repeat(7, minmax(0, 1fr)) 184px;
+  column-gap: 4px;
+  align-items: center;
+  height: 32px;
+}
+.tb-logi-wk-r.is-h {
+  height: 40px;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: center;
+}
+.tb-logi-wk-r.is-h > span:first-child,
+.tb-logi-wk-r.is-h > span:last-child {
+  text-align: left;
+}
+.tb-logi-wk-r.is-h > span:last-child {
+  padding-left: 8px;
+}
+.tb-logi-wk-r.is-h em {
+  display: block;
+  font-style: normal;
+  color: var(--tb-text-3);
+}
+.tb-logi-wk-r.is-h .we em {
+  color: var(--brand-600);
+}
+.tb-logi-wk-r.is-h .now {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-logi-wk-r .n {
+  overflow: hidden;
+  font: var(--tb-label);
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-wk-r .c {
+  display: flex;
+  height: 100%;
+  padding: 6px 0;
+}
+.tb-logi-wk-r .c i,
+.tb-logi-k-in.tb-sw,
+.tb-logi-k-draft.tb-sw,
+.tb-logi-k-dead.tb-sw,
+.tb-logi-k-no.tb-sw {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--cool-100);
+}
+.tb-logi-wk-r .c.is-in i,
+.tb-logi-k-in.tb-sw {
+  background: var(--tb-mark-soft);
+}
+.tb-logi-wk-r .c.is-now.is-in i {
+  background: var(--tb-mark);
+}
+.tb-logi-wk-r .c.is-draft i,
+.tb-logi-k-draft.tb-sw {
+  background: var(--tb-warning-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-warning-text);
+}
+.tb-logi-wk-r .c.is-dead i,
+.tb-logi-k-dead.tb-sw {
+  background: var(--tb-danger-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-danger-text);
+}
+.tb-logi-wk-r .s {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+  font: var(--tb-caption);
+  white-space: nowrap;
+}
+.tb-logi-wk-r .s .tb-link {
+  font: var(--tb-caption);
+  font-weight: 600;
+}
+.tb-logi-wk-k.tb-legend {
+  display: flex;
+  margin-top: 12px;
+}
+
+/* 출고 합계 · 품목별 발주량 (같은 줄 모양) */
+.tb-logi-pick {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-logi-pick li {
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) minmax(0, 1fr) 104px 88px;
+  column-gap: 16px;
+  align-items: center;
+  height: 40px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-logi-month .tb-logi-pick li {
+  grid-template-columns: minmax(160px, 240px) minmax(0, 1fr) 104px 88px 56px;
+}
+.tb-logi-pick .n {
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-pick .b {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--cool-100);
+}
+.tb-logi-pick .b i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tb-mark-soft);
+}
+.tb-logi-pick .q,
+.tb-logi-pick .v,
+.tb-logi-pick .p {
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-logi-pick .q em {
+  margin-left: 2px;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+.tb-logi-pick .v {
+  font-weight: 600;
+}
+.tb-logi-pick .p {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+
+/* ===================================================================
+ * 발주 한 건 (오늘 발주 · 발주 내역)
+ * =================================================================== */
+.tb-logi-ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-logi-o {
+  border-top: 1px solid var(--tb-line);
+}
+.tb-logi-o-m {
+  display: grid;
+  grid-template-columns: 64px minmax(152px, 200px) minmax(0, 1fr) 104px 88px 28px;
+  grid-template-areas: 't s i v a x';
+  column-gap: 16px;
+  align-items: center;
+  min-height: 64px;
+  padding: 8px 0;
+}
+.tb-logi-o-t {
+  grid-area: t;
+}
+.tb-logi-o-s {
+  grid-area: s;
+  min-width: 0;
+}
+.tb-logi-o-s p {
+  margin: 0;
+}
+.tb-logi-o-s .n {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-logi-o-s .n > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-logi-o-s .m {
+  overflow: hidden;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-o-i.tb-logi-o-i {
+  grid-area: i;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.tb-logi-o-i .t {
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+.tb-logi-o-sh {
+  display: none;
+}
+.tb-logi-o-i .h {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-logi-o-i:hover .t {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb-logi-o-v {
+  grid-area: v;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-logi-o-a {
+  grid-area: a;
+  justify-self: end;
+}
+.tb-logi-o-a .tb-btn.tb-btn {
+  height: 32px;
+}
+.tb-logi-o-j {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-logi-o-x.tb-logi-o-x {
+  grid-area: x;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-2);
+}
+.tb-logi-o-x:hover {
+  background: var(--tb-hover);
+}
+.tb-logi-o-x[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+/* 취소 · 반려: 글자를 한 단 흐리게 */
+.tb-logi-o.is-dead .tb-logi-o-i .t,
+.tb-logi-o.is-dead .tb-logi-o-v {
+  color: var(--tb-text-3);
+}
+.tb-logi-o.is-dead .tb-logi-o-v {
+  text-decoration: line-through;
+}
+/* 펼친 내용 */
+.tb-logi-o-d {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+  column-gap: 32px;
+  margin: 0 0 16px 80px;
+  padding: 16px 20px;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+}
+.tb-logi-o-its {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-logi-o-its li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px 96px;
+  column-gap: 12px;
+  align-items: center;
+  height: 32px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-logi-o-its .n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-o-its .q,
+.tb-logi-o-its .v {
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-logi-o-its .q em {
+  margin-left: 2px;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+.tb-logi-o-none {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb-logi-o-kv {
+  margin: 0;
+}
+.tb-logi-o-kv > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-logi-o-kv dt {
+  flex: none;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-logi-o-kv dd {
+  margin: 0;
+  font: var(--tb-label);
+  color: var(--tb-text);
+  text-align: right;
+}
+.tb-logi-o-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tb-logi-o-acts .l {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-logi-o-acts .tb-chips.tb-chips {
+  background: var(--tb-surface);
+  box-shadow: inset 0 0 0 1px var(--tb-line);
+}
+.tb-logi-o-acts .tb-chip.tb-chip[aria-pressed='true'] {
+  background: var(--cool-900);
+  border-color: var(--cool-900);
+  color: var(--white);
+}
+.tb-logi-o-acts .tb-btn.tb-btn {
+  height: 32px;
+}
+.tb-logi-btn-dan.tb-btn.tb-btn {
+  color: var(--tb-danger-text);
+}
+.tb-logi-btn-pdan.tb-btn-pri.tb-btn {
+  border-color: var(--tb-danger-text);
+  background: var(--tb-danger-strong);
+}
+.tb-logi-btn-pdan.tb-btn-pri.tb-btn:hover {
+  background: var(--tb-danger-strong);
+  box-shadow: inset 0 0 0 40px rgba(18, 22, 28, 0.12);
+}
+
+/* ===================================================================
+ * 월 발주 현황
+ * =================================================================== */
+/* A 매장별 금액 */
+.tb-logi-rk {
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.tb-logi-rk button {
+  display: grid;
+  grid-template-columns: 20px 112px minmax(0, 1fr) 88px 40px 48px;
+  column-gap: 12px;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  text-align: left;
+}
+.tb-logi-rk button:hover {
+  background: var(--tb-hover);
+}
+.tb-logi-rk button[aria-pressed='true'] {
+  background: var(--tb-sunken);
+}
+.tb-logi-rk .i {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+  text-align: right;
+}
+.tb-logi-rk .n {
+  overflow: hidden;
+  font: var(--tb-label);
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-rk button[aria-pressed='true'] .n {
+  font-weight: 600;
+}
+.tb-logi-rk .b {
+  position: relative;
+  height: 12px;
+}
+.tb-logi-rk .b i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tb-mark-soft);
+}
+.tb-logi-rk button[aria-pressed='true'] .b i,
+.tb-logi-rk button:hover .b i {
+  background: var(--tb-mark);
+}
+.tb-logi-rk .b em {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--cool-700);
+}
+.tb-logi-rk .v,
+.tb-logi-rk .c,
+.tb-logi-rk .p {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-logi-rk .v {
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-logi-rk .v.is-none {
+  font-weight: 500;
+  color: var(--tb-warning-text);
+}
+.tb-logi-rk .c,
+.tb-logi-rk .p {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-logi-rk-x {
+  margin: 8px 0 0;
+  padding-left: 40px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-logi-k-bar.tb-sw {
+  background: var(--tb-mark-soft);
+}
+.tb-logi-k-tick {
+  display: inline-block;
+  width: 2px;
+  height: 12px;
+  background: var(--cool-700);
+}
+.tb-logi-k-avg {
+  display: inline-block;
+  width: 12px;
+  border-top: 1px dashed var(--cool-500);
+}
+
+/* B 매장 × 날짜 */
+.tb-logi-grid {
+  padding-top: 4px;
+}
+.tb-logi-grid .r {
+  display: grid;
+  grid-template-columns: 104px repeat(var(--n), minmax(0, 1fr)) 40px;
+  column-gap: 2px;
+  align-items: center;
+  height: 24px;
+  border-radius: var(--tb-r-s);
+}
+.tb-logi-grid .r.is-h {
+  height: 28px;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: center;
+}
+.tb-logi-grid .r.is-h .n {
+  text-align: left;
+}
+.tb-logi-grid .r.is-h .we {
+  color: var(--brand-600);
+}
+.tb-logi-grid .r.is-h .now {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-logi-grid .r.is-sel {
+  background: var(--tb-sunken);
+}
+.tb-logi-grid .n {
+  min-width: 0;
+}
+.tb-logi-grid .n button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: none;
+  font: var(--tb-label);
+  color: var(--tb-text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-grid .n button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb-logi-grid .n button[aria-pressed='true'] {
+  font-weight: 600;
+}
+.tb-logi-grid .c {
+  display: flex;
+  height: 100%;
+  padding: 4px 0;
+}
+.tb-logi-grid .c i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--cool-100);
+}
+.tb-logi-grid .c.is-in i {
+  background: var(--tb-mark-soft);
+}
+.tb-logi-grid .c.now.is-in i {
+  background: var(--tb-mark);
+}
+.tb-logi-grid .c.is-dead i {
+  background: var(--tb-danger-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-danger-text);
+}
+.tb-logi-grid .c.is-fut i {
+  background: none;
+}
+.tb-logi-grid .v {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: right;
+}
+
+/* C 날짜별 막대 */
+.tb-logi-dbar {
+  padding-top: 16px;
+}
+.tb-logi-dbar .p {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  column-gap: 4px;
+  align-items: end;
+  height: 176px;
+  border-bottom: 1px solid var(--tb-line-strong);
+}
+.tb-logi-dbar .c {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.tb-logi-dbar .c i {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--tb-mark-soft);
+}
+.tb-logi-dbar .c.now i,
+.tb-logi-dbar .c.on i {
+  background: var(--tb-mark);
+}
+.tb-logi-dbar .c.fut {
+  cursor: default;
+}
+.tb-logi-dbar .avg {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  border-top: 1px dashed var(--cool-500);
+  pointer-events: none;
+}
+.tb-logi-dbar .tip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 160px;
+  padding: 8px 12px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-m);
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-pop);
+  transform: translateX(12px);
+  pointer-events: none;
+}
+.tb-logi-dbar .tip.is-l {
+  transform: translateX(calc(-100% - 12px));
+}
+.tb-logi-dbar .tip b {
+  font: var(--tb-label);
+  font-weight: 600;
+}
+.tb-logi-dbar .tip span {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tb-logi-dbar .tip em {
+  font: var(--tb-caption);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-logi-dbar .x {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  column-gap: 4px;
+  height: 24px;
+  padding-top: 4px;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+  text-align: center;
+  white-space: nowrap;
+}
+.tb-logi-dbar .x span {
+  min-width: 0;
+  overflow: visible;
+}
+.tb-logi-dbar .x .now {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+/* 윗부분 오른쪽에 놓이면 막대가 칸 높이를 채운다 */
+.tb-logi-daily.tb-hero-c {
+  display: flex;
+  flex-direction: column;
+}
+.tb-logi-daily.tb-hero-c .tb-logi-dbar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.tb-logi-daily.tb-hero-c .tb-logi-dbar .p {
+  flex: 1;
+  height: auto;
+  min-height: 176px;
+}
+
+/* ===================================================================
+ * 발주 내역
+ * =================================================================== */
+.tb-logi-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-logi-from .tb-in.tb-in {
+  width: 152px;
+}
+.tb-logi-grp-s + .tb-logi-grp-s {
+  margin-top: 8px;
+}
+.tb-logi-grp-h.tb-logi-grp-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px 0 16px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+  text-align: left;
+}
+.tb-logi-grp-h:hover {
+  background: var(--tb-hover);
+}
+.tb-logi-grp-h b {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-logi-grp-h span {
+  overflow: hidden;
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-grp-h svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--tb-text-2);
+}
+.tb-logi-grp-w {
+  flex: none;
+  font: var(--tb-label);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-danger-text);
+  white-space: nowrap;
+}
+/* 매장별 묶음 머리 오른쪽: 기간의 날짜 칸 (발주 · 저장만 · 반려/취소 · 없음) */
+.tb-logi-strip {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+}
+.tb-logi-strip i {
+  width: 8px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--cool-200);
+}
+.tb-logi-strip i.is-in {
+  background: var(--tb-mark-soft);
+}
+.tb-logi-strip i.is-in.now {
+  background: var(--tb-mark);
+}
+.tb-logi-strip i.is-draft {
+  background: var(--tb-warning-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-warning-text);
+}
+.tb-logi-strip i.is-dead {
+  background: var(--tb-danger-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-danger-text);
+}
+.tb-logi-strip + svg {
+  margin-left: 0;
+}
+.tb-logi-grp-h[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.tb-logi-grp-s .tb-logi-ol {
+  padding: 0 0 8px;
+}
+.tb-logi-grp-s .tb-logi-o:first-child {
+  border-top: 0;
+}
+
+/* 윗부분: 기간 요약 + 날짜별 막대 (세 겹: 들어온 · 저장만 · 반려/취소) */
+.tb-logi-hbar {
+  padding-top: 12px;
+}
+.tb-logi-hbar .p {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  column-gap: 4px;
+  align-items: end;
+  height: 152px;
+  padding-top: 20px;
+  border-bottom: 1px solid var(--tb-line-strong);
+}
+.tb-logi-hbar .c {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 2px 2px 0 0;
+  background: none;
+}
+.tb-logi-hbar .c:disabled {
+  cursor: default;
+}
+.tb-logi-hbar .st {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+}
+.tb-logi-hbar .st em {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  padding-bottom: 2px;
+  font: var(--tb-caption);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: center;
+}
+.tb-logi-hbar .st i {
+  flex-basis: 0;
+  min-height: 4px;
+  border-radius: 2px;
+}
+.tb-logi-hbar .st i.in {
+  background: var(--tb-mark-soft);
+}
+.tb-logi-hbar .st i.draft {
+  background: var(--tb-warning-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-warning-text);
+}
+.tb-logi-hbar .st i.dead {
+  background: var(--tb-danger-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-danger-text);
+}
+.tb-logi-hbar .c:hover:not(:disabled) i.in,
+.tb-logi-hbar .c.on i.in {
+  background: var(--tb-mark);
+}
+.tb-logi-hbar .c.on em {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+/* 하루를 고르면 나머지 막대는 한 단 흐리게 */
+.tb-logi-hbar.has-sel .c:not(.on) .st {
+  opacity: 0.48;
+}
+.tb-logi-hbar .x {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  column-gap: 4px;
+  height: 24px;
+  padding-top: 4px;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+  text-align: center;
+  white-space: nowrap;
+}
+.tb-logi-hbar .x span {
+  min-width: 0;
+  overflow: visible;
+}
+.tb-logi-hbar .x .we {
+  color: var(--brand-600);
+}
+.tb-logi-hbar .x .now {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-logi-hbar-k.tb-legend {
+  display: flex;
+  margin-top: 8px;
+}
+/* 윗부분 오른쪽 칸 높이를 막대가 채운다 (왼쪽 요약 줄과 아래 끝을 맞춘다) */
+.tb-logi-hhero .tb-hero-c {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 20px;
+}
+.tb-logi-hhero .tb-logi-hbar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.tb-logi-hhero .tb-logi-hbar .p {
+  flex: 1;
+  height: auto;
+  min-height: 152px;
+}
+.tb-logi-daysel.tb-btn {
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+/* 아직 안 한 매장 더 보기 */
+.tb-logi-more.tb-btn {
+  margin-top: 8px;
+}
+
+/* ===================================================================
+ * 팝업 (대리 발주 · 엑셀 · 반려 · 대리 취소 · 기록 삭제)
+ * =================================================================== */
+.tb-logi-dlg {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: rgba(18, 22, 28, 0.32);
+}
+.tb-logi-dlg-box {
+  display: flex;
+  flex-direction: column;
+  width: 480px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  max-height: calc(100vh - 64px);
+  border-radius: var(--tb-r-l);
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-pop);
+  outline: none;
+}
+/* 열 때 상자에 초점을 두지만(읽기 프로그램이 제목부터 읽게) 상자 테두리는 그리지 않는다 */
+.tb-logi-dlg-box:focus {
+  outline: none;
+}
+.tb-logi-dlg-box.is-wide {
+  width: 720px;
+}
+.tb-logi-dlg-h {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 20px 0 24px;
+}
+.tb-logi-dlg-h > div {
+  flex: 1;
+  min-width: 0;
+}
+.tb-logi-dlg-h h2 {
+  margin: 0;
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}
+.tb-logi-dlg-h p {
+  margin: 4px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-logi-dlg-x.tb-logi-dlg-x {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-2);
+}
+.tb-logi-dlg-x:hover {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb-logi-dlg-top {
+  position: relative;
+  z-index: 2;
+  padding: 16px 24px 0;
+}
+.tb-logi-dlg-b {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 24px 24px;
+  overflow-y: auto;
+}
+.tb-logi-dlg-f {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-logi-dlg-t {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb-logi-dlg-t + .tb-logi-dlg-t {
+  margin-top: 8px;
+}
+.tb-logi-f {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tb-logi-dlg-b > .tb-logi-f:first-child {
+  margin-top: 0;
+}
+.tb-logi-f > span {
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb-logi-dlg .tb-in:focus {
+  border-color: var(--tb-text) !important;
+  box-shadow: none !important;
+}
+.tb-logi-ta.tb-in.tb-in {
+  height: auto;
+  min-height: 88px;
+  padding: 8px 12px;
+  resize: vertical;
+}
+
+/* 대리 발주 */
+.tb-logi-px-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tb-logi-px-dup {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-warning-text);
+}
+.tb-logi-px-h,
+.tb-logi-px-r {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px 128px 104px;
+  column-gap: 16px;
+  align-items: center;
+}
+.tb-logi-px-h {
+  height: 32px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-logi-px-h .r {
+  text-align: right;
+}
+.tb-logi-px-h .c {
+  text-align: center;
+}
+.tb-logi-px-r {
+  min-height: 48px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-logi-px-r .n {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+.tb-logi-px-r.is-on .n {
+  font-weight: 600;
+}
+.tb-logi-px-r .n em {
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-3);
+  white-space: nowrap;
+}
+.tb-logi-req {
+  padding: 0 4px;
+  border-radius: var(--tb-r-s);
+  background: var(--tb-sunken);
+  font: var(--tb-caption);
+  font-style: normal;
+  font-weight: 500;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-logi-px-r .v {
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-logi-px-r .v.is-off {
+  color: var(--tb-text-off);
+}
+.tb-logi-qty {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  height: 32px;
+  border: 1px solid var(--tb-line-strong);
+  border-radius: var(--tb-r-m);
+  background: var(--tb-surface);
+}
+.tb-logi-qty button {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font: var(--tb-body-s);
+  color: var(--tb-text-2);
+}
+.tb-logi-qty button:hover:not(:disabled) {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb-logi-qty button:disabled {
+  color: var(--cool-300);
+  cursor: default;
+}
+.tb-logi-qty .tb-in.tb-in {
+  width: 48px;
+  height: 30px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  text-align: center;
+}
+.tb-logi-px-sum {
+  margin: 0 auto 0 0;
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-logi-px-sum b {
+  font-weight: 600;
+}
+.tb-logi-px-sum span {
+  margin-left: 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-logi-px-sum > span:only-child {
+  margin-left: 0;
+  font: var(--tb-label);
+  font-weight: 400;
+}
+.tb-logi-dlg-b > .tb-logi-f:last-child {
+  margin-top: 20px;
+}
+
+/* 엑셀 받기 */
+.tb-logi-xls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+
+/* ===================================================================
+ * 좁은 본문 (.tb-stack 폭 기준, 공용과 같은 900 · 700)
+ * =================================================================== */
+@container tbs (max-width: 899px) {
+  /* 오늘 발주 윗부분 왼쪽: 큰 숫자 · 상태 막대가 왼쪽 칸에 붙어 쌓이게 (가운데 빈 줄 없이) */
+  .tb-logi-today .tb-hero-k.tb-hero-k {
+    grid-template-rows: auto auto auto auto 1fr;
+  }
+  .tb-logi-today .tb-hero-k > .tb-kv.tb-kv {
+    grid-row: 1 / span 5;
+  }
+  .tb-logi-o-m {
+    grid-template-columns: 64px minmax(152px, 200px) minmax(0, 1fr) 96px 80px 28px;
+  }
+  .tb-logi-o-l {
+    display: none;
+  }
+  .tb-logi-o-sh {
+    display: inline;
+  }
+  .tb-logi-o-d {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
+    margin-left: 0;
+  }
+  .tb-logi-ctl-n {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .tb-logi-month .tb-ctl,
+  .tb-logi-hist .tb-ctl {
+    flex-wrap: wrap;
+  }
+}
+@container tbs (max-width: 699px) {
+  /* 1024 창: 윗부분 왼쪽을 두 칸 그대로 (큰 숫자 | 요약 줄). 한 칸으로 쌓으면 할 일 목록이 첫 화면 밖으로 밀린다 */
+  .tb-logi-hero .tb-hero-k.tb-hero-k {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  .tb-logi-hero .tb-hero-k > .tb-kv.tb-kv {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin: 0;
+  }
+  .tb-logi-today .tb-hero-k > .tb-kv.tb-kv {
+    grid-row: 1 / span 5;
+  }
+  .tb-logi-hbar .p,
+  .tb-logi-hbar .x {
+    column-gap: 2px;
+  }
+  .tb-logi-strip i {
+    width: 6px;
+  }
+  .tb-logi-o-m {
+    grid-template-columns: 64px minmax(0, 1fr) 96px auto 28px;
+    grid-template-areas:
+      't s v a x'
+      't i i i x';
+    row-gap: 4px;
+    align-items: start;
+  }
+  .tb-logi-o-t,
+  .tb-logi-o-v,
+  .tb-logi-o-x.tb-logi-o-x {
+    align-self: center;
+  }
+  .tb-logi-o-i.tb-logi-o-i {
+    grid-row: 2;
+  }
+  .tb-logi-o-l {
+    display: inline;
+  }
+  .tb-logi-o-sh {
+    display: none;
+  }
+  .tb-logi-pick li,
+  .tb-logi-month .tb-logi-pick li {
+    grid-template-columns: minmax(120px, 1fr) minmax(0, 1fr) 88px 80px;
+  }
+  .tb-logi-month .tb-logi-pick .p {
+    display: none;
+  }
+  .tb-logi-grid .r {
+    grid-template-columns: 88px repeat(var(--n), minmax(0, 1fr)) 32px;
+  }
+  .tb-logi-wk-r {
+    grid-template-columns: 96px repeat(7, minmax(0, 1fr)) 152px;
+  }
+}
+
+/* =====================================================================
+ * 좁은 화면 (~860px, 2차 틀) — 2026-12-19
+ *  윗부분 판: 틀의 덩어리 안쪽 20 이 .tb-hero(안쪽 0)에도 붙어 두 겹이 되던 것을 되돌리고, 큰 숫자 · 요약 줄을 한 칸으로 쌓는다
+ *  표처럼 칸이 많은 줄은 두 줄로 다시 놓는다 (화면 밖으로 밀지 않게)
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'][data-mood='krea'] .tb .tb-panel.tb-logi-hero {
+    padding: 0;
+  }
+  html[data-tb='n'] .tb .tb-logi-hero .tb-hero-k.tb-hero-k {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    padding: 20px;
+  }
+  html[data-tb='n'] .tb .tb-logi-hero .tb-hero-k > .tb-kv.tb-kv {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 16px;
+  }
+  html[data-tb='n'] .tb .tb-logi-hero .tb-hero-c {
+    padding: 20px 20px 12px;
+  }
+
+  /* 월 A 매장별 금액: [순위 · 매장 · 금액 · 건수] / [막대 · 비중] */
+  html[data-tb='n'] .tb-logi-rk button {
+    grid-template-columns: 20px minmax(0, 1fr) auto 40px;
+    grid-template-areas: 'i n v c' '. b b p';
+    row-gap: 4px;
+    height: auto;
+    min-height: 48px;
+    padding: 8px;
+  }
+  html[data-tb='n'] .tb-logi-rk .i {
+    grid-area: i;
+  }
+  html[data-tb='n'] .tb-logi-rk .n {
+    grid-area: n;
+  }
+  html[data-tb='n'] .tb-logi-rk .b {
+    grid-area: b;
+    height: 8px;
+  }
+  html[data-tb='n'] .tb-logi-rk .v {
+    grid-area: v;
+  }
+  html[data-tb='n'] .tb-logi-rk .c {
+    grid-area: c;
+  }
+  html[data-tb='n'] .tb-logi-rk .p {
+    grid-area: p;
+  }
+  html[data-tb='n'] .tb-logi-rk-x {
+    padding-left: 36px;
+  }
+}
+
+@media (max-width: 860px) {
+  /* 월 B 매장 × 날짜: 날짜 숫자는 1 · 10 · 20 · 30 만 (칸이 6px 남짓이라 다 쓰면 겹친다), 줄은 누르기 좋게 40 */
+  html[data-tb='n'] .tb-logi-grid .r {
+    grid-template-columns: 80px repeat(var(--n), minmax(0, 1fr)) 32px;
+    column-gap: 2px;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-grid .r.is-h {
+    height: 28px;
+  }
+  html[data-tb='n'] .tb-logi-grid .r.is-h .d {
+    visibility: hidden;
+    overflow: visible;
+    white-space: nowrap;
+  }
+  html[data-tb='n'] .tb-logi-grid .r.is-h .d:is(:nth-child(2), :nth-child(11), :nth-child(21), :nth-child(31)) {
+    visibility: visible;
+  }
+  html[data-tb='n'] .tb-logi-grid .n button {
+    width: 100%;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-grid .c {
+    height: 24px;
+    padding: 0;
+  }
+
+  /* 품목별 발주량: [품목 · 금액] / [막대 · 수량 · 비중] */
+  html[data-tb='n'] .tb-logi-pick li,
+  html[data-tb='n'] .tb-logi-month .tb-logi-pick li {
+    grid-template-columns: minmax(0, 1fr) 88px 48px;
+    grid-template-areas: 'n v v' 'b q p';
+    column-gap: 12px;
+    row-gap: 4px;
+    height: auto;
+    padding: 8px 0;
+  }
+  html[data-tb='n'] .tb-logi-pick .n {
+    grid-area: n;
+  }
+  html[data-tb='n'] .tb-logi-pick .b {
+    grid-area: b;
+  }
+  html[data-tb='n'] .tb-logi-pick .q {
+    grid-area: q;
+  }
+  html[data-tb='n'] .tb-logi-pick .v {
+    grid-area: v;
+  }
+  html[data-tb='n'] .tb-logi-pick .p,
+  html[data-tb='n'] .tb-logi-month .tb-logi-pick .p {
+    display: block;
+    grid-area: p;
+    min-width: 40px;
+  }
+  html[data-tb='n'] .tb-logi-pick li:not(:has(.p)) {
+    grid-template-areas: 'n v v' 'b b q';
+  }
+}
+
+@media (max-width: 860px) {
+  /* 상태 거르기 칩 · 기간 칩: 한 줄 안에서 옆으로 밀어 본다 */
+  html[data-tb='n'] .tb :is(.tb-logi-today, .tb-logi-hist, .tb-logi-month) :is(.tb-rk-ctl, .tb-ctl) > .tb-chips {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] .tb :is(.tb-logi-today, .tb-logi-hist, .tb-logi-month) :is(.tb-rk-ctl, .tb-ctl) > .tb-chips::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] .tb :is(.tb-logi-today, .tb-logi-hist, .tb-logi-month) :is(.tb-rk-ctl, .tb-ctl) > .tb-chips .tb-chip {
+    flex: none;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb :is(.tb-logi-today, .tb-logi-hist, .tb-logi-month) .tb-btn.tb-btn-text {
+    min-height: 40px;
+  }
+
+  /* 발주 한 건: [매장 · 번호 | 금액] / [품목] / [상태 · 버튼 | 펼치기] */
+  html[data-tb='n'] .tb-logi-o-m.tb-logi-o-m {
+    grid-template-columns: minmax(0, 1fr) auto 40px;
+    grid-template-areas:
+      's v v'
+      'i i i'
+      't a x';
+    column-gap: 12px;
+    row-gap: 8px;
+    align-items: center;
+    padding: 12px 0;
+  }
+  html[data-tb='n'] .tb-logi-o-t {
+    justify-self: start;
+  }
+  html[data-tb='n'] .tb-logi-o-i.tb-logi-o-i {
+    grid-row: auto;
+  }
+  html[data-tb='n'] .tb-logi-o-a .tb-btn.tb-btn,
+  html[data-tb='n'] .tb-logi-o-acts .tb-btn.tb-btn {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-o-x.tb-logi-o-x {
+    width: 40px;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-o-d {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
+    margin: 0 0 16px;
+    padding: 16px;
+  }
+  html[data-tb='n'] .tb-logi-o-its li {
+    grid-template-columns: minmax(0, 1fr) 64px 88px;
+    column-gap: 8px;
+    height: auto;
+    min-height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-o-its .n {
+    padding: 8px 0;
+    white-space: normal;
+  }
+  html[data-tb='n'] .tb-logi-o-acts .tb-chips.tb-chips {
+    flex-wrap: wrap;
+  }
+  html[data-tb='n'] .tb-logi-o-acts .tb-chip.tb-chip {
+    height: 40px;
+  }
+
+}
+
+@media (max-width: 860px) {
+  /* 오늘 C 최근 7일: 날짜 칸이 16px 남짓이라 머리 줄은 요일 한 글자만 (오늘은 굵게), 상태 칸은 내용만큼 */
+  html[data-tb='n'] .tb-logi-wk-r {
+    grid-template-columns: 64px repeat(7, minmax(0, 1fr)) auto;
+    column-gap: 4px;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-wk-r.is-h {
+    height: 28px;
+  }
+  html[data-tb='n'] .tb-logi-wk-r.is-h > span:not(:first-child):not(:last-child) {
+    font-size: 0;
+  }
+  html[data-tb='n'] .tb-logi-wk-r.is-h > span:not(:first-child):not(:last-child) em {
+    font: var(--tb-caption);
+  }
+  html[data-tb='n'] .tb-logi-wk-r.is-h .now em {
+    font-weight: 600;
+    color: var(--tb-text);
+  }
+  html[data-tb='n'] .tb-logi-wk-r .c {
+    padding: 10px 0;
+  }
+  html[data-tb='n'] .tb-logi-wk-r .s {
+    padding-left: 4px;
+  }
+  html[data-tb='n'] .tb-logi-wk-r .s .tb-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+
+  /* 발주 내역 B 매장별 머리: [매장 · 건수 · 반려 | 펼치기] / [날짜 칸] */
+  html[data-tb='n'] .tb-logi-grp-h.tb-logi-grp-h {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    height: auto;
+    min-height: 44px;
+    padding: 12px 12px 12px 16px;
+  }
+  html[data-tb='n'] .tb-logi-grp-h:has(.tb-logi-strip) > span:not(.tb-logi-strip) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  html[data-tb='n'] .tb-logi-grp-h svg {
+    order: 4;
+    margin-left: auto;
+  }
+  html[data-tb='n'] .tb-logi-grp-h .tb-logi-strip {
+    flex: 1 1 100%;
+    order: 9;
+    margin-left: 0;
+  }
+  html[data-tb='n'] .tb-logi-grp-h .tb-logi-strip i {
+    flex: 1;
+    width: auto;
+    max-width: 16px;
+  }
+}
+
+@media (max-width: 860px) {
+  /* 발주 내역 날짜별 막대: 열흘이 넘으면 날짜는 첫날 · 7일 간격 · 오늘만, 막대 위 숫자는 고른 날만 */
+  html[data-tb='n'] .tb-logi-hbar .p,
+  html[data-tb='n'] .tb-logi-hbar .x {
+    column-gap: 2px;
+  }
+  html[data-tb='n'] .tb-logi-hbar .x:has(> span:nth-child(11)) > span {
+    visibility: hidden;
+  }
+  html[data-tb='n'] .tb-logi-hbar .x:has(> span:nth-child(11)) > span:is(:first-child, :last-child, :nth-child(7n + 1):nth-last-child(n + 4)) {
+    visibility: visible;
+  }
+  html[data-tb='n'] .tb-logi-hbar .p:has(> .c:nth-child(11)) .c:not(.on) .st em {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  /* 발주 창 (아래에서 올라오는 판): 닫기 · 버튼 40, 좌우 16 */
+  html[data-tb='n'] .tb-logi-dlg-x.tb-logi-dlg-x {
+    width: 40px;
+    height: 40px;
+    margin: -4px -8px 0 0;
+  }
+  html[data-tb='n'] .tb-logi-dlg-h {
+    padding: 20px 16px 0;
+  }
+  html[data-tb='n'] .tb-logi-dlg-top {
+    padding: 16px 16px 0;
+  }
+  html[data-tb='n'] .tb-logi-dlg-b {
+    padding: 16px 16px 24px;
+  }
+  html[data-tb='n'] .tb-logi-dlg-f {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+  html[data-tb='n'] .tb-logi-dlg-f .tb-btn,
+  html[data-tb='n'] .tb-logi-dlg .tb-in:not(.tb-logi-ta) {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-dlg-f .tb-logi-px-sum {
+    flex-basis: 100%;
+  }
+  /* 대리 발주 품목 줄: [품목 이름] / [단가 | 수량 | 금액] */
+  html[data-tb='n'] .tb-logi-px-h {
+    display: none;
+  }
+  html[data-tb='n'] .tb-logi-px-r {
+    grid-template-columns: minmax(0, 1fr) auto 88px;
+    column-gap: 12px;
+    row-gap: 4px;
+    padding: 12px 0;
+  }
+  html[data-tb='n'] .tb-logi-px-r > :first-child {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+  html[data-tb='n'] .tb-logi-px-r > .v:nth-child(2) {
+    font: var(--tb-caption);
+    color: var(--tb-text-2);
+    text-align: left;
+  }
+  html[data-tb='n'] .tb-logi-qty {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-qty button {
+    width: 40px;
+    height: 38px;
+  }
+}
+
+/* =====================================================================
+ * 휴대폰 다듬기 (2026-12-20) — 모바일-다듬기-기준.md
+ * ===================================================================== */
+@media (max-width: 860px) {
+  /* 월 A 매장별 금액: 품목별 발주량과 같은 짜임 — [순위 · 매장 | 금액] / [막대 | 건수 · 비중] */
+  html[data-tb='n'] .tb-logi-rk button {
+    grid-template-columns: 20px minmax(0, 1fr) auto 48px;
+    grid-template-areas: 'i n n v' '. b c p';
+    column-gap: 12px;
+    row-gap: 8px;
+    padding: 12px 8px;
+  }
+  html[data-tb='n'] .tb-logi-rk .b {
+    align-self: center;
+  }
+  html[data-tb='n'] .tb-logi-rk .c,
+  html[data-tb='n'] .tb-logi-rk .p {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 860px) {
+  /* 오늘 A 아직 안 한 매장: [매장 · 점주 | 상태] / [마지막 발주] / [전화 · 대리 발주]
+   *  (상태 칸 56 + 버튼 둘이 가운데 글을 80px 로 눌러 '마지막 발주 …' 만 보이던 것) */
+  html[data-tb='n'] .tb-logi-todo li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'x l' 'a a';
+    align-items: start;
+    row-gap: 12px;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-logi-todo .tb-lv {
+    grid-area: l;
+  }
+  html[data-tb='n'] .tb-logi-todo .x {
+    grid-area: x;
+    min-width: 0;
+  }
+  html[data-tb='n'] .tb-logi-todo .d {
+    margin-top: 4px;
+  }
+  html[data-tb='n'] .tb-logi-todo .a {
+    grid-area: a;
+  }
+  html[data-tb='n'] .tb-logi-todo .a .tb-btn {
+    height: 40px;
+  }
+  /* 발주 한 건의 품목 줄: '외 6개' 같은 꼬리만 다음 줄로 넘어가지 않게 */
+  html[data-tb='n'] .tb-logi-o-i .t {
+    text-wrap: pretty;
+  }
+  html[data-tb='n'] .tb-logi-done {
+    margin-top: 16px;
+    text-wrap: pretty;
+  }
+}
+
+@media (max-width: 860px) {
+  /* 오늘 C 최근 7일: 한 줄에 [이름 | 7칸 | 상태]를 다 넣으면 상태 글 길이마다 칸 폭이 달라져 세로줄이 어긋났다
+   *  → 두 줄: [매장 이름 | 오늘 상태 · 전화 · 대리 발주] / [7일 칸을 폭 전체로]. 머리 줄은 요일만 */
+  html[data-tb='n'] .tb-logi-wk-r {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    column-gap: 4px;
+    row-gap: 4px;
+    height: auto;
+    padding: 8px 0 12px;
+    border-bottom: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb-logi-wk-r.is-h {
+    height: auto;
+    padding: 0 0 8px;
+  }
+  html[data-tb='n'] .tb-logi-wk-r.is-h > span:first-child,
+  html[data-tb='n'] .tb-logi-wk-r.is-h > span:last-child {
+    display: none;
+  }
+  html[data-tb='n'] .tb-logi-wk-r .n {
+    grid-row: 1;
+    grid-column: 1 / 4;
+    font-weight: 600;
+  }
+  html[data-tb='n'] .tb-logi-wk-r .s {
+    grid-row: 1;
+    grid-column: 4 / -1;
+    justify-self: end;
+    gap: 12px;
+    padding-left: 0;
+  }
+  html[data-tb='n'] .tb-logi-wk-r .c {
+    grid-row: 2;
+    height: 24px;
+    padding: 0;
+  }
+  html[data-tb='n'] .tb-logi-wk-k.tb-legend {
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 860px) {
+  /* 발주 창: 부제 '… 14시간 / 4분' 처럼 꼬리만 넘어가지 않게, 아래 단추는 폭을 채워 엄지로 */
+  html[data-tb='n'] .tb-logi-dlg-h p {
+    text-wrap: pretty;
+  }
+  html[data-tb='n'] .tb-logi-dlg-f {
+    row-gap: 12px;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  html[data-tb='n'] .tb-logi-dlg-f .tb-btn {
+    flex: 1 1 0;
+    height: 48px;
+  }
+  html[data-tb='n'] .tb-logi-dlg-f .tb-btn-pri {
+    flex-grow: 2;
+  }
+}

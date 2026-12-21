@@ -7,9 +7,12 @@ import {
   CONSULT_TOPICS,
   type ConsultItem,
 } from '@the-besir/shared';
-import { toast, SkChat, ChipBar } from '@the-besir/ui';
+import { toast, SkChat, ChipBar, Icon } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { useSkin } from '@/design/skin';
+import { useOption } from '@/design/options';
 import { wakeNow } from './wake';
+import './consult-n.css';
 
 /** 어디서든 깍두기 상담 패널 열기 (사이드바 · AI 비서 화면). q 를 주면 입력창에 넣어 둔다 */
 export function openConsult(q?: string) {
@@ -37,6 +40,15 @@ const Cube = () => (
   </div>
 );
 
+/** 2차 시안 전용 선 아이콘 (Icon 묶음에 없는 클립 · 닫기). Icon 과 같은 굵기 */
+const Line = ({ d, size = 18 }: { d: string; size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={d} />
+  </svg>
+);
+const CLIP = 'M20 11.5l-8.1 8.1a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8';
+const XMARK = 'M6 6l12 12M18 6L6 18';
+
 const fmtSize = (n: number) => (n / 1024 / 1024 < 1 ? `${Math.round(n / 1024)}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`);
 
 /**
@@ -46,6 +58,9 @@ const fmtSize = (n: number) => (n / 1024 / 1024 < 1 ? `${Math.round(n / 1024)}KB
  */
 export function ConsultPanel() {
   const { me } = useMe();
+  // 2차 시안: 아이콘 · 탭 글자만 바꾸고, 모양은 consult-n.css 가 html[data-tb='n'] 아래에서만 건다
+  const n = useSkin() === 'n';
+  const meLook = useOption('cs_me');
   const can = !!me && (me.access.ai ?? 'NONE') !== 'NONE';
   const [open, setOpen] = useState(false);
   const [show, setShow] = useState(false);
@@ -256,7 +271,7 @@ export function ConsultPanel() {
   const busyMsg = sending ?? (pdfish ? '문서를 꼼꼼히 읽고 있어요 · 30~90초' : thread.some((t) => t.status === 'RUNNING' && t.files.length) ? '사진을 살펴보고 있어요 · 10초 정도' : topic !== '일반' ? '관련 법령과 최신 기준을 확인하고 있어요 · 10초 정도' : '생각하고 있어요');
 
   return (
-    <div id="kcon" className={show ? 'show' : ''}>
+    <div id="kcon" className={show ? 'show' : ''} data-me={n ? meLook : undefined}>
       <div className="cs-dim" onClick={close} />
       <aside
         className={`cs-pan ${drag ? 'drag' : ''}`}
@@ -285,20 +300,28 @@ export function ConsultPanel() {
             </button>
           )}
           <button className="cs-ib x" onClick={close} aria-label="닫기">
-            ×
+            {n ? <Line d={XMARK} /> : '×'}
           </button>
         </div>
         <ChipBar
           label="상담 주제"
-          style={{ padding: '10px 14px', flex: 'none' }}
+          className={n ? 'cs-tabs' : undefined}
+          style={n ? undefined : { padding: '10px 14px', flex: 'none' }}
           items={CONSULT_TOPICS.map(
             (t) =>
               [
                 t.key,
-                <>
-                  {t.icon} {t.key}
-                  {cnt[t.key] ? <sup className="cs-cn">{cnt[t.key]}</sup> : null}
-                </>,
+                n ? (
+                  <>
+                    {t.key}
+                    {cnt[t.key] ? <span className="cs-cn">{cnt[t.key]}</span> : null}
+                  </>
+                ) : (
+                  <>
+                    {t.icon} {t.key}
+                    {cnt[t.key] ? <sup className="cs-cn">{cnt[t.key]}</sup> : null}
+                  </>
+                ),
               ] as const,
           )}
           value={topic}
@@ -317,7 +340,7 @@ export function ConsultPanel() {
                       <div className="cs-fl">
                         {t.files.map((f) => (
                           <span key={f.id}>
-                            {/pdf/.test(f.mime) ? '📄' : /text/.test(f.mime) ? '📝' : '🖼'} {f.name}
+                            {n ? <Icon name={/image/.test(f.mime) ? 'image' : 'contract'} size={14} /> : /pdf/.test(f.mime) ? '📄' : /text/.test(f.mime) ? '📝' : '🖼'} {f.name}
                           </span>
                         ))}
                       </div>
@@ -361,7 +384,10 @@ export function ConsultPanel() {
                         </div>
                       )}
                       <div className="cs-act">
-                        <button onClick={() => copy(t.answer ?? '')}>복사</button>
+                        <button onClick={() => copy(t.answer ?? '')}>
+                          {n && <Icon name="copy" size={14} />}
+                          복사
+                        </button>
                         <span className="xs mut">{kst(t.doneAt ?? t.createdAt)}</span>
                       </div>
                     </div>
@@ -373,11 +399,18 @@ export function ConsultPanel() {
             <div className="cs-wel">
               <Cube />
               <h3>{topic === '일반' && me ? `무엇이든 물어보세요, ${me.user.name}님` : T.title}</h3>
-              <p style={{ whiteSpace: 'pre-line' }}>{T.desc}</p>
+              <p style={{ whiteSpace: 'pre-line' }}>{n ? T.desc.replace(/📎\s?로/g, '첨부 버튼으로') : T.desc}</p>
               <div className="cs-ex">
                 {T.ex.map((q) => (
                   <button key={q} onClick={() => ask(q)}>
-                    {q}
+                    {n && /^📎/.test(q) ? (
+                      <>
+                        <Line d={CLIP} size={16} />
+                        {q.replace(/^📎\s*/, '')}
+                      </>
+                    ) : (
+                      q
+                    )}
                   </button>
                 ))}
               </div>
@@ -412,7 +445,7 @@ export function ConsultPanel() {
                     <small>{fmtSize(f.size)}</small>
                   </em>
                   <button onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label="삭제">
-                    ×
+                    {n ? <Line d={XMARK} size={14} /> : '×'}
                   </button>
                 </span>
               ))}
@@ -420,7 +453,7 @@ export function ConsultPanel() {
           )}
           <div className="cs-row">
             <label className="cs-ib clip" title="사진 · PDF 첨부">
-              📎
+              {n ? <Line d={CLIP} /> : '📎'}
               <input
                 ref={fileRef}
                 type="file"
@@ -464,10 +497,10 @@ export function ConsultPanel() {
                 wakeNow();
               }}
             >
-              🎙
+              {n ? <Icon name="mic" /> : '🎙'}
             </button>
             <button className="cs-send" title="보내기" disabled={!!sending || busyHere} onClick={() => send()}>
-              ↑
+              {n ? <Icon name="up" /> : '↑'}
             </button>
           </div>
           <div className="cs-note xs mut">AI 답변은 참고용이에요. 중요한 법률 · 계약 판단은 전문가와 확인하세요.</div>

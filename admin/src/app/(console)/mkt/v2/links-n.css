@@ -1,0 +1,557 @@
+/*
+ * 마케팅 > 매장 링크 2차 (2026-12-19). 이름은 .tb-mkt-ln- 로 시작한다.
+ *  - 값은 뜻 이름 토큰만. 글자 12px 이상 · 정수 px · 여백 4의 배수(예외 2)
+ *  - 흰 바탕 위 버튼은 회색 면(--tb-ctl-bg), 회색 덩어리 위 버튼은 흰 면
+ *  - 좁은 화면은 본문 폭(.tb-stack, @container tbs)을 본다
+ */
+
+.tb-mkt-ln {
+  gap: 32px;
+}
+
+/* ===== 채널별로 채운 매장 (회색 덩어리) ===== */
+/* .tb-hero 는 회색 면만 빌리고, 두 칸 나눔은 쓰지 않는다 (제목 줄 → 다섯 칸) */
+.tb .tb-panel.tb-mkt-ln-sum {
+  display: block;
+}
+.tb-mkt-ln-sg {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px -12px -12px;
+}
+.tb .tb-mkt-ln-sc {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--tb-r-l);
+  background: none;
+  font: var(--tb-label);
+  color: var(--tb-text);
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-mkt-ln-sc:disabled {
+  cursor: default;
+}
+.tb .tb-mkt-ln-sc:not(:disabled):hover,
+.tb .tb-mkt-ln-sc[aria-pressed='true'] {
+  background: var(--white);
+}
+.tb-mkt-ln-sc .l {
+  color: var(--tb-text-2);
+  font-weight: 500;
+}
+.tb-mkt-ln-sc .v {
+  font: 600 28px/36px var(--tb-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.28px;
+  color: var(--tb-text);
+}
+.tb-mkt-ln-sc .v small {
+  font: var(--tb-label);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--tb-text-2);
+}
+.tb-mkt-ln-sc .b {
+  display: block;
+  height: 4px;
+  margin: 4px 0 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--tb-ctl-bg-hover);
+}
+.tb-mkt-ln-sc .b i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tb-mark);
+}
+.tb-mkt-ln-sc .s {
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-ln-sc.is-gap .s {
+  color: var(--tb-danger-text);
+}
+
+/* ===== 목록 머리 ===== */
+.tb-mkt-ln-sec > .tb-sec-h {
+  margin-bottom: 12px;
+}
+.tb-mkt-ln-f {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font: var(--tb-label);
+  color: var(--tb-text);
+}
+
+/* ===== 채널 버튼 하나 ===== */
+.tb-mkt-ln-chip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 40px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+}
+.tb-mkt-ln-chip:hover {
+  background: var(--tb-ctl-bg-hover);
+}
+.tb-mkt-ln-chip.is-wide {
+  flex: 0 1 280px;
+}
+.tb .tb-mkt-ln-chip .e {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 12px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  font: var(--tb-label);
+  color: var(--tb-text);
+  text-align: left;
+  cursor: pointer;
+}
+.tb-mkt-ln-chip.is-empty .e {
+  padding-right: 12px;
+}
+.tb-mkt-ln-chip .l {
+  flex: none;
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-mkt-ln-chip .v {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-ln-chip.is-empty .v {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--tb-danger-text);
+}
+.tb-mkt-ln-chip .v svg,
+.tb-mkt-ln-add svg {
+  flex: none;
+}
+/* 열기: 버튼 오른쪽 작은 아이콘 */
+.tb .tb-mkt-ln-chip .o,
+.tb .tb-mkt-ln-col .o,
+.tb .tb-mkt-ln-cards .o {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-ln-chip .o {
+  margin-right: 4px;
+}
+.tb .tb-mkt-ln-chip .o:hover {
+  background: var(--white);
+  color: var(--tb-text);
+}
+.tb-mkt-ln-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: var(--tb-label);
+  color: var(--tb-danger-text);
+}
+
+/* 매장 이름 + 구분 · 빈 칸 수 */
+.tb-mkt-ln-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb-mkt-ln-who b {
+  overflow: hidden;
+  font: var(--tb-body-s);
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-ln-who span {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-ln-who em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--tb-danger-text);
+}
+
+/* ===== A 매장 줄 ===== */
+.tb .tb-mkt-ln-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mkt-ln-rows > li {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: center;
+  min-height: 64px;
+  padding: 12px 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-mkt-ln-rows > li:last-child {
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-mkt-ln-chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* ===== B 채널 칸 ===== */
+.tb-mkt-ln-cols {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.tb-mkt-ln-col {
+  min-width: 0;
+}
+.tb .tb-mkt-ln-col h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--tb-line-strong);
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-mkt-ln-col h3 span {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-mkt-ln-col h3 span.is-gap {
+  font-weight: 500;
+  color: var(--tb-danger-text);
+}
+.tb .tb-mkt-ln-col ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mkt-ln-col li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-mkt-ln-col li:hover {
+  background: var(--tb-hover);
+}
+.tb .tb-mkt-ln-col .e {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tb-mkt-ln-col .e b {
+  max-width: 100%;
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  font-weight: 500;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-ln-col .e > span:not(.tb-mkt-ln-add) {
+  max-width: 100%;
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-ln-col .tb-mkt-ln-add {
+  font: var(--tb-caption);
+  font-weight: 500;
+}
+.tb-mkt-ln-col .tb-mkt-ln-add svg {
+  width: 12px;
+  height: 12px;
+}
+.tb .tb-mkt-ln-col .o:hover {
+  background: var(--tb-ctl-bg-hover);
+  color: var(--tb-text);
+}
+
+/* ===== C 매장 카드 ===== */
+.tb .tb-mkt-ln-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mkt-ln-cards > li {
+  min-width: 0;
+  padding: 20px 12px 12px;
+  border-radius: var(--tb-r-l);
+  background: var(--tb-block);
+}
+.tb-mkt-ln-cards > li > .tb-mkt-ln-who {
+  padding: 0 8px 12px;
+}
+.tb .tb-mkt-ln-cards > li > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mkt-ln-cards > li > ul > li {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  border-radius: var(--tb-r-m);
+}
+.tb-mkt-ln-cards > li > ul > li:hover {
+  background: var(--white);
+}
+.tb .tb-mkt-ln-cards .e {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: var(--tb-label);
+  text-align: left;
+  cursor: pointer;
+}
+.tb-mkt-ln-cards .e .l {
+  flex: none;
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-mkt-ln-cards .e .v {
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-ln-cards .tb-mkt-ln-add {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--white);
+}
+.tb .tb-mkt-ln-cards .o:hover {
+  background: var(--tb-ctl-bg);
+  color: var(--tb-text);
+}
+
+/* ===== 본사 채널 ===== */
+.tb-mkt-ln-hq {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tb .tb-mkt-ln-sns {
+  gap: 8px;
+  color: var(--tb-text);
+  text-decoration: none;
+}
+.tb .tb-mkt-ln-sns svg {
+  color: var(--tb-text-2);
+}
+
+/* ===== 창 ===== */
+.tb .tb-mkt-ln-in {
+  width: 100%;
+  padding: 0 12px;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+.tb .tb-mkt-ln-hint {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-ln-sug {
+  align-self: flex-start;
+}
+.tb .tb-mkt-ln-now {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  text-decoration: none;
+}
+.tb .tb-mkt-ln-now:hover {
+  color: var(--tb-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb .tb-mkt-ln-clr {
+  margin-right: auto;
+  color: var(--tb-danger-text);
+}
+
+/* ===== 좁은 본문 ===== */
+@container tbs (max-width: 960px) {
+  .tb-mkt-ln-sg {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tb-mkt-ln-rows > li {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .tb-mkt-ln-chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tb-mkt-ln-cols {
+    grid-template-columns: repeat(min(var(--n, 5), 2), minmax(0, 1fr));
+  }
+}
+
+/* =====================================================================
+ * 좁은 화면 (~860px, 2차 틀 모바일). PC 는 그대로
+ *  - 채운 매장 칸은 두 칸씩, 매장 줄(A)의 채널 버튼도 두 칸씩 (값이 읽히게)
+ *  - 채널 칸(B)은 한 줄에 하나, 열기 아이콘은 누르는 자리 40
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb .tb-mkt-ln-chip .o {
+    width: 40px;
+    height: 40px;
+    margin-right: 0;
+  }
+  html[data-tb='n'] .tb :is(.tb-mkt-ln-col, .tb-mkt-ln-cards) .o {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (max-width: 699px) {
+  html[data-tb='n'] .tb-mkt-ln-sg {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-tb='n'] .tb-mkt-ln-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-tb='n'] .tb-mkt-ln-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* =====================================================================
+ * 폰 폭 다듬기 (2026-12-20) — design-references/krea-mood/모바일-다듬기-기준.md
+ *  - 매장 줄(A): 두 칸 버튼은 아이디가 잘려 읽히지 않는다 → 한 묶음 안에 채널을 한 줄씩
+ *    (이름 칸 폭을 맞춰 값이 같은 세로선에서 시작)
+ * ===================================================================== */
+@media (max-width: 699px) {
+  html[data-tb='n'] .tb-mkt-ln-chips {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    overflow: hidden;
+    border-radius: var(--tb-r-m);
+    background: var(--tb-ctl-bg);
+  }
+  html[data-tb='n'] .tb-mkt-ln-chips > .tb-mkt-ln-chip {
+    height: 44px;
+    border-radius: 0;
+    background: none;
+  }
+  html[data-tb='n'] .tb-mkt-ln-chips > .tb-mkt-ln-chip + .tb-mkt-ln-chip {
+    border-top: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb-mkt-ln-chips > .tb-mkt-ln-chip:hover {
+    background: var(--tb-ctl-bg-hover);
+  }
+  html[data-tb='n'] .tb .tb-mkt-ln-chips .tb-mkt-ln-chip .e {
+    gap: 12px;
+    padding-left: 16px;
+    border-radius: 0;
+  }
+  html[data-tb='n'] .tb-mkt-ln-chips .tb-mkt-ln-chip .l {
+    width: 56px;
+  }
+  html[data-tb='n'] .tb .tb-mkt-ln-chips .tb-mkt-ln-chip .o {
+    margin-right: 4px;
+  }
+}
+@media (max-width: 699px) {
+  /* 본사 채널: 매장 줄과 같은 묶음 목록 (이름 왼쪽 · 열기 아이콘 오른쪽) */
+  html[data-tb='n'] .tb-mkt-ln-hq {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    overflow: hidden;
+    border-radius: var(--tb-r-m);
+    background: var(--tb-ctl-bg);
+  }
+  html[data-tb='n'] .tb-mkt-ln-hq > .tb-mkt-ln-chip {
+    height: 44px;
+    border-radius: 0;
+    background: none;
+  }
+  html[data-tb='n'] .tb .tb-mkt-ln-hq > .tb-mkt-ln-chip .e {
+    gap: 12px;
+    padding-left: 16px;
+    border-radius: 0;
+  }
+  html[data-tb='n'] .tb .tb-mkt-ln-hq > .tb-mkt-ln-chip .o {
+    margin-right: 4px;
+  }
+  html[data-tb='n'] .tb .tb-mkt-ln-hq > .tb-mkt-ln-sns {
+    justify-content: space-between;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-top: 1px solid var(--tb-line);
+    border-radius: 0;
+    background: none;
+    font-weight: 500;
+  }
+  html[data-tb='n'] .tb .tb-mkt-ln-hq > .tb-mkt-ln-sns:hover {
+    background: var(--tb-ctl-bg-hover);
+  }
+}

@@ -1,0 +1,1461 @@
+/* =====================================================================
+ * 매장 2차 전용 모양. 이 화면에서만 실린다 (stores-n.tsx 에서 import).
+ * 선택자는 모두 .tb-stores- 로 시작한다. 공용 클래스는 .tb-stores-x / .tb-stores-hero 아래에서만 고친다.
+ * 값은 tb-tokens.css 의 뜻 이름만 쓴다. 글자 12px 이상 · 굵기 400/500/600 · 여백 4의 배수(예외 2)
+ * 색: 계약 만료 지남 · 90일 안 = 위험(빨강) · 180일 안 · 확인 필요 · 빠진 정보 = 주의(주황) · 직영 = 정보(파랑) · 나머지 회색
+ * ===================================================================== */
+
+/* ----- 공용 이름표 · 입력칸을 이 화면 안에서만 맞춤 ----- */
+html[data-tb] .tb .tb-stores-in {
+  height: 36px;
+  border: 1px solid var(--tb-line-strong) !important;
+  border-radius: var(--tb-r-m) !important;
+  background: var(--tb-surface) !important;
+  box-shadow: none !important;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+html[data-tb] .tb .tb-stores-in:focus {
+  border-color: var(--tb-text) !important;
+  outline: none;
+  box-shadow: none !important;
+}
+html[data-tb] .tb .tb-stores-in[readonly] {
+  background: var(--tb-sunken) !important;
+  color: var(--tb-text-2);
+}
+html[data-tb] .tb .tb-stores-ta {
+  height: auto;
+  min-height: 88px;
+  padding: 8px 12px;
+  resize: vertical;
+}
+
+/* 링크로 만든 버튼: 밑줄 없이 버튼 모양 그대로 */
+.tb .tb-stores-x a.tb-btn,
+.tb.tb-stores-dlg a.tb-btn {
+  text-decoration: none;
+}
+
+/* ----- 불러오는 중 · 못 불러옴 · 비어 있음 ----- */
+.tb-stores-sk-kv {
+  margin-top: 24px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-stores-sk-kv > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+}
+.tb-stores-sk-kv > div + div {
+  border-top: 1px solid var(--tb-line);
+}
+.tb-stores-sk-li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb .tb-stores-fail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+/* ----- 윗부분 왼쪽: 상태 막대 (오픈 준비는 옅은 회색) ----- */
+.tb-stores-lvbar i.is-prep,
+.tb-stores-lvbar-l i.is-prep {
+  background: var(--cool-300);
+}
+.tb .tb-stores-hero .tb-hero-d {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.tb .tb-stores-kfoot {
+  margin-top: 16px;
+}
+
+/* ----- 윗부분 오른쪽 A: 챙길 매장 ----- */
+.tb .tb-stores-todo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-stores-todo li {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-stores-todo li > .tb-lv {
+  align-self: start;
+  justify-self: start;
+  margin-top: 2px;
+}
+.tb .tb-stores-todo .txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tb-stores-todo .t {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-stores-todo .txt:hover .t {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tb-stores-todo .d {
+  margin-top: 2px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-more {
+  margin-top: 8px;
+}
+
+/* ----- 윗부분 오른쪽 B: 지역 판 ----- */
+.tb-stores-geo {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  column-gap: 24px;
+  margin-top: 8px;
+}
+.tb-stores-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 60px);
+  grid-template-rows: repeat(5, 52px);
+  gap: 4px;
+}
+.tb .tb-stores-tiles .t {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-sunken);
+  text-align: left;
+  cursor: pointer;
+}
+.tb-stores-tiles .t .r {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-stores-tiles .t .v {
+  font: var(--tb-body-s);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb .tb-stores-tiles .t:disabled {
+  background: var(--cool-50);
+  cursor: default;
+}
+.tb-stores-tiles .t:disabled .r {
+  color: var(--tb-text-3);
+}
+.tb .tb-stores-tiles .t.is-1 {
+  background: var(--brand-50);
+}
+.tb .tb-stores-tiles .t.is-2 {
+  background: var(--brand-100);
+}
+.tb .tb-stores-tiles .t.is-3 {
+  background: var(--brand-200);
+}
+.tb .tb-stores-tiles .t:not(:disabled):hover {
+  border-color: var(--tb-line-strong);
+}
+.tb .tb-stores-tiles .t[aria-pressed='true'] {
+  border-color: var(--tb-text);
+  box-shadow: inset 0 0 0 1px var(--tb-text);
+}
+.tb .tb-stores-geo-l .h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 0 0 4px;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-stores-geo-l .h b {
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-stores-geo-l .h .tb-btn {
+  margin-left: auto;
+}
+.tb .tb-stores-geo-l ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb .tb-stores-geo-l li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 1px solid var(--tb-line);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-stores-geo-l li button:hover {
+  background: var(--tb-hover);
+}
+.tb-stores-geo-l .n {
+  font: var(--tb-body-xs);
+  font-weight: 500;
+  color: var(--tb-text);
+}
+.tb-stores-geo-l .c {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-stores-geo-l .g {
+  display: inline-flex;
+  gap: 4px;
+  min-width: 0;
+}
+.tb .tb-stores-geo-l .is-rank li button {
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+}
+.tb-stores-geo-l .bar {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--tb-sunken);
+}
+.tb-stores-geo-l .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tb-mark);
+}
+.tb-stores-geo-l .v {
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--tb-text);
+}
+
+/* ----- 윗부분 오른쪽 C: 문 연 해 ----- */
+.tb-stores-yrs {
+  display: grid;
+  column-gap: 4px;
+  margin-top: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-stores-yrs .col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb-stores-yrs .stk {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  gap: 4px;
+  height: 152px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--tb-line-strong);
+}
+.tb .tb-stores-yrs .b {
+  flex: none;
+  height: 28px;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--tb-r-s);
+  background: var(--cool-200);
+  font: var(--tb-caption);
+  font-weight: 500;
+  color: var(--tb-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.tb .tb-stores-yrs .b:hover {
+  border-color: var(--tb-text-2);
+}
+.tb .tb-stores-yrs .b.is-check {
+  background: var(--tb-warning-bg);
+  border-color: var(--tb-warning-text);
+  color: var(--tb-warning-text);
+}
+.tb .tb-stores-yrs .b.is-preparing {
+  border: 1px dashed var(--cool-400);
+  background: var(--tb-surface);
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-yrs .b.is-closed {
+  background: var(--cool-50);
+  color: var(--tb-text-3);
+  text-decoration: line-through;
+}
+.tb .tb-stores-yrs .y {
+  margin: 8px 0 0;
+  font: var(--tb-label);
+  text-align: center;
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-yrs .is-now .y {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-stores-yrs .c {
+  margin: 0;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--tb-text-3);
+}
+.tb .tb-stores-yrs-s {
+  margin: 12px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text);
+}
+.tb .tb-stores-yrs-k {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-stores-yrs-k span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tb-stores-sw {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--cool-200);
+}
+.tb-stores-sw.is-check {
+  background: var(--tb-warning-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-warning-text);
+}
+.tb-stores-sw.is-preparing {
+  background: var(--tb-surface);
+  box-shadow: inset 0 0 0 1px var(--cool-400);
+}
+.tb-stores-sw.is-closed {
+  background: var(--cool-50);
+  box-shadow: inset 0 0 0 1px var(--tb-line-strong);
+}
+
+/* ----- 매장 목록: 조절 줄 ----- */
+.tb-stores-tbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+.tb-stores-qi {
+  position: relative;
+  display: block;
+  flex: 0 1 280px;
+  min-width: 200px;
+}
+.tb-stores-qi svg {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  color: var(--tb-text-3);
+  pointer-events: none;
+}
+html[data-tb] .tb .tb-stores-qi .tb-stores-in {
+  padding-left: 36px;
+}
+.tb-stores-sel {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.tb-stores-tbar .tb-chip:disabled {
+  color: var(--tb-text-off);
+  cursor: default;
+}
+
+/* ----- 줄 오른쪽 이름표 ----- */
+.tb-stores-flags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.tb-stores-flags:empty {
+  display: none;
+}
+
+/* ----- 목록 A: 목록 + 옆 상세 ----- */
+.tb-stores-md {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  align-items: start;
+  column-gap: 24px;
+}
+.tb .tb-stores-ls {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--tb-line);
+  list-style: none;
+}
+.tb-stores-ls li {
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb .tb-stores-li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'n f' 's f';
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--tb-r-m);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-stores-li:hover {
+  background: var(--tb-hover);
+}
+.tb .tb-stores-li[aria-current='true'] {
+  border-color: var(--tb-line-strong);
+  background: var(--tb-sunken);
+}
+.tb-stores-li .n {
+  grid-area: n;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-stores-li .s {
+  grid-area: s;
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tb-stores-li .x {
+  display: none;
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-stores-li .x.is-p {
+  grid-area: p;
+}
+.tb-stores-li .x.is-o {
+  grid-area: o;
+}
+.tb-stores-li .tb-stores-flags {
+  grid-area: f;
+  justify-content: flex-end;
+  max-width: 128px;
+}
+.tb-stores-side {
+  position: sticky;
+  top: 16px;
+  padding: 20px 24px 24px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+  background: var(--tb-surface);
+}
+.tb .tb-stores-side-a {
+  display: flex;
+  justify-content: flex-end;
+  margin: 16px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--tb-line);
+}
+
+/* ----- 매장 한 곳 정보 (옆 칸 · 정보 창) ----- */
+.tb-stores-sh-h {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb .tb-stores-sh-h .n {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}
+.tb .tb-stores-sh-h .m {
+  margin: 4px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-sh-h .a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.tb-stores-sh-h .a .tb-btn {
+  font-variant-numeric: tabular-nums;
+}
+.tb-stores-sh-g {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tb-stores-sh-s {
+  padding: 16px 0 4px;
+}
+.tb-stores-sh-s + .tb-stores-sh-s {
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-stores-sh-s h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-stores-sh-s h3 > span {
+  margin-left: auto;
+  font: var(--tb-caption);
+  font-weight: 400;
+  color: var(--tb-text-3);
+  text-align: right;
+}
+.tb .tb-stores-dl {
+  margin: 0;
+}
+.tb-stores-dl > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 6px 0;
+}
+.tb .tb-stores-dl dt {
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-dl dd {
+  margin: 0;
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  overflow-wrap: anywhere;
+}
+.tb .tb-stores-dl dd.is-none {
+  color: var(--tb-text-3);
+}
+.tb .tb-stores-dl dd.is-miss {
+  color: var(--tb-warning-text);
+}
+.tb .tb-stores-sh-p {
+  margin: 4px 0 8px;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-sh-l {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+/* 온라인 링크 버튼: 흰 바탕 위 회색 버튼. 앞에 로고(16px)를 넣을 때는 gap 8 그대로 쓰면 된다 */
+html[data-mood] .tb .tb-stores-sns {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--tb-ctl-bg) !important;
+  box-shadow: none !important;
+  font: var(--tb-label);
+  color: var(--tb-text);
+  text-decoration: none;
+}
+html[data-mood] .tb .tb-stores-sns:hover {
+  background: var(--tb-ctl-bg-hover) !important;
+}
+/* 정보 창 안: 묶음 두 칸 */
+.tb-stores-sh.is-wide .tb-stores-sh-g {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 32px;
+}
+.tb-stores-sh.is-wide .tb-stores-sh-s:nth-child(2) {
+  border-top: 0;
+}
+.tb-stores-sh.is-wide .tb-stores-sh-s:first-child {
+  padding-top: 0;
+}
+.tb-stores-sh.is-wide .tb-stores-sh-s:nth-child(2) {
+  padding-top: 0;
+}
+
+/* 계약 기간 막대 */
+.tb-stores-cbar {
+  padding: 4px 0;
+}
+.tb-stores-cbar .b {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--tb-sunken);
+}
+.tb-stores-cbar .b i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--cool-400);
+}
+.tb-stores-cbar.is-warn .b i {
+  background: var(--tb-warning);
+}
+.tb-stores-cbar.is-risk .b i {
+  background: var(--tb-danger);
+}
+.tb .tb-stores-cbar p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin: 8px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-stores-cbar p em {
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+.tb-stores-cbar .q {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+
+/* ----- 목록 B: 지역별 묶음 ----- */
+.tb-stores-bh,
+.tb-stores-br {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 144px 220px 64px;
+  align-items: center;
+  column-gap: 16px;
+}
+.tb-stores-bh {
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-grp section h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 20px 0 8px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-stores-grp section h3 span {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-stores-br {
+  min-height: 64px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb .tb-stores-br .nm {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tb-stores-br .nm .n {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-stores-br .nm:hover .n {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tb-stores-br .s {
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tb-stores-br .v,
+.tb-stores-br .o > span:first-child {
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-stores-br .o {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb-stores-br .o .s {
+  font-variant-numeric: tabular-nums;
+}
+.tb-stores-br .c .tb-stores-cbar {
+  padding: 0;
+}
+.tb-stores-br .c .tb-stores-cbar p {
+  margin-top: 4px;
+  font: var(--tb-caption);
+}
+
+/* ----- 폐업 기록 ----- */
+.tb .tb-stores-cl {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-stores-cl li {
+  padding: 12px 0 16px;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-stores-cl .h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.tb .tb-stores-cl .h .n {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+  cursor: pointer;
+}
+.tb-stores-cl .h .p {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-stores-cl .h .tb-btn {
+  margin-left: auto;
+}
+.tb .tb-stores-cl .m {
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-sunken);
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+.tb .tb-stores-cl .m.is-none {
+  color: var(--tb-warning-text);
+}
+.tb-stores-cl .g {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 32px;
+  margin-top: 16px;
+}
+.tb .tb-stores-cl .k {
+  margin: 0 0 4px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-stores-cl .q {
+  margin: 4px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+
+/* ----- 거래처 연락처 카드 ----- */
+.tb-stores-pc {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+}
+.tb-stores-pc .c {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+}
+.tb .tb-stores-pc .n {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-stores-pc .w {
+  margin: 2px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-call {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 8px;
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-sunken);
+  color: var(--tb-text);
+  text-decoration: none;
+}
+.tb .tb-stores-call:hover {
+  background: var(--cool-200);
+}
+.tb-stores-call svg {
+  flex: none;
+  color: var(--tb-text-2);
+}
+.tb-stores-call span {
+  display: flex;
+  flex-direction: column;
+}
+.tb-stores-call b {
+  font: var(--tb-title-s);
+  font-variant-numeric: tabular-nums;
+}
+.tb-stores-call em {
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-call.is-none {
+  font: var(--tb-label);
+  color: var(--tb-warning-text);
+}
+.tb-stores-pc .c footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.tb-stores-pc .c .tb-stores-dl {
+  margin-bottom: 4px;
+}
+.tb-stores-pc .c .tb-stores-dl > div {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+
+/* ----- 정보 창 ----- */
+.tb-stores-dlg {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: rgba(18, 22, 28, 0.32);
+}
+.tb-stores-dlg-box {
+  display: flex;
+  flex-direction: column;
+  width: 760px;
+  max-width: 100%;
+  max-height: calc(100vh - 64px);
+  border-radius: var(--tb-r-l);
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-pop);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+/* 창을 열 때 상자에 초점을 두지만(Tab 은 안으로 이어짐) 테두리는 그리지 않는다 */
+.tb.tb-stores-dlg .tb-stores-dlg-box:focus-visible {
+  outline: none;
+}
+.tb-stores-dlg-h {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 20px 16px 24px;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-stores-dlg-h > div {
+  flex: 1;
+  min-width: 0;
+}
+.tb .tb-stores-dlg-h h2 {
+  margin: 0;
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}
+.tb-stores-dlg-t {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tb .tb-stores-dlg-h p {
+  margin: 4px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-dlg-x {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-dlg-x:hover {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb-stores-dlg-b {
+  flex: 1;
+  min-height: 0;
+  padding: 20px 24px 24px;
+  overflow-y: auto;
+}
+.tb-stores-dlg-f {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-stores-dlg-n {
+  flex: 1;
+  min-width: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-stores-dlg-f .tb-btn-pri:disabled {
+  opacity: 0.5;
+}
+
+/* 입력 */
+.tb-stores-form > section + section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-stores-form h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0 0 12px;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-stores-form h3 em {
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+.tb-stores-fg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.tb .tb-stores-f {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.tb-stores-f > span {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb-stores-f > span em {
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-3);
+}
+.tb-stores-f.is-wide {
+  grid-column: 1 / -1;
+}
+.tb .tb-stores-f.is-note {
+  align-self: end;
+  min-height: 36px;
+  margin: 0;
+  padding-top: 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-stores-form section > .tb-stores-f.is-note {
+  margin-top: 8px;
+}
+.tb-stores-f .tb-chips {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+.tb .tb-stores-f .tb-chip:disabled {
+  cursor: default;
+}
+
+/* =====================================================================
+ * 좁은 본문 (1140 · 1024 창). .tb-stack 폭 기준
+ * ===================================================================== */
+@container tbs (max-width: 1099px) {
+  .tb-stores-md {
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  .tb-stores-bh,
+  .tb-stores-br {
+    grid-template-columns: minmax(0, 1fr) 144px 200px 64px;
+  }
+  .tb-stores-bh > :nth-child(2),
+  .tb-stores-br > .v {
+    display: none;
+  }
+  .tb-stores-sel {
+    margin-left: 0;
+  }
+}
+@container tbs (max-width: 899px) {
+  /* 큰 숫자 | 요약 줄 두 칸: 왼쪽 칸 항목이 많아 줄을 auto 로 두고 요약 줄이 모든 줄에 걸치게 */
+  .tb .tb-stores-hero .tb-hero-k {
+    grid-template-rows: repeat(5, auto) 1fr;
+  }
+  .tb .tb-stores-hero .tb-hero-k > .tb-kv {
+    grid-row: 1 / -1;
+  }
+  /* 목록 A: 옆 칸 대신 정보 창 */
+  .tb-stores-md {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tb-stores-side {
+    display: none;
+  }
+  /* 옆 칸이 없으니 줄에 매장 전화 · 점주 전화를 더 싣는다 */
+  .tb .tb-stores-li {
+    grid-template-columns: minmax(0, 1fr) 120px 168px 112px;
+    grid-template-areas: 'n p o f' 's p o f';
+    column-gap: 12px;
+  }
+  .tb-stores-li .x {
+    display: block;
+  }
+  /* 옆 칸이 없으면 '고른 줄' 표시도 뜻이 없다: 누르면 정보 창이 뜬다 */
+  .tb .tb-stores-li[aria-current='true'] {
+    border-color: transparent;
+    background: none;
+  }
+  .tb .tb-stores-li[aria-current='true']:hover {
+    background: var(--tb-hover);
+  }
+  .tb-stores-li .tb-stores-flags {
+    max-width: none;
+  }
+  .tb-stores-geo {
+    grid-template-columns: 252px minmax(0, 1fr);
+  }
+}
+@container tbs (min-width: 600px) and (max-width: 699px) {
+  /* 1024 창: 큰 숫자 | 요약 줄 두 칸을 그대로 둔다 (한 칸으로 내리면 첫 화면이 숫자로만 찬다) */
+  .tb .tb-stores-hero .tb-hero-k {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  .tb .tb-stores-hero .tb-hero-k > .tb-kv {
+    grid-column: 2;
+    margin-top: 0;
+  }
+}
+@container tbs (max-width: 599px) {
+  .tb .tb-stores-hero .tb-hero-k {
+    grid-template-rows: none;
+  }
+  .tb .tb-stores-hero .tb-hero-k > .tb-kv {
+    grid-row: auto;
+  }
+}
+@container tbs (max-width: 699px) {
+  .tb .tb-stores-li {
+    grid-template-columns: minmax(0, 1fr) 160px 104px;
+    grid-template-areas: 'n p f' 's o f';
+    row-gap: 0;
+  }
+  .tb-stores-li .x.is-o {
+    font: var(--tb-caption);
+  }
+  .tb-stores-geo {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
+  }
+  /* 목록 B: 점주 칸을 줄이고 계약은 기간 길이(5년 1개월)를 빼서 한 줄 그대로 */
+  .tb-stores-bh,
+  .tb-stores-br {
+    grid-template-columns: minmax(0, 1fr) 112px 176px 56px;
+    column-gap: 12px;
+  }
+  .tb-stores-br .c .tb-stores-cbar p em {
+    display: none;
+  }
+  .tb-stores-cl .g {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .tb-stores-qi {
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 760px) {
+  .tb-stores-fg,
+  .tb-stores-sh.is-wide .tb-stores-sh-g {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 아주 좁을 때(699 규칙보다 뒤에 둬야 이긴다): 목록 B 를 세로로 쌓는다 */
+@container tbs (max-width: 599px) {
+  .tb-stores-bh {
+    display: none;
+  }
+  .tb-stores-br {
+    grid-template-columns: minmax(0, 1fr) 56px;
+    row-gap: 8px;
+  }
+  .tb-stores-br .o,
+  .tb-stores-br .c {
+    grid-column: 1;
+  }
+}
+
+/* =====================================================================
+ * 좁은 화면 (~860px, 2차 틀) — 2026-12-19
+ *  윗부분: 틀의 덩어리 안쪽 20 이 대표 숫자 판(.tb-hero, 안쪽 0)에도 붙어 두 겹이 되던 것을 되돌린다
+ *  챙길 매장 줄: [이름표 / 할 일 글] | 버튼. 매장 목록: 찾기 · 구분(옆으로 밀기) · 지역 · 정렬 각 한 줄
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'][data-mood='krea'] .tb .tb-panel.tb-stores-hero {
+    padding: 0;
+  }
+  html[data-tb='n'] .tb .tb-stores-hero .tb-hero-k {
+    padding: 20px;
+  }
+  html[data-tb='n'] .tb .tb-stores-hero .tb-hero-c {
+    padding: 20px 20px 12px;
+  }
+
+  html[data-tb='n'] .tb-stores-todo li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'l a' 't a';
+    row-gap: 4px;
+  }
+  html[data-tb='n'] .tb-stores-todo li > .tb-lv {
+    grid-area: l;
+    margin-top: 0;
+  }
+  html[data-tb='n'] .tb .tb-stores-todo .txt {
+    grid-area: t;
+  }
+  html[data-tb='n'] .tb-stores-todo li > .tb-btn {
+    grid-area: a;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-stores-x .tb-btn.tb-btn-text {
+    min-height: 40px;
+  }
+
+  /* 매장 목록 거르기 줄 */
+  html[data-tb='n'] .tb .tb-stores-tbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  html[data-tb='n'] .tb .tb-stores-qi {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  html[data-tb='n'] .tb .tb-stores-qi svg {
+    top: 12px;
+  }
+  html[data-tb='n'] .tb .tb-stores-tbar .tb-stores-in,
+  html[data-tb='n'] .tb .tb-stores-sel .tb-sel-btn {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-stores-tbar > .tb-chips {
+    flex: 0 1 auto;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] .tb .tb-stores-tbar > .tb-chips::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] .tb .tb-stores-tbar > .tb-chips .tb-chip {
+    flex: none;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-stores-sel {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    margin-left: 0;
+  }
+  html[data-tb='n'] .tb .tb-stores-sel .tb-sel-btn {
+    width: 100%;
+  }
+  html[data-tb='n'] .tb .tb-stores-sel .tb-sel-l {
+    flex: none;
+    white-space: nowrap;
+  }
+  html[data-tb='n'] .tb .tb-stores-sel .tb-sel-v {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 860px) {
+  /* 목록 A 줄: [이름 · 직영 | 이름표] / [지역 · 점주] / [매장 전화  점주 전화] */
+  html[data-tb='n'] .tb .tb-stores-li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'n n f' 's s s' 'p o o';
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: 12px;
+  }
+  html[data-tb='n'] .tb-stores-li .x {
+    display: block;
+    font: var(--tb-caption);
+  }
+  html[data-tb='n'] .tb-stores-li .x.is-o {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* 목록 B 줄: 점주 이름 · 전화는 한 줄로 */
+  html[data-tb='n'] .tb-stores-br .o {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+  }
+  /* 거래처 카드: 340 칸이 좁은 화면 폭을 넘지 않게 */
+  html[data-tb='n'] .tb-stores-pc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-tb='n'] .tb-stores-pc .c {
+    padding: 16px;
+  }
+  html[data-tb='n'] .tb-stores-pc .c .tb-stores-dl > div {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  html[data-tb='n'] .tb .tb-stores-pc .n {
+    min-height: 40px;
+  }
+  /* 문 연 해 벽돌: 칸이 좁아 이름은 앞 두 글자만 (… 대신 자른다) */
+  html[data-tb='n'] .tb .tb-stores-yrs .b {
+    padding: 0 2px;
+    text-overflow: clip;
+  }
+}
+
+@media (max-width: 860px) {
+  /* 좁으면 옆 칸이 없어 '고른 줄' 표시를 지운다 (krea 화면 규칙보다 앞서게) */
+  html[data-tb='n'][data-mood] .tb .tb-stores-li[aria-current='true'] {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+  /* 정보 창: 닫기 · 누리집 링크 · 고치기의 고르기 단추를 누르기 좋게 40 */
+  html[data-tb='n'] .tb .tb-stores-dlg-x {
+    width: 40px;
+    height: 40px;
+  }
+  html[data-tb='n'][data-mood] .tb .tb-stores-sns,
+  html[data-tb='n'] .tb-stores-dlg .tb-in.tb-stores-in {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-stores-f .tb-chips {
+    flex-wrap: wrap;
+  }
+  html[data-tb='n'] .tb .tb-stores-f .tb-chip {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-stores-dlg-f .tb-btn {
+    height: 40px;
+  }
+}
+
+/* =====================================================================
+ * 휴대폰 다듬기 (2026-12-20) — 모바일-다듬기-기준.md
+ *  챙길 매장: [이름표 ……… 버튼] / 할 일 글은 폭 전체 (글이 버튼에 밀려 한두 글자씩 넘어가던 것)
+ *  목록 B 줄: [이름 · 주소 | 정보] / [점주 · 전화 한 줄] / [계약 막대 폭 전체]
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-stores-todo li {
+    grid-template-areas: 'l a' 't t';
+    row-gap: 8px;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-stores-todo li > .tb-lv {
+    align-self: center;
+  }
+  html[data-tb='n'] .tb-stores-todo .t {
+    text-wrap: pretty;
+  }
+  html[data-tb='n'] .tb-stores-todo .d {
+    margin-top: 4px;
+    text-wrap: pretty;
+  }
+
+  html[data-tb='n'] .tb-stores-br {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'n a' 'o o' 'c c';
+    align-items: start;
+    row-gap: 8px;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb .tb-stores-br .nm {
+    grid-area: n;
+    gap: 4px;
+  }
+  html[data-tb='n'] .tb-stores-br > .tb-btn {
+    grid-area: a;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-stores-br .o {
+    grid-area: o;
+    flex-direction: row;
+  }
+  html[data-tb='n'] .tb-stores-br .c {
+    grid-area: c;
+    min-width: 0;
+  }
+  html[data-tb='n'] .tb-stores-br .c > .s {
+    display: block;
+  }
+}
+
+/* 휴대폰 다듬기 (2026-12-20): 매장 정보 창
+ *  두 칸용(is-wide) 규칙이 한 칸에서도 남아 '영업'이 위 묶음에 붙던 것 → 묶음마다 선 + 위 16
+ *  이름 칸 112 → 88, 묶음 제목 옆 설명은 제목 아래 줄로, 계약 막대 아래 '알림 없음'도 아래 줄로
+ *  아래 줄: 설명은 폭 전체 한 줄, 단추는 그 아래 반반 */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-stores-sh.is-wide .tb-stores-sh-g {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-tb='n'] .tb-stores-sh.is-wide .tb-stores-sh-s:nth-child(2) {
+    padding-top: 16px;
+    border-top: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb-stores-sh-s {
+    padding: 16px 0 8px;
+  }
+  html[data-tb='n'] .tb .tb-stores-sh-s h3 {
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  html[data-tb='n'] .tb-stores-sh-s h3 > span {
+    flex-basis: 100%;
+    margin-left: 0;
+    text-align: left;
+  }
+  html[data-tb='n'] .tb-stores-dl > div {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  html[data-tb='n'] .tb-stores-sh .tb-stores-cbar p {
+    justify-content: flex-start;
+  }
+  html[data-tb='n'] .tb-stores-sh .tb-stores-cbar .q {
+    flex-basis: 100%;
+  }
+  html[data-tb='n'] .tb-stores-dlg-f {
+    flex-wrap: wrap;
+    row-gap: 12px;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  html[data-tb='n'] .tb-stores-dlg-n {
+    flex-basis: 100%;
+  }
+  html[data-tb='n'] .tb-stores-dlg-n:empty {
+    display: none;
+  }
+  html[data-tb='n'] .tb-stores-dlg-f .tb-btn {
+    flex: 1 1 0;
+    height: 48px;
+  }
+}

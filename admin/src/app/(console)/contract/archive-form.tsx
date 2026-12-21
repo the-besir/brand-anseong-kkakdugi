@@ -47,7 +47,7 @@ export function ArchiveForm({ c, category, stores, onClose }: { c?: Contract; ca
         <div className="fg fg3">
           <div>
             <label>제목</label>
-            <input value={v.title} onChange={(e) => set('title', e.target.value)} placeholder="예: 경기광주점 가맹계약서 (2024 종이)" />
+            <input value={v.title} onChange={(e) => set('title', e.target.value)} placeholder="예: 평택고덕점 가맹계약서 (2024 종이)" />
           </div>
           <div>
             <label>구분</label>

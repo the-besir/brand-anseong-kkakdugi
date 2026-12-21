@@ -1,0 +1,925 @@
+/*
+ * 마케팅 > 댓글 관리 2차 (/mkt/reply?skin=n). 이름은 .tb-mkt-rp- 로 시작한다.
+ *  - 공용 마케팅 모양(mkt-n.css) · 공용(tb.css) 이름은 다시 정의하지 않는다. 여기는 이 화면에만 있는 것
+ *  - 값은 뜻 이름 토큰만. 글자 12px 이상 · 정수 px · 여백 4의 배수(예외 2)
+ *  - 좁은 화면은 본문 폭(@container tbs)을 본다
+ */
+
+/* ===== 대표 숫자 칸: 자동 등록 스위치 ===== */
+.tb .tb-mkt-rp-auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tb .tb-mkt-rp-auto > span {
+  margin: 0;
+}
+.tb .tb-mkt-rp-sw {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-pill);
+  background: var(--tb-line-strong);
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+.tb .tb-mkt-rp-sw i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--white);
+  box-shadow: var(--tb-shadow-lift);
+  transition: transform 0.16s ease;
+}
+.tb .tb-mkt-rp-sw.is-on {
+  background: var(--tb-text);
+}
+.tb .tb-mkt-rp-sw.is-on i {
+  transform: translateX(16px);
+}
+.tb .tb-mkt-rp-sw:focus-visible {
+  outline: 2px solid var(--tb-line-strong);
+  outline-offset: 2px;
+}
+
+/* ===== 윗부분 오른쪽: 머리 · 단계는 한 줄 다 쓰고, 나눔 · 채널은 나란히 ===== */
+.tb-mkt-rp-hero .tb-hero-c {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 32px;
+  align-content: start;
+}
+.tb-mkt-rp-hero .tb-hero-c > * {
+  grid-column: 1 / -1;
+}
+.tb-mkt-rp-hero .tb-hero-c > :is(.tb-mkt-rp-split, .tb-mkt-rp-chs) {
+  grid-column: auto;
+  min-width: 0;
+  margin-top: 24px;
+}
+
+/* ----- A 처리 단계: 네 칸, 칸 사이 꺾쇠 ----- */
+.tb .tb-mkt-rp-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 24px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mkt-rp-flow li {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.tb-mkt-rp-flow li > svg {
+  position: absolute;
+  top: 50%;
+  left: -20px;
+  color: var(--tb-text-3);
+  transform: translateY(-50%);
+}
+.tb .tb-mkt-rp-flow button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--tb-r-l);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-mkt-rp-flow button:hover {
+  background: var(--tb-onblock-bg, var(--tb-ctl-bg));
+}
+.tb .tb-mkt-rp-flow button.is-hot {
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--tb-line);
+}
+.tb .tb-mkt-rp-flow button.is-hot:hover {
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--tb-line-strong);
+}
+.tb-mkt-rp-flow .n {
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb .tb-mkt-rp-flow b {
+  font: var(--tb-title-xl);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb .tb-mkt-rp-flow b small {
+  margin-left: 2px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb-mkt-rp-flow .s {
+  max-width: 100%;
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- 답글 필요 나눔: 한 줄 막대 + 범례 ----- */
+.tb-mkt-rp-bar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--tb-r-s);
+  background: var(--tb-sunken);
+}
+.tb-mkt-rp-bar i {
+  display: block;
+  flex: none;
+  height: 100%;
+}
+.tb-mkt-rp-bar .is-a,
+.tb-sw.tb-mkt-rp-sw-a,
+.tb-mkt-rp-lag .b .is-a {
+  background: var(--tb-part-a);
+}
+.tb-mkt-rp-bar .is-b,
+.tb-sw.tb-mkt-rp-sw-b,
+.tb-mkt-rp-lag .b .is-b {
+  background: var(--tb-part-b);
+}
+.tb-mkt-rp-bar .is-n,
+.tb-sw.tb-mkt-rp-sw-n {
+  background: var(--tb-danger);
+}
+.tb-mkt-rp-split .tb-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 12px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.tb-mkt-rp-chs .tb-mkt-bl li {
+  grid-template-columns: minmax(64px, 88px) minmax(40px, 1fr) 48px 96px;
+}
+
+/* ----- B 매장별 밀린 답글 ----- */
+.tb .tb-mkt-rp-lg {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.tb .tb-mkt-rp-lag {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tb .tb-mkt-rp-lag :is(button, .is-hq) {
+  display: grid;
+  grid-template-columns: minmax(96px, 176px) minmax(48px, 1fr) 56px 80px;
+  column-gap: 12px;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  box-sizing: content-box;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  text-align: left;
+}
+.tb .tb-mkt-rp-lag button {
+  cursor: pointer;
+}
+.tb .tb-mkt-rp-lag button:hover {
+  background: var(--tb-onblock-bg, var(--tb-ctl-bg));
+}
+.tb-mkt-rp-lag li:last-child {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-mkt-rp-lag .n {
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-rp-lag .is-hq .n {
+  color: var(--tb-text-2);
+}
+.tb-mkt-rp-lag .b {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--tb-r-s);
+  background: var(--tb-sunken);
+}
+.tb-mkt-rp-lag .b i {
+  display: block;
+  flex: none;
+  height: 100%;
+}
+.tb-mkt-rp-lag .v {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-mkt-rp-lag .s {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ----- C 먼저 볼 답글 (공용 .tb-ptodo 위에서 글 한 줄로) ----- */
+.tb-mkt-rp-urg li > div {
+  flex: 1;
+  min-width: 0;
+}
+.tb-mkt-rp-urg li > div > p {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-rp-urg li:last-child {
+  border-bottom: 0;
+}
+
+/* ===== 답글 달 것 ===== */
+.tb-mkt-rp-q {
+  scroll-margin-top: 16px;
+}
+.tb-mkt-rp-fl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0 20px;
+}
+
+/* 이름표 줄 */
+.tb .tb-mkt-rp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tb .tb-mkt-rp-tags:empty {
+  display: none;
+}
+
+/* 원문: 옅은 회색 면 하나로 답글 칸과 나눈다 */
+.tb .tb-mkt-rp-body {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-block);
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tb .tb-mkt-rp-note {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+
+/* ----- A 목록 + 답글 칸 ----- */
+.tb-mkt-rp-md {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: start;
+}
+.tb .tb-mkt-rp-li {
+  max-height: 720px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+.tb-mkt-rp-li li + li {
+  border-top: 1px solid var(--tb-line);
+}
+.tb-mkt-rp-li li:has(> .is-on),
+.tb-mkt-rp-li li:has(> .is-on) + li {
+  border-top-color: transparent;
+}
+.tb .tb-mkt-rp-li button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-mkt-rp-li button:hover {
+  background: var(--tb-block);
+}
+.tb .tb-mkt-rp-li button.is-on {
+  background: var(--tb-ctl-bg);
+}
+.tb-mkt-rp-li .h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.tb-mkt-rp-li .h b {
+  flex: none;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-mkt-rp-li .h span {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-rp-li .h em {
+  flex: none;
+  margin-left: auto;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-3);
+  white-space: nowrap;
+}
+.tb-mkt-rp-li .p {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 고른 건: 옅은 선 카드 */
+.tb-mkt-rp-dt {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+  background: var(--white);
+}
+.tb-mkt-rp-dt > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tb-mkt-rp-dt > header > div {
+  min-width: 0;
+}
+.tb .tb-mkt-rp-dt h3 {
+  margin: 0;
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-mkt-rp-dt h3 span {
+  margin-left: 4px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-rp-dt > header p {
+  margin: 4px 0 0;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-mkt-rp-nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.tb-mkt-rp-nav > span {
+  margin-right: 4px;
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-rp-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+  color: var(--tb-text);
+  cursor: pointer;
+}
+.tb .tb-mkt-rp-nav button:hover:not(:disabled) {
+  background: var(--tb-ctl-bg-hover);
+}
+.tb .tb-mkt-rp-nav button:disabled {
+  color: var(--tb-text-off);
+  cursor: default;
+}
+
+/* ----- 답글 칸 ----- */
+.tb-mkt-rp-ed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tb-mkt-rp-dt .tb-mkt-rp-ed {
+  margin-top: 8px;
+}
+.tb .tb-mkt-ta.tb-mkt-rp-ta {
+  min-height: 0;
+  border: 0 !important;
+  background: var(--tb-ctl-bg) !important;
+  box-shadow: none !important;
+}
+.tb .tb-mkt-ta.tb-mkt-rp-ta:focus {
+  box-shadow: 0 0 0 2px var(--tb-line-strong) !important;
+}
+.tb .tb-mkt-ta.tb-mkt-rp-ta:disabled {
+  color: var(--tb-text-2);
+}
+.tb-mkt-rp-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tb .tb-mkt-rp-act .tb-btn-text {
+  padding: 0 8px;
+}
+
+/* ----- B 펼친 카드: 원문 | 답글 칸 ----- */
+.tb .tb-mkt-rp-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mkt-rp-cards > li {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  column-gap: 24px;
+  padding: 24px 0;
+  border-top: 1px solid var(--tb-line);
+  scroll-margin-top: 16px;
+}
+.tb-mkt-rp-cards > li:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+.tb-mkt-rp-cards .q {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tb .tb-mkt-rp-cards .q .h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+}
+.tb-mkt-rp-cards .q .h b {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-mkt-rp-cards .q .h span {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-mkt-rp-cards + .tb-more {
+  margin-top: 8px;
+}
+
+/* ----- 목록 불러오는 중 ----- */
+.tb-mkt-rp-sk {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 4px;
+}
+.tb-mkt-rp-sk > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ===== 매장별 답글 현황: 줄 ===== */
+.tb-mkt-rp-st-h,
+.tb-mkt-rp-st-r {
+  display: grid;
+  grid-template-columns: minmax(136px, 1.2fr) minmax(136px, 1fr) minmax(136px, 1fr) minmax(176px, 1fr) 136px;
+  column-gap: 16px;
+  align-items: center;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+.tb-mkt-rp-st-h {
+  height: 32px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-rp-st-r {
+  min-height: 56px;
+  border-radius: var(--tb-r-m);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-mkt-rp-st-r:hover {
+  background: var(--tb-block);
+}
+.tb-mkt-rp-st-r.is-hq {
+  min-height: 48px;
+  margin-top: 4px;
+  border-top: 1px solid var(--tb-line);
+  border-radius: 0;
+}
+.tb-mkt-rp-st-r.is-hq:hover {
+  background: none;
+}
+.tb-mkt-rp-st .r {
+  text-align: right;
+}
+.tb-mkt-rp-tb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.tb-mkt-rp-tb .tb-mkt-bar {
+  flex: 1;
+  min-width: 32px;
+}
+.tb-mkt-rp-tb > b {
+  flex: none;
+  width: 40px;
+  font-weight: 600;
+  text-align: right;
+}
+.tb-mkt-rp-cnt {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-rp-hqn {
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb-mkt-rp-st + .tb-more {
+  margin-top: 8px;
+}
+
+/* ===== 답글 말투 창 ===== */
+.tb .tb-in.tb-mkt-rp-in {
+  width: 100%;
+}
+
+/* ===== 좁은 본문 ===== */
+@container tbs (max-width: 1099px) {
+  .tb-mkt-rp-flow b {
+    font: var(--tb-title-s);
+  }
+  .tb-mkt-rp-md {
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  }
+}
+@container tbs (max-width: 899px) {
+  .tb-mkt-rp-hero .tb-hero-c {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tb .tb-mkt-rp-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 8px;
+  }
+  .tb-mkt-rp-flow li:nth-child(odd) > svg {
+    display: none;
+  }
+  .tb-mkt-rp-md {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
+  }
+  .tb .tb-mkt-rp-li {
+    max-height: 320px;
+  }
+  .tb-mkt-rp-cards > li {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
+  }
+  .tb-mkt-rp-st-h,
+  .tb-mkt-rp-st-r {
+    grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(112px, 1fr) 96px;
+  }
+  .tb-mkt-rp-st-h > :nth-child(4),
+  .tb-mkt-rp-st-r > :nth-child(4) {
+    display: none;
+  }
+}
+
+/* =====================================================================
+ * 좁은 화면 (~860px, 2차 틀 모바일). PC 는 그대로
+ * ===================================================================== */
+@media (max-width: 860px) {
+  /* 고른 건 카드: 덩어리 안쪽과 겹치지 않게 16 */
+  html[data-tb='n'] .tb-mkt-rp-dt {
+    padding: 16px;
+  }
+  html[data-tb='n'] .tb .tb-mkt-rp-nav button {
+    width: 40px;
+    height: 40px;
+  }
+  /* 자동 등록 스위치: 누르는 자리를 위아래로 넓힌다 */
+  html[data-tb='n'] .tb .tb-mkt-rp-sw {
+    position: relative;
+  }
+  html[data-tb='n'] .tb .tb-mkt-rp-sw::before {
+    content: '';
+    position: absolute;
+    inset: -12px -8px;
+  }
+  /* 먼저 볼 답글: 이름표는 위 줄로, 글이 넓게 */
+  html[data-tb='n'] .tb-mkt-rp-urg li > div {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+  html[data-tb='n'] .tb-mkt-rp-urg li .tb-lv {
+    grid-row: auto;
+  }
+  html[data-tb='n'] .tb .tb-mkt-rp-urg .t {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 699px) {
+  /* 매장별 답글 현황: 1줄 매장 · 마지막 칸, 2줄 네이버 답글 필요 · 응답률 */
+  html[data-tb='n'] .tb-mkt-rp-st-h,
+  html[data-tb='n'] .tb-mkt-rp-st-r {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'nm rr'
+      'td ra';
+    gap: 4px 16px;
+    margin: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--tb-line);
+    border-radius: 0;
+  }
+  html[data-tb='n'] .tb-mkt-rp-st-h {
+    height: auto;
+    padding: 0 0 8px;
+    border-top: 0;
+  }
+  html[data-tb='n'] .tb-mkt-rp-st-r:hover {
+    background: none;
+  }
+  html[data-tb='n'] .tb-mkt-rp-st-r.is-hq {
+    grid-template-areas: 'nm rr';
+    margin-top: 0;
+  }
+  html[data-tb='n'] :is(.tb-mkt-rp-st-h, .tb-mkt-rp-st-r) > :nth-child(1) {
+    grid-area: nm;
+  }
+  html[data-tb='n'] :is(.tb-mkt-rp-st-h, .tb-mkt-rp-st-r) > :nth-child(2) {
+    grid-area: td;
+  }
+  html[data-tb='n'] :is(.tb-mkt-rp-st-h, .tb-mkt-rp-st-r) > :nth-child(3) {
+    grid-area: ra;
+  }
+  html[data-tb='n'] :is(.tb-mkt-rp-st-h, .tb-mkt-rp-st-r) > :nth-child(4) {
+    display: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-rp-st-h, .tb-mkt-rp-st-r) > :nth-child(5) {
+    grid-area: rr;
+  }
+  html[data-tb='n'] .tb-mkt-rp-st-r.is-hq > :is(:nth-child(2), :nth-child(3)) {
+    display: none;
+  }
+}
+
+/* =====================================================================
+ * 폰 폭 다듬기 (2026-12-20) — design-references/krea-mood/모바일-다듬기-기준.md
+ * ===================================================================== */
+@media (max-width: 699px) {
+  /* 고른 건 머리: 앞뒤 넘기기는 맨 위 한 줄(번호 왼쪽 · 화살표 오른쪽), 그 아래 매장 · 글쓴이 */
+  html[data-tb='n'] .tb-mkt-rp-dt > header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  html[data-tb='n'] .tb-mkt-rp-dt > header > .tb-mkt-rp-nav {
+    order: -1;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb-mkt-rp-dt > header > .tb-mkt-rp-nav > span {
+    margin-right: auto;
+  }
+  html[data-tb='n'] .tb .tb-mkt-rp-dt h3 span {
+    white-space: nowrap;
+  }
+
+  /* 답글 아래 버튼: 쓰기 · 저장 한 줄, 등록 · 승인 한 줄(둘씩 같은 폭), 바로가기 글자 버튼은 맨 아래 */
+  html[data-tb='n'] .tb-mkt-rp-act {
+    row-gap: 8px;
+    margin-top: 4px;
+  }
+  html[data-tb='n'] .tb-mkt-rp-act > .tb-grow {
+    display: none;
+  }
+  html[data-tb='n'] .tb-mkt-rp-act > .tb-btn:not(.tb-btn-text) {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+    min-width: 0;
+  }
+  html[data-tb='n'] .tb-mkt-rp-act > .tb-btn-text {
+    order: 9;
+  }
+  html[data-tb='n'] .tb-mkt-rp-act > .tb-btn-text:not(.tb-btn-text ~ .tb-btn-text) {
+    margin-left: -8px;
+  }
+}
+@media (max-width: 699px) {
+  /* 답글 달 것 거르기: 매장 고르기는 한 줄 꽉 */
+  html[data-tb='n'] .tb-mkt-rp-fl > .tb-sel {
+    flex: 1 1 100%;
+  }
+  html[data-tb='n'] .tb-mkt-rp-fl > .tb-sel .tb-sel-btn {
+    width: 100%;
+  }
+  html[data-tb='n'] .tb-mkt-rp-fl > .tb-grow {
+    display: none;
+  }
+}
+
+/* =====================================================================
+ * 5차 검토 (2026-12-20): 폰에서 버튼 위계
+ * "버튼이 너무 많이 붙어 있어 뭘 눌러야 할지 모르겠다"
+ *  - 맨 위 조절 줄: 수집 상태 왼쪽, 새로고침(아이콘) · ⋯(답글 말투 · 계정 · 엑셀) 오른쪽
+ *  - 답글 달 것: 주 버튼 하나(초안 없는 것 AI 초안)만 한 줄 꽉, 말투는 ⋯ 메뉴로
+ *  - 거르기: 처리 상태 한 줄, 매장 + '채널 · 순서'(눌러야 펼침) 한 줄
+ * ===================================================================== */
+@media (max-width: 699px) {
+  html[data-tb='n'] #top-acts:has(> .tb-mkt-rp-xls:only-child) {
+    display: none;
+  }
+  html[data-tb='n'] #top-acts > .tb-mkt-rp-xls {
+    display: none;
+  }
+  html[data-tb='n'] .tb-mkt-rp > .tb-ctl {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  html[data-tb='n'] .tb-mkt-rp > .tb-ctl > .tb-mkt-sync {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  html[data-tb='n'] .tb-mkt-rp > .tb-ctl > .tb-mkt-ctl-r {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-left: auto;
+  }
+  html[data-tb='n'] .tb-mkt-rp .tb-mkt-ctl-r > .tb-mkt-rp-acct {
+    display: none;
+  }
+  html[data-tb='n'] .tb .tb-mkt-rp .tb-mkt-ctl-r > .tb-mkt-rp-sync,
+  html[data-tb='n'] .tb .tb-mkt-rp .tb-mkt-rp-more > .tb-btn {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  html[data-tb='n'] .tb-mkt-rp-more > .tb-pop {
+    right: 0;
+    left: auto;
+    top: 48px;
+    width: 220px;
+  }
+  html[data-tb='n'] .tb .tb-mkt-rp-more .tb-pop-list button {
+    height: 44px;
+    padding: 0 12px;
+    gap: 12px;
+    font: 400 15px/24px var(--tb-font);
+    color: var(--tb-text);
+  }
+  html[data-tb='n'] .tb .tb-mkt-rp-more .tb-pop-list button svg {
+    color: var(--tb-text-2);
+  }
+
+  /* 답글 달 것 머리: 제목 · 건수 → 12 → 주 버튼 한 줄 꽉 */
+  html[data-tb='n'] .tb-mkt-rp-q > .tb-sec-h > .tb-sec-a {
+    flex: 1 1 100%;
+    margin: 12px 0 0;
+  }
+  html[data-tb='n'] .tb-mkt-rp-q .tb-sec-a > .tb-mkt-rp-tone {
+    display: none;
+  }
+  html[data-tb='n'] .tb .tb-mkt-rp-q .tb-sec-a > .tb-mkt-rp-ai {
+    flex: 1 1 100%;
+    justify-content: center;
+    height: 48px;
+  }
+  html[data-tb='n'] .tb-mkt-rp-q .tb-sec-a:not(:has(> .tb-mkt-rp-ai)) {
+    display: none;
+  }
+
+  /* 거르기 */
+  html[data-tb='n'] .tb-mkt-rp-fl {
+    gap: 8px;
+  }
+  html[data-tb='n'] .tb-mkt-rp-fl > .tb-seg:first-child {
+    flex: 1 1 100%;
+    order: 1;
+  }
+  html[data-tb='n'] .tb-mkt-rp-fl > .tb-sel {
+    flex: 1 1 0;
+    min-width: 0;
+    order: 2;
+  }
+  html[data-tb='n'] .tb .tb-mkt-rp-fl > .tb-mkt-rp-flt {
+    flex: none;
+    order: 3;
+    gap: 4px;
+    padding: 0 12px 0 16px;
+  }
+  html[data-tb='n'] .tb-mkt-rp-flt > i {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--tb-r-pill);
+    background: var(--tb-accent);
+  }
+  html[data-tb='n'] .tb-mkt-rp-flt > svg {
+    transition: transform 0.15s ease;
+  }
+  html[data-tb='n'] .tb-mkt-rp-flt[aria-expanded='true'] > svg {
+    transform: rotate(180deg);
+  }
+  html[data-tb='n'] .tb-mkt-rp-fl > .tb-seg:nth-child(2),
+  html[data-tb='n'] .tb-mkt-rp-fl > .tb-seg:last-child {
+    display: none;
+    flex: 1 1 100%;
+  }
+  html[data-tb='n'] .tb-mkt-rp-fl.is-open > .tb-seg:nth-child(2) {
+    display: flex;
+    order: 4;
+  }
+  html[data-tb='n'] .tb-mkt-rp-fl.is-open > .tb-seg:last-child {
+    display: flex;
+    order: 5;
+  }
+}
+@media (max-width: 699px) {
+  html[data-tb='n'] .tb-mkt-rp-fl > .tb-sel .tb-sel-v {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

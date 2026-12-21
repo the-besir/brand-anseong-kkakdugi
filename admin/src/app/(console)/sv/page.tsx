@@ -9,9 +9,17 @@ import { canSeeMenu } from '@/lib/menus';
 import { useSalesData } from '../sales/sales-data';
 import { healthLv, healthOf } from '../sales/health';
 import { SV_FALLBACK, dLabel, kstToday, scoreTag, type Inspection, type Overview, type TplGroup } from './sv-items';
+import { useSkin } from '@/design/skin';
+import { SvN } from './v2/sv-n';
+
+/** 매장 점검: 시안 전환. 2차('n')는 v2/sv-n.tsx, 그 밖에는 옛 화면 그대로 */
+export default function SvPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <SvN /> : <SvLegacy />;
+}
 
 /** 매장 점검: 기존 본사앱 viewSv (매장별 QSC 점검 카드 · 개선 요청 · 점검표 팝업 · 점검 기록 보기) */
-export default function SvPage() {
+function SvLegacy() {
   const { me } = useMe();
   const canWrite = me?.access.sv === 'WRITE';
   const [ov, setOv] = useState<Overview | null>(null);

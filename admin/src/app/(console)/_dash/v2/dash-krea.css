@@ -1,0 +1,88 @@
+/* =====================================================================
+ * 대시보드 · Krea 무드에서 이 화면에만 필요한 것 (2026-12-19, 사용자 선택 쿨 그레이 · 옅은 선 없음)
+ * 공용 규칙(토큰 · 틀 · 버튼 · 덩어리 · 모달)은 packages/ui/src/styles/tb-krea.css
+ * ===================================================================== */
+
+html[data-mood='krea'] .tb-dash.tb-stack {
+  gap: 32px;
+}
+html[data-mood='krea'] .tb-dash .tb-dash-2,
+html[data-mood='krea'] .tb-dash .tb-dash-3 {
+  gap: 24px;
+}
+
+/* ---------- 물어보기: 큰 회색 입력 + 주홍 보내기 하나 ---------- */
+html[data-mood='krea'] .tb-dash-ask {
+  gap: 12px;
+}
+html[data-mood='krea'] .tb-dash-ask-f {
+  height: 64px;
+  padding: 0 8px 0 20px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--tb-ctl-bg);
+}
+/* 3차 검토 메모 (2026-12-19): '눌렀을 때 테두리가 또 생김, 왼쪽에 타이핑 커서만 있어도 됨'
+ *  칸 바깥 회색 링과, 공용 라이트 테마가 모든 입력칸에 거는 주황 링(!important)을 둘 다 뺀다 */
+html[data-mood='krea'] .tb-dash-ask-f:focus-within {
+  box-shadow: none;
+}
+html[data-mood='krea'] .tb .tb-dash-ask-f .tb-dash-ask-in:focus {
+  border: 0 !important;
+  outline: 0;
+  box-shadow: none !important;
+}
+/* 공용 라이트 테마가 입력칸을 흰 면으로 강제(!important)해서 같은 힘으로 되돌린다 */
+html[data-mood='krea'] .tb .tb-dash-ask-f .tb-dash-ask-in {
+  border: 0;
+  background: transparent !important;
+  box-shadow: none;
+  font: 400 16px/24px var(--tb-font);
+}
+html[data-mood='krea'] .tb .tb-dash-ask-b {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--tb-r-m);
+}
+html[data-mood='krea'] .tb .tb-dash-ask-b:hover {
+  background: var(--tb-ctl-bg-hover);
+}
+html[data-mood='krea'] .tb .tb-dash-ask-q button {
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--tb-r-pill);
+  background: var(--tb-ctl-bg);
+  color: var(--tb-text-2);
+}
+html[data-mood='krea'] .tb .tb-dash-ask-q button:hover {
+  background: var(--tb-ctl-bg-hover);
+  color: var(--tb-text);
+}
+
+/* ---------- 자주 가는 곳 · 숫자 네 칸: 선 없이 옅은 면 카드, 모서리 16 ---------- */
+html[data-mood='krea'] .tb .tb-dash-go a,
+html[data-mood='krea'] .tb .tb-dash-kpi a {
+  border: 0;
+  border-radius: var(--tb-r-l);
+  background: var(--tb-block);
+  box-shadow: none;
+}
+html[data-mood='krea'] .tb .tb-dash-go a:hover,
+html[data-mood='krea'] .tb .tb-dash-kpi a:hover {
+  background: var(--tb-ctl-bg);
+}
+html[data-mood='krea'] .tb .tb-dash-go a {
+  padding: 20px;
+}
+html[data-mood='krea'] .tb-dash-go .ic {
+  border-radius: var(--tb-r-m);
+}
+html[data-mood='krea'] .tb .tb-dash-kpi a {
+  gap: 8px;
+  padding: 20px 24px;
+}
+html[data-mood='krea'] .tb .tb-dash-kpi .v {
+  font: 600 28px/36px var(--tb-font);
+  letter-spacing: -0.56px;
+}

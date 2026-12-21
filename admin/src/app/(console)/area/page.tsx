@@ -6,9 +6,17 @@ import { api } from '@the-besir/web/client';
 import type { Area, AreaStore } from './area-geo';
 import { AreaMap } from './area-map';
 import { AreaManage } from './area-manage';
+import { useSkin } from '@/design/skin';
+import { AreaN } from './v2/area-n';
 
-/** 상권 분석: 기존 본사앱 viewArea (지도 · 상권 그리기) + viewAreaManage (저장한 상권 관리) */
+/** 상권 분석: 2차 시안(skin=n)은 v2 폴더, 그 밖에는 기존 화면 */
 export default function AreaPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <AreaN /> : <AreaLegacy />;
+}
+
+/** 기존 화면: 본사앱 viewArea (지도 · 상권 그리기) + viewAreaManage (저장한 상권 관리) */
+function AreaLegacy() {
   const [tab, setTab] = useState<'map' | 'manage'>('map');
   const [stores, setStores] = useState<AreaStore[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);

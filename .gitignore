@@ -51,3 +51,9 @@ ios/build/upload/
 *.xls
 *.csv
 aos/app/google-services.json
+
+# Vercel
+.vercel
+
+# 디자인 작업 기록 · 참고 캡처 (다른 앱 화면 포함, 내부 참고용 — 공개 저장소에 올리지 않는다. 2026-12-20)
+design-references/

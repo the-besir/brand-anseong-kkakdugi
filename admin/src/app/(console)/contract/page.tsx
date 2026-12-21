@@ -9,6 +9,8 @@ import { ArchiveForm } from './archive-form';
 import { ContractDetail } from './contract-detail';
 import { ContractForm, newDraft, type CStore } from './contract-form';
 import { CST, daysBetween, dtLabel, fromServer, kstToday, type CKind, type Contract, type SrvContract, type TplKey } from './doc';
+import { useSkin } from '@/design/skin';
+import { ContractN } from './v2/contract-n';
 
 type Tab = CKind | 'expiry';
 const TABS: [Tab, string][] = [
@@ -28,10 +30,16 @@ interface LeadPrefill {
 }
 const tabOf = (c: Contract) => (c.kind === '보관' ? c.category : c.kind);
 
+/** 계약서: 시안 전환. 2차('n')는 v2/contract-n.tsx, 그 밖에는 옛 화면 그대로 */
+export default function ContractPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <ContractN /> : <ContractLegacy />;
+}
+
 /** 계약서: 기존 본사앱 viewContract (전자계약 목록 · 가맹계약 만료 현황 · 작성 · 보관)
  *  전자계약은 api/v1/contracts. 카카오 알림톡 자동 발송은 알림톡 연결 후(그 전에는 문구 복사 · 문자 · 메일).
  *  종이/PDF 보관은 아직 서버에 저장하지 않는다. */
-export default function ContractPage() {
+function ContractLegacy() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('가맹');
   const [stores, setStores] = useState<CStore[]>([]);

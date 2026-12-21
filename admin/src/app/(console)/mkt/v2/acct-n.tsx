@@ -1,0 +1,1031 @@
+'use client';
+
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { CONN_STATUS_LABEL } from '@the-besir/shared';
+import { Icon, TbPanel, TbSection, toast } from '@the-besir/ui';
+import { api } from '@the-besir/web/client';
+import { useOption } from '@/design/options';
+import { storeShort } from '@/design/brand';
+import { igHandle, openStores, type Store } from '../common';
+import {
+  CH,
+  HQ_IG,
+  LINK_OF,
+  LINK_PH,
+  bad,
+  handlesOf,
+  normLink,
+  shared,
+  useAcctModel,
+  useConns,
+  useMacProfiles,
+  type AcctModel,
+  type Cell,
+  type Ch,
+  type Conn,
+  type Conns,
+  type IgLoc,
+  type IgPlace,
+  type Kind,
+  type Row,
+  type SetLink,
+} from '../acct';
+import { MktAlert, MktDialog, MktEmpty, MktMore, MktSeg, MktSkN, MktSync, collectorAgo, collectorNote, useCollector, type Tone } from './mkt-ui';
+import './acct-n.css';
+
+/**
+ * 마케팅 > 계정 관리 (/mkt/acct) 2차.
+ * 먼저 답하는 것: 채널마다 몇 곳이 연결됐나 · 어디를 손봐야 하나(만료 · 해제 · 아직 안 넣음) · 한 번 눌러 고치기.
+ * 순서: 조절 줄(수집기 · 새로고침) → 알림 줄(다시 넣어야 할 곳이 있을 때만) → 요약 덩어리 → 목록(시안 A · B · C) → 설명
+ * 데이터 · API 는 기존 화면(acct.tsx)과 같다: connections · connections/token · connections/token/recheck · stores/:id · collector/* · mkt/ig-location
+ */
+
+type Mac = { alive: boolean; profiles: string[] } | null;
+type It = { r: Row; k: Ch; v: Cell; c?: Conn };
+/** 칸 모양: 손볼 곳은 다시 넣기(빨간 글자)와 아직 안 넣음(빨간 점 · 보통 글자)으로 나눠 벽처럼 빨갛지 않게 */
+type St = Tone | 'miss';
+type KindOf = (r: Row, k: Ch) => St;
+
+const MARK: Record<Ch, string> = { naver_place: 'N', instagram: 'IG', threads: '@', kakao_channel: 'K' };
+const SHORT: Record<Ch, string> = { naver_place: '네이버', instagram: '인스타', threads: '스레드', kakao_channel: '카카오톡' };
+/** 칸 상태 → 점 색: 빨강 손볼 곳 · 주황 확인 전 · 초록 연결 · 회색 해당 없음 */
+const toneOf = (v: Cell): Tone => (v.cls === 'red' ? 'risk' : v.cls === 'yel' ? 'warn' : v.cls === 'grn' || v.cls === 'blu' ? 'ok' : 'off');
+const nm = (r: Row) => (r.id === 'hq' ? '본사' : storeShort(r.name));
+const dt = (iso: string) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function Mark({ k }: { k: Ch }) {
+  return (
+    <span className="tb-mka-mk" aria-hidden="true">
+      {MARK[k]}
+    </span>
+  );
+}
+function Dot({ t }: { t: St }) {
+  return <i className={`tb-mkt-dot is-${t === 'miss' ? 'risk' : t}`} aria-hidden="true" />;
+}
+function Stat({ t, children }: { t: St; children: ReactNode }) {
+  return (
+    <span className={`tb-mka-st is-${t}`}>
+      <Dot t={t} />
+      {children}
+    </span>
+  );
+}
+
+export function AcctN({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: boolean; onBulk: (on: boolean) => void }) {
+  const view = useOption('mkt_ac_view');
+  // 상세 창에서 고친 매장 링크는 바로 목록에 반영 (매장 목록을 다시 받지 않음)
+  const [ed, setEd] = useState<Record<string, Store['links']>>({});
+  const S = openStores(rows).map((s) => (s.id in ed ? { ...s, links: ed[s.id] } : s));
+  const C = useConns((l) => {
+    setEd((x) => {
+      const n = { ...x };
+      for (const it of l) {
+        const s = S.find((y) => y.id === it.storeId);
+        n[it.storeId] = { ...((n[it.storeId] ?? s?.links ?? {}) as Record<string, string>), [it.key]: it.url };
+      }
+      return n;
+    });
+    setTimeout(() => toast(`매장 링크 ${l.length}개를 채웠어요: ${l.map((x) => x.store).join(', ')}`), 1500);
+  });
+  const setLink: SetLink = async (s, k, v) => {
+    const links = { ...(s.links ?? {}) } as Record<string, string>;
+    if (v) links[k] = v;
+    else delete links[k];
+    try {
+      await api(`stores/${s.id}`, { method: 'PATCH', body: { links } });
+      setEd((x) => ({ ...x, [s.id]: links }));
+      return true;
+    } catch (e) {
+      toast((e as Error).message);
+      return false;
+    }
+  };
+  const [macKey, setMacKey] = useState(0);
+  const mac = useMacProfiles(macKey);
+  const col = useCollector();
+  const M = useAcctModel(S, C);
+  const [open, setOpen] = useState<{ id: string; k: Ch } | null>(null);
+  const [flt, setFlt] = useState<'all' | 'todo'>('all');
+  const [acts, setActs] = useState<HTMLElement | null>(null);
+  useEffect(() => setActs(document.getElementById('top-acts')), []);
+
+  const bulkBtn = (
+    <button type="button" className="tb-btn" onClick={() => onBulk(true)} title="매장마다 네이버 · 인스타 · 제때 아이디 · 비밀번호를 한 창에서">
+      <Icon name="users" size={16} />
+      매장 카드로 한 번에 넣기
+    </button>
+  );
+  const portal = acts ? createPortal(bulkBtn, acts) : null;
+
+  // 저장된 계정을 받기 전에는 뼈대 (빈 칸을 '안 넣음'으로 잘못 보이지 않게)
+  if (!C.ready)
+    return (
+      <>
+        {portal}
+        <MktSkN label="계정 연결 상태를 불러오는 중" rows={8} />
+      </>
+    );
+
+  const items: It[] = M.rows.flatMap((r) => CH.map((x) => ({ r, k: x.k, v: M.cell(r, x.k), c: C.get(r.id, x.k) })));
+  const risk = items.filter((x) => x.v.cls === 'red');
+  const errs = risk.filter((x) => bad(x.c));
+  const miss = risk.filter((x) => !bad(x.c));
+  const warn = items.filter((x) => x.v.cls === 'yel');
+  // 채널별 줄과 같은 셈 (기존 count): 해당 없음은 빼고 센다
+  const cnt = CH.map((x) => M.count(x.k));
+  const okN = cnt.reduce((a, b) => a + b.ok, 0);
+  const allN = cnt.reduce((a, b) => a + b.all, 0);
+  const naN = items.length - allN;
+  const fix = (r: Row, k: Ch) => setOpen({ id: r.id, k });
+  const kindOf: KindOf = (r, k) => {
+    const t = toneOf(M.cell(r, k));
+    return t === 'risk' && !bad(C.get(r.id, k)) ? 'miss' : t;
+  };
+  const row = open && M.rows.find((r) => r.id === open.id);
+
+  const m = collectorAgo(col);
+  const sync = !col ? (
+    <MktSync tone="off" label="수집기 확인 중" />
+  ) : !col.configured ? (
+    <MktSync tone="off" label="수집기 설정 전" title={collectorNote(col)} />
+  ) : m == null || m > 60 ? (
+    <MktSync tone="risk" label="맥미니 수집기 연락 없음" sub={m != null ? `${m >= 120 ? Math.round(m / 60) + '시간' : m + '분'} 전` : undefined} title={collectorNote(col)} />
+  ) : (
+    <MktSync tone="ok" label="맥미니 수집기 연결됨" sub={`${m < 1 ? '방금' : m + '분 전'} 연락`} title={collectorNote(col)} />
+  );
+  const todoRows = M.rows.filter((r) => CH.some((x) => ['red', 'yel'].includes(M.cell(r, x.k).cls)));
+
+  return (
+    <div className="tb-stack tb-mka">
+      {portal}
+      <div className="tb-ctl">
+        {view === 'a' ? (
+          <MktSeg
+            label="보기"
+            items={[
+              ['all', `전체 ${M.rows.length}`],
+              ['todo', `손볼 매장 ${todoRows.length}`],
+            ]}
+            value={flt}
+            onChange={setFlt}
+          />
+        ) : null}
+        <div className="tb-mkt-ctl-r">
+          {sync}
+          <button
+            type="button"
+            className="tb-btn"
+            onClick={() => {
+              C.load();
+              setMacKey((x) => x + 1);
+            }}
+          >
+            <Icon name="refresh" size={16} />
+            새로고침
+          </button>
+        </div>
+      </div>
+
+      {errs.length ? (
+        <MktAlert
+          tone="risk"
+          head={`다시 넣어야 하는 곳 ${errs.length}`}
+          action={
+            <button type="button" className="tb-btn" onClick={() => fix(errs[0].r, errs[0].k)}>
+              바로 고치기
+            </button>
+          }
+        >
+          {errs
+            .slice(0, 3)
+            .map((x) => `${nm(x.r)} ${SHORT[x.k]} ${x.v.label}`)
+            .join(' · ')}
+          {errs.length > 3 ? ` 외 ${errs.length - 3}곳` : ''} · 토큰이나 비밀번호가 더는 통하지 않아요
+        </MktAlert>
+      ) : null}
+
+      <TbPanel className="tb-hero tb-mka-hero">
+        <div className="tb-hero-k">
+          <p className="tb-hero-l">손볼 곳 · 본사와 매장 {S.length}곳</p>
+          <p className="tb-hero-v">
+            {risk.length}
+            <span className="tb-u">곳</span>
+          </p>
+          <p className="tb-hero-d">
+            다시 넣기 {errs.length} · 아직 안 넣음 {miss.length}
+          </p>
+          <dl className="tb-kv">
+            <div>
+              <dt>연결된 칸</dt>
+              <dd>
+                {okN} / {allN}
+              </dd>
+            </div>
+            <div>
+              <dt>저장했지만 확인 전</dt>
+              <dd className={warn.length ? 'tb-mkt-warn' : undefined}>{warn.length}곳</dd>
+            </div>
+            <div>
+              <dt>해당 없음</dt>
+              <dd>
+                <span>본사 계정 · 채널 없음</span>
+                {naN}칸
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <div className="tb-hero-c">
+          <header className="tb-sec-h">
+            <h2>채널별 연결</h2>
+            <p>연결 / 해당 매장 · 회색은 본사 계정으로 쓰거나 채널이 없는 곳</p>
+          </header>
+          <ul className="tb-mka-chs">
+            {CH.map((x) => {
+              const n = M.count(x.k);
+              const first = risk.find((y) => y.k === x.k);
+              return (
+                <li key={x.k}>
+                  <span className="tb-mka-chn">
+                    <Mark k={x.k} />
+                    <b>{x.name}</b>
+                  </span>
+                  <span className="tb-mka-bar" aria-hidden="true">
+                    <i style={{ width: `${n.all ? ((n.ok / n.all) * 100).toFixed(1) : 0}%` }} />
+                  </span>
+                  <span className="tb-mka-cnt">
+                    <b>{n.ok}</b> / {n.all} 연결
+                  </span>
+                  {n.bad && first ? (
+                    <button type="button" className="tb-mka-due" onClick={() => fix(first.r, first.k)} title={`${nm(first.r)} ${x.name}부터 고치기`}>
+                      손볼 곳 {n.bad}
+                    </button>
+                  ) : (
+                    <span className="tb-mka-done">손볼 곳 없음</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </TbPanel>
+
+      {view === 'b' ? (
+        <TodoView errs={errs} miss={miss} warn={warn} rest={items.filter((x) => x.v.cls !== 'red' && x.v.cls !== 'yel')} fix={fix} kindOf={kindOf} />
+      ) : view === 'c' ? (
+        <ColView M={M} fix={fix} kindOf={kindOf} />
+      ) : (
+        <GridView rows={flt === 'todo' ? todoRows : M.rows} M={M} fix={fix} kindOf={kindOf} />
+      )}
+
+      <p className="tb-foot">
+        비밀번호 · 토큰은 서버 키로 암호화해 저장하고 화면 · 기록에는 내보내지 않아요. 저장된 비밀번호는 바꿀 때만 넣어요. 인스타 · 스레드 60일 토큰은 매주 자동으로
+        연장해요. 처음 로그인하면 점주님 휴대폰에 승인 알림이 갈 수 있어요.
+      </p>
+
+      {open && row ? <AcDialog r={row} k={open.k} M={M} S={S} C={C} mac={mac} onMac={() => setMacKey((x) => x + 1)} onLink={setLink} onClose={() => setOpen(null)} /> : null}
+      {bulk ? <BulkN S={S} C={C} onClose={() => onBulk(false)} /> : null}
+    </div>
+  );
+}
+
+/* ---------- 시안 A: 매장 × 채널, 칸마다 점 + 글자 ---------- */
+function GridView({ rows, M, fix, kindOf }: { rows: Row[]; M: AcctModel; fix: (r: Row, k: Ch) => void; kindOf: KindOf }) {
+  return (
+    <TbSection title="매장별 연결" note="칸을 누르면 아이디 · 토큰을 넣는 창이 열려요">
+      {!rows.length ? (
+        <MktEmpty head="손볼 매장이 없어요">모든 칸이 연결됐거나 해당 없음이에요.</MktEmpty>
+      ) : (
+        <div className="tb-mka-gr" role="table" aria-label="매장별 채널 연결">
+          <div className="tb-mka-gr-h" role="row">
+            <span role="columnheader">매장</span>
+            {CH.map((x) => (
+              <span key={x.k} role="columnheader">
+                <Mark k={x.k} />
+                {x.name}
+              </span>
+            ))}
+          </div>
+          {rows.map((r) => (
+            <div key={r.id} className="tb-mka-gr-r" role="row">
+              <span role="cell" className="tb-mka-nm">
+                <b>{nm(r)}</b>
+                {r.id === 'hq' ? <span>통합 계정</span> : null}
+              </span>
+              {CH.map((x) => {
+                const v = M.cell(r, x.k);
+                const t = kindOf(r, x.k);
+                return (
+                  <span key={x.k} role="cell">
+                    <button type="button" className={`tb-mka-cell is-${t}`} onClick={() => fix(r, x.k)} title={`${r.name} · ${x.name} 열기`}>
+                      {/* 좁은 화면에서만 보이는 채널 표시 (칸이 두 줄로 접혀 열 제목과 떨어질 때) */}
+                      <Mark k={x.k} />
+                      <Dot t={t} />
+                      {v.label}
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+    </TbSection>
+  );
+}
+
+/* ---------- 시안 B: 손볼 곳 먼저 (채널 · 상태별로 묶고 매장 이름 버튼) ---------- */
+function groupOf(L: It[], kindOf: KindOf) {
+  const g = new Map<string, { k: Ch; label: string; t: St; L: It[] }>();
+  for (const x of L) {
+    const key = `${x.k}:${x.v.label}`;
+    if (!g.has(key)) g.set(key, { k: x.k, label: x.v.label, t: kindOf(x.r, x.k), L: [] });
+    g.get(key)!.L.push(x);
+  }
+  // 채널 순서 그대로, 같은 채널은 많은 것부터
+  const ord = (k: Ch) => CH.findIndex((c) => c.k === k);
+  return [...g.values()].sort((a, b) => ord(a.k) - ord(b.k) || b.L.length - a.L.length);
+}
+function Groups({ L, fix, kindOf, quiet }: { L: It[]; fix: (r: Row, k: Ch) => void; kindOf: KindOf; quiet?: boolean }) {
+  return (
+    <div className={`tb-mka-tg ${quiet ? 'is-quiet' : ''}`}>
+      {groupOf(L, kindOf).map((g) => (
+        <div key={`${g.k}:${g.label}`} className="tb-mka-tg-r">
+          <div className="tb-mka-tg-h">
+            <Mark k={g.k} />
+            <b>{CH.find((c) => c.k === g.k)!.name}</b>
+            <Stat t={g.t}>{g.label}</Stat>
+            <span className="tb-mka-tg-n">{g.L.length}곳</span>
+          </div>
+          <div className="tb-mka-tg-s">
+            {g.L.map((x) => (
+              <button key={x.r.id} type="button" className="tb-btn is-s" onClick={() => fix(x.r, x.k)} title={`${x.r.name} · ${SHORT[x.k]} 열기`}>
+                {nm(x.r)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+function TodoView({ errs, miss, warn, rest, fix, kindOf }: { errs: It[]; miss: It[]; warn: It[]; rest: It[]; fix: (r: Row, k: Ch) => void; kindOf: KindOf }) {
+  const [more, setMore] = useState(false);
+  return (
+    <>
+      {!errs.length && !miss.length && !warn.length ? (
+        <TbSection title="손볼 곳">
+          <MktEmpty head="손볼 곳이 없어요">모든 칸이 연결됐거나 해당 없음이에요.</MktEmpty>
+        </TbSection>
+      ) : null}
+      {errs.length ? (
+        <TbSection title={`다시 넣어야 해요 ${errs.length}`} note="토큰이 만료됐거나 연결이 풀렸어요 · 매장 이름을 누르면 바로 고쳐요">
+          <Groups L={errs} fix={fix} kindOf={kindOf} />
+        </TbSection>
+      ) : null}
+      {miss.length ? (
+        <TbSection title={`아직 안 넣었어요 ${miss.length}`} note="토큰이나 아이디 · 비밀번호가 없어요">
+          <Groups L={miss} fix={fix} kindOf={kindOf} />
+        </TbSection>
+      ) : null}
+      {warn.length ? (
+        <TbSection title={`확인 전 ${warn.length}`} note="저장했지만 아직 로그인해 보지 않았어요">
+          <Groups L={warn} fix={fix} kindOf={kindOf} />
+        </TbSection>
+      ) : null}
+      <section className="tb-sec">
+        <MktMore open={more} onToggle={() => setMore((x) => !x)}>
+          {more ? '잘 된 곳 접기' : `잘 된 곳 · 해당 없음 ${rest.length}칸 보기`}
+        </MktMore>
+        {more ? <Groups L={rest} fix={fix} kindOf={kindOf} quiet /> : null}
+      </section>
+    </>
+  );
+}
+
+/* ---------- 시안 C: 채널별 칸 ---------- */
+function ColView({ M, fix, kindOf }: { M: AcctModel; fix: (r: Row, k: Ch) => void; kindOf: KindOf }) {
+  const [more, setMore] = useState(false);
+  return (
+    <TbSection
+      title="채널별"
+      note="칸마다 손볼 매장이 위에 · 이름을 누르면 바로 고쳐요"
+      actions={
+        <button type="button" className="tb-btn" onClick={() => setMore((x) => !x)} aria-expanded={more}>
+          {more ? '연결된 곳 접기' : '연결된 곳도 보기'}
+        </button>
+      }
+    >
+      <div className="tb-mka-cols">
+        {CH.map((x) => {
+          const n = M.count(x.k);
+          const RANK: Record<St, number> = { risk: 0, miss: 1, warn: 2, ok: 3, off: 4 };
+          const L = M.rows.map((r) => ({ r, v: M.cell(r, x.k), t: kindOf(r, x.k) })).sort((a, b) => RANK[a.t] - RANK[b.t]);
+          const top = L.filter((y) => RANK[y.t] < 3);
+          const low = L.filter((y) => RANK[y.t] >= 3);
+          const shown = more ? L : top;
+          return (
+            <div key={x.k} className="tb-mka-col">
+              <header>
+                <Mark k={x.k} />
+                <b>{x.name}</b>
+                <span>
+                  {n.ok} / {n.all}
+                </span>
+              </header>
+              <ul>
+                {shown.map(({ r, v, t }) => {
+                  return (
+                    <li key={r.id}>
+                      <button type="button" className={`tb-mka-li is-${t}`} onClick={() => fix(r, x.k)} title={`${r.name} · ${x.name} 열기`}>
+                        <span className="n">{nm(r)}</span>
+                        <Stat t={t}>{v.label}</Stat>
+                      </button>
+                    </li>
+                  );
+                })}
+                {!top.length && !more ? <li className="tb-mka-li-none">손볼 곳 없음</li> : null}
+              </ul>
+              {!more ? (
+                <p className="tb-mka-col-f">
+                  연결 · 해당 없음 {low.length}곳은 접어 뒀어요
+                </p>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </TbSection>
+  );
+}
+
+/* ---------- 칸을 눌렀을 때: 그 매장 · 채널 상세 (입력 · 상태 · 맥미니 로그인 · 토큰 · 링크 · 위치 태그) ---------- */
+function AcDialog({
+  r,
+  k,
+  M,
+  S,
+  C,
+  mac,
+  onMac,
+  onLink,
+  onClose,
+}: {
+  r: Row;
+  k: Ch;
+  M: AcctModel;
+  S: Store[];
+  C: Conns;
+  mac: Mac;
+  onMac: () => void;
+  onLink: SetLink;
+  onClose: () => void;
+}) {
+  const uid = useId();
+  const [busy, setBusy] = useState(false);
+  const [rbusy, setRbusy] = useState(false);
+  const meta = CH.find((x) => x.k === k)!;
+  const c = C.get(r.id, k);
+  const v = C.val(r.id, k);
+  const cell = M.cell(r, k);
+  const h = M.handle(r, k);
+  const tokenable = k === 'instagram' || k === 'threads';
+  const sharedIg = k === 'instagram' && shared(r.s);
+  const hasIdPw = k !== 'threads' && !sharedIg;
+  const dirty = v.u !== undefined || !!v.p;
+  const def = k === 'instagram' ? ((h && h !== HQ_IG) || r.id === 'hq' ? h : '') : '';
+  const save = async () => {
+    setBusy(true);
+    const n = await C.save([[r.id, k]]);
+    setBusy(false);
+    if (n) toast('저장했어요');
+  };
+  const recheck = async () => {
+    setRbusy(true);
+    try {
+      const x = await api<Conn>('connections/token/recheck', { method: 'PUT', body: { kind: k, scope: r.id } });
+      toast(x.message ?? '다시 확인했어요');
+      if (x.linked?.length) C.onLinked(x.linked);
+      C.load();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    setRbusy(false);
+  };
+
+  const idpw = (label: string, ph: string, hint?: string) => (
+    <div className="tb-mkt-fd">
+      <label className="tb-mkt-fl" htmlFor={`${uid}-u`}>
+        {label}
+        {hint ? <small>{hint}</small> : null}
+      </label>
+      <div className="tb-mka-2">
+        <input
+          id={`${uid}-u`}
+          data-first
+          className="tb-in"
+          value={v.u ?? c?.username ?? def}
+          onChange={(e) => C.set(r.id, k, { u: e.target.value })}
+          placeholder={ph}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+        />
+        <input
+          className="tb-in"
+          type="password"
+          aria-label="비밀번호"
+          value={v.p ?? ''}
+          onChange={(e) => C.set(r.id, k, { u: v.u ?? c?.username ?? def, p: e.target.value })}
+          placeholder={c?.hasPassword ? '저장됨 · 바꿀 때만' : '비밀번호'}
+          autoComplete="new-password"
+        />
+      </div>
+    </div>
+  );
+  const token = (
+    <div className="tb-mkt-fd">
+      <label className="tb-mkt-fl" htmlFor={`${uid}-t`}>
+        {k === 'threads' ? '스레드 장기 토큰' : r.id === 'hq' ? '페이스북 토큰 (EAA…) 또는 인스타 토큰 (IGAA…)' : '인스타 토큰 (IGAA…)'}
+        <small>{c?.hasToken ? '저장됨 · 바꿀 때만 넣어요' : '공식 API 토큰'}</small>
+      </label>
+      <div className="tb-mka-row">
+        <input
+          id={`${uid}-t`}
+          data-first
+          className="tb-in"
+          type="password"
+          autoComplete="off"
+          placeholder={c?.hasToken ? '토큰 저장됨 · 바꿀 때만' : '토큰을 붙여 넣어 주세요'}
+          value={v.t ?? ''}
+          onChange={(e) => C.set(r.id, k, { t: e.target.value })}
+        />
+        <button type="button" className="tb-btn" disabled={!v.t?.trim()} onClick={() => C.saveToken(r.id, k as 'instagram' | 'threads')}>
+          확인 · 저장
+        </button>
+        {tokenable && c?.hasToken ? (
+          <button type="button" className="tb-btn" disabled={rbusy} onClick={recheck} title="저장된 토큰을 Meta 에 다시 물어봐요 (페이지에 매장을 새로 연결했을 때)">
+            {rbusy ? '확인 중…' : '다시 확인'}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  let input: ReactNode;
+  if (sharedIg) input = <p className="tb-mka-note">@{HQ_IG} 로 본사와 같이 관리해요</p>;
+  else if (k === 'threads') input = token;
+  else if (k === 'instagram')
+    input = (
+      <>
+        {token}
+        {!c?.hasToken && cell.label === '본사 토큰으로' ? null : (
+          <details className="tb-mka-more">
+            <summary>
+              맥미니 로그인용 아이디 · 비밀번호 <small>{c?.hasPassword ? '저장됨' : '토큰이 없을 때만'}</small>
+            </summary>
+            {idpw('인스타 아이디', '인스타 아이디 (@ 없이)')}
+          </details>
+        )}
+      </>
+    );
+  else if (k === 'naver_place')
+    input = idpw(
+      r.id === 'hq' ? '본사 네이버 아이디' : '매장 네이버 아이디',
+      r.id === 'hq' ? '본사 네이버 아이디' : '매장 네이버 아이디 (없으면 비워 둠)',
+      r.id === 'hq' ? '스마트플레이스 통합 계정' : r.s?.links?.place ? '플레이스 있음' : undefined,
+    );
+  else input = idpw('카카오 아이디', '카카오 아이디 (이메일 · 전화)', h ? `채널 ${h}` : undefined);
+
+  const macKind = k === 'naver_place' || (k === 'instagram' && !c?.hasToken && !sharedIg && cell.label !== '본사 토큰으로') ? (k as 'naver_place' | 'instagram') : null;
+  const ms = macKind ? macState(r.id, macKind, !!c?.username, bad(c), mac) : null;
+  const canMac = !!macKind && !!c?.hasPassword && !!mac?.alive;
+  const t0 = toneOf(cell);
+  const t: St = t0 === 'risk' && !bad(c) ? 'miss' : t0;
+
+  return (
+    <MktDialog
+      title={`${r.name} · ${meta.name}`}
+      onClose={onClose}
+      foot={
+        <>
+          <button type="button" className="tb-btn" onClick={onClose}>
+            닫기
+          </button>
+          {hasIdPw ? (
+            <button type="button" className="tb-btn tb-btn-pri" onClick={save} disabled={busy || !dirty}>
+              {busy ? '저장 중…' : '아이디 · 비밀번호 저장'}
+            </button>
+          ) : null}
+        </>
+      }
+    >
+      <div className="tb-mka-dlg">
+        <div className="tb-mka-dh">
+          <p className="tb-mka-dh-s">
+            <Stat t={t}>{cell.label}</Stat>
+            {c?.hasToken ? <span>토큰 저장됨</span> : null}
+            {h && k !== 'naver_place' ? <span>{k === 'kakao_channel' ? `채널 ${h}` : `@${h}`}</span> : null}
+            {c?.checkedAt ? <span>확인 {dt(c.checkedAt)}</span> : null}
+          </p>
+          {c?.message ? <p className={`tb-mka-msg ${t === 'risk' ? 'is-risk' : ''}`}>{c.message}</p> : null}
+          <p className="tb-mka-use">{meta.use}</p>
+        </div>
+
+        {input}
+
+        {ms || canMac ? (
+          <div className="tb-mkt-fd">
+            <span className="tb-mkt-fl">맥미니 로그인</span>
+            {ms}
+            {canMac ? (
+              <MacBtn
+                scope={r.id}
+                kind={macKind!}
+                onDone={() => {
+                  C.load();
+                  onMac();
+                }}
+              />
+            ) : null}
+          </div>
+        ) : null}
+
+        {r.s ? <LinkField s={r.s} k={k} onSave={onLink} /> : null}
+        {k === 'instagram' ? <IgCover M={M} S={S} onLink={onLink} /> : null}
+        {k === 'instagram' && !sharedIg && h ? <IgLocN handle={h} scope={r.id} /> : null}
+      </div>
+    </MktDialog>
+  );
+}
+
+/** 답글 등록에 어느 계정을 쓰는지, 맥미니에 로그인돼 있는지 (기존 MacLogin 과 같은 규칙) */
+function macState(scope: string, kind: 'naver_place' | 'instagram', own: boolean, isBad: boolean, mac: Mac): ReactNode {
+  if (!mac) return null;
+  if (kind === 'naver_place' && scope !== 'hq' && !own) return <Stat t="off">답글은 본사 네이버 계정으로 등록해요</Stat>;
+  if (kind === 'instagram' && !own) return null;
+  const prof = `${kind === 'instagram' ? 'instagram' : 'naver'}/${scope}`;
+  if (!mac.alive) return <Stat t="risk">맥미니 수집기 꺼짐</Stat>;
+  if (mac.profiles.includes(prof) && !isBad) return <Stat t="ok">맥미니 로그인됨</Stat>;
+  return (
+    <span
+      title={`'맥미니에서 로그인' 버튼을 누르거나, 맥미니에서: npm run login -- <브랜드>/${prof} ${kind === 'instagram' ? 'https://www.instagram.com/accounts/login/' : 'https://new.smartplace.naver.com'}`}
+    >
+      <Stat t="warn">맥미니 로그인 필요</Stat>
+    </span>
+  );
+}
+
+/** '맥미니에서 로그인': 저장된 계정으로 맥미니 브라우저에 로그인시키고 끝날 때까지 지켜본다 (기존 MacLoginButton 과 같은 흐름) */
+function MacBtn({ scope, kind, onDone }: { scope: string; kind: 'naver_place' | 'instagram'; onDone: () => void }) {
+  const [msg, setMsg] = useState('');
+  const [run, setRun] = useState(false);
+  const start = async (manual = false) => {
+    setRun(true);
+    setMsg(manual ? '맥미니에 로그인 창을 열어요. 20초 안에 떠요. 화면 공유로 맥미니에 들어가 직접 로그인해 주세요 (로그인 상태 유지 체크)' : '맥미니에 요청했어요. 20초 안에 시작해요…');
+    try {
+      const { jobId } = await api<{ jobId: string }>('collector/login', { method: 'POST', body: { scope, kind, manual } });
+      for (let i = 0; i < 100; i++) {
+        await new Promise((res) => setTimeout(res, 3000));
+        const j = await api<{ status: string; error: string | null; result: { already?: boolean } | null }>(`collector/login/${jobId}`);
+        if (j.status === 'DONE') {
+          toast(j.result?.already ? '이미 로그인돼 있어요' : '맥미니 로그인 완료');
+          setMsg('');
+          break;
+        }
+        if (j.status === 'FAILED' || j.status === 'CANCELED') {
+          setMsg(j.error ?? '로그인하지 못했어요');
+          break;
+        }
+        if (j.status !== 'QUEUED' && !manual)
+          setMsg(
+            kind === 'instagram'
+              ? '로그인 중이에요 (4분 안에). 인스타가 보안 코드(문자 · 이메일)나 본인 확인을 요구하면, 맥미니 화면을 화면 공유로 열어 코드를 넣어 주세요'
+              : '로그인 중이에요 (4분 안에). 계정 주인 휴대폰에 네이버 승인 요청이 오면 승인하고, 맥미니 화면에 자동입력 방지 문자가 뜨면 화면 공유로 문자만 넣고 로그인을 눌러 주세요',
+          );
+      }
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setRun(false);
+    onDone();
+  };
+  return (
+    <>
+      <div className="tb-mka-row">
+        <button type="button" className="tb-btn" disabled={run} onClick={() => start(false)}>
+          {run ? '맥미니 로그인 중…' : '맥미니에서 로그인'}
+        </button>
+        <button type="button" className="tb-btn" disabled={run} title="자동 로그인이 막힐 때: 맥미니에 로그인 창만 열고, 화면 공유로 직접 입력해요" onClick={() => start(true)}>
+          직접 로그인 (창만 열기)
+        </button>
+      </div>
+      {msg ? <p className="tb-mka-cap">{msg}</p> : null}
+    </>
+  );
+}
+
+/** 매장 링크 (매장 정보의 links). 인스타 · 스레드는 이 아이디로 토큰이 다루는 계정과 짝지어진다 */
+function LinkField({ s, k, onSave }: { s: Store; k: Ch; onSave: SetLink }) {
+  const id = useId();
+  const lk = LINK_OF[k];
+  const cur = s.links?.[lk] ?? '';
+  const [v, setV] = useState(cur);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setV(cur), [cur]);
+  const next = normLink(lk, v);
+  const save = async () => {
+    setBusy(true);
+    if (await onSave(s, lk, next)) toast(next ? '링크를 저장했어요' : '링크를 지웠어요');
+    setBusy(false);
+  };
+  return (
+    <div className="tb-mkt-fd">
+      <label className="tb-mkt-fl" htmlFor={id}>
+        매장 {k === 'instagram' ? '인스타' : k === 'threads' ? '스레드' : k === 'kakao_channel' ? '카카오톡 채널' : '플레이스'} 링크
+        {k === 'instagram' ? <small>본사 인스타를 같이 쓰면 @{HQ_IG}</small> : null}
+      </label>
+      <div className="tb-mka-row">
+        <input id={id} className="tb-in" value={v} placeholder={LINK_PH[lk]} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && next !== cur && save()} />
+        <button type="button" className="tb-btn" disabled={busy || next === cur} onClick={save}>
+          {busy ? '저장 중…' : '링크 저장'}
+        </button>
+      </div>
+      <p className="tb-mka-cap">
+        {cur ? (
+          <>
+            지금{' '}
+            <a href={cur} target="_blank" rel="noreferrer">
+              {cur}
+            </a>
+          </>
+        ) : (
+          '아직 링크가 없어요'
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** 인스타: 본사 페이스북 토큰이 어떤 계정을 다루는지, 매장 링크와 맞는지 */
+function IgCover({ M, S, onLink }: { M: AcctModel; S: Store[]; onLink: SetLink }) {
+  const c = M.hqIg;
+  if (!c?.hasToken)
+    return (
+      <div className="tb-mka-box">
+        <p>
+          본사 줄에 <b>페이스북 토큰(EAA…)</b>을 넣으면 페이스북 페이지에 연결된 매장 인스타를 한 번에 다뤄요. 매장 인스타 토큰(IGAA…)은 그 매장 줄에 넣어요.
+        </p>
+      </div>
+    );
+  const own = new Map(S.map((s) => [igHandle(s.links?.insta), storeShort(s.name)]));
+  own.set(HQ_IG, '본사');
+  const covers = handlesOf(c);
+  const stray = covers.filter((h) => !own.has(h));
+  const missing = S.filter((s) => {
+    const h = igHandle(s.links?.insta);
+    return h && !shared(s) && !covers.includes(h) && !M.cell({ id: s.id, name: s.name, s }, 'instagram').ok;
+  });
+  return (
+    <div className="tb-mka-box">
+      <p className="tb-mka-bh">
+        <b>본사 페이스북 토큰</b>
+        <Stat t={c.status === 'connected' ? 'ok' : 'risk'}>{CONN_STATUS_LABEL[c.status] ?? c.status}</Stat>
+        <span>이 토큰으로 잡힌 인스타 {covers.length}개</span>
+      </p>
+      <ul className="tb-mka-hl">
+        {covers.map((h) => (
+          <li key={h}>
+            <Dot t={own.has(h) ? 'ok' : 'warn'} />@{h}
+            <span>{own.has(h) ? own.get(h) : '매장 링크에 없음'}</span>
+          </li>
+        ))}
+      </ul>
+      {stray.length ? (
+        <>
+          <p>
+            ‘매장 링크에 없음’ 계정은 매장에 붙지 않아요. <b>다시 확인</b>을 누르면 페이지 이름에 매장 이름이 있는 계정은 인스타 링크가 빈 매장에 자동으로 붙어요. 남은 계정은 매장을
+            골라 붙여 주세요 (그 매장 인스타 링크가 이 계정으로 바뀌어요).
+          </p>
+          <div className="tb-mka-stray">
+            {stray.map((h) => (
+              <label key={h}>
+                <span>@{h}</span>
+                <select
+                  className="tb-mka-sel"
+                  defaultValue=""
+                  onChange={async (e) => {
+                    const s = S.find((x) => x.id === e.target.value);
+                    e.target.value = '';
+                    if (!s) return;
+                    const cur = igHandle(s.links?.insta);
+                    if (cur && !confirm(`${s.name} 인스타 링크가 @${cur} 에서 @${h} 로 바뀌어요. 바꿀까요?`)) return;
+                    if (await onLink(s, 'insta', `https://www.instagram.com/${h}/`)) toast(`${s.name}에 @${h} 를 붙였어요`);
+                  }}
+                >
+                  <option value="">매장에 연결…</option>
+                  {S.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                      {igHandle(s.links?.insta) ? ` (지금 @${igHandle(s.links?.insta)})` : ' (링크 없음)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </>
+      ) : null}
+      {missing.length ? (
+        <p>
+          토큰이 없는 매장: {missing.map((s) => storeShort(s.name)).join(', ')} · 그 매장 인스타를 이 토큰 계정이 관리하는 페이스북 페이지에 연결한 뒤 <b>다시 확인</b>을 누르거나,
+          매장 줄에 인스타 토큰을 넣어 주세요.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** 인스타 위치 태그: 게시물을 올릴 때 붙일 장소 (주소가 있는 페이스북 페이지). 기존 IgLocation 과 같은 API */
+function IgLocN({ handle, scope }: { handle: string; scope: string }) {
+  const [d, setD] = useState<IgLoc | null>(null);
+  const [inp, setInp] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setD(null);
+    api<IgLoc>(`mkt/ig-location?handle=${encodeURIComponent(handle)}`)
+      .then(setD)
+      .catch(() => setD(null));
+  }, [handle]);
+  const save = async (body: { place?: string; off?: boolean }) => {
+    setBusy(true);
+    try {
+      const r = await api<IgLoc>('mkt/ig-location', { method: 'PUT', body: { handle, storeId: scope, ...body } });
+      setD(r);
+      setInp('');
+      toast(r.setting?.off ? '위치를 붙이지 않아요' : r.setting?.place ? '위치를 저장했어요' : '자동으로 바꿨어요');
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    setBusy(false);
+  };
+  const s = d?.setting;
+  const pn = (p: IgPlace) => p.name ?? `페이지 ${p.id}`;
+  const now = !d ? '불러오는 중…' : s?.off ? '안 붙임' : s?.place ? `${pn(s.place)} · 직접 고름` : d.auto ? `${pn(d.auto)} · 자동` : '아직 없음';
+  return (
+    <details className="tb-mka-more">
+      <summary>
+        게시물 위치 태그 <small>{now}</small>
+      </summary>
+      <p className="tb-mka-cap">
+        @{handle} 로 올리는 피드 · 릴스에 매장 위치를 붙여요 (스토리 제외). 인스타 위치는 주소가 등록된 페이스북 페이지예요. 페이스북 토큰으로 연결된 계정은 그 페이지 주소를 자동으로
+        써요. 다른 장소를 쓰려면 페이스북 페이지 주소(facebook.com/…)나 숫자 ID 를 넣어 주세요.
+      </p>
+      <div className="tb-mka-row">
+        <input className="tb-in" placeholder="facebook.com/매장페이지 또는 숫자 ID" autoComplete="off" autoCapitalize="off" spellCheck={false} value={inp} onChange={(e) => setInp(e.target.value)} />
+        <button type="button" className="tb-btn" disabled={busy || !inp.trim()} onClick={() => save({ place: inp })}>
+          확인 · 저장
+        </button>
+      </div>
+      <div className="tb-mka-row">
+        {s?.place || s?.off ? (
+          <button type="button" className="tb-btn is-s" disabled={busy} onClick={() => save({})}>
+            자동으로
+          </button>
+        ) : null}
+        {!s?.off ? (
+          <button type="button" className="tb-btn is-s" disabled={busy} onClick={() => save({ off: true })}>
+            안 붙이기
+          </button>
+        ) : null}
+      </div>
+    </details>
+  );
+}
+
+/* ---------- 매장 계정 로그인 창 (?bulk=1, 기존 BulkModal): 매장마다 네이버 · 인스타 · 제때 ---------- */
+function connTone(c?: Conn): Tone {
+  if (!c) return 'off';
+  if (c.status === 'connected') return 'ok';
+  if (bad(c)) return 'risk';
+  return 'warn';
+}
+function BulkN({ S, C, onClose }: { S: Store[]; C: Conns; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const kindsOf = (sid: string): Kind[] => (sid === 'hq' ? ['naver_place', 'instagram'] : ['naver_place', 'instagram', 'jette']);
+  const saveCard = async (sid: string) => {
+    setBusy(true);
+    const n = await C.save(kindsOf(sid).map((k) => [sid, k] as [string, Kind]));
+    setBusy(false);
+    toast(n ? `${n}개 계정을 저장했어요` : '바뀐 계정이 없어요');
+  };
+  const saveAll = async () => {
+    setBusy(true);
+    const n = await C.save(['hq', ...S.map((s) => s.id)].flatMap((sid) => kindsOf(sid).map((k) => [sid, k] as [string, Kind])));
+    setBusy(false);
+    toast(n ? `${n}개 계정을 저장했어요` : '바뀐 계정이 없어요');
+  };
+  const box = (scope: string, kind: Kind, title: string, ph: string, off?: string) => {
+    const c = C.get(scope, kind);
+    const v = C.val(scope, kind);
+    const t = connTone(c);
+    return (
+      <div className="tb-mka-bf">
+        <span className="tb-mka-bf-l">{title}</span>
+        {off ? (
+          <p className="tb-mka-cap">{off}</p>
+        ) : (
+          <>
+            <input
+              className="tb-in"
+              aria-label={`${title} 아이디`}
+              autoComplete="off"
+              autoCapitalize="off"
+              placeholder={ph}
+              value={v.u ?? c?.username ?? ''}
+              onChange={(e) => C.set(scope, kind, { u: e.target.value })}
+            />
+            <input
+              className="tb-in"
+              type="password"
+              aria-label={`${title} 비밀번호`}
+              autoComplete="new-password"
+              placeholder={c?.hasPassword ? '저장됨 · 바꿀 때만' : '비밀번호'}
+              value={v.p ?? ''}
+              onChange={(e) => C.set(scope, kind, { u: v.u ?? c?.username ?? '', p: e.target.value })}
+            />
+            <Stat t={t}>{!c ? '계정 없음' : c.status === 'unchecked' ? '저장됨 · 확인 전' : (CONN_STATUS_LABEL[c.status] ?? c.status)}</Stat>
+            {c?.message ? <p className="tb-mka-cap">{c.message}</p> : null}
+          </>
+        )}
+      </div>
+    );
+  };
+  const card = (sid: string, name: string, sub: string, fields: ReactNode) => (
+    <div key={sid} className="tb-mka-bk">
+      <div className="tb-mka-bk-h">
+        <b>{name}</b>
+        {sub ? <span>{sub}</span> : null}
+        <button type="button" className="tb-btn is-s" onClick={() => saveCard(sid)} disabled={busy}>
+          저장
+        </button>
+      </div>
+      <div className="tb-mka-bk-g">{fields}</div>
+    </div>
+  );
+  return (
+    <MktDialog
+      title="매장 계정 로그인"
+      wide
+      onClose={onClose}
+      foot={
+        <>
+          <p>비밀번호는 서버 키로 암호화돼요. 네이버 = 리뷰 답글 · 인스타 = 댓글 · 제때 = 점주 앱 발주 자동 입력</p>
+          <button type="button" className="tb-btn" onClick={onClose}>
+            닫기
+          </button>
+          <button type="button" className="tb-btn tb-btn-pri" onClick={saveAll} disabled={busy}>
+            입력한 것 모두 저장
+          </button>
+        </>
+      }
+    >
+      <div className="tb-mka-dlg">
+        <MktAlert tone="info" head="점주와 통화하면서 한 곳씩">
+          아이디 · 비밀번호를 넣고 저장을 누르세요. 수집기가 로그인해 보면 결과가 바로 아래에 떠요. 승인 대기가 뜨면 점주님께 휴대폰 로그인 알림을 승인해 달라고 하세요.
+        </MktAlert>
+        <div className="tb-mka-bks">
+          {card(
+            'hq',
+            '본사 (통합)',
+            '매장 계정과 오갈 때 필요 · 먼저 넣어 주세요',
+            <>
+              {box('hq', 'naver_place', '네이버', '본사 네이버 아이디')}
+              {box('hq', 'instagram', '인스타', '본사 인스타')}
+              {box('hq', 'jette', '제때', '', '본사 제때는 연동 메뉴에서 관리해요')}
+            </>,
+          )}
+          {S.map((s) =>
+            card(
+              s.id,
+              storeShort(s.name),
+              '계정 사용 동의 완료',
+              <>
+                {box(s.id, 'naver_place', '네이버 스마트플레이스', '네이버 아이디')}
+                {box(
+                  s.id,
+                  'instagram',
+                  `인스타${s.links?.insta ? ` @${igHandle(s.links.insta)}` : ''}`,
+                  '인스타 아이디',
+                  shared(s) ? '본사 인스타로 같이 관리해요' : s.links?.insta ? '' : '매장 인스타가 없어요',
+                )}
+                {box(s.id, 'jette', '제때 (발주 자동 입력)', '제때 아이디')}
+              </>,
+            ),
+          )}
+        </div>
+      </div>
+    </MktDialog>
+  );
+}

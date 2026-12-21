@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import './v2/sales-krea.css';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { addDays, salesOf, today, ymNow, type DayRec, type LiveRec, type MenuResp, type Monthly, type OrderLite, type StoreLite } from './sales-data';
@@ -210,9 +211,10 @@ export function ExportModal({ def, stores, onClose }: { def: string; stores: Pic
   };
   if (!mounted) return null;
   return createPortal(
-    <div id="modal" className="modal show" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="box" ref={box}>
-        <h3 style={{ marginTop: 0 }}>엑셀 다운로드</h3>
+    <div id="modal" className="modal show tb-xls" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      {/* role · aria-modal: 좁은 화면(2차 틀)에서 아래 판으로 뜬다 (shell-v2-m.css, 겹침 순서는 sales-krea.css) */}
+      <div className="box" ref={box} role="dialog" aria-modal="true" aria-labelledby="tb-xls-t">
+        <h3 id="tb-xls-t" style={{ marginTop: 0 }}>엑셀 다운로드</h3>
         <div className="sm mut" style={{ marginBottom: 10 }}>고른 데이터를 시트별로 묶어 엑셀 파일(.xlsx) 하나로 받아요. 아이폰에서는 열린 화면에서 공유 버튼으로 저장하거나 보낼 수 있어요.</div>
         {Object.entries(XLS_SETS).map(([k, [n, d]]) => (
           <label key={k} className="row" style={{ padding: '7px 2px', gap: 10, cursor: 'pointer', borderBottom: '1px solid var(--line)' }}>

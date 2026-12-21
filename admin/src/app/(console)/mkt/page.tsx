@@ -8,6 +8,8 @@ import { MktSkel, MKT_PAGES, type Store } from './common';
 import { ExportModal } from '../sales/export';
 import { NaverTab } from './naver';
 import { InstaTab, KakaoTab, ThreadsTab } from './sns';
+import { useSkin } from '@/design/skin';
+import { MktN } from './v2/mkt-n';
 
 /* 마케팅 > 분석(/mkt): 기존 본사앱 viewMkt 탭 중 분석 탭(네이버 · 인스타 · 스레드 · 카카오톡). 계정 · 게시물 · 댓글 관리 · 매장 링크는 하위 메뉴로 나갔다. 네이버 리뷰 · 댓글 관리는 server mkt API, 게시물 · SNS 분석은 Meta 연동 후 */
 
@@ -22,7 +24,13 @@ const isTab = (t: string | null): t is Tab => !!t && TABS.some(([k]) => k === t)
 /** 계정 · 로그인 · 게시물 · 댓글 관리 · 매장 링크는 하위 메뉴(MKT_PAGES)로 옮겼다 */
 const ACCT = MKT_PAGES.acct;
 
+/** 2차 시안(?skin=n)은 v2/mkt-n.tsx, 그 밖에는 기존 화면 */
 export default function MktPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <MktN /> : <MktLegacy />;
+}
+
+function MktLegacy() {
   const router = useRouter();
   const [tab, setTabState] = useState<Tab>('naver');
   const [rows, setRows] = useState<Store[] | null>(null);

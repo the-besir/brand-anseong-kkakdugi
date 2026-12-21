@@ -13,12 +13,12 @@ import { openConsult } from './consult-panel';
 import { honorific } from './profile-menu';
 import { orbTap, useWake, wakeOn } from './wake';
 
-const SIDE_COLLAPSED = 'hq.sideCollapsed';
+export const SIDE_COLLAPSED = 'hq.sideCollapsed';
 
 /** 마이페이지(/me): 메뉴 권한과 상관없이 누구나. 헤더 프로필 버튼을 누르면 온다 */
-const ME_MENU = { label: '마이페이지', title: '마이페이지', sub: '내 정보 · 휴대폰 권한 · 알림 · 깍두기' };
+export const ME_MENU = { label: '마이페이지', title: '마이페이지', sub: '내 정보 · 휴대폰 권한 · 알림 · 깍두기' };
 /** 마이페이지 하위 화면: 위 제목 줄에 제목과 ‹ 뒤로를 함께 (화면 안에 제목 · 뒤로 줄을 또 두지 않는다) */
-const ME_SUBS: Record<string, { title: string; back: string }> = {
+export const ME_SUBS: Record<string, { title: string; back: string }> = {
   '/me/account': { title: '내 정보', back: '/me' },
   '/me/perms': { title: '휴대폰 권한', back: '/me' },
   '/me/notify': { title: '알림', back: '/me' },
@@ -28,13 +28,13 @@ const ME_SUBS: Record<string, { title: string; back: string }> = {
   '/me/usage': { title: 'AI 사용량', back: '/me/ai' },
 };
 
-const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
+export const href = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
 /**
  * 메뉴 아래 하위 메뉴 (주소가 그 아래면 제목 · 설명도 이걸로). exact 면 그 주소일 때만.
  * 하위 메뉴가 있는 메뉴는 눌러서 접었다 편다. badge 를 주면 그 메뉴의 배지를 펼쳤을 때 이 하위 메뉴에 단다(접으면 위 메뉴에)
  */
-const SUB_MENUS: Partial<
+export const SUB_MENUS: Partial<
   Record<
     HqMenuKey,
     { href: string; label: string; title: string; sub: string; icon: IconName; exact?: boolean; badge?: boolean }[]
@@ -62,17 +62,17 @@ const SUB_MENUS: Partial<
     },
   ],
 };
-const subOf = (k: HqMenuKey, pathname: string) =>
+export const subOf = (k: HqMenuKey, pathname: string) =>
   SUB_MENUS[k]?.find((x) => pathname === x.href || (!x.exact && pathname.startsWith(`${x.href}/`)));
 
-function currentMenu(pathname: string): HqMenuKey | 'more' | 'me' {
+export function currentMenu(pathname: string): HqMenuKey | 'more' | 'me' {
   const seg = pathname.split('/')[1];
   if (!seg) return 'dash';
   if (seg === 'more' || seg === 'me') return seg;
   return (seg in HQ_MENUS ? seg : 'dash') as HqMenuKey;
 }
 
-function greeting() {
+export function greeting() {
   const hr = Number(
     new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hour12: false }).format(new Date()),
   ) % 24;

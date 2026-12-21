@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Card, Empty, Modal, toast, SkTable } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
+import { useSkin } from '@/design/skin';
+import './routines-m.css';
+import { RoutinesN } from './v2/routines-n';
 
 interface Run {
   id: string;
@@ -61,8 +64,14 @@ const Tag = ({ s }: { s: string }) => {
   return <span className={`tag ${c}`}>{l}</span>;
 };
 
-/** 루틴: 정해진 시각에 도는 수집 · 알림 (기존 어사이드 루틴 대체). 켜고 끄기 · 일정 · 지금 실행 · 실행 기록 */
+/** 2차 틀(?skin=n)에서는 새 화면, 원본은 그대로 */
 export default function RoutinesPage() {
+  const skin = useSkin();
+  return skin !== 'orig' ? <RoutinesN /> : <RoutinesLegacy />;
+}
+
+/** 루틴: 정해진 시각에 도는 수집 · 알림 (기존 어사이드 루틴 대체). 켜고 끄기 · 일정 · 지금 실행 · 실행 기록 */
+function RoutinesLegacy() {
   const [rows, setRows] = useState<RoutineRow[] | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [fk, setFk] = useState('');
@@ -119,7 +128,7 @@ export default function RoutinesPage() {
         ) : !rows.length ? (
           <Empty>등록된 루틴이 없어요</Empty>
         ) : (
-          <div className="tw">
+          <div className="tw routines-tw">
             <table>
               <tbody>
                 <tr>
@@ -182,7 +191,7 @@ export default function RoutinesPage() {
       </Card>
 
       <Card title="실행 기록">
-        <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
+        <div className="row wrap routines-ctl" style={{ gap: 8, marginBottom: 8 }}>
           <select style={{ width: 'auto' }} value={fk} onChange={(e) => setFk(e.target.value)}>
             <option value="">전체 루틴</option>
             {(rows ?? []).map((r) => (
@@ -199,7 +208,7 @@ export default function RoutinesPage() {
         {!runs.length ? (
           <Empty>실행 기록이 없어요</Empty>
         ) : (
-          <div className="tw">
+          <div className="tw routines-log">
             <table>
               <tbody>
                 <tr>

@@ -1,0 +1,1714 @@
+/* =====================================================================
+ * AI 비서 2차 (skin n) — 2026-12-19
+ * 묻는 칸이 화면의 입구. 대답은 말풍선이 아니라 읽는 글. 견줄 수 있는 값은 같은 눈금의 막대 줄로.
+ * 깍두기가 준비해 둔 일(승인 기다림)은 오른쪽에 따로 모아 바로 처리.
+ * 토큰만 쓴다 · 글자 12px 이상 · 여백 4의 배수
+ * ===================================================================== */
+
+/* ---------- 틀 ---------- */
+/* 한국어는 낱말(띄어쓰기) 단위로 꺾는다. 음절 중간("소\n스")에서 꺾이지 않게. 칸보다 긴 낱말만 그 안에서 꺾는다 */
+.tb-ai,
+.tb-ai-drw {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.tb-ai-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  gap: 16px;
+  align-items: start;
+}
+.tb-ai-grid.is-mail {
+  grid-template-columns: 328px minmax(0, 1fr);
+}
+.tb-ai-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.tb-ai-side {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+}
+.tb-ai-side > .tb-panel {
+  padding: 20px;
+}
+.tb-ai-none {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+
+/* ---------- 깍두기 표시: 주사위 한 면 ---------- */
+.tb-ai-av {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--tb-mark);
+}
+.tb-ai-av::before,
+.tb-ai-av::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--white);
+}
+.tb-ai-av::before {
+  top: 6px;
+  left: 6px;
+}
+.tb-ai-av::after {
+  right: 6px;
+  bottom: 6px;
+}
+
+/* ---------- 묻는 칸 ---------- */
+.tb-ai-ask > .tb-sec-h {
+  margin-bottom: 12px;
+}
+.tb-ai-q {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 8px 0 16px;
+  border: 1px solid var(--tb-line-strong);
+  border-radius: var(--tb-r-l);
+  background: var(--tb-surface);
+  transition: border-color 0.12s ease-out;
+}
+.tb-ai-q:focus-within {
+  border-color: var(--tb-text);
+}
+.tb-ai-q.is-hear {
+  border-color: var(--brand-400);
+}
+.tb .tb-ai-q input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  font: var(--tb-body-s);
+  font-weight: 400;
+  color: var(--tb-text);
+}
+/* 기존 전역 입력칸 모양(둥근 테두리 · 포커스 주황 번짐)이 여기까지 오지 않게. 테두리는 바깥 상자가 그린다 */
+html[data-tb] .tb .tb-ai-q input,
+html[data-tb] .tb .tb-ai-q input:focus {
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0;
+  background: none !important;
+  box-shadow: none !important;
+}
+.tb .tb-ai-q input::placeholder {
+  color: var(--tb-text-3);
+}
+.tb .tb-ai-mic,
+.tb .tb-ai-send {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-2);
+  cursor: pointer;
+}
+.tb .tb-ai-mic:hover {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb .tb-ai-mic.is-on {
+  background: var(--tb-accent-soft);
+  color: var(--tb-accent);
+}
+.tb .tb-ai-send {
+  background: var(--cool-900);
+  color: var(--white);
+}
+.tb .tb-ai-send:hover {
+  background: var(--cool-800);
+}
+.tb .tb-ai-send:disabled {
+  background: var(--tb-sunken);
+  color: var(--tb-text-off);
+  cursor: default;
+}
+.tb-ai-sug {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tb .tb-ai-sug-l {
+  width: 100%;
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb .tb-ai-chip {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-m);
+  background: var(--tb-surface);
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb .tb-ai-chip:hover {
+  border-color: var(--tb-line-strong);
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+
+/* 깍두기가 소리 내 읽는 중 */
+.tb-ai-say {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-accent-soft);
+}
+.tb-ai-say-w {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+}
+.tb-ai-say-w i {
+  width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tb-mark);
+  animation: tb-ai-wave 1s ease-in-out infinite;
+}
+.tb-ai-say-w i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.tb-ai-say-w i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.tb-ai-say-w i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+.tb-ai-say-w i:nth-child(5) {
+  animation-delay: 0.6s;
+}
+.tb-ai-say.is-ld .tb-ai-say-w i {
+  animation: none;
+  opacity: 0.4;
+}
+@keyframes tb-ai-wave {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-ai-say-w i {
+    animation: none;
+  }
+}
+.tb-ai-say-t {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb-ai-say-t b {
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-accent-strong);
+}
+.tb-ai-say-t span {
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb .tb-ai-sm {
+  height: 32px;
+  padding: 0 12px;
+  font: var(--tb-label);
+}
+.tb-ai-stop {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* ---------- 날짜 묶음 + 질문 · 대답 카드 (A) ---------- */
+.tb-ai-day {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tb .tb-ai-day-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0 4px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text-2);
+}
+.tb-ai-day-h span {
+  font-weight: 400;
+  color: var(--tb-text-3);
+}
+.tb-ai-qa {
+  padding: 20px 24px 16px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+  background: var(--tb-surface);
+  scroll-margin: 16px;
+  transition: border-color 0.2s ease-out;
+}
+.tb-ai-qa.is-sel {
+  border-color: var(--cool-400);
+}
+.tb-ai-qa.is-say {
+  border-color: var(--brand-300);
+}
+.tb-ai-qa.is-detail {
+  padding: 24px 28px 20px;
+}
+.tb-ai-qa-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.tb .tb-ai-qa-h h3 {
+  min-width: 0;
+  margin: 0;
+  font: var(--tb-title-s);
+  letter-spacing: -0.18px;
+  color: var(--tb-text);
+  overflow-wrap: anywhere;
+}
+.tb-ai-qa-h time {
+  margin-left: auto;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  white-space: nowrap;
+}
+.tb-ai-qa-b {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.tb-ai-qa-b > .tb-ai-av {
+  margin-top: 0;
+}
+.tb-ai-qa-c {
+  min-width: 0;
+}
+.tb-lv.tb-ai-lv-say {
+  background: var(--tb-accent-soft);
+  color: var(--tb-accent);
+}
+
+/* 대답 아래: 승인 · 다시 보내기 버튼 줄과 근거 · 이동 줄 */
+.tb-ai-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tb-ai-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 12px;
+}
+.tb .tb-ai-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+  text-decoration: none;
+}
+.tb .tb-ai-go:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb-ai-go svg {
+  color: var(--tb-text-2);
+}
+.tb-ai-src {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb .tb-ai-src a {
+  max-width: 240px;
+  overflow: hidden;
+  color: var(--tb-text-2);
+  text-decoration: underline;
+  text-decoration-color: var(--tb-line-strong);
+  text-overflow: ellipsis;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.tb .tb-ai-copy {
+  margin-right: -4px;
+}
+.tb-ai-fail {
+  font-weight: 600;
+  color: var(--tb-danger-text);
+}
+.tb-ai-run {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tb .tb-ai-run p {
+  margin: 0 0 4px;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+
+/* 승인 기다리는 일의 내용 (발주 품목 · 일정) */
+.tb .tb-ai-act {
+  margin: 12px 0 0;
+  padding: 4px 16px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-m);
+  background: var(--cool-25);
+}
+.tb-ai-act > div {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+}
+.tb-ai-act > div + div {
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-ai-act dt {
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb .tb-ai-act dd {
+  min-width: 0;
+  margin: 0;
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb .tb-ai-act ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-ai-act li {
+  display: grid;
+  grid-template-columns: minmax(0, 264px) 56px;
+  gap: 16px;
+}
+.tb-ai-act li b {
+  font-weight: 600;
+  text-align: right;
+}
+.tb-ai-act li b small {
+  margin-right: 2px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+
+/* ---------- 대답 본문 ---------- */
+.tb-ai-ans {
+  font: var(--tb-body-s);
+  font-weight: 400;
+  color: var(--tb-text);
+  overflow-wrap: anywhere;
+}
+/* 덩어리 사이 간격은 여기서만 정한다 (각 덩어리는 바깥 여백 없음) */
+.tb .tb-ai-ans > * {
+  margin: 0;
+}
+.tb .tb-ai-ans > * + * {
+  margin-top: 12px;
+}
+.tb .tb-ai-ans > .tb-ai-h {
+  margin-top: 20px;
+}
+.tb .tb-ai-ans > .tb-ai-h:first-child {
+  margin-top: 0;
+}
+.tb .tb-ai-ans > .tb-ai-h + * {
+  margin-top: 8px;
+}
+.tb .tb-ai-ans > .tb-ai-more {
+  margin: 8px 0 0 -8px;
+}
+.tb .tb-ai-p {
+  font: inherit;
+}
+.tb .tb-ai-h {
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text-2);
+}
+.tb-ai-n,
+.tb-ai-strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tb-ai-arr {
+  margin: 0 2px;
+  color: var(--tb-text-3);
+}
+.tb-ai-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tb-ai-dl svg {
+  flex: none;
+  fill: currentColor;
+}
+.tb-ai-dl.is-chip {
+  padding: 0 6px;
+  border-radius: var(--tb-r-s);
+  font: var(--tb-label);
+  font-weight: 600;
+}
+.tb-ai-dl.is-chip.tb-up {
+  background: var(--tb-success-soft);
+}
+.tb-ai-dl.is-chip.tb-down {
+  background: var(--tb-danger-soft);
+}
+
+/* 목록 */
+.tb .tb-ai-li {
+  padding: 0;
+  list-style: none;
+}
+.tb-ai-li li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+.tb-ai-li li + li {
+  margin-top: 4px;
+}
+.tb-ai-li .m {
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+}
+.tb-ai-li:not(.is-ord) .m::before {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 4px;
+  margin: 10px 0 0 4px;
+  border-radius: 2px;
+  background: var(--tb-text-3);
+}
+
+/* 값 목록: 대답 전체를 한 격자로 두고 목록들이 칸을 나눠 쓴다 (subgrid).
+ * 그래서 한 대답 안의 "상위 3곳" · "하위 2곳"이 이름 칸 · 막대 시작 · 값 자리를 같이 쓰고, 막대는 같은 눈금으로 비교된다.
+ * 칸: 번호(i) · 이름(l) · 막대(b, 선택지 a 만) · 값(v) · 덧붙임(x). 쓰지 않는 칸은 너비 0. 칸 사이 간격은 칸 안쪽 여백으로 */
+.tb .tb-ai-ans.has-vals {
+  display: grid;
+  grid-template-columns: [i] auto [l] fit-content(36%) [b] minmax(48px, 1fr) [v] auto [x] fit-content(32%) [end];
+}
+.tb .tb-ai-ans.has-vals.is-b {
+  grid-template-columns: [i] auto [l] fit-content(44%) [v] auto [x] minmax(0, 1fr) [end];
+}
+.tb .tb-ai-ans.has-vals > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.tb .tb-ai-ans.has-vals > .tb-ai-more {
+  justify-self: start;
+}
+.tb .tb-ai-bars,
+.tb .tb-ai-vl {
+  display: grid;
+  grid-template-columns: subgrid;
+  padding: 0;
+  list-style: none;
+}
+.tb-ai-bars li,
+.tb-ai-vl li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 36px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-ai-bars li:last-child,
+.tb-ai-vl li:last-child {
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-ai-bars .i,
+.tb-ai-vl .i {
+  grid-column: i;
+  min-width: 16px;
+  padding-right: 8px;
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+}
+.tb-ai-bars .l,
+.tb-ai-vl .l {
+  grid-column: l;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-ai-bars .b {
+  display: block;
+  grid-column: b;
+  height: 8px;
+  margin: 0 12px;
+  border-radius: 4px;
+  background: var(--tb-sunken);
+}
+.tb-ai-bars .b i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tb-mark);
+}
+.tb-ai-bars .v,
+.tb-ai-vl .v {
+  grid-column: v;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-ai-vl .v {
+  padding-left: 16px;
+}
+.tb-ai-bars .x,
+.tb-ai-vl .x {
+  grid-column: x;
+  min-width: 0;
+  padding-left: 12px;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+
+/* 요약 숫자 (선택지 b) */
+.tb-ai-hero {
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+}
+.tb .tb-ai-hero .l {
+  margin: 0;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb .tb-ai-hero .v {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font: var(--tb-title-xl);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.24px;
+}
+.tb-ai-hero .n {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+
+/* 초안 (따옴표로 감싼 글) */
+.tb .tb-ai-quote {
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+  font: var(--tb-body-xs);
+  white-space: pre-line;
+}
+.tb-ai-quote-l {
+  display: block;
+  margin-bottom: 4px;
+  font: var(--tb-caption);
+  font-weight: 500;
+  color: var(--tb-text-3);
+}
+
+/* 표 (대답에 | 로 된 표가 오면). 전역 표 모양을 지운다 */
+.tb-ai-tw {
+  overflow-x: auto;
+}
+.tb .tb-ai-tbl {
+  width: auto;
+  min-width: 60%;
+  border-collapse: collapse;
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb .tb-ai-tbl th,
+.tb .tb-ai-tbl td {
+  position: static;
+  padding: 8px 16px 8px 0;
+  border-bottom: 1px solid var(--tb-line);
+  background: none;
+  backdrop-filter: none;
+  text-align: left;
+  white-space: nowrap;
+}
+.tb .tb-ai-tbl th {
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb .tb-ai-tbl .r {
+  text-align: right;
+}
+.tb .tb-ai-tbl tr:hover td {
+  background: none;
+}
+/* 표의 막대 칸 (선택지 a): 돈 · 개수 열 바로 앞 */
+.tb .tb-ai-tbl .tb-ai-tb {
+  width: 120px;
+  min-width: 96px;
+}
+.tb-ai-tb span {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--tb-sunken);
+}
+.tb-ai-tb i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tb-mark);
+}
+
+/* 길면 접기 */
+.tb-ai-more svg {
+  transition: transform 0.16s ease-out;
+}
+.tb-ai-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* ---------- 오른쪽: 승인 기다리는 일 ---------- */
+.tb .tb-ai-apv > .tb-sec-h {
+  margin-bottom: 8px;
+}
+.tb .tb-ai-apv-l {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-ai-apv-l li {
+  padding: 12px 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-ai-apv-l li:last-child {
+  padding-bottom: 0;
+}
+.tb .tb-ai-apv-t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.tb .tb-ai-apv-t button {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb .tb-ai-apv-t button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb .tb-ai-apv-d {
+  display: -webkit-box;
+  margin: 4px 0 0;
+  overflow: hidden;
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.tb-ai-apv-a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tb-ai-apv-a time {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  white-space: nowrap;
+}
+
+/* ---------- 오른쪽: 지난 질문 ---------- */
+.tb-ai-his {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tb .tb-ai-his > .tb-sec-h {
+  margin-bottom: 4px;
+}
+.tb-ai-his-b {
+  min-height: 0;
+  margin: 0 -12px -8px;
+  padding: 0 12px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cool-300) transparent;
+}
+.tb .tb-ai-his-d {
+  margin: 12px 0 4px;
+  padding: 0 8px;
+  font: var(--tb-caption);
+  font-weight: 600;
+  color: var(--tb-text-3);
+}
+.tb .tb-ai-his-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-ai-his-r:hover {
+  background: var(--tb-hover);
+}
+.tb .tb-ai-his-r[aria-current='true'] {
+  background: var(--tb-sunken);
+  font-weight: 500;
+}
+.tb-ai-his-r .t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- B: 대화창 ---------- */
+.tb-ai-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tb .tb-ai-sep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0;
+  font: var(--tb-caption);
+  font-weight: 500;
+  color: var(--tb-text-3);
+}
+.tb-ai-sep::before,
+.tb-ai-sep::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--tb-line);
+}
+.tb-ai-chat-g {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.tb-ai-chat-g + .tb-ai-chat-g {
+  margin-top: 16px;
+}
+.tb-ai-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-margin: 16px;
+}
+.tb .tb-ai-mine {
+  align-self: flex-end;
+  max-width: 72%;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: var(--tb-r-l) var(--tb-r-l) var(--tb-r-s) var(--tb-r-l);
+  background: var(--tb-sunken);
+  font: var(--tb-body-s);
+  font-weight: 400;
+  color: var(--tb-text);
+  overflow-wrap: anywhere;
+}
+.tb-ai-pair.is-sel .tb-ai-mine {
+  background: var(--cool-200);
+}
+.tb-ai-it {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+}
+.tb-ai-it-c {
+  min-width: 0;
+}
+.tb .tb-ai-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-ai-who time {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-ai-dock {
+  position: sticky;
+  z-index: 5;
+}
+.tb .tb-ai-ask.is-dock {
+  padding: 12px;
+  box-shadow: var(--tb-shadow-pop);
+}
+.tb-ai-ask.is-dock .tb-ai-sug {
+  flex-wrap: nowrap;
+  margin: 8px -12px -4px;
+  padding: 0 12px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* 옆으로 밀어 보는 줄: 오른쪽 끝을 흐리게 해서 더 있다는 걸 보인다 (색은 안 쓰고 투명도만) */
+  mask-image: linear-gradient(to right, var(--cool-900) calc(100% - 48px), transparent);
+}
+
+/* ---------- C: 질문 목록 + 답 ---------- */
+.tb-ai-ql {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tb .tb-ai-ql > .tb-sec-h {
+  margin-bottom: 8px;
+}
+.tb .tb-ai-ql > .tb-chips {
+  display: flex;
+  align-self: stretch;
+  margin-bottom: 8px;
+}
+.tb .tb-ai-ql > .tb-chips .tb-chip {
+  flex: 1;
+  padding: 0 4px;
+}
+.tb-ai-ql-b {
+  min-height: 0;
+  margin: 0 -12px -8px;
+  padding: 0 12px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cool-300) transparent;
+}
+.tb .tb-ai-ql-r {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 't time' 'p tag';
+  gap: 2px 8px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-ai-ql-r:hover {
+  background: var(--tb-hover);
+}
+.tb .tb-ai-ql-r[aria-current='true'] {
+  background: var(--tb-sunken);
+}
+.tb-ai-ql-r .t {
+  grid-area: t;
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  font-weight: 500;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-ai-ql-r time {
+  grid-area: time;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  white-space: nowrap;
+}
+.tb-ai-ql-r .p {
+  grid-area: p;
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-ai-ql-r .tb-lv {
+  grid-area: tag;
+  justify-self: end;
+}
+
+/* ---------- 비어 있음 · 불러오는 중 · 오류 ---------- */
+.tb-ai-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.tb-ai-empty > .tb-ai-av {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+}
+.tb-ai-empty > .tb-ai-av::before {
+  top: 8px;
+  left: 8px;
+}
+.tb-ai-empty > .tb-ai-av::after {
+  right: 8px;
+  bottom: 8px;
+}
+.tb .tb-ai-empty h2,
+.tb .tb-ai-err h2 {
+  margin: 0;
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}
+.tb .tb-ai-empty > p,
+.tb .tb-ai-err > p {
+  max-width: 560px;
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb .tb-ai-ex {
+  align-self: stretch;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-ai-ex li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-ai-ex span {
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb .tb-ai-ex button {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--tb-body-xs);
+  font-weight: 500;
+  color: var(--tb-text);
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-ai-ex button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb-ai-err {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.tb-ai-sk {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tb-ai-skw {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------- 제목 줄: 승인함 ---------- */
+.tb-ai-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--tb-accent);
+  font: var(--tb-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--white);
+}
+
+/* ---------- 팝업: 승인함 (오른쪽에서 열리는 칸) ---------- */
+.tb-ai-ov {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  justify-content: flex-end;
+  background: color-mix(in srgb, var(--cool-950) 32%, transparent);
+  animation: tb-ai-fade 0.16s ease-out;
+}
+.tb-ai-drw {
+  display: flex;
+  flex-direction: column;
+  width: 456px;
+  max-width: calc(100vw - 32px);
+  height: 100%;
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-pop);
+  animation: tb-ai-in 0.2s ease-out;
+}
+@keyframes tb-ai-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tb-ai-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-ai-ov,
+  .tb-ai-drw {
+    animation: none;
+  }
+}
+.tb-ai-drw-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 16px 0 24px;
+}
+.tb .tb-ai-drw-h h2 {
+  margin: 0;
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}
+.tb .tb-ai-drw-h p {
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-ai-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-2);
+  cursor: pointer;
+}
+.tb .tb-ai-x:hover {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb .tb-ai-drw-s {
+  margin: 0;
+  padding: 4px 24px 16px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb-ai-drw-b {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px 24px 24px;
+  overflow-y: auto;
+}
+.tb-ai-drw-c {
+  padding: 16px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+}
+.tb-ai-drw-c > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tb .tb-ai-drw-c h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-ai-drw-c time {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  white-space: nowrap;
+}
+.tb .tb-ai-drw-q {
+  margin: 8px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+
+/* ---------- 좁을 때 (본문 폭 기준) ---------- */
+@container tbs (max-width: 899px) {
+  .tb-ai-grid,
+  .tb-ai-grid.is-mail {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tb-ai-side {
+    position: static;
+    max-height: none;
+  }
+  /* 승인 기다리는 일: 폭이 넓어지니 두 줄로 나란히 */
+  .tb .tb-ai-apv-l {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+    column-gap: 24px;
+  }
+  .tb-ai-apv-l li:last-child {
+    padding-bottom: 12px;
+  }
+  /* 지난 질문은 아래 대답 목록이 곧 기록이라 접는다 */
+  .tb-ai-grid:not(.is-mail) .tb-ai-his {
+    display: none;
+  }
+  /* 묻는 칸 → 승인 기다리는 일 → 대답 순서로 */
+  .tb-ai-grid:not(.is-mail) > .tb-ai-main {
+    display: contents;
+  }
+  .tb-ai-grid:not(.is-mail) > .tb-ai-main > * {
+    order: 2;
+  }
+  .tb-ai-grid:not(.is-mail) > .tb-ai-main > .tb-ai-ask {
+    order: 0;
+  }
+  .tb-ai-grid:not(.is-mail) > .tb-ai-side {
+    order: 1;
+  }
+  .tb-ai-grid.is-chat > .tb-ai-side {
+    order: -1;
+  }
+  .tb-ai-grid.is-chat > .tb-ai-main > .tb-ai-dock {
+    order: 3;
+  }
+  .is-mail .tb-ai-ql {
+    max-height: 360px;
+  }
+  /* C: 좁으면 묻는 칸 → 질문 기록 → 고른 대답 */
+  .tb-ai-grid.is-mail > .tb-ai-main {
+    display: contents;
+  }
+  .tb-ai-grid.is-mail > .tb-ai-main > .tb-ai-ask {
+    order: -1;
+  }
+}
+@container tbs (max-width: 699px) {
+  .tb-ai-qa {
+    padding: 16px 20px;
+  }
+  .tb-ai-qa-b,
+  .tb-ai-it {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tb-ai-qa-b > .tb-ai-av,
+  .tb-ai-it > .tb-ai-av {
+    display: none;
+  }
+}
+
+/* 대답 칸이 좁을 때 (휴대폰 · 좁은 칸): 덧붙임(평균 별점 · 지난주 대비 등)은 막대 아래 줄로.
+ * 본문 폭(tbs)이 아니라 대답 칸 폭으로 본다. 1024 창(대답 칸 약 650px)에서는 한 줄에 들어가서 꺾지 않는다 */
+.tb-ai-qa-c,
+.tb-ai-it-c {
+  container: tbai / inline-size;
+}
+@container tbai (max-width: 519px) {
+  .tb .tb-ai-ans.has-vals.is-a {
+    grid-template-columns: [i] auto [l] fit-content(36%) [b] minmax(40px, 1fr) [v] auto [x] 0 [end];
+  }
+  .tb-ai-bars li {
+    padding: 4px 0;
+  }
+  .tb-ai-bars .x {
+    grid-column: l / end;
+    padding-left: 0;
+  }
+  .tb-ai-bars .x:empty {
+    display: none;
+  }
+}
+
+/* =====================================================================
+ * D 대화만 (검토 메모 2026-12-19: 원본처럼 에이전트와 대화하는 화면)
+ *  오른쪽 칸 없이 가운데 한 줄(최대 760). 대화는 상자 없이 흰 바탕, 묻는 칸만 아래에 붙은 회색 덩어리
+ *  승인함 · 지난 질문은 제목 줄 버튼 → 오른쪽에서 나오는 칸
+ * ===================================================================== */
+.tb-ai-solo {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.tb-ai-solo > .tb-ai-chat {
+  padding: 8px 0 0;
+}
+.tb-ai-drw-b.is-his {
+  gap: 16px;
+}
+.tb .tb-ai-boxbtn + .tb-ai-boxbtn {
+  margin-left: 8px;
+}
+/* D 승인함 · 지난 질문 자리 ai_tools (2차 검토 메모 2026-12-19: 늘 누를 수 있게) */
+.tb-ai-tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.tb .tb-ai-tool {
+  gap: 4px;
+  padding: 0 12px 0 8px;
+}
+.tb-ai-tool .tb-ai-cnt {
+  margin-left: 4px;
+}
+.tb-ai-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tb-line);
+  background: var(--tb-surface);
+}
+.tb .tb-ai-topbar > span {
+  margin-right: auto;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+
+/* =====================================================================
+ * D 아래 묻는 칸 ai_dock (3차 검토 메모 2026-12-19: '어색하게 잘려 있는 느낌')
+ *  세 안 공통: 칸 아래를 화면 바닥까지 흰색으로 채워 대화가 아래로 비치지 않게,
+ *  추천 질문은 한 줄에 다 들어가는 것만 보이게 (반쯤 잘린 칩을 없앤다)
+ * ===================================================================== */
+.tb-ai-solo .tb-ai-dock::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: -32px;
+  right: -32px;
+  height: var(--dock-gap, 16px);
+  background: var(--tb-surface);
+}
+.tb .tb-ai-solo .tb-ai-ask.is-dock .tb-ai-sug {
+  flex-wrap: wrap;
+  height: 32px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: hidden;
+  mask-image: none;
+}
+/* A 바닥 띠: 뜬 카드를 없애고 흰 띠 위에 옅은 선 하나. 묻는 칸 아래 한 줄에 [승인함 · 지난 질문] [추천 질문] */
+.tb-ai-solo[data-dock='a'] .tb-ai-dock::before {
+  content: '';
+  position: absolute;
+  inset: -16px -32px 0;
+  z-index: -1;
+  border-top: 1px solid var(--tb-line);
+  background: var(--tb-surface);
+}
+.tb .tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'q q' 't s';
+  column-gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock > .tb-ai-q {
+  grid-area: q;
+}
+.tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock > .tb-ai-tools {
+  grid-area: t;
+  margin: 8px 0 0;
+}
+.tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock > .tb-ai-sug {
+  grid-area: s;
+}
+.tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock > :not(.tb-ai-q):not(.tb-ai-tools):not(.tb-ai-sug) {
+  grid-column: 1 / -1;
+}
+html[data-mood='krea'] .tb-ai-solo[data-dock='a'] .tb-ai-q {
+  box-shadow: 0 0 0 1px var(--tb-line-strong);
+}
+/* B 한 줄 막대: [지난 질문] [승인함] [묻는 칸 ...] 한 줄, 추천 질문은 첫 화면(대화 없을 때)에만 */
+.tb .tb-ai-solo[data-dock='b'] .tb-ai-ask.is-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+.tb-ai-solo[data-dock='b'] .tb-ai-ask.is-dock > .tb-ai-tools {
+  order: 0;
+  margin: 0;
+}
+.tb-ai-solo[data-dock='b'] .tb-ai-ask.is-dock > .tb-ai-q {
+  flex: 1;
+  min-width: 240px;
+  order: 1;
+}
+.tb-ai-solo[data-dock='b'] .tb-ai-ask.is-dock > :not(.tb-ai-q):not(.tb-ai-tools):not(.tb-ai-sug) {
+  flex-basis: 100%;
+}
+.tb-ai-solo[data-dock='b'] .tb-ai-ask.is-dock > .tb-ai-sug {
+  display: none;
+}
+.tb-ai-solo.is-empty[data-dock='b'] .tb-ai-ask.is-dock > .tb-ai-sug {
+  display: flex;
+  order: 2;
+  flex-basis: 100%;
+  margin: 0;
+}
+/* B · C: 뜬 카드의 둥근 모서리 틈으로 뒤 대화가 비치지 않게 카드 뒤도 흰색으로 */
+.tb-ai-solo:not([data-dock='a']) .tb-ai-dock::before {
+  content: '';
+  position: absolute;
+  inset: 0 -32px 0;
+  z-index: -1;
+  background: var(--tb-surface);
+}
+
+/* 바닥 띠(A) 윗선 ai_dock_line (3차 검토 중 질문 2026-12-19: 선이 중간에서 뚝 끊겨 보임)
+ *  a 본문 끝까지 · b 끝으로 흐리게 · c 선 없이 그림자 */
+.tb-ai-solo[data-dock='a']:is([data-dline='a'], [data-dline='c']) .tb-ai-dock::before,
+.tb-ai-solo[data-dock='a']:is([data-dline='a'], [data-dline='c']) .tb-ai-dock::after {
+  left: calc(-1 * var(--dock-l, 32px));
+  right: calc(-1 * var(--dock-r, 32px));
+}
+.tb-ai-solo[data-dock='a'][data-dline='b'] .tb-ai-dock::before {
+  left: -120px;
+  right: -120px;
+  mask-image: linear-gradient(to right, transparent, var(--cool-900) 120px, var(--cool-900) calc(100% - 120px), transparent);
+}
+.tb-ai-solo[data-dock='a'][data-dline='b'] .tb-ai-dock::after {
+  left: -120px;
+  right: -120px;
+}
+.tb-ai-solo[data-dock='a'][data-dline='c'] .tb-ai-dock::before {
+  border-top: 0;
+  box-shadow: var(--tb-shadow-pop);
+  clip-path: inset(-24px 0 0 0);
+}
+
+/* =====================================================================
+ * 좁은 화면 (~860px, 2차 틀) — 2026-12-19
+ *  아래 탭(64) 위에 묻는 칸이 붙게, 바닥 띠 선 · 흰 바탕은 화면 양끝(본문 좌우 16)까지만.
+ *  승인함 · 지난 질문 칸은 아래에서 올라오는 판으로
+ * ===================================================================== */
+@media (max-width: 860px) {
+  /* 묻는 칸: 아래 탭 위 8 에 붙는다 (style 의 bottom 을 덮어쓴다) */
+  html[data-tb='n'] .tb-ai-dock {
+    bottom: 72px !important;
+    margin-bottom: 0 !important;
+  }
+  html[data-tb='n'] .tb-ai-solo[data-dock] .tb-ai-dock::after {
+    left: -16px;
+    right: -16px;
+    height: 72px;
+  }
+  html[data-tb='n'] .tb-ai-solo[data-dock] .tb-ai-dock::before {
+    left: -16px;
+    right: -16px;
+    mask-image: none;
+  }
+  html[data-tb='n'] .tb-ai-solo[data-dock='a'] .tb-ai-dock::before {
+    top: -12px;
+  }
+
+  /* 추천 질문: 한 줄 안에서 옆으로 밀어 본다 (오른쪽은 화면 끝까지) */
+  html[data-tb='n'] .tb .tb-ai-ask .tb-ai-sug,
+  html[data-tb='n'] .tb .tb-ai-solo .tb-ai-ask.is-dock .tb-ai-sug {
+    flex-wrap: nowrap;
+    height: auto;
+    margin-right: -16px;
+    padding-right: 16px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    mask-image: none;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] .tb .tb-ai-ask .tb-ai-sug::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] .tb .tb-ai-sug-l {
+    display: none;
+  }
+  html[data-tb='n'] .tb .tb-ai-chip,
+  html[data-tb='n'] .tb .tb-ai-tools > .tb-btn.tb-ai-tool {
+    flex: none;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-ai-tools > .tb-btn.tb-ai-tool {
+    padding: 0 12px 0 8px;
+  }
+  /* 판 안(카드형 묻는 칸)에서는 판의 안쪽 여백만큼 밀어낸다 */
+  html[data-tb='n'] .tb .tb-ai-ask.tb-panel:not(.is-dock) .tb-ai-sug {
+    margin-right: -20px;
+    margin-left: -20px;
+    padding: 0 20px;
+  }
+  /* A 바닥 띠: [묻는 칸] / [지난 질문 · 승인함 | 추천 질문 →] */
+  html[data-tb='n'] .tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock > .tb-ai-sug {
+    margin-top: 8px;
+  }
+  /* B 한 줄 막대: 좁으면 묻는 칸을 위 줄 꽉, 승인함 · 지난 질문은 그 아래 */
+  html[data-tb='n'] .tb-ai-solo[data-dock='b'] .tb-ai-ask.is-dock > .tb-ai-q {
+    flex-basis: 100%;
+    order: 0;
+    min-width: 0;
+  }
+  html[data-tb='n'] .tb-ai-solo[data-dock='b'] .tb-ai-ask.is-dock > .tb-ai-tools {
+    order: 1;
+  }
+  /* C 뜬 카드: 카드 안쪽 12 만큼 */
+  html[data-tb='n'] .tb .tb-ai-solo[data-dock='c'] .tb-ai-ask.is-dock .tb-ai-sug {
+    margin-right: -12px;
+    padding-right: 12px;
+  }
+
+  /* 대답 아래 글자 버튼 · 이동 링크: 손가락으로 누르기 좋게 높이 40 (위아래 여백은 그만큼 줄인다) */
+  html[data-tb='n'] .tb-ai .tb-btn.tb-btn-text,
+  html[data-tb='n'] .tb-ai-drw .tb-btn.tb-btn-text,
+  html[data-tb='n'] .tb .tb-ai-go {
+    min-height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-ai-his-r {
+    min-height: 40px;
+  }
+  /* 승인 기다리는 일 제목(대화로 가기): 자리는 그대로 두고 누르는 높이만 42 */
+  html[data-tb='n'] .tb .tb-ai-apv-t button {
+    margin: -10px 0;
+    padding: 10px 0;
+  }
+  /* C 질문 기록 거르기 */
+  html[data-tb='n'] .tb .tb-ai-ql > .tb-chips .tb-chip {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-ai-ql > .tb-sec-h,
+  html[data-tb='n'] .tb .tb-ai-ql > .tb-chips {
+    flex: none;
+  }
+  html[data-tb='n'] .tb-ai-foot {
+    margin-top: 4px;
+    row-gap: 0;
+  }
+  html[data-tb='n'] .tb-ai-acts {
+    margin-top: 12px;
+  }
+
+  /* 위 고정 막대(도구 B): 위 줄(56) 아래에 붙는다 */
+  html[data-tb='n'] .tb-ai-topbar {
+    top: 56px;
+    margin-right: -16px;
+    margin-left: -16px;
+    padding: 8px 16px;
+  }
+
+  /* 승인함 · 지난 질문: 아래에서 올라오는 판 */
+  html[data-tb='n'] .tb-ai-ov {
+    align-items: flex-end;
+    justify-content: stretch;
+  }
+  html[data-tb='n'] .tb-ai-drw {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - 48px);
+    border-radius: var(--tb-r-xl) var(--tb-r-xl) 0 0;
+    animation-name: tb-ai-up;
+  }
+  html[data-tb='n'] .tb-ai-drw-h {
+    padding: 16px 8px 0 20px;
+  }
+  html[data-tb='n'] .tb .tb-ai-x {
+    width: 40px;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-ai-drw-s {
+    padding: 4px 20px 16px;
+  }
+  html[data-tb='n'] .tb-ai-drw-b {
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+  }
+}
+@keyframes tb-ai-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+/* =====================================================================
+ * 휴대폰 다듬기 (2026-12-20) — 모바일-다듬기-기준.md
+ *  카드 제목 외톨이 줄바꿈 · 승인 내용 칸 폭 · 요약 숫자(B) 값 오른쪽 맞춤
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb .tb-ai-qa-h h3 {
+    text-wrap: balance;
+  }
+  html[data-tb='n'] .tb-ai-qa-h {
+    row-gap: 8px;
+  }
+  html[data-tb='n'] .tb-ai-ans,
+  html[data-tb='n'] .tb-ai-apv-d {
+    text-wrap: pretty;
+  }
+  /* 숫자 덩어리(16.3억 원)는 줄 끝에서 쪼개지 않는다 */
+  html[data-tb='n'] .tb-ai-n {
+    white-space: nowrap;
+  }
+  /* 승인 내용: 이름표 칸 줄이고, 품목 이름이 남는 폭을 다 쓴다 */
+  html[data-tb='n'] .tb .tb-ai-act {
+    padding: 4px 12px;
+  }
+  html[data-tb='n'] .tb-ai-act > div {
+    grid-template-columns: 32px minmax(0, 1fr);
+    padding: 12px 0;
+  }
+  html[data-tb='n'] .tb-ai-act li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  html[data-tb='n'] .tb-ai-act li + li {
+    margin-top: 4px;
+  }
+  /* 요약 숫자(B) 값 목록: 이름 왼쪽, 값은 오른쪽 끝 */
+  html[data-tb='n'] .tb .tb-ai-ans.has-vals.is-b {
+    grid-template-columns: [i] auto [l] minmax(0, 1fr) [v] auto [x] fit-content(32%) [end];
+  }
+}
+
+/* 휴대폰 폭 A 바닥 띠 (2026-12-20 5차 검토 '추천 질문 칸이 절반만 쓴다, 왼쪽 버튼을 입력창 위로')
+ * [지난 질문 · 승인함] / [묻는 칸] / [추천 질문 → 화면 양끝까지] */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb .tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 't' 'q' 's';
+  }
+  html[data-tb='n'] .tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock > .tb-ai-tools {
+    justify-self: start;
+    margin: 0 0 8px;
+  }
+  html[data-tb='n'] .tb .tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock > .tb-ai-sug {
+    margin: 8px -16px 0;
+    padding: 0 16px;
+  }
+  html[data-tb='n'] .tb-ai-solo[data-dock='a'] .tb-ai-dock::before {
+    top: -12px;
+  }
+}
+
+/* 6차 검토 '지난 질문 · 승인함 위 여백이 너무 넓다': 바닥 띠 판의 안쪽 여백(20)을 없애고
+ * 위 12 · 아래 12 만 둔다. 좌우는 화면 여백 16 그대로라 위 대화 글과 왼쪽 선이 맞는다 */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb .tb-ai-solo[data-dock='a'] .tb-ai-ask.is-dock.tb-panel {
+    padding: 12px 0 !important;
+  }
+}

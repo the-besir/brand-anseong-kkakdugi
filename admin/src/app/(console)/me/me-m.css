@@ -1,0 +1,339 @@
+/* =====================================================================
+ * 내 설정 · 휴대폰 (2차 틀 · 860 이하, 2026-12-19). PC 는 그대로.
+ * krea-pages.css · ai/v2/me-n.css 는 건드리지 않고, 이 화면(.my-page · .my-sub) 안에서만 덮는다.
+ *   음성 설정 · AI 사용량: 넓은 표는 머리 줄을 빼고 한 줄을 두세 줄로 접는다 (숫자 앞에 작은 이름)
+ * ===================================================================== */
+@media (max-width: 860px) {
+  /* 큰 덩어리: 공용 휴대폰 규칙의 판 안쪽 20 이 숫자 칸 안쪽과 겹쳐 44 가 되던 것 → 칸 안쪽만 20 */
+  html[data-tb='n'][data-mood='krea'] .my-sub .tb-panel.tb-hero {
+    padding: 0;
+  }
+  html[data-tb='n'] .tb .my-sub .tb-hero-k {
+    padding: 20px;
+  }
+  html[data-tb='n'] .tb .my-sub .tb-hero-c {
+    padding: 20px 20px 12px;
+  }
+  html[data-tb='n'] .tb .my-sub .tb-kv dt {
+    white-space: nowrap;
+  }
+
+  /* 누르는 것은 높이 40 */
+  html[data-tb='n'] .tb-main .my-sub .tb-chips .tb-chip,
+  html[data-tb='n'] .tb-main .my-sub .tb-btn-text,
+  html[data-tb='n'] .tb-main .my-sub .btn,
+  html[data-tb='n'] .tb-main .my-page > .btn {
+    min-height: 40px;
+  }
+  /* 켜고 끄는 칸: 보이는 크기는 그대로, 누르는 자리만 위아래로 넓힌다 */
+  html[data-tb='n'] .tb .my-sub .tb-ai-sw::after {
+    position: absolute;
+    inset: -8px -4px;
+    content: '';
+  }
+
+  /* 글자 12 아래로 내려가지 않게 (옛 화면의 11) */
+  html[data-tb='n'] .tb-main :is(.my-page, .my-sub) .xs {
+    font-size: 12px !important;
+    line-height: 16px;
+  }
+
+  /* AI 연결 · 연결된 AI 표: 머리 줄 빼고 [이름 | 끊기] / [연결 · 마지막 사용] */
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) {
+    display: block;
+    width: 100%;
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) > thead {
+    display: none;
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) > tbody {
+    display: block;
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) > tbody > tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'n n x' 's u x';
+    column-gap: 12px;
+    row-gap: 2px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) td {
+    display: block;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) td:nth-child(1) {
+    grid-area: n;
+    font-weight: 500;
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) td:nth-child(2) {
+    grid-area: s;
+    font-size: 12px;
+    color: var(--tb-text-2);
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) td:nth-child(3) {
+    grid-area: u;
+    font-size: 12px;
+    color: var(--tb-text-2);
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) td:nth-child(2)::before {
+    content: '연결 ';
+    color: var(--tb-text-3);
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) td:nth-child(3)::before {
+    content: '마지막 사용 ';
+    color: var(--tb-text-3);
+  }
+  html[data-tb='n'] .tb-main .my-sub table:has(> thead) td:nth-child(4) {
+    grid-area: x;
+  }
+  html[data-tb='n'] .tb-main .my-sub .tw:has(> table > thead) {
+    overflow: visible;
+  }
+
+  @container tbs (max-width: 559px) {
+    /* 음성 · 읽어주는 목소리: 이름 위, 고르기 · 속도는 아래 전체 폭 */
+    html[data-tb='n'] .my-sub .tb-ai-row {
+      flex-wrap: wrap;
+      row-gap: 8px;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-row-l {
+      flex: 1 1 160px;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-row .tb-sel,
+    html[data-tb='n'] .tb-main .my-sub .tb-ai-row .tb-seg {
+      flex: 1 1 100%;
+      width: 100%;
+    }
+    html[data-tb='n'] .tb-main .my-sub .tb-ai-row .tb-seg {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    html[data-tb='n'] .tb-main .my-sub .tb-ai-row .tb-seg button {
+      min-width: 0;
+      height: 40px;
+      padding: 0;
+    }
+
+    /* 음성 보정 사전: 들린 말 · 고칠 말 한 줄씩, 추가는 오른쪽 아래 */
+    html[data-tb='n'] .my-sub .tb-ai-fix-add {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    html[data-tb='n'] .my-sub .tb-ai-fix-add > span {
+      display: none;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-fix-add > .tb-btn {
+      justify-self: end;
+    }
+
+    /* 음성 · 기기별 실제 사용: [기기 · 받아쓰기] / 숫자 다섯 칸 (세 칸씩) */
+    html[data-tb='n'] .my-sub .tb-ai-dev {
+      display: block;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-h {
+      display: none;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-r {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px 12px;
+      padding: 12px 0;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-r > .l {
+      grid-column: 1 / -1;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-r > .r {
+      align-items: flex-start;
+      text-align: left;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-r > .r::before {
+      font: var(--tb-caption);
+      color: var(--tb-text-3);
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-r > :nth-child(2)::before {
+      content: '받아 적음';
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-r > :nth-child(3)::before {
+      content: '못 들음';
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-r > :nth-child(4)::before {
+      content: '다시 말해 줘';
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-r > :nth-child(5)::before {
+      content: '사람이 고침';
+    }
+    html[data-tb='n'] .my-sub .tb-ai-dev-r > :nth-child(6)::before {
+      content: '잘못 켜짐';
+    }
+
+    /* 음성 · 인식률 시험 기록: [언제 · 누가] / [기기 · 장소] / [정답률 막대] / [오류율 · 호출 성공] */
+    html[data-tb='n'] .my-sub .tb-ai-tlg {
+      display: block;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-tlg-h {
+      display: none;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-tlg-r {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 12px;
+      padding: 12px 0;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-tlg-r > .l,
+    html[data-tb='n'] .my-sub .tb-ai-tlg-r > .g {
+      grid-column: 1 / -1;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-tlg-r > .l:first-child {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 8px;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-tlg-r > .g {
+      margin: 4px 0;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-tlg-r > .r {
+      font: var(--tb-label);
+      font-weight: 400;
+      color: var(--tb-text-2);
+      text-align: left;
+      white-space: normal;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-tlg-r > :nth-child(4)::before {
+      content: '오류율 ';
+      color: var(--tb-text-3);
+    }
+    html[data-tb='n'] .my-sub .tb-ai-tlg-r > :nth-child(5)::before {
+      content: '호출 성공 ';
+      color: var(--tb-text-3);
+    }
+
+    /* 사용량 · 어디에 썼나: [이름 | 요금 · 비율 · 건수] / [막대] (토큰은 그 아래 줄) */
+    html[data-tb='n'] .my-sub .tb-ai-brk-t,
+    html[data-tb='n'] .my-sub .tb-ai-brk-t.is-tok {
+      display: block;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-brk-h,
+    html[data-tb='n'] .my-sub .tb-ai-brk-r {
+      grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+      column-gap: 12px;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-brk-r {
+      row-gap: 8px;
+      padding: 12px 0;
+    }
+    html[data-tb='n'] .my-sub .tb-ai-brk-r > .b {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+
+  /* 비밀번호 변경 · 계정 삭제 요청 팝업(옛 Modal): 공용 아래 판 규칙이 덮개(.modal)를 판으로 만들어
+   * 위 48 · 아래 탭이 밝게 남던 것 → 이 화면에서만 덮개는 화면 전체, 안 상자(.box)를 아래 판으로 */
+  html[data-tb='n'] body:has(.my-page, .my-sub) .modal.mx[role='dialog'] {
+    z-index: 100;
+    max-height: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden;
+  }
+  html[data-tb='n'] body:has(.my-page, .my-sub) .modal.mx > .box {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 48px);
+    margin: 0;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    border-radius: var(--tb-r-xl) var(--tb-r-xl) 0 0;
+    overflow-y: auto;
+  }
+  html[data-tb='n'] body:has(.my-page, .my-sub) .modal.mx :is(.btn, .pw-eye) {
+    min-height: 40px;
+  }
+}
+
+/* 모든 폭 (PC 포함): 글자 12 아래로 내려가지 않게 (옛 화면의 11) */
+html[data-tb='n'] .tb-main :is(.my-page, .my-sub) .xs {
+  font-size: 12px !important;
+  line-height: 16px;
+}
+
+/* =====================================================================
+ * 휴대폰 다듬기 (2026-12-20)
+ * ===================================================================== */
+@media (max-width: 860px) {
+  /* 한국어 설명은 낱말 단위로 줄을 바꾼다 (이 / 기기에만 처럼 쪼개지던 것). 너무 긴 덩어리만 넘칠 때 끊는다 */
+  html[data-tb='n'] .tb-main :is(.my-page, .my-sub) {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  html[data-tb='n'] .tb-main :is(.my-page, .my-sub) :is(p, .xs, .sm, .mut) {
+    text-wrap: pretty;
+  }
+
+  /* 내 정보: 이름 · 값 줄을 44 높이 · 선으로 나눈 목록으로, 값은 오른쪽. 안내 글은 목록과 12 띄운다 */
+  html[data-tb='n'] .tb-main .my-sub .card > .col:has(> .row + .row) {
+    gap: 0 !important;
+  }
+  html[data-tb='n'] .tb-main .my-sub .card > .col:has(> .row + .row) > .row {
+    min-height: 44px;
+    border-bottom: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb-main .my-sub .card > .col:has(> .row + .row) > .row > :last-child {
+    min-width: 0;
+    margin-left: auto;
+    font-weight: 500;
+    text-align: right;
+  }
+  html[data-tb='n'] .tb-main .my-sub .card > .col:has(> .row + .row) > .row + .xs {
+    margin-top: 12px;
+  }
+
+  /* 음성 · 인식률 시험 받아쓰기 방식: 두 칸을 같은 폭으로 (옆으로 잘리던 것) */
+  html[data-tb='n'] .tb-main .my-sub .tb-ai-vt-e .tb-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  html[data-tb='n'] .tb-main .my-sub .tb-ai-vt-e .tb-seg button {
+    min-width: 0;
+    height: 40px;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 860px) {
+  /* 계산 방법(접힘): 판 안쪽 20 과 제목 줄 안쪽 24 가 겹쳐 44 로 들어가던 것 → 판 안쪽은 0, 제목 줄 · 목록만 20 */
+  html[data-tb='n'][data-mood='krea'] .tb-main .my-sub .tb-panel.tb-ai-how {
+    padding: 0;
+  }
+  html[data-tb='n'] .tb-main .my-sub .tb-ai-how summary {
+    min-height: 56px;
+    padding: 0 20px;
+  }
+  html[data-tb='n'] .tb-main .my-sub .tb-ai-how ul {
+    padding: 0 20px 20px 36px;
+  }
+}
+@media (max-width: 860px) {
+  /* 아래 판 팝업: 상자 안쪽(20)과 머리 · 본문 · 아래 줄 안쪽(22)이 겹쳐 42 로 들어가던 것 → 한 겹 20 만.
+   * 아래 버튼(취소 · 바꾸기)은 같은 폭으로 한 줄 꽉 채운다 */
+  html[data-tb='n'] body:has(.my-page, .my-sub) .modal.mx > .box {
+    /* 공용 아래 판 규칙(24 20 !important)을 이 화면 옛 팝업에서만 덮는다 */
+    padding: 0 0 env(safe-area-inset-bottom) !important;
+  }
+  html[data-tb='n'] body:has(.my-page, .my-sub) .modal.mx .mx-head {
+    padding: 24px 20px 16px;
+  }
+  html[data-tb='n'] body:has(.my-page, .my-sub) .modal.mx .mx-body {
+    padding: 0 20px 20px;
+    word-break: keep-all;
+  }
+  html[data-tb='n'] body:has(.my-page, .my-sub) .modal.mx .mx-foot {
+    gap: 8px;
+    padding: 12px 20px 24px;
+  }
+  html[data-tb='n'] body:has(.my-page, .my-sub) .modal.mx .mx-foot > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}

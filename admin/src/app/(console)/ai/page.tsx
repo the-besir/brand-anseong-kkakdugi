@@ -10,6 +10,8 @@ import { api } from '@the-besir/web/client';
 import { KCube } from '@/components/kcube';
 import { dictate, useWake, wakeAvailable, wakeBarOn } from '@/components/wake';
 import { PHASE2 } from '@/lib/phase';
+import { useSkin } from '@/design/skin';
+import { AiN } from './v2/ai-n';
 import { Svg } from '../_dash/ui';
 import { speechLines, stopSpeak, useVoice } from '../_dash/voice';
 
@@ -44,11 +46,12 @@ function actionLines(a: ChatAction): string[] {
 }
 
 export default function AiPage() {
-  return (
-    <Suspense fallback={null}>
-      <AiChat />
-    </Suspense>
-  );
+  const skin = useSkin();
+  // 시안은 브라우저에서 정해진다(서버는 늘 지금 화면). 정해지기 전에 옛 화면이 잠깐 돌며 ?q= 를 먼저 보내지 않게 한 박자 기다린다
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(true), []);
+  if (!on) return null;
+  return <Suspense fallback={null}>{skin === 'n' ? <AiN /> : <AiChat />}</Suspense>;
 }
 
 /** AI 비서: 늘 대화. 승인 대기는 머리 오른쪽 승인함(빨간 숫자), 음성 설정 · 사용량 · 호출 켜기는 설정(/me). 말로 하기 · 깍두기 호출은 components/wake.tsx */

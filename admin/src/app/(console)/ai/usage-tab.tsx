@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@the-besir/web/client';
+import { useSkin } from '@/design/skin';
+import { UsageN } from './v2/usage-n';
 import { fmt, KpiBox, Seg } from '../mkt/common';
 
 interface Sum {
@@ -55,6 +57,15 @@ const hm = (iso: string | null) =>
  * 요금은 맥미니 Claude Code 가 일마다 계산해 준 값(없으면 공식 단가로 추정), 원화는 서버 AI_USD_KRW 환율.
  */
 export function UsageTab() {
+  const skin = useSkin();
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(true), []);
+  if (!on) return null;
+  return skin === 'n' ? <UsageN /> : <UsageTabLegacy />;
+}
+
+/** 지금 화면 (옛 모양) */
+function UsageTabLegacy() {
   const [days, setDays] = useState<'7' | '30' | '90'>('30');
   const [d, setD] = useState<Usage | null>(null);
   const [err, setErr] = useState('');

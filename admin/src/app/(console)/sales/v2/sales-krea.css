@@ -1,0 +1,537 @@
+/* =====================================================================
+ * 매출 · 좁은 화면 (~860px, 2차 틀) — 2026-12-19 모바일 맞춤. 넓은 화면은 건드리지 않는다
+ * 공용 규칙(tb.css)의 매출 표 · 덩어리를 이 화면에서만 다시 짠다
+ * ===================================================================== */
+
+@media (max-width: 860px) {
+  /* 엑셀 다운로드 창: 아래 판(shell-v2-m.css)이 아래 탭(70)에 가리지 않게 위로 */
+  html[data-tb='n'] body .modal.tb-xls {
+    z-index: 80;
+  }
+  html[data-tb='n'] body .modal.tb-xls .box label.row {
+    min-height: 44px;
+  }
+  /* 시트 한 줄: 이름 옆 설명이 길면 체크 칸 아래로 떨어져, 이름 · 설명을 두 줄로 쌓고 체크는 가운데.
+   * 줄 모양은 export.tsx 의 인라인 스타일(넓은 화면 그대로)이라 여기서만 !important 로 덮는다 */
+  html[data-tb='n'] body .modal.tb-xls .box label.row {
+    display: grid !important;
+    grid-template-columns: 20px minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 12px !important;
+    padding: 12px 0 !important;
+  }
+  html[data-tb='n'] body .modal.tb-xls .box label.row > input {
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+  html[data-tb='n'] body .modal.tb-xls .box label.row > b {
+    grid-column: 2;
+    width: auto !important;
+  }
+  html[data-tb='n'] body .modal.tb-xls .box label.row > span {
+    grid-column: 2;
+    word-break: keep-all;
+  }
+}
+
+/* ---------- 매장별 표 (일 · 월 · 연매출, 매출 순위): 좁으면 한 매장 두 줄 ----------
+ * 위: 순위 · 매장 · 매출 / 아래: 막대 · 비중 · 대비. 흐름선 · 누적 열은 뺀다 */
+/* 넓은 화면(861~)에서 본문이 좁아도 걸리지 않게 좁은 화면 안에서만 */
+@media (max-width: 860px) {
+  @container tbs (max-width: 559px) {
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-h,
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-r {
+      grid-template-columns: 24px minmax(0, 1fr) 56px 104px;
+      column-gap: 12px;
+      row-gap: 4px;
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-h {
+      height: auto;
+      padding-top: 4px;
+      padding-bottom: 8px;
+      font: var(--tb-caption);
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-h > span {
+      grid-row: 1;
+      display: none;
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-r {
+      height: auto;
+      min-height: 56px;
+      padding-top: 8px;
+      padding-bottom: 8px;
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-r > * {
+      display: none;
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-r > .tb-st-i {
+      display: block;
+      grid-column: 1;
+      grid-row: 1;
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-r > .tb-st-n {
+      display: block;
+      grid-column: 2 / 4;
+      grid-row: 1;
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-r > .tb-st-v {
+      display: block;
+      grid-column: 4;
+      grid-row: 1;
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-r > .tb-st-b {
+      display: block;
+      grid-column: 2;
+      grid-row: 2;
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-r > .tb-st-s {
+      display: block;
+      grid-column: 3;
+      grid-row: 2;
+    }
+    html[data-tb='n'] .tb-sales .tb-st .tb-st-r > .tb-st-d {
+      display: flex;
+      grid-column: 4;
+      grid-row: 2;
+    }
+    /* 머리 줄도 같은 자리로: 매장 · 매출 / 비중 · 대비 */
+    html[data-tb='n'] .tb-sales .tb-st-day .tb-st-h > :nth-child(2),
+    html[data-tb='n'] .tb-sales .tb-st:not(.tb-st-day):not(.tb-rk) .tb-st-h > :nth-child(2) {
+      display: block;
+      grid-column: 2 / 4;
+    }
+    html[data-tb='n'] .tb-sales .tb-st-day .tb-st-h > :nth-child(3),
+    html[data-tb='n'] .tb-sales .tb-st:not(.tb-st-day):not(.tb-rk) .tb-st-h > :nth-child(4) {
+      display: block;
+      grid-column: 4;
+      overflow: hidden;
+      text-align: right;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    html[data-tb='n'] .tb-sales .tb-st-day .tb-st-h > :nth-child(5),
+    html[data-tb='n'] .tb-sales .tb-st:not(.tb-st-day):not(.tb-rk) .tb-st-h > :nth-child(6) {
+      display: block;
+      grid-column: 3;
+      grid-row: 2;
+    }
+    html[data-tb='n'] .tb-sales .tb-st-day .tb-st-h > :nth-child(6),
+    html[data-tb='n'] .tb-sales .tb-st:not(.tb-st-day):not(.tb-rk) .tb-st-h > :nth-child(8) {
+      display: block;
+      grid-column: 4;
+      grid-row: 2;
+    }
+
+    /* 매출 순위: 순위 · 매장 · 매출 / 막대 · 지난 기간 대비 · 변동 */
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-h,
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-r {
+      grid-template-columns: 24px minmax(0, 1fr) 88px 40px;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-r > .tb-st-n {
+      grid-column: 2;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-r > .tb-st-v {
+      grid-column: 3 / 5;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-r > .tb-st-d:nth-child(6) {
+      grid-column: 3;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk:not(.no-yo) .tb-st-r > .tb-st-d:nth-child(7) {
+      display: none;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-r > .tb-st-d:last-child {
+      grid-column: 4;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-h > :nth-child(1) {
+      display: block;
+      grid-column: 1;
+      white-space: nowrap;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-h > :nth-child(2) {
+      display: block;
+      grid-column: 2;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-h > :nth-child(4) {
+      display: block;
+      grid-column: 3 / 5;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-h > :nth-child(6) {
+      display: block;
+      grid-column: 3;
+      grid-row: 2;
+    }
+    html[data-tb='n'] .tb-sales .tb-st.tb-rk .tb-st-h > :last-child {
+      display: block;
+      grid-column: 4;
+      grid-row: 2;
+    }
+  }
+}
+
+/* ---------- 매출 탭 공통 · 좁은 화면 ---------- */
+@media (max-width: 860px) {
+  /* 틀이 모든 덩어리에 거는 안쪽 20 이 맨 위 요약(.tb-hero, 안쪽 0 으로 짠 덩어리)에도 걸려 글이 44 들어간다 */
+  html[data-tb='n'][data-mood='krea'] .tb-sales > .tb-panel.tb-hero {
+    padding: 0;
+  }
+  html[data-tb='n'] .tb .tb-sales .tb-hero-k {
+    padding: 20px;
+  }
+  html[data-tb='n'] .tb .tb-sales .tb-hero-c {
+    padding: 20px 20px 12px;
+  }
+  /* 맨 위 조절 줄(기간 · 매장 · 넘기기)은 줄을 바꿔 놓고, 칩 묶음은 제 칸 안에서만 옆으로 민다 */
+  html[data-tb='n'] .tb-sales > .tb-ctl {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  html[data-tb='n'] .tb-sales > .tb-ctl > .tb-chips,
+  html[data-tb='n'] .tb-sales .tb-rk-ctl > .tb-chips {
+    flex-shrink: 1;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] .tb-sales > .tb-ctl > .tb-chips::-webkit-scrollbar,
+  html[data-tb='n'] .tb-sales .tb-rk-ctl > .tb-chips::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] .tb-sales .tb-rk-ctl {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  /* 설명 글 속 글자 링크: 줄 높이는 그대로, 누르는 범위만 위아래로 넓힌다
+   * (안쪽 여백으로 넓히면 inline-block 이라 그 줄만 벌어져, 보이지 않는 겉칸으로) */
+  html[data-tb='n'] .tb-sales .tb-foot .tb-link {
+    position: relative;
+  }
+  html[data-tb='n'] .tb-sales .tb-foot .tb-link::after {
+    position: absolute;
+    inset: -12px 0;
+    content: '';
+  }
+  /* 덩어리 머리 오른쪽 칩 · 버튼도 줄을 바꿔 놓는다 */
+  html[data-tb='n'] .tb-sales .tb-sec-a {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
+
+/* 넓은 화면(861~)에서 본문이 좁아도 걸리지 않게 좁은 화면 안에서만 */
+@media (max-width: 860px) {
+  @container tbs (max-width: 559px) {
+    /* 일매출 달력: 칸에 금액이 들어가지 않아 날짜와 색만, 고른 날 금액은 머리 줄에 */
+    html[data-tb='n'] .tb-sales .tb-cal:not(.tb-mbox) .tb-cal-c {
+      align-items: center;
+      justify-content: center;
+      height: 44px;
+      padding: 4px;
+    }
+    html[data-tb='n'] .tb-sales .tb-cal:not(.tb-mbox) .tb-cal-c > :not(.d) {
+      display: none;
+    }
+    html[data-tb='n'] .tb-sales .tb-cal:not(.tb-mbox) .tb-cal-c .d {
+      flex-direction: column;
+      gap: 0;
+      font: var(--tb-label);
+    }
+    html[data-tb='n'] .tb-sales .tb-hero-c > .tb-sec-h > h2 {
+      flex: 1 1 auto;
+      order: 0;
+    }
+    html[data-tb='n'] .tb-sales .tb-hero-c > .tb-sec-h > .tb-sec-a {
+      order: 1;
+    }
+    html[data-tb='n'] .tb-sales .tb-hero-c > .tb-sec-h > .tb-legend {
+      flex: 1 1 100%;
+      order: 2;
+    }
+
+    /* 월매출 열두 달 칸: 네 칸 → 세 칸, 금액은 '억' 뒤에서 줄을 바꾼다 */
+    html[data-tb='n'] .tb-sales .tb-mbox {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    html[data-tb='n'] .tb .tb-sales .tb-mbox .tb-cal-c {
+      height: auto;
+      min-height: 88px;
+      gap: 2px;
+    }
+    html[data-tb='n'] .tb-sales .tb-mbox .tb-cal-c b {
+      white-space: normal;
+      word-break: keep-all;
+    }
+    /* 펼친 숫자 표: 오른쪽 고정 두 열(합계 · 전년비)까지 붙어 있으면 달 칸이 한 줄밖에 안 보여, 매장 열만 고정 */
+    html[data-tb='n'] .tb .tb-sales .tb-table-mx .pin-r1,
+    html[data-tb='n'] .tb .tb-sales .tb-table-mx .pin-r2 {
+      position: static;
+    }
+    html[data-tb='n'] .tb .tb-sales .tb-table-mx .pin-l {
+      min-width: 104px;
+    }
+
+    /* 해마다 · 열두 달 막대: 칸이 좁아 금액 · 대비는 고른 막대에만, 달 이름은 하나 건너 */
+    html[data-tb='n'] .tb-sales .tb-ybar {
+      gap: 2px;
+    }
+    html[data-tb='n'] .tb-sales .tb-ybar-c .v,
+    html[data-tb='n'] .tb-sales .tb-ybar-c .d {
+      visibility: hidden;
+    }
+    html[data-tb='n'] .tb-sales .tb-ybar-c[aria-pressed='true'] .v,
+    html[data-tb='n'] .tb-sales .tb-ybar-c[aria-pressed='true'] .d,
+    html[data-tb='n'] .tb-sales .tb-ybar-c.is-live .v,
+    html[data-tb='n'] .tb-sales .tb-ybar-c.is-live .d {
+      visibility: visible;
+    }
+    /* 고른 막대가 없으면 맨 끝(가장 최근) 막대 숫자를 보인다 */
+    html[data-tb='n'] .tb-sales .tb-ybar:not(:has([aria-pressed='true'])) .tb-ybar-c:last-child :is(.v, .d) {
+      visibility: visible;
+    }
+    html[data-tb='n'] .tb-sales .tb-ybar-c .y {
+      overflow: visible;
+      font: var(--tb-caption);
+      white-space: nowrap;
+    }
+    /* 숨기는 달 이름은 글자만 투명하게 (밑선은 남긴다) */
+    html[data-tb='n'] .tb-sales .tb-ybar-m .tb-ybar-c:nth-child(even) .y,
+    html[data-tb='n'] .tb-sales .tb-ybar-cu .tb-ybar-c:nth-child(even) .y {
+      color: transparent;
+    }
+    html[data-tb='n'] .tb-sales :is(.tb-ybar-m, .tb-ybar-cu) .tb-ybar-c:has(+ [aria-pressed='true']) .y,
+    html[data-tb='n'] .tb-sales :is(.tb-ybar-m, .tb-ybar-cu) [aria-pressed='true'] + .tb-ybar-c .y,
+    html[data-tb='n'] .tb-sales :is(.tb-ybar-m, .tb-ybar-cu) .tb-ybar-c:has(+ .tb-ybar-c:last-child) .y {
+      color: transparent;
+    }
+    html[data-tb='n'] .tb-sales :is(.tb-ybar-m, .tb-ybar-cu) .tb-ybar-c:last-child .y {
+      color: var(--tb-text-2);
+    }
+    html[data-tb='n'] .tb-sales :is(.tb-ybar-m, .tb-ybar-cu) .tb-ybar-c[aria-pressed='true'] .y {
+      color: var(--tb-text);
+    }
+
+    /* 점심 · 저녁: 숫자 세 덩어리는 위아래로, 표는 이름 · 점심 · 저녁만 (합계는 위 숫자에) */
+    html[data-tb='n'] .tb .tb-sales .tb-ldk {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 16px;
+    }
+    html[data-tb='n'] .tb-sales .tb-ldk > div,
+    html[data-tb='n'] .tb-sales .tb-ldk > div:first-child {
+      padding: 0;
+      border-left: 0;
+    }
+    html[data-tb='n'] .tb-sales .tb-ldk > div + div {
+      padding-top: 16px;
+      border-top: 1px solid var(--tb-line);
+    }
+    html[data-tb='n'] .tb-sales .tb-ldt-h,
+    html[data-tb='n'] .tb .tb-sales .tb-ldt-r {
+      grid-template-columns: minmax(0, 1fr) 96px 96px;
+      column-gap: 12px;
+    }
+    html[data-tb='n'] .tb-sales .tb-ldt-h > :nth-child(n + 4),
+    html[data-tb='n'] .tb .tb-sales .tb-ldt-r > :nth-child(n + 4) {
+      display: none;
+    }
+    html[data-tb='n'] .tb-sales .tb-subsec-h {
+      flex-wrap: wrap;
+      row-gap: 8px;
+    }
+    html[data-tb='n'] .tb-sales .tb-subsec-h > h3 {
+      flex: 1 1 100%;
+    }
+
+    /* 매장 진단: 매장 판은 두 칸, 표는 매장 · 상태 · 전년 대비 */
+    html[data-tb='n'] .tb-sales .tb-hboard {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    html[data-tb='n'] .tb-sales .tb-hl-h,
+    html[data-tb='n'] .tb-sales .tb-hl-r {
+      grid-template-columns: minmax(0, 1fr) 88px 80px;
+      column-gap: 12px;
+    }
+    html[data-tb='n'] .tb-sales .tb-hl-h > :nth-child(n + 4),
+    html[data-tb='n'] .tb-sales .tb-hl-r > :nth-child(n + 4) {
+      display: none;
+    }
+
+    /* 메뉴 판매: 많이 팔린 메뉴 칸 아래 줄은 접어 놓고, 매장별 비교는 네 칸 */
+    html[data-tb='n'] .tb-sales .tb-mtop-c .s {
+      flex-wrap: wrap;
+      row-gap: 2px;
+    }
+    html[data-tb='n'] .tb-sales .tb-mst-h,
+    html[data-tb='n'] .tb .tb-sales .tb-mst-r {
+      grid-template-columns: minmax(0, 1fr) 92px 52px 52px;
+      column-gap: 8px;
+    }
+    html[data-tb='n'] .tb-sales .tb-mst-h > :nth-child(2),
+    html[data-tb='n'] .tb .tb-sales .tb-mst-r > :nth-child(2) {
+      display: none;
+    }
+    html[data-tb='n'] .tb-sales .tb-mst-h {
+      height: auto;
+      min-height: 32px;
+      align-items: end;
+      padding-bottom: 4px;
+    }
+    html[data-tb='n'] .tb-sales .tb-mst-h > span {
+      word-break: keep-all;
+    }
+    /* 무엇이 팔렸나: 분류 · 매출 · 비중 · 전년 대비 (막대는 뺀다) */
+    html[data-tb='n'] .tb-sales .tb-mmix-h,
+    html[data-tb='n'] .tb-sales .tb-mmix-r {
+      grid-template-columns: minmax(0, 1fr) 88px 40px 64px;
+      column-gap: 8px;
+    }
+    html[data-tb='n'] .tb-sales .tb-mmix-h > :nth-child(2),
+    html[data-tb='n'] .tb-sales .tb-mmix-r > :nth-child(2) {
+      display: none;
+    }
+    /* 고객 분석 매장별 재방문 줄: 누르는 칸 40 */
+    html[data-tb='n'] .tb .tb-sales .tb-cre-r {
+      min-height: 40px;
+    }
+
+    /* 고객 분석: 동행별 방문 횟수 · 매장별 손님 */
+    html[data-tb='n'] .tb-sales .tb-cdr-h,
+    html[data-tb='n'] .tb-sales .tb-cdr-r {
+      grid-template-columns: minmax(0, 1fr) 80px 48px 64px;
+      column-gap: 8px;
+    }
+    html[data-tb='n'] .tb-sales .tb-cst-h,
+    html[data-tb='n'] .tb .tb-sales .tb-cst-r {
+      grid-template-columns: minmax(0, 1fr) 32px 48px 80px;
+      column-gap: 8px;
+    }
+    html[data-tb='n'] .tb-sales .tb-cdr-h > span,
+    html[data-tb='n'] .tb-sales .tb-cst-h > span,
+    html[data-tb='n'] .tb-sales .tb-hl-h > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* POS 연동: 매장별 연결은 매장 · 상태 · 매장코드, 할 일은 꼬리표를 제목 위로, 입력은 한 줄에 하나 */
+    html[data-tb='n'] .tb-sales .tb-pst-h,
+    html[data-tb='n'] .tb-sales .tb-pst-r {
+      grid-template-columns: minmax(0, 1fr) 80px 120px;
+      column-gap: 8px;
+    }
+    html[data-tb='n'] .tb-sales .tb-pst-h > :nth-child(6),
+    html[data-tb='n'] .tb-sales .tb-pst-r > :nth-child(6) {
+      display: none;
+    }
+    html[data-tb='n'] .tb-sales .tb-ptodo li > div {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 4px;
+    }
+    html[data-tb='n'] .tb-sales .tb-ptodo li .tb-lv {
+      grid-row: auto;
+    }
+    html[data-tb='n'] .tb-sales .tb-pform {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    html[data-tb='n'] .tb-sales .tb-pform > * {
+      grid-column: 1;
+    }
+  }
+}
+
+/* =====================================================================
+ * 좁은 화면 다듬기 (2026-12-20) — 글 배치 기본기 · 세로 리듬. 넓은 화면은 건드리지 않는다
+ * ===================================================================== */
+@media (max-width: 860px) {
+  /* 우리말은 낱말 가운데서 끊지 않는다 (저장하지 않아/요, 바뀌었는/지 같은 줄바꿈 없앰) */
+  html[data-tb='n'] .tb-sales :is(p, h2, h3, li, dd) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  /* 덩어리 머리에서 설명 아래로 내려온 칩 묶음(이 날 · 요일 평균 · 월 평균)은 오른쪽에 떠 있지 않게 꽉 채운다 */
+  html[data-tb='n'] .tb-sales .tb-sec-h > p + .tb-sec-a:has(> .tb-chips:only-child) {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+  html[data-tb='n'] .tb-sales .tb-sec-h > p + .tb-sec-a > .tb-chips:only-child {
+    width: 100%;
+  }
+  html[data-tb='n'] .tb-sales .tb-sec-h > p + .tb-sec-a > .tb-chips:only-child > .tb-chip {
+    flex: 1 1 0;
+  }
+
+  /* POS 할 일: 버튼이 글 옆에 붙어 제목 · 설명이 두 자씩 끊겨, 글 아래 12 띄워 내린다 */
+  html[data-tb='n'] .tb-sales .tb-ptodo li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-sales .tb-ptodo li > div {
+    width: 100%;
+  }
+  html[data-tb='n'] .tb-sales .tb-ptodo li > div > .tb-lv {
+    margin-bottom: 4px;
+  }
+}
+
+@media (max-width: 860px) {
+  @container tbs (max-width: 559px) {
+    /* 월매출 열두 달 칸: '16억 880만' 은 한 줄, '15억 6,733만' 은 두 줄로 들쭉날쭉해 억 · 만을 늘 두 줄로 */
+    html[data-tb='n'] .tb-sales .tb-mbox .tb-cal-c b {
+      width: min-content;
+      white-space: normal;
+    }
+
+    /* 점심 · 저녁 표: '12월 진행 중 · …' 처럼 잘리던 꼬리말을 달 이름 아래 작은 줄로 */
+    html[data-tb='n'] .tb .tb-sales .tb-ldt-r > .n {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+      min-width: 0;
+    }
+    html[data-tb='n'] .tb .tb-sales .tb-ldt-r > .n em {
+      margin: 0;
+      overflow: visible;
+      font: var(--tb-caption);
+      white-space: nowrap;
+    }
+
+    /* 표 머리 이름이 '3개월 전년 …' · '방문 횟수 (진…' 로 잘리거나 겹치던 것: 두 줄까지 접어 아래 맞춤 */
+    html[data-tb='n'] .tb-sales :is(.tb-hl-h, .tb-cdr-h, .tb-cst-h, .tb-mst-h) {
+      align-items: end;
+    }
+    html[data-tb='n'] .tb-sales :is(.tb-hl-h, .tb-cdr-h, .tb-cst-h, .tb-mst-h) > span {
+      overflow: visible;
+      white-space: normal;
+      word-break: keep-all;
+      text-overflow: clip;
+    }
+
+    /* 방문 횟수 머리: 괄호 풀이는 위 범례(1번째 ~ 5번째+)가 대신해 좁으면 뺀다 */
+    html[data-tb='n'] .tb-sales .tb-cdr-hx {
+      display: none;
+    }
+
+    /* POS 최근 2주 기록: 날짜 숫자 두 자리가 붙어 '101112…' 로 읽혀, 이틀에 한 번만 숫자 · 요일은 모두 */
+    html[data-tb='n'] .tb-sales .tb-pstrip-r {
+      column-gap: 2px;
+    }
+    html[data-tb='n'] .tb-sales .tb-pstrip-r.is-h {
+      align-items: end;
+      height: 44px;
+    }
+    html[data-tb='n'] .tb-sales .tb-pstrip-r.is-h > span:nth-child(odd):not(:first-child) {
+      font-size: 0;
+      line-height: 0;
+    }
+    html[data-tb='n'] .tb-sales .tb-pstrip-r.is-h > span em {
+      font: var(--tb-caption);
+    }
+    html[data-tb='n'] .tb-sales .tb-pstrip-r.is-h > span {
+      overflow: visible;
+      white-space: nowrap;
+    }
+  }
+}

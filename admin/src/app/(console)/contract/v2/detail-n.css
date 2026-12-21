@@ -1,0 +1,292 @@
+/* =====================================================================
+ * 계약서 상세 · 종이 보관 2차 팝업 (2026-12-19 '상세 · 종이 보관 창도 2차 틀로')
+ * 틀 · 칸 · 버튼 줄은 form-n.css(계약서 쓰기 창)의 것을 그대로 쓰고, 여기엔 두 창에만 있는 것만 둔다.
+ * ===================================================================== */
+
+/* 팝업은 body 에 붙어 .tb-contract-x 밖이라, 서명 대기 파랑 이름표를 여기서도 정한다 */
+.tb-contract-dlg .tb-lv.is-info {
+  background: var(--tb-info-soft);
+  color: var(--tb-info-text);
+}
+
+/* 버튼 줄 왼쪽: 지우기 · 폐기 (글자 버튼, 올리면 빨강) */
+.tb-contract-dlg .tb-btn.tb-contract-del {
+  margin-left: -8px;
+  color: var(--tb-text-2);
+}
+.tb-contract-dlg .tb-btn.tb-contract-del:hover {
+  color: var(--tb-danger-text);
+}
+.tb-contract-dlg .tb-contract-dlg-hint.is-miss {
+  color: var(--tb-danger-text);
+}
+
+/* ---------- 종이 보관 ---------- */
+.tb-contract-fgrid.is-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tb-contract-dlg .tb-contract-fmiss {
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-danger-text);
+}
+.tb-contract-dlg textarea.tb-in {
+  height: auto;
+  min-height: 88px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  resize: vertical;
+}
+/* 구분은 디자인 시스템 전환(TbSeg full)을 쓴다. 따로 만든 모양은 지웠다 (2026-12-19 검토 메모) */
+
+/* ---------- 상세 ---------- */
+.tb-contract-dnote {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tb-contract-dnote > span:not(.tb-lv) + span:not(.tb-lv)::before {
+  content: '·';
+  margin-right: 8px;
+  color: var(--tb-text-3);
+}
+
+.tb-contract-dside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tb-contract-dside .tb-contract-fsec + .tb-contract-fsec {
+  margin-top: 16px;
+}
+
+/* 단계: 작성 → 서명 받기 → 완료. 지난 단계는 체크, 지금 단계는 검정 */
+.tb-contract-dsteps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-contract-dsteps li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--tb-label);
+  color: var(--tb-text-3);
+}
+.tb-contract-dsteps li:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  margin-right: 0;
+  background: var(--tb-line-strong);
+}
+.tb-contract-dsteps i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--tb-line-strong);
+  font: var(--tb-caption);
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tb-contract-dsteps li.is-done {
+  color: var(--tb-text-2);
+}
+.tb-contract-dsteps li.is-done i {
+  background: var(--tb-sunken);
+  box-shadow: none;
+  color: var(--tb-text);
+}
+.tb-contract-dsteps li.is-now {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-contract-dsteps li.is-now i {
+  background: var(--tb-text);
+  box-shadow: none;
+  color: var(--tb-surface);
+}
+
+/* 폐기 사유 · 서버 경고 */
+.tb-contract-dlg .tb-contract-dwarn {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-danger-soft);
+  font: var(--tb-body-xs);
+  color: var(--tb-danger-text);
+}
+
+/* 지금 할 일 한 줄: 왼쪽 설명, 오른쪽 버튼 */
+.tb-contract-todo1 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+}
+.tb-contract-todo1.is-warn {
+  background: var(--tb-warning-soft);
+}
+.tb-contract-todo1 > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.tb-contract-dlg .tb-contract-todo1 .t {
+  margin: 0;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-contract-dlg .tb-contract-todo1 .d {
+  margin: 4px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  word-break: keep-all;
+}
+.tb-contract-dlg .tb-contract-todo1 .tb-btn:not(.tb-btn-pri) {
+  background: var(--tb-surface);
+}
+.tb-contract-todo1 .b {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+/* 서명자 */
+.tb-contract-dsg {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--tb-line);
+  list-style: none;
+}
+.tb-contract-dsg > li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-contract-dsg .sg-h {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.tb-contract-dsg .who {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-contract-dsg .nm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  min-width: 0;
+  font: var(--tb-body-xs);
+  font-weight: 500;
+  color: var(--tb-text);
+}
+.tb-contract-dsg .ph {
+  font: var(--tb-caption);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+}
+.tb-contract-dsg .sg-got,
+.tb-contract-dsg .sg-acts {
+  margin-top: 12px;
+  padding-left: 52px;
+}
+.tb-contract-dsg .sg-got img {
+  display: block;
+  width: auto;
+  height: 48px;
+  border-radius: var(--tb-r-s);
+  background: var(--tb-surface);
+  box-shadow: 0 0 0 1px var(--tb-line);
+}
+.tb-contract-dlg .tb-contract-dsg .sg-got p {
+  margin: 8px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-dsg .sg-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tb-contract-dsg .sg-acts .sg-no {
+  font: var(--tb-caption);
+  color: var(--tb-warning-text);
+}
+
+/* 기록 */
+.tb-contract-dlog {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-contract-dlog li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-dlog li + li {
+  border-top: 1px solid var(--tb-line);
+}
+.tb-contract-dlog time {
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+}
+.tb-contract-dlg .tb-contract-dnone {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-contract-fsec > header .a .tb-btn-text[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* B 문서 옆에: 왼쪽 진행 상황 · 오른쪽 문서 (틀은 쓰기 창 A 와 같은 칸) */
+.tb-contract-dx > .l .tb-contract-todo1 {
+  flex-direction: column;
+  align-items: stretch;
+}
+.tb-contract-dx > .l .tb-contract-todo1 .b {
+  justify-content: flex-end;
+}
+
+/* 본사 서명 칸: 서명 캔버스의 인라인 색(흰 바탕 · 회색 점선)을 토큰으로 */
+.tb-contract-pad canvas {
+  border-color: var(--tb-line-strong) !important;
+  border-radius: var(--tb-r-m) !important;
+  background: var(--tb-surface) !important;
+}
+
+@media (max-width: 900px) {
+  .tb-contract-fgrid.is-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tb-contract-todo1 {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

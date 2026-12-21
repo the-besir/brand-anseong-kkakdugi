@@ -45,6 +45,23 @@ export const ICONS = {
   // AI 비서 하위 메뉴 (기존 앱 IC.ask · IC.consult)
   ask: "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M21 21l-4.3-4.3\"/>",
   consult: "<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/>",
+  // 리뉴얼 템플릿(tb)용
+  chevR: "<path d=\"M9 6l6 6-6 6\"/>",
+  download: "<path d=\"M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14\"/>",
+  panel: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M9 4v16\"/>",
+  // 승인함 E (2차 검토 2026-12-19): 일의 종류 · 단계를 모양으로 구분
+  image: "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M20.5 15.5l-4.5-4.5-8 8\"/>",
+  reply: "<path d=\"M20 14a2 2 0 01-2 2H8l-4 4V6a2 2 0 012-2h12a2 2 0 012 2z\"/><path d=\"M8 9h8M8 12h5\"/>",
+  send: "<path d=\"M21 3L10.5 13.5\"/><path d=\"M21 3l-6.5 18-4-7.5L3 9.5z\"/>",
+  trash: "<path d=\"M4 7h16M10 11v6M14 11v6\"/><path d=\"M6 7l1 12.5a1.5 1.5 0 001.5 1.5h7a1.5 1.5 0 001.5-1.5L18 7\"/><path d=\"M9 7V4.5h6V7\"/>",
+  clock: "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>",
+  alert: "<path d=\"M12 4l9 16H3z\"/><path d=\"M12 10v4.5M12 17.5v.01\"/>",
+  inbox: "<path d=\"M3.5 13.5l2.5-8h12l2.5 8v5a1.5 1.5 0 01-1.5 1.5H5a1.5 1.5 0 01-1.5-1.5z\"/><path d=\"M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5\"/>",
+  // 개발 도구: 끌어서 옮기는 손잡이 (점 여섯 개)
+  grip: "<circle cx=\"9\" cy=\"6\" r=\".9\"/><circle cx=\"15\" cy=\"6\" r=\".9\"/><circle cx=\"9\" cy=\"12\" r=\".9\"/><circle cx=\"15\" cy=\"12\" r=\".9\"/><circle cx=\"9\" cy=\"18\" r=\".9\"/><circle cx=\"15\" cy=\"18\" r=\".9\"/>",
+  // 계약서 서명 받는 순서 (3차 검토)
+  pen: "<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/>",
+  phone: "<rect x=\"6.5\" y=\"3\" width=\"11\" height=\"18\" rx=\"2.5\"/><path d=\"M11 17.5h2\"/>",
 } as const;
 
 export type IconName = keyof typeof ICONS;

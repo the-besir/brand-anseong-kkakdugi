@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@the-besir/ui';
+import './me-m.css';
 
 /** 마이페이지 하위 화면 틀: 제목 · ‹ 뒤로는 위 제목 줄(shell ME_SUBS)이 보여 준다 */
 export function MeSub({ width = 640, children }: { title?: string; back?: string; backLabel?: string; width?: number; children: ReactNode }) {
   return (
-    <div className="col" style={{ gap: 14, maxWidth: width }}>
+    <div className="col my-sub" style={{ gap: 14, maxWidth: width }}>
       {children}
     </div>
   );

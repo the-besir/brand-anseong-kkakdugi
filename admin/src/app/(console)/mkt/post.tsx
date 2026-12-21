@@ -9,15 +9,15 @@ import { igHandle, openStores, today, type Store } from './common';
  * 사진 · 영상은 files/upload 로 받은 주소에 브라우저가 바로 올리고(Supabase Storage), 게시물은 api/v1/mkt/posts.
  * 승인하면 서버 루틴(posts.publish)이 예약 시각에 인스타 · 스레드에 올린다. */
 
-type Slot = 'post' | 'reel' | 'story' | 'th';
-interface Md {
+export type Slot = 'post' | 'reel' | 'story' | 'th';
+export interface Md {
   url: string;
   type: 'image' | 'video';
   /** 저장소에 올라간 파일 id (올리는 중이면 없음) */
   fileId?: string;
 }
-type PStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'SCHEDULED' | 'PUBLISHING' | 'DONE' | 'PARTIAL' | 'FAILED' | 'CANCELED';
-interface PostRow {
+export type PStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'SCHEDULED' | 'PUBLISHING' | 'DONE' | 'PARTIAL' | 'FAILED' | 'CANCELED';
+export interface PostRow {
   id: string;
   title: string;
   body: string;
@@ -38,7 +38,7 @@ const P_ST: Record<PStatus, [string, string]> = {
   FAILED: ['실패', 'red'],
   CANCELED: ['취소', ''],
 };
-const T_ST: Record<string, [string, string]> = {
+export const T_ST: Record<string, [string, string]> = {
   pending: ['대기', ''],
   publishing: ['올리는 중', 'blu'],
   posted: ['올라감', 'grn'],
@@ -46,11 +46,11 @@ const T_ST: Record<string, [string, string]> = {
   canceled: ['취소', ''],
   skipped: ['건너뜀', ''],
 };
-const CH_KO = { ig: '게시물', reel: '릴스', story: '스토리', th: '스레드' } as const;
-const dtKo = (iso: string | null) =>
+export const CH_KO = { ig: '게시물', reel: '릴스', story: '스토리', th: '스레드' } as const;
+export const dtKo = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '';
 /** 인스타 게시물 사진 비율 맞추기: 세로 4:5 ~ 가로 1.91:1 밖이면 가운데를 잘라 맞춘다 (Meta 가 그 밖은 거절) */
-async function fitFeed(f: File): Promise<File> {
+export async function fitFeed(f: File): Promise<File> {
   if (!f.type.startsWith('image/') || f.type === 'image/gif') return f;
   try {
     const bm = await createImageBitmap(f);
@@ -77,7 +77,7 @@ async function fitFeed(f: File): Promise<File> {
 }
 
 /** 사진 · 영상 하나를 저장소에 올린다: 서버에서 올릴 주소를 받고 브라우저가 바로 올림 */
-async function uploadFile(f: File) {
+export async function uploadFile(f: File) {
   const r = await api<{ id: string; uploadUrl: string; url: string }>('files/upload', { body: { name: f.name, mime: f.type, size: f.size } });
   const fd = new FormData();
   fd.append('cacheControl', '3600');
@@ -86,7 +86,7 @@ async function uploadFile(f: File) {
   if (!up.ok) throw new Error(`올리지 못했어요 (${up.status})`);
   return r;
 }
-interface Target {
+export interface Target {
   key: string;
   handle: string;
   stores: Store[];
@@ -94,7 +94,7 @@ interface Target {
   name: string;
 }
 
-const HQ = 'ggagdugi.official';
+export const HQ = 'ggagdugi.official';
 const PST_LOC: Record<string, [string, string[]]> = {
   본점: ['안성', ['아양동', '안성시내']],
   경기광주점: ['경기광주', ['역동', '광주역']],
@@ -105,10 +105,10 @@ const PST_LOC: Record<string, [string, string[]]> = {
   동탄점: ['동탄', ['동탄신도시', '화성']],
   진사리점: ['공도', ['안성', '평택']],
 };
-const PST_BASE =
+export const PST_BASE =
   '{지역} 오늘 점심 뭐 먹을지 고민이면 쭈꾸미 어때요 🐙\n철판에서 지글지글 볶다가 불향 올라올 때 한 입, 마지막엔 깍두기볶음밥까지 꼭이에요.\n{동네} 근처면 가볍게 들르기 좋아요.\n\n📍 {매장}\n⏰ {영업시간}';
-const PST_TAGS = '#{지역}맛집 #{지역}쭈꾸미맛집 #{지역}점심맛집 #{지역}저녁맛집 #{지역}웨이팅맛집 #{지역}맘 #{지역}맘카페 #{동네}맛집 #{동네2}맛집 #안성깍두기 #쭈꾸미';
-const PST_SLOT: Record<Slot, [string, string, 'image' | 'video' | 'any', number]> = {
+export const PST_TAGS = '#{지역}맛집 #{지역}쭈꾸미맛집 #{지역}점심맛집 #{지역}저녁맛집 #{지역}웨이팅맛집 #{지역}맘 #{지역}맘카페 #{동네}맛집 #{동네2}맛집 #안성깍두기 #쭈꾸미';
+export const PST_SLOT: Record<Slot, [string, string, 'image' | 'video' | 'any', number]> = {
   post: ['인스타 게시물', '사진 최대 10장 · 4:5 또는 1:1 추천', 'image', 10],
   reel: ['인스타 릴스', '세로 영상 1개 · 9:16 · 60MB까지', 'video', 1],
   story: ['인스타 스토리', '사진이나 영상 1개 · 9:16 세로 · 24시간 노출', 'any', 1],
@@ -144,7 +144,7 @@ const pstArea = (s?: Store) => {
   return c ? c.replace(/[시군]$/, '') : '안성';
 };
 /** 올릴 계정: 인스타 계정 기준으로 묶음 (같은 계정을 쓰는 매장은 한 번만 올림) */
-function pstTargets(open: Store[]): Target[] {
+export function pstTargets(open: Store[]): Target[] {
   const L: Target[] = [];
   const add = (handle: string, s: Store | null) => {
     if (!handle) return;
@@ -157,8 +157,8 @@ function pstTargets(open: Store[]): Target[] {
   L.forEach((t) => (t.name = t.hq ? '본사 공식' + (t.stores.length ? ` (${t.stores.map((s) => s.name).join(' · ')})` : '') : t.stores.map((s) => s.name).join(' · ')));
   return L;
 }
-type Vars = Record<'매장' | '지역' | '동네' | '동네2' | '영업시간', string>;
-function pstVars(t: Target): Vars {
+export type Vars = Record<'매장' | '지역' | '동네' | '동네2' | '영업시간', string>;
+export function pstVars(t: Target): Vars {
   const s0 = t.hq ? t.stores.find((x) => x.name === '본점') || t.stores[0] : t.stores[0];
   const L = (s0 && PST_LOC[s0.name]) || [pstArea(s0), []];
   return {
@@ -169,7 +169,7 @@ function pstVars(t: Target): Vars {
     영업시간: String(s0?.hours || '').trim(),
   };
 }
-const pstFill = (tpl: string, v: Vars) =>
+export const pstFill = (tpl: string, v: Vars) =>
   String(tpl || '')
     .replace(/\{(매장|지역|동네2|동네|영업시간)\}/g, (_m, k: keyof Vars) => v[k] || '')
     .split('\n')
@@ -185,19 +185,19 @@ const pstHash = (str: string) => {
   for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return h;
 };
-function pstVaried(base: string, v: Vars, key: string, i: number) {
+export function pstVaried(base: string, v: Vars, key: string, i: number) {
   if (String(base).trim() !== PST_BASE.trim()) return pstFill(base, v);
   const x = pstHash(key) + i * 3;
   const pick = (a: string[], k: number) => a[(x + k) % a.length];
   return pstFill(`${pick(PST_VAR.hook, 0)}\n${pick(PST_VAR.body, 1)}\n${pick(PST_VAR.cta, 2)}\n\n📍 {매장}\n⏰ {영업시간}`, v);
 }
-const pstThFrom = (ig: string, v: Vars) => {
+export const pstThFrom = (ig: string, v: Vars) => {
   const lines = String(ig || '')
     .split('\n')
     .filter((l) => l.trim() && !/^#/.test(l.trim()) && !/^(📍|⏰)/.test(l.trim()));
   return `${lines.slice(0, 2).join('\n')}\n${v.매장}${v.영업시간 ? ` · ${v.영업시간}` : ''}\n\n#${v.지역 || '안성'}맛집`.slice(0, 480);
 };
-const pstNextSlot = () => {
+export const pstNextSlot = () => {
   const n = new Date();
   for (const [hh, mm] of [
     [10, 30],
@@ -212,8 +212,8 @@ const pstNextSlot = () => {
   d.setHours(10, 30, 0, 0);
   return d;
 };
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: string) => void }) {
   const open = openStores(rows);

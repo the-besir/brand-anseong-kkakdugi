@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { Modal, SkCal, SkList, toast, ChipBar } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { GoogleCard } from './google-card';
+import { useSkin } from '@/design/skin';
+import { CalN } from './v2/cal-n';
 import {
   DOW,
   GC_COL,
@@ -52,8 +54,14 @@ type EditInit = { ds: string; tm?: string; ev?: CalEv };
 const hm = (s: string) => s.slice(11, 16);
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
-/** 캘린더: 기존 본사앱 viewCal (월 · 주 · 일 · 일정 보기 + 법정 · 세무 일정 카드) */
+/** 2차(skin=n)는 v2 폴더, 그 밖에는 옛 화면 그대로 */
 export default function CalPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <CalN /> : <CalLegacy />;
+}
+
+/** 캘린더: 기존 본사앱 viewCal (월 · 주 · 일 · 일정 보기 + 법정 · 세무 일정 카드) */
+function CalLegacy() {
   const [stores, setStores] = useState<CalStore[]>([]);
   const [dueDay, setDueDay] = useState(10);
   const [mode, setMode] = useState<Mode>('month');

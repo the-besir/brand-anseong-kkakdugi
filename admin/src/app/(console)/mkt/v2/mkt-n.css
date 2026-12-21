@@ -1,0 +1,1927 @@
+/*
+ * 마케팅 2차 (2026-12-19 밤). 분석(/mkt) · 댓글 관리 · 게시물 · 매장 링크 · 계정 화면이 같이 쓴다.
+ *  - 이름은 모두 .tb-mkt- 로 시작한다. 공용(tb.css) 이름은 다시 정의하지 않는다
+ *  - 값은 tb-tokens.css 의 뜻 이름만. 글자 12px 이상 · 정수 px · 여백 4의 배수(예외 2)
+ *  - 좁은 화면은 화면 폭이 아니라 본문 폭(.tb-stack, @container tbs)을 본다
+ */
+
+/* ===== 조절 줄 오른쪽: 수집 상태 ===== */
+.tb-mkt-ctl-r {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin-left: auto;
+}
+.tb-mkt-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-sync b {
+  font-weight: 500;
+  color: var(--tb-text);
+}
+.tb-mkt-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cool-400);
+}
+.tb-mkt-dot.is-ok {
+  background: var(--tb-success);
+}
+.tb-mkt-dot.is-warn {
+  background: var(--tb-warning);
+}
+.tb-mkt-dot.is-risk {
+  background: var(--tb-danger);
+}
+
+/* ===== 알림 줄: 손볼 일이 있을 때만 (토큰 만료 · 연결 전) ===== */
+.tb-mkt-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-warning-bg);
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+.tb-mkt-alert.is-risk {
+  background: var(--tb-danger-bg);
+}
+.tb-mkt-alert.is-info {
+  background: var(--tb-info-bg);
+}
+.tb .tb-mkt-alert > b {
+  flex: none;
+  font-weight: 600;
+  color: var(--tb-warning-text);
+}
+.tb .tb-mkt-alert.is-risk > b {
+  color: var(--tb-danger-text);
+}
+.tb .tb-mkt-alert.is-info > b {
+  color: var(--tb-info-text);
+}
+.tb-mkt-alert > span {
+  flex: 1;
+  min-width: 0;
+}
+.tb-mkt-alert > .tb-btn {
+  flex: none;
+}
+
+/* ===== 대표 숫자 칸 ===== */
+.tb .tb-mkt-hl {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.tb-kv dd .tb-mkt-warn,
+.tb-mkt-warn {
+  font-weight: 600;
+  color: var(--tb-warning-text);
+}
+.tb-kv dd .tb-mkt-bad,
+.tb-mkt-bad {
+  font-weight: 600;
+  color: var(--tb-danger-text);
+}
+.tb .tb-kv dd .tb-link {
+  margin: 0;
+  font-weight: 600;
+  color: var(--tb-text);
+}
+
+/* 그림 위 읽기 줄 */
+.tb-mkt-ro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  min-height: 24px;
+  margin-bottom: 8px;
+}
+.tb-mkt-ro .tb-readout {
+  white-space: nowrap;
+}
+
+/* ===== 기간 막대: 새 리뷰 · 반응 흐름 ===== */
+.tb-mkt-gb {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  padding-top: 8px;
+}
+.tb-mkt-gb-c {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.tb-mkt-gb-c .v {
+  font: var(--tb-label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-mkt-gb-c .b {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 168px;
+}
+.tb-mkt-gb.is-s .tb-mkt-gb-c .b {
+  height: 136px;
+}
+.tb-mkt-gb-c .st {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: min(32px, 64%);
+}
+.tb-mkt-gb-c .st i {
+  display: block;
+  flex: none;
+}
+.tb-mkt-gb-c .st i:first-child {
+  border-radius: var(--tb-r-s) var(--tb-r-s) 0 0;
+}
+.tb-mkt-gb-c .st .t {
+  background: var(--tb-mark);
+}
+.tb-mkt-gb-c .st .s {
+  background: var(--tb-mark-soft);
+}
+.tb-mkt-gb-c .st .n {
+  background: var(--tb-danger);
+}
+.tb-mkt-gb-c .st .o {
+  background: var(--cool-300);
+}
+/* 진행 중인 기간: 기간 끝 예상까지 점선 상자, 안은 지금까지 */
+.tb-mkt-gb-c .st.is-p {
+  border: 2px dashed var(--brand-300);
+  border-bottom: 0;
+  border-radius: var(--tb-r-s) var(--tb-r-s) 0 0;
+}
+.tb-mkt-gb-c .st.is-p i {
+  margin: 0 -2px;
+}
+.tb-mkt-gb-c .st.is-p i:first-child {
+  border-radius: 0;
+}
+.tb-mkt-gb-c .x {
+  width: 100%;
+  padding-top: 4px;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: center;
+  white-space: nowrap;
+}
+.tb-mkt-gb-c.is-now .x {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-mkt-gb-c .d {
+  min-height: 18px;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+  white-space: nowrap;
+}
+.tb-mkt-gb-c .d.tb-up,
+.tb-mkt-gb-c .d.tb-down {
+  font-weight: 500;
+}
+.tb-sw.tb-mkt-sw-p {
+  border: 2px dashed var(--brand-300);
+  background: none;
+}
+.tb-sw.tb-mkt-sw-n {
+  background: var(--tb-danger);
+}
+.tb-sw.tb-mkt-sw-o {
+  background: var(--cool-300);
+}
+.tb-sw.tb-mkt-sw-t {
+  background: var(--tb-mark);
+}
+.tb-sw.tb-mkt-sw-risk {
+  background: var(--tb-danger-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-danger-text);
+}
+.tb-sw.tb-mkt-sw-warn {
+  background: var(--tb-warning-bg);
+  box-shadow: inset 0 0 0 1px var(--tb-warning-text);
+}
+.tb-mkt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+
+/* ===== 매장 판 · 계정 판: 작은 칸, 누르면 그 매장만 ===== */
+.tb-mkt-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 8px;
+  padding-top: 4px;
+}
+.tb .tb-mkt-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+  text-align: left;
+}
+.tb .tb-mkt-cell:hover {
+  border-color: var(--tb-line-strong);
+}
+.tb .tb-mkt-cell[aria-pressed='true'] {
+  border-color: var(--tb-text);
+}
+.tb .tb-mkt-cell.is-warn {
+  background: var(--tb-warning-bg);
+}
+.tb .tb-mkt-cell.is-risk {
+  background: var(--tb-danger-bg);
+}
+.tb .tb-mkt-cell.is-miss:hover {
+  border-color: transparent;
+}
+.tb-mkt-cell .n {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-mkt-cell .n span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-mkt-cell .n em {
+  flex: none;
+  font-style: normal;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-mkt-cell .v {
+  font: var(--tb-body-s);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-mkt-cell .s {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+
+/* ===== 이름 · 막대 · 숫자 한 줄 (구성 · 순위) ===== */
+.tb-mkt-bl {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mkt-bl li {
+  display: grid;
+  grid-template-columns: minmax(56px, 112px) minmax(48px, 1fr) 64px;
+  column-gap: 12px;
+  align-items: center;
+  height: 32px;
+}
+.tb-mkt-bl.has-s li {
+  grid-template-columns: minmax(56px, 112px) minmax(48px, 1fr) 64px 72px;
+}
+.tb-mkt-bl.is-wide li {
+  grid-template-columns: minmax(96px, 160px) minmax(48px, 1fr) 72px 72px;
+}
+/* 이름이 짧을 때 (별점 5점 ~ 1점): 막대 자리를 넓게 */
+.tb-mkt-bl.is-tight li {
+  grid-template-columns: 32px minmax(48px, 1fr) 56px 40px;
+}
+.tb-mkt-bl .n {
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-bl .b,
+.tb-mkt-bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--tb-r-s);
+  background: var(--tb-sunken);
+}
+.tb-mkt-bl .b i,
+.tb-mkt-bar i {
+  display: block;
+  flex: none;
+  height: 100%;
+  background: var(--tb-mark);
+}
+.tb-mkt-bl .b i.is-up {
+  background: var(--tb-success);
+}
+.tb-mkt-bl .b i.is-down,
+.tb-mkt-bar i.is-down {
+  background: var(--tb-danger);
+}
+.tb-mkt-bar i.is-mute {
+  background: var(--cool-300);
+}
+.tb-mkt-bl .v {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-mkt-bl .s {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ===== 네이버: 매장별 줄 ===== */
+.tb-mkt-st-h,
+.tb-mkt-st-r {
+  display: grid;
+  grid-template-columns: minmax(136px, 1.2fr) 112px 64px minmax(120px, 1fr) minmax(136px, 1fr) 96px 32px;
+  column-gap: 16px;
+  align-items: center;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+.tb-mkt-st-h {
+  height: 32px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-st-r {
+  min-height: 56px;
+  border-radius: var(--tb-r-m);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-mkt-st-r:hover,
+.tb-mkt-st-r.is-on {
+  background: var(--cool-50);
+}
+.tb-mkt-st-r.is-on {
+  box-shadow: inset 0 0 0 1px var(--tb-line-strong);
+}
+.tb-mkt-st .r {
+  text-align: right;
+}
+.tb .tb-mkt-nm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.tb-mkt-nm b {
+  max-width: 100%;
+  overflow: hidden;
+  font: var(--tb-body-s);
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb .tb-mkt-nm:hover b {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb-mkt-nm span,
+.tb-mkt-c2 span {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-c2 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-mkt-c2 > b {
+  font-weight: 600;
+}
+.tb-mkt-c2.is-l {
+  align-items: flex-start;
+}
+.tb-mkt-c2 .tb-up,
+.tb-mkt-c2 .tb-down {
+  font-weight: 500;
+}
+.tb-mkt-off {
+  color: var(--tb-text-3);
+}
+/* 30일 반응: 막대 + 글자 */
+.tb-mkt-rx {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tb-mkt-rx > span {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+/* 작은 기간 막대 (매장 줄 안) */
+.tb-mkt-mb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tb-mkt-mb > .k {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 24px;
+}
+.tb-mkt-mb > .k i {
+  display: block;
+  width: 6px;
+  min-height: 2px;
+  border-radius: 1px;
+  background: var(--tb-mark-soft);
+}
+.tb-mkt-mb > .k i.is-last {
+  background: var(--tb-mark);
+}
+.tb-mkt-mb > .k i.is-p {
+  background: var(--cool-300);
+}
+.tb-mkt-mb > b {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tb .tb-mkt-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--tb-r-m);
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-go:hover {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+
+/* 패널 머리 오른쪽 가는 줄 버튼 */
+.tb .tb-mkt-ta-r {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ===== AI 리뷰 분석 ===== */
+.tb-mkt-ai {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  column-gap: 48px;
+}
+.tb-mkt-ai > div + div {
+  padding-left: 48px;
+  border-left: 1px solid var(--tb-line);
+}
+.tb .tb-mkt-sum {
+  max-width: 720px;
+  margin: 0;
+  font: var(--tb-body-s);
+  font-weight: 400;
+  color: var(--tb-text);
+}
+.tb-mkt-sent {
+  display: flex;
+  gap: 2px;
+  height: 32px;
+  margin-top: 20px;
+}
+.tb-mkt-sent span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: var(--tb-r-s);
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tb-mkt-sent .pos {
+  background: var(--tb-success-bg);
+  color: var(--tb-success-text);
+}
+.tb-mkt-sent .mix {
+  background: var(--tb-warning-bg);
+  color: var(--tb-warning-text);
+}
+.tb-mkt-sent .neg {
+  background: var(--tb-danger-bg);
+  color: var(--tb-danger-text);
+}
+.tb-mkt-sent .neu {
+  background: var(--tb-sunken);
+  color: var(--tb-text-2);
+}
+.tb-mkt-sentk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-mkt-sentk b {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-mkt-rest {
+  margin: 8px 0 0;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-mkt-rest em {
+  font-style: normal;
+  color: var(--tb-danger-text);
+}
+.tb-mkt-ai3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 32px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-mkt-ai3 h3 {
+  margin: 0 0 8px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb .tb-mkt-ul li {
+  position: relative;
+  padding-left: 12px;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+.tb .tb-mkt-ul li::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cool-400);
+}
+.tb .tb-mkt-ul li span {
+  margin-left: 4px;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+
+/* ===== 리뷰 읽기 · 게시물 목록 ===== */
+.tb .tb-mkt-rv {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb .tb-mkt-rv > li {
+  padding: 12px 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-mkt-rv > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.tb-mkt-rv .m {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-mkt-rv .m b {
+  font: var(--tb-label);
+  color: var(--tb-text);
+}
+.tb-mkt-rv .m .tb-tag {
+  margin-left: 0;
+}
+.tb .tb-mkt-rv p {
+  max-width: 880px;
+  margin: 4px 0 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  white-space: pre-wrap;
+}
+.tb-mkt-hl-p {
+  font-weight: 600;
+  color: var(--tb-success-text);
+}
+.tb-mkt-hl-n {
+  font-weight: 600;
+  color: var(--tb-danger-text);
+}
+.tb-mkt-note {
+  margin: 8px 0 12px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+
+/* 대표 숫자 옆 칸(dl.tb-kv)의 dd span 규칙이 증감 표시까지 회색으로 덮지 않게 */
+.tb .tb-mkt-hero .tb-kv dd .tb-delta {
+  margin-right: 0;
+  font-weight: 600;
+}
+.tb .tb-mkt-hero .tb-kv dd .tb-delta.tb-up {
+  color: var(--tb-success-text);
+}
+.tb .tb-mkt-hero .tb-kv dd .tb-delta.tb-down {
+  color: var(--tb-danger-text);
+}
+.tb .tb-mkt-hero .tb-kv dd .tb-delta.tb-flat {
+  color: var(--tb-text-3);
+}
+
+/* 숫자를 못 가져온 계정 · 채널 없는 매장: 줄마다 — 를 늘어놓지 않고 한 칸에 모은다 */
+.tb .tb-mkt-miss {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-sunken);
+}
+.tb .tb-mkt-miss + .tb-mkt-miss {
+  margin-top: 8px;
+}
+.tb .tb-mkt-miss > div {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.tb .tb-mkt-miss b {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-mkt-miss p {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-miss .tb-btn {
+  flex: none;
+}
+.tb .tb-mkt-ac + .tb-mkt-miss {
+  margin-top: 16px;
+}
+
+/* ===== 반응 흐름: 막대 | 좋았던 말 | 아쉬웠던 말 ===== */
+.tb-mkt-fx {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 32px;
+}
+.tb-mkt-fx > div:nth-child(2) {
+  padding-left: 32px;
+  border-left: 1px solid var(--tb-line);
+}
+.tb .tb-mkt-fx h3,
+.tb .tb-mkt-h3 {
+  margin: 0 0 8px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text-2);
+}
+.tb-mkt-fx .tb-mkt-bl li {
+  grid-template-columns: minmax(40px, 72px) minmax(40px, 1fr) 48px;
+}
+
+/* ===== 별점 분포 | 흐름 (네이버 윗부분 C) ===== */
+.tb-mkt-rt {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.8fr) minmax(0, 1.2fr);
+  column-gap: 32px;
+  padding-top: 4px;
+}
+
+/* ===== 흐름 차트: 선 하나 (말풍선의 두 번째 줄을 숨긴다) ===== */
+.tb-mkt-one .tb-tip-r + .tb-tip-r {
+  display: none;
+}
+
+/* ===== 인스타 · 스레드: 계정별 줄 ===== */
+.tb-mkt-ac-h,
+.tb-mkt-ac-r {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.2fr) minmax(160px, 1fr) 88px 80px 88px 72px 32px;
+  column-gap: 16px;
+  align-items: center;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+.tb-mkt-ac-h {
+  height: 32px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-ac-r {
+  min-height: 56px;
+  border-radius: var(--tb-r-m);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-mkt-ac-r:hover,
+.tb-mkt-ac-r.is-on {
+  background: var(--cool-50);
+}
+.tb-mkt-ac-r.is-on {
+  box-shadow: inset 0 0 0 1px var(--tb-line-strong);
+}
+.tb-mkt-ac .r {
+  text-align: right;
+}
+.tb-mkt-fol {
+  display: grid;
+  grid-template-columns: minmax(40px, 1fr) 64px;
+  column-gap: 12px;
+  align-items: center;
+}
+.tb-mkt-fol b {
+  font-weight: 600;
+  text-align: right;
+}
+
+/* 게시물 줄 */
+.tb-mkt-po-h,
+.tb-mkt-po-r {
+  display: grid;
+  grid-template-columns: 48px 120px minmax(160px, 1fr) repeat(var(--n, 2), 64px) 32px;
+  column-gap: 16px;
+  align-items: center;
+}
+.tb-mkt-po-h {
+  height: 32px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-po-r {
+  min-height: 44px;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-mkt-po .r {
+  text-align: right;
+}
+.tb-mkt-po .d,
+.tb-mkt-po .a {
+  overflow: hidden;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-po .t {
+  display: grid;
+  min-width: 0;
+}
+.tb-mkt-po .t .tx {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-mkt-po .t .ac {
+  display: none;
+}
+.tb-mkt-po-r .v.is-top {
+  font-weight: 600;
+}
+
+/* 반응 좋은 게시물 다섯 (윗부분 C) */
+.tb .tb-mkt-top {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mkt-top li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto 32px;
+  column-gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-mkt-top li:first-child {
+  border-top: 0;
+}
+.tb-mkt-top .i {
+  font: var(--tb-label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: center;
+}
+.tb .tb-mkt-top p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.tb-mkt-top .m {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-mkt-top .k {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-top .k b {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+
+/* ===== 카카오톡: 채널별 줄 ===== */
+.tb-mkt-ch-h,
+.tb-mkt-ch-r {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.2fr) minmax(160px, 1fr) 72px 72px 72px 104px;
+  column-gap: 16px;
+  align-items: center;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+.tb-mkt-ch-h {
+  height: 32px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mkt-ch-r {
+  min-height: 56px;
+  border-radius: var(--tb-r-m);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-mkt-ch-r:hover {
+  background: var(--cool-50);
+}
+.tb-mkt-ch .r {
+  text-align: right;
+}
+.tb-mkt-ch-r.is-none {
+  min-height: 44px;
+}
+/* 채널 없음 · 수집 전: 이름 뒤 칸을 끝까지 한 칸으로 (열 위치는 다른 줄과 같게) */
+.tb-mkt-ch-r:is(.is-none, .is-wait) > :nth-child(2) {
+  grid-column: 2 / -1;
+}
+.tb .tb-mkt-url {
+  max-width: 100%;
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb .tb-mkt-url:hover {
+  color: var(--tb-text);
+  text-decoration: underline;
+}
+.tb-mkt-ch .tb-spark {
+  justify-self: end;
+}
+
+/* 채널 상태 판 (카카오톡 윗부분 C) */
+.tb-mkt-kst {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 4px;
+}
+.tb-mkt-kst > div {
+  min-width: 0;
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+}
+.tb-mkt-kst > div.is-warn {
+  background: var(--tb-warning-bg);
+}
+.tb .tb-mkt-kst h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-mkt-kst h3 b {
+  font: var(--tb-title-s);
+  font-variant-numeric: tabular-nums;
+}
+.tb .tb-mkt-kst ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb .tb-mkt-kst li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-kst li span:first-child {
+  overflow: hidden;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== 표로 보기 (펼친 뒤) ===== */
+.tb-mkt-tw {
+  margin-top: 16px;
+}
+.tb .tb-mkt-tw .tb-table .l {
+  text-align: left;
+}
+
+/* ===== 빈 상태: 무엇이 비었는지 + 다음에 할 일 ===== */
+.tb-mkt-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 0 8px;
+}
+.tb .tb-mkt-empty p {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-empty p b {
+  display: block;
+  margin-bottom: 4px;
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+
+/* ===== 뼈대 (불러오는 중) ===== */
+.tb-mkt-sk {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tb-mkt-sk-c {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tb-mkt-sk-c > :last-child {
+  margin-left: auto;
+}
+.tb-mkt-sk-h {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  padding: 0;
+}
+.tb-mkt-sk-h > div {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px 32px 24px;
+}
+.tb-mkt-sk-h > div + div {
+  justify-content: flex-end;
+  border-left: 1px solid var(--tb-line);
+}
+.tb-mkt-sk-b {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  height: 200px;
+}
+.tb-mkt-sk-b > i {
+  flex: 1;
+}
+.tb-mkt-sk-l {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ===== 창: 리뷰 붙여넣기 등 ===== */
+.tb-mkt-dlg-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--cool-950) 40%, transparent);
+}
+.tb-mkt-dlg {
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 100%);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-pop);
+}
+.tb-mkt-dlg.is-wide {
+  width: min(760px, 100%);
+}
+.tb-mkt-dlg-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px 0;
+}
+.tb .tb-mkt-dlg-h h2 {
+  flex: 1;
+  margin: 0;
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}
+.tb .tb-mkt-x {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-x:hover {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb-mkt-dlg-b {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px 24px;
+}
+.tb-mkt-dlg-f {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-mkt-dlg-f > p {
+  flex: 1;
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-mkt-fd {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tb .tb-mkt-fl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  font: var(--tb-label);
+  color: var(--tb-text);
+}
+.tb .tb-mkt-fl small {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-mkt-ta {
+  width: 100%;
+  min-height: 192px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--tb-line-strong);
+  border-radius: var(--tb-r-m);
+  background: var(--tb-surface);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  resize: vertical;
+}
+.tb .tb-mkt-ta:focus {
+  border-color: var(--tb-text);
+  outline: none;
+  box-shadow: none;
+}
+.tb .tb-mkt-ta::placeholder {
+  color: var(--tb-text-3);
+}
+.tb-mkt-pv .tb-table td.t {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== 좁은 본문 ===== */
+@container tbs (max-width: 899px) {
+  .tb-mkt-st-h,
+  .tb-mkt-st-r {
+    grid-template-columns: minmax(120px, 1fr) 104px 56px minmax(120px, 1fr) 88px 32px;
+  }
+  .tb-mkt-st-h > :nth-child(4),
+  .tb-mkt-st-r > :nth-child(4) {
+    display: none;
+  }
+  .tb-mkt-ai,
+  .tb-mkt-rt {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 24px;
+  }
+  .tb-mkt-ai > div + div {
+    padding: 24px 0 0;
+    border-top: 1px solid var(--tb-line);
+    border-left: 0;
+  }
+  /* 반응 흐름: 막대를 위로, 좋았던 말 · 아쉬웠던 말은 아래에 나란히 */
+  .tb-mkt-fx {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 24px;
+  }
+  .tb-mkt-fx > div:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--tb-line);
+  }
+  .tb-mkt-fx > div:nth-child(2) {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .tb-mkt-ai3 {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 20px;
+  }
+  .tb-mkt-ac-h,
+  .tb-mkt-ac-r {
+    grid-template-columns: minmax(136px, 1fr) minmax(136px, 1fr) 80px 72px 72px 32px;
+  }
+  .tb-mkt-ac-h > :nth-child(4),
+  .tb-mkt-ac-r > :nth-child(4) {
+    display: none;
+  }
+  .tb-mkt-po-h,
+  .tb-mkt-po-r {
+    grid-template-columns: 48px 96px minmax(120px, 1fr) repeat(var(--n, 2), 56px) 32px;
+    column-gap: 12px;
+  }
+  .tb-mkt-ch-h,
+  .tb-mkt-ch-r {
+    grid-template-columns: minmax(136px, 1fr) minmax(136px, 1fr) 64px 64px 64px;
+  }
+  .tb-mkt-ch-h > :nth-child(6),
+  .tb-mkt-ch-r > :nth-child(6) {
+    display: none;
+  }
+  .tb-mkt-sk-h {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tb-mkt-sk-h > div + div {
+    border-top: 1px solid var(--tb-line);
+    border-left: 0;
+  }
+}
+@container tbs (max-width: 699px) {
+  .tb-mkt-kst {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* 게시물 줄: 계정 칸을 빼고 글 아래 작은 글자로, 글은 두 줄까지 */
+  .tb-mkt-po-h,
+  .tb-mkt-po-r {
+    grid-template-columns: 40px minmax(120px, 1fr) repeat(var(--n, 2), 48px) 32px;
+    column-gap: 12px;
+  }
+  .tb-mkt-po-h > :nth-child(2),
+  .tb-mkt-po-r > .a {
+    display: none;
+  }
+  .tb-mkt-po-r {
+    padding: 8px 0;
+  }
+  .tb-mkt-po .t .tx {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .tb-mkt-po .t .ac {
+    display: block;
+    overflow: hidden;
+    font: var(--tb-caption);
+    color: var(--tb-text-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tb-mkt-ctl-r .tb-mkt-sync span {
+    display: none;
+  }
+}
+
+/* =====================================================================
+ * 좁은 화면 (~860px, 2차 틀 모바일) — 분석 · 게시물 · 댓글 · 링크 · 계정 공통
+ *  - PC(861~)는 그대로. 여기 규칙은 모두 html[data-tb='n'] + 마케팅 화면 뿌리(.tb-mkt-an · .tb-pst · .tb-mkt-rp · .tb-mkt-ln · .tb-mka) 안에서만
+ *  - 조절 줄: 매장 고르기는 한 줄 꽉, 버튼은 다음 줄에 나란히
+ *  - 덩어리 머리의 전환(.tb-seg)은 제목 아래 한 줄, 옆으로 밀어 본다
+ *  - 표처럼 늘어선 줄(매장별 · 계정별 · 채널별 · 게시물)은 두 줄 카드로 다시 놓는다
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) > .tb-ctl {
+    flex-wrap: wrap;
+  }
+  /* 누르는 칸은 40 이상 (작은 버튼 · 글자 버튼) */
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka, .tb-mkt-dlg) .tb-btn:is(.is-s, .tb-btn-text) {
+    min-height: 40px;
+  }
+
+  /* 전환(.tb-seg)은 줄보다 길면 전환 안에서 옆으로 밀어 본다 */
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka, .tb-mkt-dlg) .tb-seg {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka, .tb-mkt-dlg) .tb-seg::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka, .tb-mkt-dlg) .tb-seg > button {
+    flex: none;
+    white-space: nowrap;
+  }
+  /* 펼친 표(표로 보기): 표만 옆으로 밀어 본다 (덩어리 끝까지 닿게) */
+  html[data-tb='n'] .tb-mkt-tw {
+    margin-right: -20px;
+    margin-left: -20px;
+    padding: 0 20px;
+    overflow-x: auto;
+  }
+
+  /* 덩어리 머리: 전환이 든 버튼 자리는 제목 · 설명 아래 한 줄. 전환이 줄보다 길면 전환 안에서 옆으로 밀어 본다 */
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-sec-h > .tb-sec-a:has(.tb-seg, .tb-chips) {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    order: 4;
+    gap: 8px;
+    min-width: 0;
+    margin: 4px 0 0;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-sec-h > .tb-sec-a > :is(.tb-seg, .tb-chips) {
+    flex: none;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-sec-h > .tb-sec-a > :is(.tb-seg, .tb-chips)::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-sec-h > .tb-sec-a > :is(.tb-seg, .tb-chips) > * {
+    flex: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-sec-h > .tb-sec-a.tb-legend {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    order: 4;
+    gap: 4px 16px;
+    margin-left: 0;
+  }
+  html[data-tb='n'] .tb-mkt-an .tb-seg button {
+    white-space: nowrap;
+  }
+
+  /* 대표 숫자 덩어리: 덩어리 안쪽(20) 위에 칸 안쪽(24)이 겹쳐 좁아지지 않게 */
+  html[data-tb='n'][data-mood='krea'] .tb-panel:is(.tb-mkt-hero, .tb-mka-hero) {
+    padding: 0;
+  }
+  html[data-tb='n'] .tb :is(.tb-mkt-hero, .tb-mka-hero) .tb-hero-k {
+    padding: 20px;
+  }
+  html[data-tb='n'] .tb :is(.tb-mkt-hero, .tb-mka-hero) .tb-hero-c {
+    padding: 20px 20px 16px;
+  }
+
+  /* 이름 · 막대 · 숫자 한 줄: 넓은 줄(is-wide)도 화면 안에 */
+  html[data-tb='n'] .tb-mkt-bl.is-wide li {
+    grid-template-columns: minmax(64px, 112px) minmax(40px, 1fr) 64px 64px;
+    column-gap: 8px;
+  }
+  html[data-tb='n'] .tb-mkt-bl.has-s li {
+    column-gap: 8px;
+  }
+
+  /* 알림 줄 · 못 가져온 계정 칸: 버튼은 글 아래 줄로 */
+  html[data-tb='n'] .tb-mkt-alert {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    justify-items: start;
+  }
+  html[data-tb='n'] .tb-mkt-alert > .tb-btn {
+    margin-top: 8px;
+  }
+  /* 창 아래 줄: 안내 글은 위 줄, 버튼은 아래 줄 오른쪽 */
+  html[data-tb='n'] .tb-mkt-dlg-f {
+    flex-wrap: wrap;
+  }
+  html[data-tb='n'] .tb-mkt-dlg-f > p {
+    flex: 1 1 100%;
+  }
+  html[data-tb='n'] .tb .tb-mkt-miss {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  html[data-tb='n'] .tb .tb-mkt-miss > div {
+    flex: 1 1 100%;
+  }
+}
+
+/* 폰 폭(~699px): 표처럼 늘어선 줄을 두 줄 카드로, 차트 칸 수를 줄인다.
+ * 700~860 은 본문 폭 규칙(@container tbs)대로 한 줄에 다 들어간다 */
+@media (max-width: 699px) {
+  /* 조절 줄: 매장 고르기는 한 줄 꽉, 버튼은 다음 줄에 나란히 */
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) > .tb-ctl > .tb-sel {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) > .tb-ctl > .tb-sel .tb-sel-btn {
+    width: 100%;
+  }
+  html[data-tb='n'] .tb-mkt-ctl-r {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: 0;
+  }
+  html[data-tb='n'] .tb-mkt-ctl-r > .tb-btn {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  html[data-tb='n'] .tb-mkt-ctl-r > .tb-mkt-sync {
+    flex: 1 1 100%;
+    order: 9;
+  }
+  html[data-tb='n'] .tb-mkt-ctl-r .tb-mkt-sync span {
+    display: inline;
+  }
+
+  /* 매장별(네이버): 1줄 매장 · 별점, 2줄 방문자 리뷰 · 30일 새 리뷰 · 답글 */
+  html[data-tb='n'] .tb-mkt-st-h,
+  html[data-tb='n'] .tb-mkt-st-r {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 32px;
+    grid-template-areas:
+      'nm nm rt go'
+      'vi rx re go';
+    gap: 4px 12px;
+    align-items: start;
+    margin: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--tb-line);
+    border-radius: 0;
+  }
+  html[data-tb='n'] .tb-mkt-st-h {
+    height: auto;
+    padding: 0 0 8px;
+    border-top: 0;
+    white-space: normal;
+  }
+  html[data-tb='n'] .tb-mkt-st-r:hover,
+  html[data-tb='n'] .tb-mkt-st-r.is-on {
+    background: none;
+    box-shadow: none;
+  }
+  html[data-tb='n'] .tb-mkt-st-r.is-on .tb-mkt-nm b {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st-h, .tb-mkt-st-r) > :nth-child(1) {
+    grid-area: nm;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st-h, .tb-mkt-st-r) > :nth-child(2) {
+    grid-area: vi;
+    align-items: flex-start;
+    text-align: left;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st-h, .tb-mkt-st-r) > :nth-child(3) {
+    grid-area: rt;
+    align-self: center;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st-h, .tb-mkt-st-r) > :nth-child(4) {
+    display: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st-h, .tb-mkt-st-r) > :nth-child(5) {
+    grid-area: rx;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st-h, .tb-mkt-st-r) > :nth-child(6) {
+    grid-area: re;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st-h, .tb-mkt-st-r) > :nth-child(7) {
+    grid-area: go;
+    align-self: center;
+  }
+  html[data-tb='n'] .tb-mkt-st-r .tb-mkt-rx > span {
+    white-space: normal;
+  }
+
+  /* 계정별(인스타 · 스레드): 1줄 계정 · 7일, 2줄 팔로워 · 반응 두 칸 */
+  html[data-tb='n'] .tb-mkt-ac-h,
+  html[data-tb='n'] .tb-mkt-ac-r {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 80px 48px;
+    grid-template-areas:
+      'nm nm d7 go'
+      'fo fo lk cm';
+    gap: 4px 12px;
+    margin: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--tb-line);
+    border-radius: 0;
+  }
+  html[data-tb='n'] .tb-mkt-ac-h {
+    height: auto;
+    padding: 0 0 8px;
+    border-top: 0;
+    white-space: normal;
+  }
+  html[data-tb='n'] .tb-mkt-ac-r:hover,
+  html[data-tb='n'] .tb-mkt-ac-r.is-on {
+    background: none;
+    box-shadow: none;
+  }
+  html[data-tb='n'] .tb-mkt-ac-r.is-on .tb-mkt-nm b {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-h, .tb-mkt-ac-r) > :nth-child(1) {
+    grid-area: nm;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-h, .tb-mkt-ac-r) > :nth-child(2) {
+    grid-area: fo;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-h, .tb-mkt-ac-r) > :nth-child(3) {
+    grid-area: d7;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-h, .tb-mkt-ac-r) > :nth-child(4) {
+    display: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-h, .tb-mkt-ac-r) > :nth-child(5) {
+    grid-area: lk;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-h, .tb-mkt-ac-r) > :nth-child(6) {
+    grid-area: cm;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-h, .tb-mkt-ac-r) > :nth-child(7) {
+    grid-area: go;
+    justify-self: end;
+  }
+
+  /* 채널별(카카오톡): 1줄 채널, 2줄 친구 · 어제 · 7일 · 30일 */
+  html[data-tb='n'] .tb-mkt-ch-h,
+  html[data-tb='n'] .tb-mkt-ch-r {
+    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+    gap: 4px 12px;
+    margin: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--tb-line);
+    border-radius: 0;
+  }
+  html[data-tb='n'] .tb-mkt-ch-h {
+    height: auto;
+    padding: 0 0 8px;
+    border-top: 0;
+  }
+  html[data-tb='n'] .tb-mkt-ch-r:hover {
+    background: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ch-h, .tb-mkt-ch-r) > :nth-child(1) {
+    grid-column: 1 / -1;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ch-h, .tb-mkt-ch-r) > :nth-child(6) {
+    display: none;
+  }
+  html[data-tb='n'] .tb-mkt-ch-r:is(.is-none, .is-wait) > :nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  /* 게시물 반응: 1줄 글 · 열기, 2줄 날짜 · 숫자 */
+  html[data-tb='n'] .tb-mkt-po-h,
+  html[data-tb='n'] .tb-mkt-po-r {
+    grid-template-columns: 48px repeat(var(--n, 2), minmax(0, 1fr)) 32px;
+    gap: 4px 12px;
+  }
+  html[data-tb='n'] .tb-mkt-po-h {
+    height: auto;
+    padding-bottom: 8px;
+  }
+  html[data-tb='n'] .tb-mkt-po-r {
+    padding: 12px 0;
+  }
+  html[data-tb='n'] :is(.tb-mkt-po-h, .tb-mkt-po-r) > :nth-child(2) {
+    display: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-po-h, .tb-mkt-po-r) > :nth-child(3) {
+    grid-row: 1;
+    grid-column: 1 / -2;
+  }
+  html[data-tb='n'] :is(.tb-mkt-po-h, .tb-mkt-po-r) > :last-child {
+    grid-row: 1;
+    grid-column: -2 / -1;
+  }
+  html[data-tb='n'] .tb-mkt-po .t .tx {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  html[data-tb='n'] .tb-mkt-po .t .ac {
+    display: block;
+    overflow: hidden;
+    font: var(--tb-caption);
+    color: var(--tb-text-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 기간 막대: 좁은 화면에서는 최근 여섯 칸만 (숫자 · 날짜가 겹치지 않게) */
+  html[data-tb='n'] .tb-mkt-gb > .tb-mkt-gb-c:nth-last-child(n + 7) {
+    display: none;
+  }
+  /* 흐름 차트 날짜: 끝에서부터 세 칸마다 하나만, 고른 날은 늘 보이고 바로 옆 날짜는 숨긴다 */
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-trend g:not(:nth-last-child(3n + 1 of g:has(> .tb-trend-x))) > .tb-trend-x:not(.is-sel),
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-trend g:has(> .tb-trend-x.is-sel) + g > .tb-trend-x,
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-trend g:has(+ g > .tb-trend-x.is-sel) > .tb-trend-x {
+    display: none;
+  }
+}
+
+/* =====================================================================
+ * 폰 폭 다듬기 (2026-12-20) — design-references/krea-mood/모바일-다듬기-기준.md
+ *  - 한국어 낱말이 중간에서 끊기지 않게(keep-all), 외톨이 글자 없게(pretty)
+ *  - 표 머리줄은 숨기고 숫자 칸마다 작은 이름표(data-k)를 위에 붙인다
+ *  - 이름 줄 → 숫자 줄 12, 줄과 줄 사이 16 위아래
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka, .tb-mkt-dlg) :is(p, li, h2, h3, h4, label, small, dd, dt, b, span, textarea) {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    text-wrap: pretty;
+  }
+}
+@media (max-width: 699px) {
+  /* 공통: 숫자 칸 이름표 */
+  html[data-tb='n'] :is(.tb-mkt-st-r, .tb-mkt-ac-r, .tb-mkt-ch-r, .tb-mkt-po-r) > [data-k]::before {
+    content: attr(data-k);
+    display: block;
+    margin-bottom: 4px;
+    font: var(--tb-caption);
+    font-weight: 400;
+    color: var(--tb-text-2);
+    white-space: nowrap;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st-h, .tb-mkt-ac-h, .tb-mkt-ch-h, .tb-mkt-po-h) {
+    display: none;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st, .tb-mkt-ac, .tb-mkt-ch, .tb-mkt-po) > :is(.tb-mkt-st-r, .tb-mkt-ac-r, .tb-mkt-ch-r, .tb-mkt-po-r):nth-child(2) {
+    border-top: 0;
+    padding-top: 4px;
+  }
+  html[data-tb='n'] :is(.tb-mkt-st-r, .tb-mkt-ac-r, .tb-mkt-ch-r, .tb-mkt-po-r) .tb-mkt-go {
+    width: 40px;
+    height: 40px;
+    margin-right: -8px;
+  }
+
+  /* 매장별(네이버): 1줄 매장 · 별점 · 열기 / 2줄 방문자 리뷰 · 30일 새 리뷰 · 답글 */
+  html[data-tb='n'] .tb-mkt-st-r {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) 32px;
+    grid-template-areas:
+      'nm nm rt go'
+      'vi rx re re';
+    gap: 12px 16px;
+    align-items: start;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-mkt-st-r > :nth-child(1) {
+    align-self: center;
+  }
+  html[data-tb='n'] .tb-mkt-st-r > :nth-child(3) {
+    align-self: center;
+    font: var(--tb-body-s);
+    font-weight: 600;
+    text-align: right;
+  }
+  html[data-tb='n'] .tb-mkt-st-r > :nth-child(3)::before {
+    font-weight: 400;
+  }
+  html[data-tb='n'] .tb-mkt-st-r > :nth-child(4) {
+    display: none;
+  }
+  html[data-tb='n'] .tb-mkt-st-r > .tb-mkt-c2 {
+    align-items: flex-start;
+    gap: 0;
+  }
+  html[data-tb='n'] .tb-mkt-st-r .tb-mkt-rx {
+    gap: 0;
+  }
+  html[data-tb='n'] .tb-mkt-st-r .tb-mkt-rx > .tb-mkt-bar {
+    order: 2;
+    width: 100%;
+    margin-top: 8px;
+  }
+  html[data-tb='n'] .tb-mkt-st-r .tb-mkt-rx > span:not(.tb-mkt-bar) {
+    font: var(--tb-body-xs);
+    font-weight: 600;
+    color: var(--tb-text);
+  }
+  html[data-tb='n'] .tb-mkt-st-r > :nth-child(7) {
+    justify-self: end;
+  }
+
+  /* 계정별(인스타 · 스레드): 1줄 계정 · 열기 / 2줄 팔로워 · 7일 · 하트 · 댓글 */
+  html[data-tb='n'] .tb-mkt-ac-r {
+    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'nm nm nm go'
+      'fo d7 lk cm';
+    gap: 12px 12px;
+    align-items: start;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-mkt-ac-r > :nth-child(1) {
+    align-self: center;
+  }
+  html[data-tb='n'] .tb-mkt-ac-r > .r {
+    text-align: left;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-r, .tb-mkt-ch-r) > .tb-mkt-fol {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-r, .tb-mkt-ch-r) > .tb-mkt-fol > b {
+    text-align: left;
+  }
+  html[data-tb='n'] :is(.tb-mkt-ac-r, .tb-mkt-ch-r) > .tb-mkt-fol > .tb-mkt-bar {
+    order: 2;
+    width: 100%;
+    margin-top: 6px;
+  }
+  html[data-tb='n'] .tb-mkt-ac-r > :nth-child(7) {
+    justify-self: end;
+  }
+
+  /* 채널별(카카오톡): 1줄 채널 / 2줄 친구 · 어제보다 · 7일 · 30일 */
+  html[data-tb='n'] .tb-mkt-ch-r {
+    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+    gap: 12px 12px;
+    align-items: start;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-mkt-ch-r > .r {
+    text-align: left;
+  }
+
+  /* 게시물 반응: 1줄 글 · 계정 · 열기 / 2줄 날짜 · 숫자(이름표 위) */
+  html[data-tb='n'] .tb-mkt-po-r {
+    grid-template-columns: 44px repeat(var(--n, 2), minmax(0, 1fr)) 32px;
+    gap: 12px 8px;
+    align-items: end;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-mkt-po-r > :nth-child(3) {
+    align-self: center;
+  }
+  html[data-tb='n'] .tb-mkt-po-r > :last-child {
+    align-self: start;
+    justify-self: end;
+  }
+  html[data-tb='n'] .tb-mkt-po-r {
+    grid-template-columns: repeat(calc(var(--n, 2) + 1), minmax(0, 1fr)) 32px;
+  }
+  html[data-tb='n'] .tb-mkt-po-r > .d::before {
+    content: '날짜';
+    display: block;
+    margin-bottom: 4px;
+    font: var(--tb-caption);
+    color: var(--tb-text-2);
+  }
+  html[data-tb='n'] .tb-mkt-po-r > .r {
+    text-align: left;
+  }
+  html[data-tb='n'] .tb-mkt-po .t .ac {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 860px) {
+  /* 주제 '그 밖에': 한 주제(이름 · 숫자 · 불만)는 한 덩어리로 */
+  html[data-tb='n'] .tb-mkt-rest > span,
+  html[data-tb='n'] .tb-mkt-rest em {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 699px) {
+  /* 스레드 게시물(숫자 다섯): 날짜는 계정 아래 작은 줄, 숫자 다섯은 한 줄 꽉 */
+  html[data-tb='n'] .tb-mkt-po-r:has(> :nth-child(9)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  html[data-tb='n'] .tb-mkt-po-r:has(> :nth-child(9)) > .t {
+    grid-column: 1 / 5;
+  }
+  html[data-tb='n'] .tb-mkt-po-r:has(> :nth-child(9)) > :last-child {
+    grid-column: 5 / 6;
+  }
+  html[data-tb='n'] .tb-mkt-po-r:has(> :nth-child(9)) > .d {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin-top: -8px;
+    font: var(--tb-caption);
+    color: var(--tb-text-2);
+  }
+  html[data-tb='n'] .tb-mkt-po-r:has(> :nth-child(9)) > .d::before {
+    content: none;
+  }
+}
+@media (max-width: 699px) {
+  /* 빈 숫자 칸(운영 전 채널 등)은 이름표도 숨긴다 */
+  html[data-tb='n'] :is(.tb-mkt-st-r, .tb-mkt-ac-r, .tb-mkt-ch-r, .tb-mkt-po-r) > [data-k]:empty::before {
+    content: none;
+  }
+}
+@media (max-width: 860px) {
+  /* 창 아래 줄: 안내 글(p · span)은 위 줄 전체, 버튼은 아래 줄에 나란히 (위아래 8) */
+  html[data-tb='n'] .tb-mkt-dlg-f {
+    row-gap: 12px;
+  }
+  html[data-tb='n'] .tb-mkt-dlg-f > span:first-child {
+    flex: 1 1 100%;
+    font: var(--tb-caption);
+    color: var(--tb-text-2);
+  }
+}
+@media (max-width: 699px) {
+  /* 덩어리 머리 버튼이 둘 이상이면: 제목 · 설명을 붙여 두고, 버튼 줄은 설명 아래 12 */
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-sec-h > .tb-sec-a:has(> .tb-btn ~ .tb-btn):not(:has(.tb-seg, .tb-chips)) {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    order: 4;
+    gap: 8px;
+    margin: 8px 0 0;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) .tb-sec-h > .tb-sec-a:has(> .tb-btn ~ .tb-btn):not(:has(.tb-seg, .tb-chips)) > .tb-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* =====================================================================
+ * 5차 검토 (2026-12-20)
+ * ===================================================================== */
+/* 알림 줄 안 버튼: 연한 빨강 · 노랑 · 파랑 면 위에서 회색 버튼은 잘 안 보여서 흰 버튼으로 (모든 폭) */
+:root .tb .tb-mkt-alert.tb-mkt-alert > .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):not(.tb-btn-dark):not(.tb-btn-dan) {
+  border-color: transparent;
+  background: var(--white);
+  box-shadow: var(--tb-shadow-btn);
+  color: var(--tb-text);
+}
+:root .tb .tb-mkt-alert.tb-mkt-alert > .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):not(.tb-btn-dark):not(.tb-btn-dan):hover {
+  background: var(--cool-25);
+}
+
+/* 매장 고르기(공용 TbSelect)의 펼친 목록: 폰에서 버튼이 한 줄 꽉이면 목록도 같은 폭 · 줄 높이 44
+ * (공용 부품이라 마케팅 화면에서만 맞춘다) */
+@media (max-width: 699px) {
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) > .tb-ctl > .tb-sel > .tb-pop,
+  html[data-tb='n'] .tb-mkt-rp-fl .tb-sel > .tb-pop {
+    right: 0;
+    width: auto;
+    top: 44px;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) > .tb-ctl > .tb-sel > .tb-pop .tb-pop-list button,
+  html[data-tb='n'] .tb-mkt-rp-fl .tb-sel > .tb-pop .tb-pop-list button {
+    height: 44px;
+    padding: 0 12px;
+    font: 400 15px/24px var(--tb-font);
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) > .tb-ctl > .tb-sel > .tb-pop .tb-pop-q,
+  html[data-tb='n'] .tb-mkt-rp-fl .tb-sel > .tb-pop .tb-pop-q {
+    height: 44px;
+    padding: 0 12px;
+  }
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) > .tb-ctl > .tb-sel > .tb-pop .tb-pop-list,
+  html[data-tb='n'] .tb-mkt-rp-fl .tb-sel > .tb-pop .tb-pop-list {
+    max-height: min(396px, 56dvh);
+  }
+}
+@media (max-width: 699px) {
+  /* 한 줄 꽉 매장 고르기: 펼침 화살표는 오른쪽 끝 (목록 폭과 같은 선) */
+  html[data-tb='n'] :is(.tb-mkt-an, .tb-pst, .tb-mkt-rp, .tb-mkt-ln, .tb-mka) > .tb-ctl > .tb-sel .tb-sel-v {
+    flex: 1;
+    min-width: 0;
+  }
+}

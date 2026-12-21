@@ -9,9 +9,12 @@ import {
   type HqMenuKey,
 } from '@the-besir/shared';
 import { menuOn } from '@/lib/phase';
+import { phoneChange } from '@/lib/phone';
 import { Card, Empty, Select, toast, SkTable, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { ROLE } from '@/components/profile-menu';
+import { useSkin } from '@/design/skin';
+import { SettingsN } from './v2/settings-n';
 
 type Role = 'ADMIN' | 'STAFF' | 'OPERATOR';
 const roleOf = (u: { kind: string; hqRole: 'ADMIN' | 'STAFF' | null }): Role =>
@@ -71,8 +74,14 @@ const dt = (iso: string | null) =>
       })
     : '–';
 
-/** 계정 메뉴: 본사 · 점주 계정 · 권한 · 계정 요청. 계정 관리는 대표만 (서버도 같은 규칙) */
+/** 계정 메뉴: 시안 전환. 2차('n')는 v2/settings-n.tsx, 그 밖에는 옛 화면 그대로 */
 export default function SettingsPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <SettingsN /> : <SettingsLegacy />;
+}
+
+/** 계정 메뉴: 본사 · 점주 계정 · 권한 · 계정 요청. 계정 관리는 대표만 (서버도 같은 규칙) */
+function SettingsLegacy() {
   return (
     <Suspense>
       <Settings />
@@ -619,9 +628,10 @@ function OwnerUsers() {
               <label>휴대폰 번호 (선택)</label>
               <input
                 inputMode="tel"
+                maxLength={13}
                 placeholder="010-0000-0000"
                 value={f.phone}
-                onChange={(e) => setF({ ...f, phone: e.target.value })}
+                onChange={(e) => setF({ ...f, phone: phoneChange(e, f.phone) })}
               />
             </div>
             <div>

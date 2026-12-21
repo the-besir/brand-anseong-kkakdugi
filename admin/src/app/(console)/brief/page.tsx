@@ -11,6 +11,8 @@ import { speakText, speakingTitle, stopSpeak, useVoice } from '../_dash/voice';
 import { alertsList } from '../_dash/dashboard';
 import { buildDayBriefing, buildMonthBriefing, buildPrevMonthBriefing, type CalData, type NewsData } from './build';
 import { PHASE2 } from '@/lib/phase';
+import { useSkin } from '@/design/skin';
+import { BriefN } from './v2/brief-n';
 
 type Tab = 'd' | 'p' | 'm';
 
@@ -73,8 +75,13 @@ const dtLabel = (ms: number) => {
   return d.slice(5, 10).replace('-', '/') + ' ' + d.slice(11, 16);
 };
 
-/** 오늘의 브리핑: 오늘 · 저번 달 · 이번 달 (기존 viewBrief). ?tab=p|m 으로 탭 유지 */
+/** 오늘의 브리핑: 오늘 · 저번 달 · 이번 달 (기존 viewBrief). ?tab=p|m 으로 탭 유지. 2차 시안(skin=n)은 v2/brief-n.tsx */
 export default function BriefPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <BriefN /> : <BriefLegacy />;
+}
+
+function BriefLegacy() {
   return (
     <Suspense>
       <BriefView />

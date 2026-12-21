@@ -1,0 +1,295 @@
+/* 시안 검토 막대 (design/review.tsx). 개발 모드 · 2차 시안에서만 보인다.
+ * 다른 시안 도구(아래 선택지 막대 · 핀 개수)와 같은 어두운 면, 오른쪽 아래에 고정 */
+.tb-rv,
+.tb-rv-mini {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 320;
+  font-family: var(--tb-font);
+  -webkit-font-smoothing: antialiased;
+}
+.tb-rv {
+  display: grid;
+  gap: 12px;
+  width: 320px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--cool-900);
+  box-shadow: var(--tb-shadow-pop);
+  color: var(--white);
+}
+.tb-rv-mini {
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--cool-900);
+  box-shadow: var(--tb-shadow-pop);
+  font: 500 13px/40px var(--tb-font);
+  color: var(--white);
+  cursor: pointer;
+}
+
+.tb-rv-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tb-rv-h b {
+  font: 600 13px/20px var(--tb-font);
+}
+.tb-rv-h span {
+  flex: 1;
+  font: 400 12px/18px var(--tb-font);
+  color: var(--cool-300);
+}
+.tb-rv-x {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: 500 12px/28px var(--tb-font);
+  color: var(--cool-300);
+  cursor: pointer;
+}
+.tb-rv-x:hover {
+  background: var(--cool-800);
+  color: var(--white);
+}
+
+/* 화면 20칸: 안 봄 · 괜찮음(초록) · 고칠 것(주홍). 지금 화면은 흰 테두리 */
+.tb-rv-bar {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 2px;
+}
+.tb-rv-bar button {
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--cool-700);
+  cursor: pointer;
+}
+.tb-rv-bar .is-ok {
+  background: var(--green-500);
+}
+.tb-rv-bar .is-fix {
+  background: var(--brand-500);
+}
+.tb-rv-bar .is-cur {
+  box-shadow: 0 0 0 2px var(--white);
+}
+
+.tb-rv-t {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.tb-rv-t b {
+  font: 600 16px/24px var(--tb-font);
+}
+.tb-rv-t span {
+  font: 400 12px/18px var(--tb-font);
+  color: var(--cool-300);
+}
+
+.tb-rv-l {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-rv-l li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--cool-800);
+}
+.tb-rv-l i {
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--brand-600);
+  font: 600 12px/20px var(--tb-font);
+  font-style: normal;
+  text-align: center;
+}
+.tb-rv-l p {
+  margin: 0;
+  font: 400 13px/20px var(--tb-font);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tb-rv-l small {
+  display: block;
+  font: 400 12px/18px var(--tb-font);
+  color: var(--cool-400);
+}
+.tb-rv-l button {
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: 400 12px/20px var(--tb-font);
+  color: var(--cool-400);
+  cursor: pointer;
+}
+.tb-rv-l button:hover {
+  color: var(--white);
+}
+
+/* 지난 차례 메모 · 고친 것 (다시 검토할 때) */
+.tb-rv-pv {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--cool-800);
+}
+.tb-rv-pv summary {
+  font: 500 12px/24px var(--tb-font);
+  color: var(--cool-300);
+  cursor: pointer;
+}
+.tb-rv-pv ol {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.tb-rv-pv p {
+  margin: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tb-rv-pv .q {
+  font: 400 12px/18px var(--tb-font);
+  color: var(--cool-400);
+}
+.tb-rv-pv .a {
+  margin-top: 4px;
+  font: 400 13px/20px var(--tb-font);
+  color: var(--white);
+}
+
+.tb-rv-in {
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cool-800);
+  font: 400 13px/20px var(--tb-font);
+  color: var(--white);
+  resize: vertical;
+}
+.tb-rv-in::placeholder {
+  color: var(--cool-400);
+}
+.tb-rv-in:focus {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--cool-500);
+}
+/* 옛 라이트 테마가 textarea 를 흰 바탕 · 둥근 14 · 테두리 · 검정 글자(#141417)로 덮어서 되돌린다
+ * (글자색은 2026-12-19 피드백: 고칠 점을 적으면 검정 글자라 어두운 바탕에서 안 보였다) */
+html[data-theme] .tb-rv .tb-rv-in {
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: var(--cool-800) !important;
+  color: var(--white) !important;
+  -webkit-text-fill-color: var(--white);
+  caret-color: var(--white);
+}
+html[data-theme] .tb-rv .tb-rv-in::placeholder {
+  color: var(--cool-400);
+  -webkit-text-fill-color: var(--cool-400);
+}
+html[data-theme] .tb-rv .tb-rv-in:focus {
+  box-shadow: 0 0 0 2px var(--cool-500) !important;
+}
+
+.tb-rv-r,
+.tb-rv-f {
+  display: flex;
+  gap: 8px;
+}
+.tb-rv-r .tb-rv-b,
+.tb-rv-f .is-pri {
+  flex: 1;
+}
+.tb-rv-b {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cool-800);
+  font: 500 13px/36px var(--tb-font);
+  color: var(--white);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb-rv-b:hover:not(:disabled) {
+  background: var(--cool-700);
+}
+.tb-rv-b:disabled {
+  color: var(--cool-500);
+  cursor: default;
+}
+.tb-rv-b.is-on {
+  box-shadow: 0 0 0 2px var(--brand-500);
+}
+.tb-rv-b.is-pri {
+  background: var(--white);
+  color: var(--cool-900);
+}
+.tb-rv-b.is-pri:hover {
+  background: var(--cool-100);
+}
+.tb-rv-s {
+  margin: 0;
+  font: 400 12px/18px var(--tb-font);
+  color: var(--cool-400);
+  overflow-wrap: anywhere;
+}
+
+/* 화면 위 표시: 메모 번호 점 · 고른 자리 테두리 · 위치 찍는 중 테두리 */
+.tb-rv-dot {
+  position: absolute;
+  z-index: 315;
+  width: 24px;
+  height: 24px;
+  margin: -8px 0 0 -8px;
+  border-radius: 12px;
+  background: var(--brand-600);
+  box-shadow: 0 0 0 2px var(--white);
+  font: 600 12px/24px var(--tb-font);
+  color: var(--white);
+  text-align: center;
+  pointer-events: none;
+}
+.tb-rv-box {
+  position: absolute;
+  z-index: 314;
+  border: 2px solid var(--brand-500);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.tb-rv-hl {
+  position: fixed;
+  z-index: 314;
+  border: 2px dashed var(--brand-500);
+  border-radius: 4px;
+  pointer-events: none;
+}
+html.tb-rv-picking,
+html.tb-rv-picking * {
+  cursor: crosshair !important;
+}

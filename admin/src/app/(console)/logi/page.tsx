@@ -7,6 +7,8 @@ import { api, useMe } from '@the-besir/web/client';
 import { dayLabel, man, won } from '@/lib/format';
 import { downloadCsv } from '@/lib/download';
 import { PORTAL_URL, copyText } from '@/lib/urls';
+import { useSkin } from '@/design/skin';
+import { LogiN } from './v2/logi-n';
 
 type Status = 'SUBMITTED' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'REJECTED' | 'CANCELED' | 'DRAFT';
 interface Order {
@@ -114,8 +116,14 @@ function useRemain(closeAt?: string) {
   return `${h ? `${h}시간 ` : ''}${m}분`;
 }
 
-/** 물류 · 발주: 기존 본사앱 viewLogi (월 현황 · 오늘 · 내역 · 품목 · 점주 포털 · 제때 연동) */
+/** 물류 · 발주. 2차(?skin=n)는 v2/logi-n.tsx, 그 밖에는 옛 화면 그대로 */
 export default function LogiPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <LogiN /> : <LogiLegacy />;
+}
+
+/** 물류 · 발주: 기존 본사앱 viewLogi (월 현황 · 오늘 · 내역 · 품목 · 점주 포털 · 제때 연동) */
+function LogiLegacy() {
   const { me } = useMe();
   const canWrite = me?.access.logi === 'WRITE';
   const [tab, setTab] = useState<Tab>('month');

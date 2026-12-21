@@ -9,38 +9,46 @@ import { SalesHealth } from './health';
 import { SalesCust, SalesPos } from './other';
 import { SalesMenu } from './menu';
 import { ExportModal } from './export';
+import { SALES_TABS, SALES_TAB_KEYS } from './tabs';
+import { SalesV2 } from './v2/sales-v2';
+import { useSkin } from '@/design/skin';
+import { setUrlParam } from '@/design/url-param';
 
-const TABS: [string, string][] = [
-  ['daily', '일매출'],
-  ['month', '월매출'],
-  ['year', '연매출'],
-  ['rank', '매출 순위'],
-  ['health', '매장 진단'],
-  ['menu', '메뉴 판매'],
-  ['cust', '고객 분석'],
-  ['pos', 'POS 연동'],
-];
-const KEYS = TABS.map((t) => t[0]);
+const TABS = SALES_TABS;
+const KEYS = SALES_TAB_KEYS;
 
 /** 매출 (기존 viewSales): 일 · 월 · 연매출, 순위, 매장 진단, 메뉴 판매, 고객 분석, POS 연동 */
 export default function SalesPage() {
   // 기존 앱의 ST.sub 처럼 탭 · 연 · 월 · 매장 필터를 한 곳에 둔다 (sales = 지금 탭)
   const [sub, setSub] = useState<Sub>({ sales: 'month' });
+  const [synced, setSynced] = useState(false);
   const set = useCallback((patch: Sub) => setSub((s) => ({ ...s, ...patch })), []);
   const data = useSalesData();
 
   // ?tab= 와 맞추기
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get('tab');
-    if (t && KEYS.includes(t)) set({ sales: t });
+    const read = () => {
+      const t = new URLSearchParams(window.location.search).get('tab');
+      if (t && KEYS.includes(t)) set({ sales: t });
+    };
+    read();
+    setSynced(true);
+    // 사이드 메뉴(시안 C)에서 탭을 바꾸면 따라간다
+    window.addEventListener('tb:url', read);
+    window.addEventListener('popstate', read);
+    return () => {
+      window.removeEventListener('tb:url', read);
+      window.removeEventListener('popstate', read);
+    };
   }, [set]);
   const tab = KEYS.includes(sub.sales as string) ? (sub.sales as string) : 'month';
+  // 주소의 ?tab= 를 먼저 읽은 뒤에만 주소를 고친다 (개발 모드는 효과를 두 번 돌려서, 읽기 전에 쓰면 링크로 연 탭이 월매출로 덮인다)
   useEffect(() => {
-    const u = new URL(window.location.href);
-    if (u.searchParams.get('tab') === tab) return;
-    u.searchParams.set('tab', tab);
-    window.history.replaceState(null, '', u.toString());
-  }, [tab]);
+    if (!synced) return;
+    if (new URLSearchParams(window.location.search).get('tab') === tab) return;
+    setUrlParam('tab', tab);
+  }, [tab, synced]);
+  const skin = useSkin();
   const go = (k: string) => set({ sales: k });
   const [xls, setXls] = useState(false);
   const closeXls = useCallback(() => setXls(false), []);
@@ -77,6 +85,14 @@ export default function SalesPage() {
   else if (tab === 'cust') body = <SalesCust sub={sub} set={set} />;
   else if (tab === 'pos') body = <SalesPos data={data} go={go} />;
   else body = <SalesMenu data={data} sub={sub} set={set} />;
+
+  if (skin !== 'orig')
+    return (
+      <>
+        <SalesV2 skin={skin} tab={tab} go={go} data={data} sub={sub} set={set} legacy={body} onExport={() => setXls(true)} />
+        {xls ? <ExportModal def="sales" stores={data.stores || []} onClose={closeXls} /> : null}
+      </>
+    );
 
   return (
     <>

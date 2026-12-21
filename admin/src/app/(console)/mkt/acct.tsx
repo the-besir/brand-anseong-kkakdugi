@@ -9,8 +9,8 @@ import { SyncBar, igHandle, openStores, type Store } from './common';
 /* 계정 · 로그인 (기존 mktAcct + acAllCard + acctBulk). 아이디 · 비밀번호와 공식 API 토큰은 api/v1/connections 에 암호화해 저장한다.
  * 점주 외부 계정 사용은 2026-12-15 에 모두 동의 완료로 정했다(동의서 서명 요청 버튼은 뺐다). */
 
-type Kind = 'naver_place' | 'instagram' | 'threads' | 'kakao_channel' | 'jette';
-interface Conn {
+export type Kind = 'naver_place' | 'instagram' | 'threads' | 'kakao_channel' | 'jette';
+export interface Conn {
   id: string;
   kind: string;
   scope: string;
@@ -24,14 +24,14 @@ interface Conn {
   /** 토큰 확인 때 서버가 비어 있던 매장 링크를 채운 결과 */
   linked?: Linked[];
 }
-type Linked = { storeId: string; store: string; key: string; url: string };
-const HQ_IG = 'ggagdugi.official';
-const shared = (s?: Store) => !!s && igHandle(s.links?.insta) === HQ_IG;
+export type Linked = { storeId: string; store: string; key: string; url: string };
+export const HQ_IG = 'ggagdugi.official';
+export const shared = (s?: Store) => !!s && igHandle(s.links?.insta) === HQ_IG;
 const k$ = (scope: string, kind: Kind) => `${scope}:${kind}`;
 const ST_CLS: Record<string, string> = { connected: 'grn', login_failed: 'red', expired: 'red', revoked: 'red', unchecked: '' };
 
 /** 저장된 계정 목록 + 칸 입력값 + 저장 */
-function useConns(onLinked: (l: Linked[]) => void) {
+export function useConns(onLinked: (l: Linked[]) => void) {
   const [list, setList] = useState<Conn[]>([]);
   const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
   const [inp, setInp] = useState<Record<string, { u?: string; p?: string; t?: string }>>({});
@@ -84,7 +84,7 @@ function useConns(onLinked: (l: Linked[]) => void) {
   };
   return { list, ready, get, val, set, save, saveToken, load, onLinked };
 }
-type Conns = ReturnType<typeof useConns>;
+export type Conns = ReturnType<typeof useConns>;
 
 function St({ c, empty = '아직 안 넣었어요' }: { c?: Conn; empty?: string }) {
   if (!c) return <span className="m">{empty}</span>;
@@ -98,7 +98,7 @@ function St({ c, empty = '아직 안 넣었어요' }: { c?: Conn; empty?: string
 
 /* 가맹점 한번에 로그인: 본사 + 매장 × 네이버 플레이스 · 인스타 · 스레드 · 카카오톡 채널.
  * '전체 현황'에서 매장 · 채널별 상태를 한눈에 보고, 채널 탭에서 아이디 · 비밀번호 · 공식 토큰 · 맥미니 로그인 · 위치 태그를 한 줄씩 다룬다. */
-type Ch = 'naver_place' | 'instagram' | 'threads' | 'kakao_channel';
+export type Ch = 'naver_place' | 'instagram' | 'threads' | 'kakao_channel';
 /** 인스타그램 글리프 (둥근 사각 카메라) */
 const IgGlyph = () => (
   <svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
@@ -107,18 +107,18 @@ const IgGlyph = () => (
     <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none" />
   </svg>
 );
-const CH: { k: Ch; name: string; lg: ReactNode; cls: string; use: string }[] = [
+export const CH: { k: Ch; name: string; lg: ReactNode; cls: string; use: string }[] = [
   { k: 'naver_place', name: '네이버 플레이스', lg: 'N', cls: 'nv', use: '스마트플레이스 통계 · 리뷰 수집 · 답글 (맥미니가 이 계정으로 로그인)' },
   { k: 'instagram', name: '인스타그램', lg: <IgGlyph />, cls: 'ig', use: '게시물 올리기 · 댓글 수집 · 답글 · 팔로워 (공식 API 토큰)' },
   { k: 'threads', name: '스레드', lg: '@', cls: 'th', use: '스레드 올리기 · 답글 · 팔로워 (계정마다 공식 토큰)' },
   { k: 'kakao_channel', name: '카카오톡 채널', lg: 'K', cls: 'kk', use: '채널 친구 수 (맥미니가 카카오 관리자센터에 로그인)' },
 ];
-type Row = { id: string; name: string; s?: Store };
-type Cell = { cls: string; label: string; ok: boolean; na?: boolean };
+export type Row = { id: string; name: string; s?: Store };
+export type Cell = { cls: string; label: string; ok: boolean; na?: boolean };
 const thHandle = (u?: string | null) => ((String(u || '').match(/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/) || [])[1] || '').toLowerCase();
 const kkId = (u?: string | null) => (String(u || '').match(/pf\.kakao\.com\/(_[A-Za-z0-9]+)/) || [])[1] || '';
-const handlesOf = (c?: Conn) => (c?.config?.handles ?? '').split(',').filter(Boolean);
-const bad = (c?: Conn) => c?.status === 'login_failed' || c?.status === 'expired' || c?.status === 'revoked';
+export const handlesOf = (c?: Conn) => (c?.config?.handles ?? '').split(',').filter(Boolean);
+export const bad = (c?: Conn) => c?.status === 'login_failed' || c?.status === 'expired' || c?.status === 'revoked';
 const connCell = (c?: Conn): Cell =>
   c?.status === 'connected'
     ? { cls: 'grn', label: '연결됨', ok: true }
@@ -126,7 +126,7 @@ const connCell = (c?: Conn): Cell =>
       ? { cls: 'red', label: CONN_STATUS_LABEL[c!.status] ?? '오류', ok: false }
       : { cls: 'yel', label: '저장됨 · 확인 전', ok: false };
 
-function useAcctModel(S: Store[], C: Conns) {
+export function useAcctModel(S: Store[], C: Conns) {
   const rows: Row[] = [{ id: 'hq', name: '본사' } as Row].concat(S.map((s) => ({ id: s.id, name: s.name, s })));
   const hqIg = C.get('hq', 'instagram');
   /** 본사 페이스북 토큰(EAA)이 다루는 인스타 계정 */
@@ -240,16 +240,16 @@ function AllCard({
 }
 
 /** 칸을 눌렀을 때: 그 매장 · 채널의 상세 (입력 · 상태 · 맥미니 로그인 · 토큰 · 위치 태그) */
-type LinkKey = 'place' | 'insta' | 'threads' | 'kakao';
-const LINK_OF: Record<Ch, LinkKey> = { naver_place: 'place', instagram: 'insta', threads: 'threads', kakao_channel: 'kakao' };
-const LINK_PH: Record<LinkKey, string> = {
+export type LinkKey = 'place' | 'insta' | 'threads' | 'kakao';
+export const LINK_OF: Record<Ch, LinkKey> = { naver_place: 'place', instagram: 'insta', threads: 'threads', kakao_channel: 'kakao' };
+export const LINK_PH: Record<LinkKey, string> = {
   place: 'https://m.place.naver.com/restaurant/…',
   insta: 'https://www.instagram.com/아이디/ 또는 @아이디',
   threads: 'https://www.threads.net/@아이디 또는 @아이디',
   kakao: 'https://pf.kakao.com/_xxxx',
 };
 /** '@아이디' · '아이디'만 넣어도 주소로 바꾼다 (인스타 · 스레드) */
-function normLink(k: LinkKey, v: string) {
+export function normLink(k: LinkKey, v: string) {
   const t = v.trim();
   if (!t || /^https?:\/\//i.test(t)) return t;
   const h = t.replace(/^@/, '').replace(/\/+$/, '');
@@ -257,7 +257,7 @@ function normLink(k: LinkKey, v: string) {
   if (k === 'threads' && /^[A-Za-z0-9._]+$/.test(h)) return `https://www.threads.net/@${h}`;
   return t;
 }
-type SetLink = (s: Store, k: LinkKey, v: string) => Promise<boolean>;
+export type SetLink = (s: Store, k: LinkKey, v: string) => Promise<boolean>;
 
 /** 매장 링크 (매장 정보의 links). 인스타 · 스레드는 이 아이디로 토큰이 다루는 계정과 짝지어진다 */
 function LinkEdit({ s, k, onSave }: { s: Store; k: Ch; onSave: SetLink }) {
@@ -363,7 +363,7 @@ function ChModal({
     </Modal>
   );
 }
-type AcctModel = ReturnType<typeof useAcctModel>;
+export type AcctModel = ReturnType<typeof useAcctModel>;
 
 /** 인스타: 본사 페이스북 토큰이 어떤 계정을 다루는지, 매장 링크와 맞는지 */
 function IgCoverage({ M, S, onLink }: { M: AcctModel; S: Store[]; onLink: SetLink }) {
@@ -695,7 +695,7 @@ function BulkModal({ S, C, onClose }: { S: Store[]; C: Conns; onClose: () => voi
 }
 
 /** 맥미니 수집기에 로그인돼 있는 프로필 (스마트플레이스 답글 등록에 쓴다) */
-function useMacProfiles(reload: number) {
+export function useMacProfiles(reload: number) {
   const [v, setV] = useState<{ alive: boolean; profiles: string[] } | null>(null);
   useEffect(() => {
     api<{ alive: boolean; profiles: string[] }>('collector/profiles')
@@ -776,11 +776,11 @@ function MacLogin({ scope, kind, own, bad, mac }: { scope: string; kind: 'naver_
 }
 
 /** 인스타 위치 태그: 게시물을 올릴 때 붙일 장소 (주소가 있는 페이스북 페이지) */
-interface IgPlace {
+export interface IgPlace {
   id: string;
   name: string | null;
 }
-interface IgLoc {
+export interface IgLoc {
   handle: string;
   setting: { place?: IgPlace | null; off?: boolean } | null;
   auto: IgPlace | null;

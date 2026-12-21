@@ -1,0 +1,485 @@
+/* =====================================================================
+ * 회계 2차 — 비용 탭(exp-n) · 청구서 창(bill-n) (2026-12-19)
+ * 선택자는 .tb-accte- (비용) · .tb-bill- (청구서) 로 시작한다. 옛 전역 CSS 가 짧은 이름(top · acts …)을 쓰고 있어서.
+ * 팝업 틀 · 칸 · 버튼 줄 · 한 번 더 묻기는 계약서 2차(contract/v2/form-n.css · detail-n.css) 것을 그대로 쓴다.
+ * 색은 뜻으로만: 나간 돈 = 회색 막대(본사 손익 비용 막대와 같은 값), 받은 돈 = 초록, 늦은 돈 = 빨강
+ * ===================================================================== */
+
+/* ---------- 비용: 항목별 막대 (윗부분 오른쪽) ---------- */
+.tb .tb-accte-cats {
+  margin: 8px -8px 0;
+  padding: 0;
+  list-style: none;
+}
+.tb .tb-accte-cats button {
+  display: grid;
+  grid-template-columns: 136px minmax(40px, 1fr) 88px 40px;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  text-align: left;
+}
+/* 덩어리 위에서는 덩어리보다 한 단 진한 면 (Krea 아닐 땐 공용 hover) */
+.tb .tb-accte-cats button:hover {
+  background: var(--tb-onblock-bg, var(--tb-hover));
+}
+/* 고른 항목: 탭에서 고른 것과 같은 표시 (흰 면 + 옅은 그림자) */
+.tb .tb-accte-cats button[aria-pressed='true'] {
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-lift, none);
+  font-weight: 600;
+}
+.tb-accte-cats .n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-accte-cats .tb-st-b {
+  background: var(--tb-onblock-bg, var(--tb-sunken));
+}
+/* 막대 색 acct_expbar (2026-12-19 '그래프에 왜 색상이 없어': 예전엔 회색 cool-400 이었다)
+ *  B 매달 고정(진한 주황) · 그때그때(옅은 주황)로 나눠 칠함 (기본) · A 그래프 주황 하나 · C 항목마다 다른 색
+ *  고른 항목이 있으면 나머지 막대를 옅게 해서 고른 것만 또렷하게 */
+.tb-accte-cats .tb-st-b {
+  display: flex;
+  gap: 2px;
+}
+.tb-accte-cats .tb-st-b i {
+  flex: none;
+  background: var(--tb-mark);
+}
+.tb-accte-cats.is-bar-b .tb-st-b i.is-fx,
+.tb-accte-key .is-fx::before {
+  background: var(--tb-part-b);
+}
+.tb-accte-cats.is-bar-b .tb-st-b i.is-vr,
+.tb-accte-key .is-vr::before {
+  background: var(--tb-part-a);
+}
+.tb-accte-cats:has(button[aria-pressed='true']) button:not([aria-pressed='true']) .tb-st-b i {
+  opacity: 0.32;
+}
+.tb .tb-accte-key {
+  display: flex;
+  gap: 16px;
+  margin: 4px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-accte-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tb-accte-key span::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.tb-accte-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 2px;
+  vertical-align: 1px;
+}
+.tb-accte-cats b {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-accte-cats .p {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  text-align: right;
+}
+
+/* ---------- 비용: 내역 (줄을 누르면 고치기 창) ---------- */
+.tb .tb-accte-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--tb-line-strong);
+  list-style: none;
+}
+.tb-accte-list li {
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb .tb-accte-list button {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr) 136px 16px;
+  align-items: center;
+  column-gap: 16px;
+  width: calc(100% + 16px);
+  min-height: 48px;
+  margin: 0 -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  text-align: left;
+}
+.tb .tb-accte-list button:hover {
+  background: var(--tb-block-hi, var(--tb-hover));
+}
+.tb-accte-list .c {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 500;
+}
+.tb-accte-list .m {
+  overflow: hidden;
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-accte-list .m.is-none {
+  color: var(--tb-text-3);
+}
+.tb-accte-list b {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-accte-list svg {
+  color: var(--tb-text-3);
+}
+.tb .tb-accte-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-accte-none p {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+
+/* 좁은 창: 항목 · 메모를 두 줄로 쌓고 금액은 오른쪽에 그대로 */
+@container tbs (max-width: 699px) {
+  .tb .tb-accte-cats button {
+    grid-template-columns: 112px minmax(40px, 1fr) 80px;
+  }
+  .tb-accte-cats .p {
+    display: none;
+  }
+  .tb .tb-accte-list button {
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    row-gap: 2px;
+    padding: 8px;
+  }
+  .tb-accte-list .c {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .tb-accte-list .m {
+    grid-column: 1;
+    grid-row: 2;
+    font: var(--tb-caption);
+  }
+  .tb-accte-list b {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .tb-accte-list svg {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* ---------- 비용 넣기 · 고치기 창 ---------- */
+/* 항목 여덟 개: 전환 길(TbSeg)과 같은 모양을 네 칸 두 줄로 */
+.tb-accte-pick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg, var(--tb-sunken));
+}
+.tb-contract-dlg .tb-accte-pick button {
+  min-height: 36px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  word-break: keep-all;
+}
+.tb-contract-dlg .tb-accte-pick button:hover {
+  color: var(--tb-text);
+}
+.tb-contract-dlg .tb-accte-pick button[aria-pressed='true'] {
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-lift, 0 0 0 1px var(--tb-line-strong));
+  font-weight: 600;
+  color: var(--tb-text);
+}
+/* 금액 칸 + 단위 */
+.tb .tb-accte-won {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tb .tb-accte-won .tb-in {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+.tb .tb-accte-won em {
+  flex: none;
+  font: var(--tb-label);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+
+/* ---------- 청구서 창 ---------- */
+.tb-bill-note {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.tb-bill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  align-items: start;
+  gap: 32px;
+}
+.tb-bill-main {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
+/* 계약서 칸 묶음의 위 여백(32)은 여기선 gap 으로 준다 */
+.tb-contract-dlg .tb-bill-main > .tb-contract-fsec {
+  margin-top: 0;
+}
+
+/* 남은 금액 덩어리 */
+.tb-bill-sum {
+  padding: 20px 24px;
+  border-radius: var(--tb-r-l);
+  background: var(--tb-block, var(--tb-sunken));
+}
+.tb-contract-dlg .tb-bill-sum .l {
+  margin: 0;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb-contract-dlg .tb-bill-sum .v {
+  margin: 4px 0 0;
+  font: var(--tb-title-xl);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-contract-dlg .tb-bill-sum .v.is-risk {
+  color: var(--tb-danger-text);
+}
+.tb-contract-dlg .tb-bill-sum.is-off .v {
+  color: var(--tb-text-3);
+}
+.tb-bill-bar {
+  height: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: var(--tb-r-s);
+  background: var(--tb-onblock-bg, var(--tb-line-strong));
+}
+.tb-bill-bar i {
+  display: block;
+  height: 100%;
+  border-radius: var(--tb-r-s);
+  background: var(--tb-success);
+}
+.tb-contract-dlg .tb-bill-off {
+  margin: 8px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-dlg .tb-bill-kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin: 16px 0 0;
+}
+.tb-bill-kv > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.tb-contract-dlg .tb-bill-kv dt {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-dlg .tb-bill-kv dd {
+  margin: 0;
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-contract-dlg .tb-bill-kv dd.is-risk {
+  color: var(--tb-danger-text);
+}
+
+/* 청구 내용 · 입금 기록 줄 */
+.tb-contract-dlg .tb-bill-lines {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--tb-line-strong);
+  list-style: none;
+}
+.tb-bill-lines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-bill-lines .n {
+  min-width: 0;
+}
+.tb-contract-dlg .tb-bill-lines em {
+  margin-left: 8px;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-3);
+}
+.tb-bill-lines b {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tb-bill-lines.is-pay li:not(.is-tot) b {
+  color: var(--tb-success-text);
+}
+/* 합계 줄: 표의 합계 줄과 같은 규칙 (진한 윗선 · 굵게) */
+.tb-bill-lines li:has(+ .is-tot) {
+  border-bottom: 0;
+}
+.tb-bill-lines li.is-tot {
+  border-top: 1px solid var(--tb-text);
+  border-bottom: 0;
+  font-weight: 600;
+}
+.tb-bill-lines b.is-risk {
+  color: var(--tb-danger-text);
+}
+.tb-contract-dlg .tb-bill-help {
+  margin: 8px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-contract-dlg .tb-bill-help.is-warn {
+  color: var(--tb-warning-text);
+}
+
+/* 오른쪽: 안내 문구. 내용이 길어 스크롤해도 문구는 보이게 붙여 둔다 */
+.tb-bill-msg {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+.tb-bill-msg > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.tb-contract-dlg .tb-bill-msg h3 {
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+/* Krea 입력 높이(40) 규칙보다 세게: 문구 전체가 보이게 */
+.tb.tb-contract-dlg .tb-bill-msg textarea.tb-in {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 12px;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text);
+  resize: none;
+}
+.tb-contract-dlg .tb-bill-msg p {
+  margin: 8px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+
+/* 못 불러왔을 때 */
+.tb-contract-dlg .tb-bill-err .t {
+  margin: 0;
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-contract-dlg .tb-bill-err .d {
+  margin: 4px 0 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+
+/* 좁은 창: 안내 문구를 아래로 */
+@media (max-width: 860px) {
+  .tb-bill {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tb-bill-msg {
+    position: static;
+  }
+}
+
+/* 휴대폰 폭 (860 이하 · 2차 틀): 청구서 요약은 한 줄에 하나 */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-contract-dlg .tb-bill-kv {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-bill-kv dt {
+    white-space: nowrap;
+  }
+  /* 비용 넣기 창: 금액 · 나가는 방식을 위아래로 */
+  html[data-tb='n'] .tb-contract-fgrid.tb-accte-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* 비용 넣기 항목 칸: 네 칸이면 '물품 매입(물류 외)'만 두 줄로 부풀어 줄 높이가 들쭉날쭉 → 두 칸씩, 모두 한 줄 · 40 */
+  html[data-tb='n'] .tb-accte-pick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-accte-pick button {
+    min-height: 40px;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+}

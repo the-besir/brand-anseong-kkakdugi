@@ -5,9 +5,17 @@ import { Kpi, SkKpis, SkList, toast, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { META_FALLBACK, dLabel, kd, type Brief, type Meta, type Summary } from './lead';
 import { LeadForm } from './lead-form';
+import { useSkin } from '@/design/skin';
+import { OpenN } from './v2/open-n';
+
+/** 가맹 개설: 시안 전환. 2차('n')는 v2/open-n.tsx, 그 밖에는 옛 화면 그대로 */
+export default function OpenPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <OpenN /> : <OpenLegacy />;
+}
 
 /** 가맹 개설: 기존 본사앱 viewOpen (창업 문의 단계 카드 · 숙려 기간 · 오픈 준비) */
-export default function OpenPage() {
+function OpenLegacy() {
   const { me } = useMe();
   const canWrite = me?.access.open === 'WRITE';
   const [meta, setMeta] = useState<Meta>(META_FALLBACK);

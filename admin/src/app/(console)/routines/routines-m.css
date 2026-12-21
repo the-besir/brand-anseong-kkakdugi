@@ -1,0 +1,277 @@
+/* =====================================================================
+ * 루틴 · 휴대폰 (2차 틀 · 860 이하, 2026-12-19). PC 는 그대로 (krea-pages.css 규칙을 건드리지 않는다).
+ * 두 표 모두 머리 줄을 빼고, 한 줄을 카드처럼 세 줄로 접는다.
+ *   루틴: [이름 · 설명 | 켜기] / [일정 버튼 · 다음] / [최근 실행] / [지금 실행]
+ *   실행 기록: [루틴 | 결과] / [시작 · 방식] / [내용]
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-main .routines-tw,
+  html[data-tb='n'] .tb-main .routines-log {
+    margin: 0;
+    overflow: visible;
+  }
+  html[data-tb='n'] .tb-main .routines-tw :is(table, tbody),
+  html[data-tb='n'] .tb-main .routines-log :is(table, tbody) {
+    display: block;
+    width: 100%;
+  }
+  html[data-tb='n'] .tb-main .routines-tw tr:has(> th),
+  html[data-tb='n'] .tb-main .routines-log tr:has(> th) {
+    display: none;
+  }
+  html[data-tb='n'] .tb-main .routines-tw tr,
+  html[data-tb='n'] .tb-main .routines-log tr {
+    display: grid;
+    column-gap: 12px;
+    row-gap: 4px;
+    align-items: center;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb-main .routines-tw td,
+  html[data-tb='n'] .tb-main .routines-log td {
+    display: block;
+    min-width: 0 !important;
+    padding: 0;
+    border: 0;
+    white-space: normal !important;
+    text-align: left;
+  }
+
+  /* 루틴 줄 (다음 실행은 일정 버튼 옆에 붙인다) */
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(1) {
+    grid-area: a;
+    align-self: start;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(2) {
+    grid-area: b;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  html[data-tb='n'] .tb-main .routines-tw tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'a a e'
+      'b d d'
+      'c c c'
+      'f f f';
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(3) {
+    grid-area: c;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(4) {
+    grid-area: d;
+    color: var(--tb-text-2);
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(4)::before {
+    content: '다음 ';
+    color: var(--tb-text-3);
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(5) {
+    grid-area: e;
+    align-self: start;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(6) {
+    grid-area: f;
+    margin-top: 8px;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(2) .btn,
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(6) .btn,
+  html[data-tb='n'] .tb-main .routines-ctl .btn,
+  html[data-tb='n'] .tb-main .routines-ctl select {
+    min-height: 40px;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(2) .btn {
+    margin-left: -12px;
+  }
+
+  /* 켜기: 회색 판 위 켜고 끄는 칸 (설정 화면과 같은 모양). 보이는 칸 40 × 24, 누르는 자리 48 × 40 */
+  html[data-tb='n'] .tb-main .routines-tw input[type='checkbox'] {
+    position: relative;
+    display: block;
+    width: 48px !important;
+    height: 40px;
+    margin: -8px -4px -8px 0;
+    border: 0;
+    background: none;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+  }
+  html[data-tb='n'] .tb-main .routines-tw input[type='checkbox']::before {
+    position: absolute;
+    top: 8px;
+    left: 4px;
+    width: 40px;
+    height: 24px;
+    border-radius: 12px;
+    background: var(--cool-300);
+    content: '';
+  }
+  html[data-tb='n'] .tb-main .routines-tw input[type='checkbox']::after {
+    position: absolute;
+    top: 10px;
+    left: 6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--white);
+    box-shadow: 0 1px 2px rgba(18, 22, 28, 0.2);
+    content: '';
+    transition: transform 0.16s ease;
+  }
+  html[data-tb='n'] .tb-main .routines-tw input[type='checkbox']:checked::before {
+    background: var(--tb-text);
+  }
+  html[data-tb='n'] .tb-main .routines-tw input[type='checkbox']:checked::after {
+    transform: translateX(16px);
+  }
+  html[data-tb='n'] .tb-main .routines-tw input[type='checkbox']:disabled {
+    cursor: default;
+    opacity: 0.48;
+  }
+  html[data-tb='n'] .tb-main .routines-tw input[type='checkbox']:focus-visible {
+    outline: 2px solid var(--tb-text);
+    outline-offset: -2px;
+    border-radius: var(--tb-r-m);
+  }
+
+  /* 실행 기록 줄 */
+  html[data-tb='n'] .tb-main .routines-log tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'b b d'
+      'a c c'
+      'e e e';
+    column-gap: 8px;
+  }
+  html[data-tb='n'] .tb-main .routines-log td:nth-child(1) {
+    grid-area: a;
+    color: var(--tb-text-2);
+  }
+  html[data-tb='n'] .tb-main .routines-log td:nth-child(2) {
+    grid-area: b;
+    font-weight: 600;
+    color: var(--tb-text);
+  }
+  html[data-tb='n'] .tb-main .routines-log td:nth-child(3) {
+    grid-area: c;
+  }
+  html[data-tb='n'] .tb-main .routines-log td:nth-child(4) {
+    grid-area: d;
+  }
+  html[data-tb='n'] .tb-main .routines-log td:nth-child(5) {
+    grid-area: e;
+    overflow-wrap: anywhere;
+  }
+
+  /* 글자 12 아래로 내려가지 않게 (옛 화면의 11 · 11.5) */
+  html[data-tb='n'] .tb-main .card:has(.routines-tw, .routines-log) .xs,
+  html[data-tb='n'] .tb-main .card:has(.routines-tw, .routines-log) .tag {
+    font-size: 12px !important;
+    line-height: 16px;
+  }
+
+  /* 일정 팝업(옛 Modal): 공용 아래 판 규칙이 덮개(.modal)를 판으로 만들어 위 48 · 아래 탭이 밝게 남던 것 →
+   * 이 화면에서만 덮개는 화면 전체, 안 상자(.box)를 아래 판으로 */
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx[role='dialog'] {
+    z-index: 100;
+    max-height: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden;
+  }
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx > .box {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 48px);
+    margin: 0;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    border-radius: var(--tb-r-xl) var(--tb-r-xl) 0 0;
+    overflow-y: auto;
+  }
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx .btn {
+    min-height: 40px;
+  }
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx .xs {
+    font-size: 12px !important;
+    line-height: 20px;
+  }
+}
+
+/* 모든 폭 (PC 포함): 글자 12 아래로 내려가지 않게 (옛 화면의 11 · 11.5) */
+html[data-tb='n'] .tb-main .card:has(.routines-tw, .routines-log) .xs,
+html[data-tb='n'] .tb-main .card:has(.routines-tw, .routines-log) .tag {
+  font-size: 12px !important;
+  line-height: 16px;
+}
+
+/* 휴대폰 다듬기 (2026-12-20)
+ *  - 지금 실행은 최근 실행 오른쪽에 붙여 줄 높이를 줄인다 (혼자 한 줄 차지하던 것)
+ *  - 설명은 낱말 단위 줄바꿈 (06시/에 처럼 낱말이 쪼개지던 것) */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-main .routines-tw tr {
+    grid-template-areas:
+      'a a e'
+      'b d d'
+      'c c c';
+    row-gap: 4px;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(1) {
+    word-break: keep-all;
+    text-wrap: pretty;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(2) {
+    margin-top: 8px;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(4) {
+    margin-top: 8px;
+    white-space: nowrap !important;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(3) {
+    align-self: center;
+    min-height: 40px;
+    margin-top: 4px;
+    padding-right: 104px;
+    word-break: keep-all;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(5) {
+    justify-self: end;
+  }
+  html[data-tb='n'] .tb-main .routines-tw td:nth-child(6) {
+    grid-area: c;
+    align-self: center;
+    justify-self: end;
+    margin-top: 4px;
+  }
+  html[data-tb='n'] .tb-main .routines-log td:nth-child(5) {
+    word-break: keep-all;
+  }
+}
+@media (max-width: 860px) {
+  /* 일정 팝업: 상자 안쪽과 머리 · 본문 · 아래 줄 안쪽이 겹치지 않게 한 겹 20 만, 아래 버튼은 같은 폭으로 */
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx > .box:has(> .mx-head, > .mx-body) {
+    /* 공용 아래 판 규칙(24 20 !important)을 이 화면 옛 팝업에서만 덮는다 */
+    padding: 0 0 env(safe-area-inset-bottom) !important;
+  }
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx .mx-head {
+    padding: 24px 20px 16px;
+  }
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx .mx-head + .mx-body {
+    padding-top: 0;
+  }
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx .mx-body {
+    padding: 24px 20px;
+    word-break: keep-all;
+  }
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx .mx-foot {
+    gap: 8px;
+    padding: 12px 20px 24px;
+  }
+  html[data-tb='n'] body:has(.routines-tw) .modal.mx .mx-foot > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}

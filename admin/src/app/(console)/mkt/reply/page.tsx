@@ -5,9 +5,16 @@ import { useRouter } from 'next/navigation';
 import { MktSkel, MKT_PAGES, useMktStores } from '../common';
 import { ExportModal } from '../../sales/export';
 import { ReplyTab } from '../reply';
+import { useSkin } from '@/design/skin';
+import { ReplyN } from '../v2/reply-n';
 
-/* 마케팅 > 댓글 관리 (예전 마케팅 'AI 댓글 관리' 탭) */
+/* 마케팅 > 댓글 관리 (예전 마케팅 'AI 댓글 관리' 탭). 2차(?skin=n)는 v2/reply-n.tsx */
 export default function MktReplyPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <ReplyN /> : <ReplyLegacy />;
+}
+
+function ReplyLegacy() {
   const router = useRouter();
   const rows = useMktStores();
   const [xls, setXls] = useState(false);

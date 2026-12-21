@@ -26,11 +26,11 @@ import {
 
 /* 네이버 플레이스 리뷰 (기존 mktNaver2 + rvGrowth + mktAnalysis + rvSentView). 숫자는 server mkt API */
 
-type Growth = Record<string, Record<string, { text: number; short: number }>>;
+export type Growth = Record<string, Record<string, { text: number; short: number }>>;
 const n0 = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('ko-KR'));
 const pctD = (a: number, b: number) => (b ? `${a >= b ? '▲' : '▼'} ${Math.abs(Math.round(((a - b) / b) * 100))}%` : '—');
 /** 리뷰 본문에서 걸린 표현을 색으로 */
-function Hi({ t, pos, neg }: { t: string; pos: string[]; neg: string[] }) {
+export function Hi({ t, pos, neg }: { t: string; pos: string[]; neg: string[] }) {
   const words = [...pos.map((w) => [w, 'grn'] as const), ...neg.map((w) => [w, 'red'] as const)];
   if (!words.length) return <>{t}</>;
   const re = new RegExp(`(${words.map(([w]) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g');
@@ -50,8 +50,8 @@ function Hi({ t, pos, neg }: { t: string; pos: string[]; neg: string[] }) {
   );
 }
 
-type Unit = 'week' | 'month' | 'year';
-const rvPer = (d: string, unit: Unit) => {
+export type Unit = 'week' | 'month' | 'year';
+export const rvPer = (d: string, unit: Unit) => {
   if (unit === 'month') return d.slice(0, 7);
   if (unit === 'year') return d.slice(0, 4);
   const wd = (new Date(`${d}T12:00:00+09:00`).getDay() + 6) % 7;
@@ -223,7 +223,7 @@ function RvGrowth({ scope, sel, onPick }: { scope: Store[]; sel: string; onPick:
   );
 }
 
-interface ReviewAi {
+export interface ReviewAi {
   at: string;
   days: number;
   total: number;

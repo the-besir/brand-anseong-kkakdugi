@@ -8,18 +8,18 @@ import { Delta, IG_HQ, KpiBox, MktSkel, SNS_MODES, Stacking, StoreSeg, SyncBar, 
 /* 인스타 · 스레드 · 카카오톡 분석 (기존 mktInsta2 · mktThreads · mktKakao2).
  * 인스타 · 스레드 숫자는 서버 루틴 sns.collect 가 공식 API 로 모은다(api/v1/mkt/sns/:platform). 카카오톡 친구 수는 맥미니 수집기(mkt/metrics kakaoFriends). */
 
-type Mode = 'day' | 'week' | 'year';
-interface Ent {
+export type Mode = 'day' | 'week' | 'year';
+export interface Ent {
   sid: string;
   name: string;
   url: string;
   shares: string[];
 }
-const short = (n: string) => n.replace(/ \(.*\)/, '');
+export const short = (n: string) => n.replace(/ \(.*\)/, '');
 const dash = <span className="mut">—</span>;
 
 /** 기존 igEntities(): 본사 공식 + 매장 인스타 (같은 계정을 쓰는 매장은 묶음) */
-function igEntities(open: Store[]): Ent[] {
+export function igEntities(open: Store[]): Ent[] {
   const L: Ent[] = [{ sid: 'hq', name: '본사 공식 (ggagdugi.official)', url: IG_HQ, shares: [] }];
   open.forEach((s) => {
     const u = s.links?.insta;
@@ -33,7 +33,7 @@ function igEntities(open: Store[]): Ent[] {
 }
 
 
-interface Snap {
+export interface Snap {
   date: string;
   followers?: number;
   following?: number;
@@ -45,7 +45,7 @@ interface Snap {
   shares?: number;
   recentN?: number;
 }
-interface Recent {
+export interface Recent {
   id: string;
   at: string;
   text: string;
@@ -56,7 +56,7 @@ interface Recent {
   reposts?: number;
   shares?: number;
 }
-interface SAcc {
+export interface SAcc {
   id: string;
   handle: string;
   name: string;
@@ -64,14 +64,14 @@ interface SAcc {
   snaps: Snap[];
   recent: Recent[];
 }
-interface SnsView {
+export interface SnsView {
   connected: boolean;
   status: { scope: string; status: string; message: string | null; checkedAt: string | null }[];
   accounts: SAcc[];
 }
-type Num = Exclude<keyof Snap, 'date'>;
+export type Num = Exclude<keyof Snap, 'date'>;
 
-function useSns(platform: 'instagram' | 'threads') {
+export function useSns(platform: 'instagram' | 'threads') {
   const [d, setD] = useState<SnsView | null>(null);
   const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
   const [busy, setBusy] = useState(false);
@@ -98,16 +98,16 @@ function useSns(platform: 'instagram' | 'threads') {
 }
 
 /** 그 날짜(포함) 이전 마지막 값 */
-const valAt = (a: SAcc | undefined, k: Num, date: string) => {
+export const valAt = (a: SAcc | undefined, k: Num, date: string) => {
   if (!a) return null;
   const s = a.snaps.filter((x) => x.date <= date && x[k] != null).pop();
   return s ? (s[k] as number) : null;
 };
-const sumAt = (L: (SAcc | undefined)[], k: Num, date: string) => {
+export const sumAt = (L: (SAcc | undefined)[], k: Num, date: string) => {
   const v = L.map((a) => valAt(a, k, date)).filter((x): x is number => x != null);
   return v.length ? v.reduce((p, c) => p + c, 0) : null;
 };
-const diff = (a: number | null, b: number | null) => (a == null || b == null ? null : a - b);
+export const diff = (a: number | null, b: number | null) => (a == null || b == null ? null : a - b);
 
 function SnsBar({ v, busy, onSync, onTab }: { v: SnsView | null; busy: boolean; onSync: () => void; onTab?: (t: string) => void }) {
   const st = v?.status ?? [];
@@ -321,7 +321,7 @@ export function InstaTab({ rows, onTab }: { rows: Store[] | null; onTab?: (t: st
   );
 }
 
-const thHandle = (u?: string | null) => ((String(u || '').match(/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/) || [])[1] || '').toLowerCase();
+export const thHandle = (u?: string | null) => ((String(u || '').match(/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/) || [])[1] || '').toLowerCase();
 
 /** 스레드 분석: 본사 공식 계정 + 매장 스레드 (매장 링크의 threads 주소 · 토큰을 넣은 계정) */
 export function ThreadsTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: string) => void }) {
@@ -401,13 +401,13 @@ export function ThreadsTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: s
   );
 }
 
-interface MetricRow {
+export interface MetricRow {
   date: string;
   storeId: string | null;
   accountId: string | null;
   metrics: Record<string, number>;
 }
-interface KkEnt {
+export interface KkEnt {
   key: string;
   name: string;
   url: string;
@@ -415,12 +415,12 @@ interface KkEnt {
   pts: [string, number][];
 }
 /** 그 날짜(포함) 이전 마지막 친구 수 */
-const kkAt = (e: KkEnt, date: string) => {
+export const kkAt = (e: KkEnt, date: string) => {
   let v: number | null = null;
   for (const [d, n] of e.pts) if (d <= date) v = n;
   return v;
 };
-const kkSum = (L: KkEnt[], date: string) => {
+export const kkSum = (L: KkEnt[], date: string) => {
   const v = L.map((e) => kkAt(e, date)).filter((x): x is number => x != null);
   return v.length ? v.reduce((p, c) => p + c, 0) : null;
 };

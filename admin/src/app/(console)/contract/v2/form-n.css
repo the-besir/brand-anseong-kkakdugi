@@ -1,0 +1,1033 @@
+/* =====================================================================
+ * 계약서 2차 — 새 전자계약 · 계약서 수정 팝업 (form-n · dialog-n · paper-n)
+ * 3차 검토 메모 (2026-12-19): '새 전자계약 팝업 폭이 안 나오고 잘려서 스크롤, 버튼도 디자인 시스템 것이 아님'
+ *  → 2차 틀로 만들어 두고 연결 · 스타일이 빠져 있던 팝업을 연결하고 모양을 채운다.
+ *  틀은 매장 점검 팝업(sv-n.css .tb-sv-dlg)과 같은 구조 · 같은 값.
+ * ===================================================================== */
+
+/* ---------- 틀 ---------- */
+.tb-contract-dlg {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: color-mix(in srgb, var(--cool-900) 32%, transparent);
+}
+.tb-contract-dlg-box {
+  display: flex;
+  flex-direction: column;
+  width: 760px;
+  max-width: 100%;
+  max-height: calc(100vh - 64px);
+  border-radius: var(--tb-r-l);
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-pop);
+  outline: none;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.tb-contract-dlg-box:focus {
+  outline: none;
+}
+.tb-contract-dlg-box.is-s {
+  width: 560px;
+}
+.tb-contract-dlg-box.is-xl {
+  width: 1200px;
+  height: calc(100vh - 64px);
+}
+.tb-contract-dlg-h {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 20px 16px 24px;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-contract-dlg-h > div {
+  flex: 1;
+  min-width: 0;
+}
+.tb-contract-dlg .tb-contract-dlg-h h2 {
+  margin: 0;
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}
+.tb-contract-dlg .tb-contract-dlg-h p {
+  margin: 4px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-contract-dlg .tb-contract-dlg-x {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-2);
+  cursor: pointer;
+}
+.tb-contract-dlg .tb-contract-dlg-x:hover {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb-contract-dlg-top {
+  padding: 16px 24px 0;
+}
+.tb-contract-dlg-b {
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+}
+/* 넓은 창(A · C): 안에서 왼쪽 · 오른쪽이 따로 스크롤한다 */
+.tb-contract-dlg-b.is-flush {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.tb-contract-dlg-f {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-contract-dlg .tb-contract-dlg-hint {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+/* 옛 밝은 테마의 주황 초점 테두리(!important)를 덮는다 */
+.tb-contract-dlg .tb-in:focus {
+  border-color: var(--tb-text) !important;
+  box-shadow: none !important;
+}
+.tb-contract-dlg .tb-in.is-warn {
+  border-color: var(--tb-warning-text);
+}
+
+/* 버튼 줄에서 한 번 더 묻기 */
+.tb-contract-ask {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+}
+.tb-contract-ask .q {
+  flex: 1;
+  min-width: 0;
+}
+.tb-contract-dlg .tb-contract-ask p {
+  margin: 0;
+  font: var(--tb-label);
+  color: var(--tb-text);
+}
+.tb-contract-ask.is-risk p {
+  color: var(--tb-danger-text);
+}
+.tb-contract-ask .in {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-ask .in .tb-in {
+  flex: 1;
+}
+.tb-contract-ask .b {
+  display: flex;
+  gap: 8px;
+}
+.tb-contract-dlg.tb .tb-btn.tb-contract-danger {
+  border-color: transparent;
+  background: var(--tb-danger-text);
+  color: var(--white);
+}
+.tb-contract-dlg.tb .tb-btn.tb-contract-danger:hover {
+  background: color-mix(in srgb, var(--tb-danger-text) 88%, var(--cool-900));
+}
+
+/* ---------- 묶음 · 칸 ---------- */
+.tb-contract-fsec + .tb-contract-fsec,
+.tb-contract-chk + .tb-contract-fsec {
+  margin-top: 32px;
+}
+.tb-contract-fsec > header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.tb-contract-dlg .tb-contract-fsec > header h3 {
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-contract-dlg .tb-contract-fsec > header p {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-contract-fsec > header .a {
+  margin-left: auto;
+}
+
+.tb-contract-fgroup + .tb-contract-fgroup {
+  margin-top: 20px;
+}
+.tb-contract-dlg .tb-contract-fgroup .g {
+  margin: 0 0 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-contract-fgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tb-contract-fl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tb-contract-fl.is-wide,
+.tb-contract-fkind {
+  grid-column: 1 / -1;
+}
+.tb-contract-fl > span {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-fl.is-empty > span::after {
+  content: ' · 비어 있음';
+  color: var(--tb-warning-text);
+}
+.tb-contract-fl .tb-in {
+  width: 100%;
+}
+.tb-contract-fl .tb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tb-contract-dlg .tb-contract-ta {
+  height: auto;
+  min-height: 88px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  resize: vertical;
+}
+.tb-contract-dlg .tb-contract-fkind {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-contract-fkind b {
+  font-weight: 600;
+  color: var(--tb-text-2);
+}
+.tb-contract-dlg .tb-contract-gap {
+  margin: 12px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-gap.is-risk {
+  color: var(--tb-danger-text);
+}
+.tb-contract-gap.is-warn {
+  color: var(--tb-warning-text);
+}
+
+/* 양식 고르기: 넷을 두 줄로 */
+.tb-contract-tpl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tb-contract-dlg .tb-contract-tpl button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-m);
+  background: var(--tb-surface);
+  text-align: left;
+  cursor: pointer;
+}
+.tb-contract-dlg .tb-contract-tpl button:hover {
+  border-color: var(--tb-line-strong);
+}
+.tb-contract-dlg .tb-contract-tpl button[aria-checked='true'] {
+  border-color: var(--tb-text);
+  box-shadow: inset 0 0 0 1px var(--tb-text);
+}
+.tb-contract-tpl .n {
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-contract-tpl .d {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+
+/* 저장 전에 볼 것 */
+.tb-contract-chk {
+  padding: 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+}
+.tb-contract-dlg .tb-contract-chk .h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-contract-chk .h b {
+  font: var(--tb-caption);
+  font-weight: 500;
+}
+.tb-contract-chk .h b.is-warn {
+  color: var(--tb-warning-text);
+}
+.tb-contract-chk .h b.is-ok {
+  color: var(--tb-success-text);
+}
+.tb-contract-chk ul {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-contract-chk li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-chk li > i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 600;
+}
+.tb-contract-chk li.is-ok > i {
+  color: var(--tb-success-text);
+}
+.tb-contract-chk li.is-warn > i {
+  background: var(--tb-warning-bg);
+  color: var(--tb-warning-text);
+}
+.tb-contract-chk li.is-risk > i {
+  background: var(--tb-danger-bg);
+  color: var(--tb-danger-text);
+}
+.tb-contract-chk li > span,
+.tb-contract-dlg .tb-contract-chk li > button {
+  padding: 2px 0 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.tb-contract-dlg .tb-contract-chk li > button {
+  text-decoration: underline;
+  text-decoration-color: var(--tb-line-strong);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.tb-contract-dlg .tb-contract-chk li > button:hover {
+  color: var(--tb-text);
+}
+
+/* 서명자 */
+.tb-contract-signers {
+  display: grid;
+  gap: 8px;
+}
+/* C 한 줄 그대로: 구분은 좁게, 이름에 더 많이. 왼쪽 칸 자체를 넓힌다 */
+.tb-contract-signers.is-c .h,
+.tb-contract-signers.is-c .r {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+}
+@media (min-width: 1101px) {
+  .tb-contract-fa:has(.tb-contract-signers.is-c),
+  .tb-contract-fc:has(.tb-contract-signers.is-c) {
+    grid-template-columns: minmax(400px, 640px) minmax(0, 1fr);
+  }
+}
+/* A 한 사람을 두 줄로: 윗줄 구분 · 이름 · 회사 · 빼기, 아랫줄 휴대폰 · 이메일 반반 */
+.tb-contract-signers.is-a {
+  gap: 12px;
+}
+.tb-contract-signers.is-a .r {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+}
+.tb-contract-signers.is-a .r1 {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+}
+.tb-contract-signers.is-a .r2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  padding-right: 40px;
+}
+/* B 요약 줄을 눌러 고치기 */
+.tb-contract-signers.is-b {
+  gap: 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-contract-signers.is-b .r {
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-contract-dlg .tb-contract-signers.is-b .sum {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  text-align: left;
+  cursor: pointer;
+}
+.tb-contract-signers.is-b .sum .who {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+  font: var(--tb-label);
+  font-weight: 600;
+}
+.tb-contract-signers.is-b .sum .nm {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-signers.is-b .sum .ph {
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-contract-signers.is-b .sum .ph.is-warn {
+  color: var(--tb-warning-text);
+}
+.tb-contract-signers.is-b .sum svg {
+  color: var(--tb-text-3);
+}
+.tb-contract-signers.is-b .r.is-open .sum svg {
+  transform: rotate(180deg);
+}
+.tb-contract-signers.is-b .ed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 4px 4px 16px;
+}
+.tb-contract-signers.is-b .ed .tb-contract-fl:nth-of-type(4) .tb-in {
+  max-width: 120px;
+}
+.tb-contract-signers.is-b .ed .dr {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+.tb-contract-dlg .tb-contract-signers.is-b .ed .dr .tb-btn:hover {
+  color: var(--tb-danger-text);
+}
+.tb-contract-signers .h span {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-contract-dlg .tb-contract-signers .x {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-3);
+  cursor: pointer;
+}
+.tb-contract-dlg .tb-contract-signers .x:hover {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb-contract-signers-f {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 8px;
+}
+.tb-contract-signers-f .tb-btn {
+  flex: none;
+}
+.tb-contract-dlg .tb-contract-signers-f p {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+
+/* ---------- 문서 미리보기 ---------- */
+.tb-contract-pvh {
+  position: sticky;
+  /* 스크롤 칸 위 여백(24)만큼 올려 맨 위에 붙인다. top: 0 이면 여백 아래에 붙어 그 틈으로 문서가 비쳐 보였다 (2026-12-19 피드백) */
+  top: -24px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: -24px -24px 16px;
+  padding: 16px 24px 12px;
+  background: var(--tb-ctl-bg);
+}
+.tb-contract-dlg .tb-contract-pvh p {
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-contract-pvh p span {
+  margin-left: 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-contract-pkey {
+  display: flex;
+  gap: 12px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-pkey > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tb-contract-pkey i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.tb-contract-pkey .k-v {
+  border: 1px solid var(--tb-accent);
+  background: var(--tb-accent-soft);
+}
+.tb-contract-pkey .k-e {
+  border: 1px dashed var(--tb-warning-text);
+}
+.tb-contract-pkey .k-s {
+  border: 1px solid var(--tb-line-strong);
+  background: var(--tb-surface);
+}
+.tb-contract-dlg .tb-contract-pvf {
+  max-width: 760px;
+  margin: 12px auto 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+
+/* 문서 종이 */
+.tb-contract-paper {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 48px 56px;
+  border-radius: var(--tb-r-s);
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-panel);
+  font: var(--tb-body-s);
+  font-weight: 400;
+  color: var(--tb-text);
+}
+.tb-contract-dlg .tb-contract-paper p,
+.tb-contract-dlg .tb-contract-paper h3 {
+  margin: 0 0 8px;
+}
+.tb-contract-dlg .tb-contract-paper p.t {
+  margin-bottom: 24px;
+  font: var(--tb-title-s);
+  text-align: center;
+}
+.tb-contract-dlg .tb-contract-paper h3.h {
+  margin-top: 24px;
+  font: var(--tb-label);
+  font-weight: 600;
+}
+.tb-contract-paper .a b {
+  font-weight: 600;
+}
+.tb-contract-paper .g {
+  height: 16px;
+}
+.tb-contract-paper .fv,
+.tb-contract-paper .rv {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--tb-accent-soft);
+  font: inherit;
+  font-weight: 500;
+  color: var(--tb-text);
+}
+.tb-contract-paper .fv.is-empty,
+.tb-contract-paper .rv.is-empty {
+  outline: 1px dashed var(--tb-warning-text);
+  outline-offset: -1px;
+  background: var(--tb-warning-bg);
+  font-weight: 400;
+  color: var(--tb-warning-text);
+}
+.tb-contract-paper .rv.is-empty {
+  outline-color: var(--tb-line-strong);
+  background: var(--tb-ctl-bg);
+  color: var(--tb-text-3);
+}
+.tb-contract-dlg .tb-contract-paper button.fv {
+  border: 0;
+  cursor: pointer;
+}
+.tb-contract-paper .fv.is-on,
+.tb-contract-paper .fi.is-on,
+.tb-contract-paper .is-flash {
+  box-shadow: 0 0 0 2px var(--tb-text);
+}
+.tb-contract-dlg .tb-contract-paper .fi {
+  height: 24px;
+  max-width: 100%;
+  padding: 0 4px;
+  border: 1px dashed var(--tb-line-strong) !important;
+  border-radius: 4px;
+  background: var(--tb-accent-soft) !important;
+  font: inherit;
+  font-weight: 500;
+  color: var(--tb-text);
+  vertical-align: baseline;
+}
+.tb-contract-dlg .tb-contract-paper .fi.is-empty {
+  border-color: var(--tb-warning-text) !important;
+  background: var(--tb-warning-bg) !important;
+}
+.tb-contract-dlg .tb-contract-paper .fi:focus {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--tb-text) !important;
+}
+.tb-contract-paper .sg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--tb-line-strong);
+  border-radius: 4px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  vertical-align: middle;
+}
+.tb-contract-paper .sg.is-hq {
+  border-color: var(--tb-text);
+  color: var(--tb-text);
+}
+.tb-contract-paper .sg img {
+  height: 28px;
+}
+.tb-contract-paper.is-sk {
+  display: grid;
+  gap: 12px;
+}
+.tb-contract-paper.is-sk i {
+  height: 12px;
+  border-radius: 4px;
+  background: var(--tb-ctl-bg);
+}
+
+/* ---------- A 문서 옆에서 쓰기 · C 문서에 바로 쓰기: 왼쪽 칸 · 오른쪽 문서 ---------- */
+.tb-contract-fa,
+.tb-contract-fc {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(400px, 480px) minmax(0, 1fr);
+  min-height: 0;
+}
+.tb-contract-fa > .l,
+.tb-contract-fc > .l {
+  min-height: 0;
+  padding: 24px;
+  border-right: 1px solid var(--tb-line);
+  overflow-y: auto;
+}
+.tb-contract-fa > .r,
+.tb-contract-fc > .r {
+  min-height: 0;
+  padding: 24px;
+  background: var(--tb-ctl-bg);
+  overflow-y: auto;
+}
+
+/* C: 빈칸 목록 */
+.tb-contract-blanks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-contract-dlg .tb-contract-blanks button {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.tb-contract-dlg .tb-contract-blanks button:hover {
+  background: var(--tb-hover);
+}
+.tb-contract-blanks .is-on button {
+  background: var(--tb-ctl-bg);
+}
+.tb-contract-blanks .k {
+  flex: none;
+  width: 120px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-blanks .v {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--tb-label);
+  font-weight: 500;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-blanks .is-empty .v {
+  font-weight: 400;
+  color: var(--tb-warning-text);
+}
+
+/* ---------- B 단계로 나눠 쓰기 ---------- */
+.tb-contract-fb {
+  display: flex;
+  flex-direction: column;
+}
+.tb-contract-steplist {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  order: -1;
+  margin: 0 0 24px;
+  padding: 4px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+  list-style: none;
+}
+.tb-contract-dlg .tb-contract-steplist button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--tb-r-s);
+  background: none;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb-contract-steplist i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--tb-surface);
+  font: var(--tb-caption);
+  font-style: normal;
+  font-weight: 600;
+}
+.tb-contract-dlg .tb-contract-steplist .is-now button {
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-btn);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-contract-steplist .is-now i {
+  background: var(--tb-text);
+  color: var(--tb-surface);
+}
+.tb-contract-steplist .is-done i {
+  color: var(--tb-success-text);
+}
+.tb-contract-steplist .tb-lv {
+  margin-left: auto;
+}
+.tb-contract-sum {
+  display: grid;
+  margin: 0;
+}
+.tb-contract-sum > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-contract-sum dt {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-contract-sum dd {
+  margin: 0;
+  font: var(--tb-label);
+  color: var(--tb-text);
+}
+.tb-contract-sum dd em {
+  margin-left: 8px;
+  font-style: normal;
+  color: var(--tb-text-3);
+}
+.tb-contract-sum dd.is-off {
+  color: var(--tb-warning-text);
+}
+.tb-contract-fold {
+  margin-top: 24px;
+}
+.tb-contract-fold summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  cursor: pointer;
+  list-style: none;
+}
+.tb-contract-fold summary::-webkit-details-marker {
+  display: none;
+}
+.tb-contract-fold[open] summary svg {
+  transform: rotate(180deg);
+}
+.tb-contract-fold .tb-contract-paper {
+  padding: 32px;
+  box-shadow: none;
+  outline: 1px solid var(--tb-line);
+}
+
+/* 창이 좁으면 (노트북 작은 화면) 문서를 아래로 */
+@media (max-width: 1100px) {
+  .tb-contract-fa,
+  .tb-contract-fc {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content max-content;
+    overflow-y: auto;
+  }
+  .tb-contract-fa > .l,
+  .tb-contract-fc > .l,
+  .tb-contract-fa > .r,
+  .tb-contract-fc > .r {
+    overflow: visible;
+    border-right: 0;
+  }
+  .tb-contract-paper {
+    padding: 32px;
+  }
+}
+
+/* =====================================================================
+ * 좁은 화면 (~860px, 2차 틀): 아래에서 올라오는 시트. PC 모양은 그대로.
+ *  - 머리 · 버튼 줄 여백 20, 닫기 40
+ *  - 버튼 줄 안내 문구는 한 줄을 다 쓰고 버튼은 그 아래
+ *  - 문서 미리보기 종이 여백 20
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-dlg-h {
+    gap: 8px;
+    padding: 16px 12px 12px 20px;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-dlg-x {
+    width: 40px;
+    height: 40px;
+    margin-top: -8px;
+  }
+  html[data-tb='n'] .tb-contract-dlg-top {
+    padding: 12px 20px 0;
+  }
+  html[data-tb='n'] .tb-contract-dlg-b {
+    padding: 20px;
+  }
+  html[data-tb='n'] .tb-contract-dlg-b.is-flush {
+    padding: 0;
+  }
+  html[data-tb='n'] .tb-contract-dlg-f {
+    flex-wrap: wrap;
+    padding: 12px 20px;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-dlg-f > .tb-contract-dlg-hint,
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-dlg-f > .tb-contract-ask {
+    flex: 1 1 100%;
+  }
+  /* 안내 문구가 맨 윗줄, 폐기 · 삭제는 버튼 줄 왼쪽 끝 */
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-dlg-f > .tb-contract-dlg-hint {
+    order: -1;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-dlg-f > .tb-contract-dlg-hint:empty {
+    display: none;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-dlg-f > .tb-contract-del:has(+ .tb-contract-dlg-hint) {
+    margin-right: auto;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-ask {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-ask .q {
+    flex: 1 1 100%;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-btn,
+  html[data-tb='n'] .tb-contract-dlg .tb-chip {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-contract-fa > .l,
+  html[data-tb='n'] .tb-contract-fc > .l,
+  html[data-tb='n'] .tb-contract-fa > .r,
+  html[data-tb='n'] .tb-contract-fc > .r {
+    padding: 20px;
+  }
+  /* 문서 머리: 한 칸으로 쌓이면 바깥 칸이 스크롤하므로 맨 위(0)에 붙인다 */
+  html[data-tb='n'] .tb-contract-pvh {
+    top: 0;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: -20px -20px 16px;
+    padding: 16px 20px 12px;
+  }
+  /* B 단계 목록: 네 칸 한 줄은 이름이 겹친다 → 두 칸 두 줄 */
+  html[data-tb='n'] .tb-contract-steplist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 20px;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-steplist button {
+    padding: 0 8px;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-signers .x {
+    width: 40px;
+    height: 40px;
+  }
+  /* 서명자 A: 아랫줄 휴대폰 · 이메일을 반씩 나누면 번호가 잘려 보인다 → 한 칸씩 위아래로, 빼기 단추 자리 비움 없이 */
+  html[data-tb='n'] .tb-contract-signers.is-a .r {
+    padding: 12px 8px 12px 12px;
+  }
+  html[data-tb='n'] .tb-contract-signers.is-a .r1 {
+    grid-template-columns: 64px minmax(0, 1fr) 40px;
+  }
+  html[data-tb='n'] .tb-contract-signers.is-a .r2 {
+    grid-template-columns: minmax(0, 1fr);
+    padding-right: 48px;
+  }
+  /* 서명자 더하기 · 안내: 단추 옆에 좁게 끼우지 않고 단추 아래 한 줄을 다 쓴다 */
+  html[data-tb='n'] .tb-contract-signers-f {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-signers-f .tb-btn {
+    margin-left: -12px;
+  }
+  /* 서명자 C 표: 머리줄을 빼고 한 사람을 두 줄로 (구분 · 이름 · 빼기 / 휴대폰 · 이메일) */
+  html[data-tb='n'] .tb-contract-signers.is-c .h {
+    display: none;
+  }
+  html[data-tb='n'] .tb-contract-signers.is-c .r {
+    grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 40px;
+    grid-template-areas:
+      'ro nm nm x'
+      'ph ph ph .'
+      'ml ml ml .';
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb-contract-signers.is-c .r > :nth-child(1) {
+    grid-area: ro;
+  }
+  html[data-tb='n'] .tb-contract-signers.is-c .r > :nth-child(2) {
+    grid-area: nm;
+  }
+  html[data-tb='n'] .tb-contract-signers.is-c .r > :nth-child(3) {
+    grid-area: ph;
+  }
+  html[data-tb='n'] .tb-contract-signers.is-c .r > :nth-child(4) {
+    grid-area: ml;
+  }
+  html[data-tb='n'] .tb-contract-signers.is-c .r > :nth-child(5) {
+    grid-area: x;
+  }
+  html[data-tb='n'] .tb-contract-blanks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-blanks button {
+    min-height: 40px;
+  }
+  html[data-tb='n'] .tb-contract-blanks .k {
+    width: 96px;
+  }
+  html[data-tb='n'] .tb-contract-dlg .tb-contract-paper {
+    padding: 24px 20px;
+  }
+}

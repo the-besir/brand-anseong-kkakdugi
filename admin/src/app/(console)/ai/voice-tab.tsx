@@ -1,7 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from '@the-besir/ui';
+import { useSkin } from '@/design/skin';
+import { VoiceN } from './v2/voice-n';
 import {
   delVoiceLog,
   fixRules,
@@ -39,10 +41,19 @@ const dtLabel = (iso: string) =>
     timeZone: 'Asia/Seoul',
   });
 
+/** 음성 설정: 2차 시안(skin n)이면 v2/voice-n, 아니면 지금 화면. 시안은 브라우저에서 정해져서 한 박자 기다린다 */
+export function VoiceTab() {
+  const skin = useSkin();
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(true), []);
+  if (!on) return null;
+  return skin === 'n' ? <VoiceN /> : <VoiceTabLegacy />;
+}
+
 /**
  * AI 비서 > 음성 설정 (기존 voiceTab). 설정 · 사전 · 기록은 이 기기에 둔다(기존은 본사 문서 D.settings).
  */
-export function VoiceTab() {
+function VoiceTabLegacy() {
   useVoice();
   useWake();
   const [from, setFrom] = useState('');

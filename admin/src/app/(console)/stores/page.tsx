@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Card, Empty, Modal, Select, toast, SkTable, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { useSkin } from '@/design/skin';
+import { StoresN } from './v2/stores-n';
 
 type StoreType = 'DIRECT' | 'FRANCHISE' | 'PARTNER';
 type StoreStatus = 'PREPARING' | 'OPEN' | 'CHECK' | 'CLOSED';
@@ -50,8 +52,14 @@ const TABS = [
 
 const daysLeft = (ymd: string | null) => (ymd ? Math.ceil((new Date(`${ymd}T00:00:00+09:00`).getTime() - Date.now()) / 86_400_000) : null);
 
-/** 매장: 기존 본사앱의 매장 목록 + 매장 정보 팝업(보기·수정) */
+/** 매장: 시안 전환. 2차('n')는 v2/stores-n.tsx, 그 밖에는 옛 화면 그대로 */
 export default function StoresPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <StoresN /> : <StoresLegacy />;
+}
+
+/** 매장: 기존 본사앱의 매장 목록 + 매장 정보 팝업(보기·수정) */
+function StoresLegacy() {
   const { me } = useMe();
   const canWrite = me?.access.stores === 'WRITE';
   const [rows, setRows] = useState<Store[] | null>(null);

@@ -1,0 +1,74 @@
+/* 더보기 2차 (좁은 화면 아래 탭 '더보기') · 왼쪽 메뉴와 같은 줄 모양을 그룹째 회색 덩어리에 */
+.tb .tb-mm {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.tb .tb-mm-g h2 {
+  margin: 0 0 8px 4px;
+  font: 500 14px/20px var(--tb-font);
+  color: var(--tb-text-2);
+}
+.tb .tb-mm-b {
+  padding: 8px;
+  border-radius: var(--tb-r-xl);
+  background: var(--tb-block);
+}
+.tb .tb-mm-r {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  font: 500 16px/24px var(--tb-font);
+  color: var(--tb-text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tb .tb-mm-r:hover,
+.tb .tb-mm-r:active {
+  background: var(--white);
+}
+.tb .tb-mm-r > svg:first-child {
+  flex: none;
+  color: var(--tb-text-2);
+}
+.tb .tb-mm-r > svg:last-child {
+  flex: none;
+  color: var(--tb-text-3);
+}
+.tb .tb-mm-r.is-sub {
+  min-height: 44px;
+  padding-left: 44px;
+  font: 400 14px/20px var(--tb-font);
+  color: var(--tb-text-2);
+}
+.tb-mm-t {
+  flex: 1;
+  min-width: 0;
+}
+.tb .tb-mm-n {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--white);
+  font: 500 12px/20px var(--tb-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: center;
+}
+/* 맨 위 화면 전환 (m_top a): 두 칸을 가로 꽉 */
+.tb .tb-mm-sw .tb-seg {
+  display: flex;
+  width: 100%;
+}
+.tb .tb-mm-sw .tb-seg button {
+  flex: 1;
+}

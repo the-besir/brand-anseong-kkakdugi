@@ -5,6 +5,8 @@ import { CONN_KINDS, CONN_STATUS_LABEL, connLabels, type ConnField, type ConnKin
 import { Card, Empty, Modal, PasswordInput, Select, toast, SkTable } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { OpenubLogin, useOperator } from '@/components/openub-login';
+import { useSkin } from '@/design/skin';
+import { ConnN } from './v2/conn-n';
 
 interface Conn {
   id: string;
@@ -82,8 +84,14 @@ const SHORTCUTS: { group: string; links: [string, string][] }[] = [
   },
 ];
 
-/** 연동: POS · 물류 등 외부 계정. 비밀번호는 서버에 암호화돼 저장되고 화면에는 저장 여부만 보인다 */
+/** 연동: 시안 전환. 2차('n')는 v2/conn-n.tsx, 그 밖에는 옛 화면 그대로 */
 export default function ConnPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <ConnN /> : <ConnLegacy />;
+}
+
+/** 연동(옛 화면): POS · 물류 등 외부 계정. 비밀번호는 서버에 암호화돼 저장되고 화면에는 저장 여부만 보인다 */
+function ConnLegacy() {
   const { me } = useMe();
   const canWrite = me?.access.conn === 'WRITE';
   const [rows, setRows] = useState<Conn[] | null>(null);

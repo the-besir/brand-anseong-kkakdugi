@@ -7,6 +7,8 @@ import { won } from '@/lib/format';
 import { ExpTab, LogiProfTab, RoysetTab } from './extra-tabs';
 import { HqPlTab } from './hq-pl';
 import { OwnerPlTab } from './owner-pl';
+import { useSkin } from '@/design/skin';
+import { AcctN, type AcctLegacyRender } from './v2/acct-n';
 
 type Kind = 'ROYALTY' | 'SUPPLY' | 'OPEN' | 'ETC';
 type BStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'PARTIAL' | 'CANCELED' | 'OVERDUE';
@@ -106,8 +108,42 @@ function MonthNav({ ym, setYm, title }: { ym: string; setYm: (v: string) => void
   );
 }
 
-/** 회계: 기존 본사앱 viewAcct (본사 손익 · 점주 손익 · 로열티 · 물류 수익 · 청구 · 미수 · 비용 · 세금계산서 · 설정) */
+/** 회계. ?skin=n 이면 2차 화면(v2/acct-n.tsx), 아니면 옛 화면 */
 export default function AcctPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <AcctN legacy={legacyTab} Bill={BillModal} /> : <AcctLegacy />;
+}
+
+/** 2차 화면에서 아직 새로 만들지 않은 탭은 옛 본문을 그대로 그린다 (처리 함수 · API 도 옛 것 그대로) */
+const legacyTab: AcctLegacyRender = (tab, c) => {
+  switch (tab) {
+    case 'pl':
+      return <HqPlTab />;
+    case 'opl':
+      return <OwnerPlTab />;
+    case 'royset':
+      return <RoysetTab onGoRoy={() => c.go('roy')} />;
+    case 'logiprof':
+      return <LogiProfTab />;
+    case 'exp':
+      return <ExpTab />;
+    case 'roy':
+      return <RoyaltyTab canWrite={c.canWrite} tick={c.tick} onChanged={c.changed} onOpen={c.openBill} />;
+    case 'logi':
+      return <SupplyTab canWrite={c.canWrite} tick={c.tick} onChanged={c.changed} onOpen={c.openBill} />;
+    case 'open':
+      return <OpenTab canWrite={c.canWrite} tick={c.tick} onChanged={c.changed} onOpen={c.openBill} />;
+    case 'ar':
+      return <ArTab tick={c.tick} onOpen={c.openBill} />;
+    case 'tax':
+      return <TaxTab />;
+    case 'set':
+      return <SettingsTab canWrite={c.canWrite} onSaved={c.changed} />;
+  }
+};
+
+/** 회계 옛 화면: 기존 본사앱 viewAcct (본사 손익 · 점주 손익 · 로열티 · 물류 수익 · 청구 · 미수 · 비용 · 세금계산서 · 설정) */
+function AcctLegacy() {
   const { me } = useMe();
   const canWrite = me?.access.acct === 'WRITE';
   const [tab, setTab] = useState<Tab>('pl');

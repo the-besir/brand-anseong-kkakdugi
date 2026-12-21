@@ -1,0 +1,743 @@
+/*
+ * 발주 2차 · 2부분 탭 (품목 관리 · 점주 포털 · 제때 연동) 모양. 이름은 .tb-logi- 로 시작한다.
+ * 값은 토큰 뜻 이름만. 글자 12px 이상 · 여백 4의 배수(예외 2) · 굵기 400/500/600.
+ * 휴대폰 규칙은 맨 아래 @media (max-width: 860px) + html[data-tb='n'] 안에만 둔다.
+ */
+
+/* 링크로 된 단추(점주 계정 관리 · 열어보기 · 제때 주문내역 열기)는 밑줄 없이 */
+.tb :is(.tb-logi-portal, .tb-logi-jette) a.tb-btn {
+  text-decoration: none;
+}
+
+/* ===================================================================
+ * 품목 관리
+ * =================================================================== */
+/* 윗부분 오른쪽: 마진이 낮은 품목 (누르면 고치기) */
+.tb-logi-mg {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-logi-mg button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 200px) 56px 120px;
+  column-gap: 16px;
+  align-items: center;
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-top: 1px solid var(--tb-line);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.tb-logi-mg li:first-child button {
+  border-top: 0;
+}
+.tb-logi-mg button:hover {
+  border-radius: var(--tb-r-m);
+  background: var(--tb-hover);
+}
+.tb-logi-mg button:hover,
+.tb-logi-mg li:hover + li button {
+  border-top-color: transparent;
+}
+.tb-logi-mg .n {
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-mg .b,
+.tb-logi-pd-r .mg .b,
+.tb-logi-js-r .q .b {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--cool-100);
+}
+.tb-logi-mg .b i,
+.tb-logi-pd-r .mg .b i,
+.tb-logi-js-r .q .b i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tb-mark-soft);
+}
+.tb-logi-mg button:hover .b i {
+  background: var(--tb-mark);
+}
+.tb-logi-mg .v {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-logi-mg .g {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-logi-pdh .tb-hero-c > .tb-sec-h {
+  margin-bottom: 8px;
+}
+
+/* 목록: [품목 + 분류 · 단위 · 거래처] [점주가] [매입가] [마진] [판매] [고치기] */
+.tb-logi-pd-h,
+.tb-logi-pd-r {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 128px 136px 56px 72px;
+  column-gap: 16px;
+  align-items: center;
+}
+.tb-logi-pd-h {
+  height: 36px;
+  border-bottom: 1px solid var(--tb-line-strong);
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-logi-pd-h .r {
+  text-align: right;
+}
+.tb-logi-pd-g.tb-logi-pd-g {
+  display: flex;
+  align-items: flex-end;
+  height: 36px;
+  margin: 12px 0 0;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text-2);
+}
+.tb-logi-pd-h + .tb-logi-pd-gs .tb-logi-pd-g.tb-logi-pd-g {
+  margin-top: 0;
+}
+.tb-logi-pd-g em {
+  margin-left: 4px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-logi-pd-g + .tb-logi-pd-r {
+  border-top: 0;
+}
+.tb-logi-pd-r {
+  min-height: 64px;
+  padding: 10px 0;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-logi-pd-h + .tb-logi-pd-gs > .tb-logi-pd-r:first-child {
+  border-top: 0;
+}
+.tb-logi-pd-r .k {
+  display: none;
+}
+.tb-logi-pd-r .nm {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tb-logi-pd-r .nm .n {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tb-logi-pd-r .nm b {
+  overflow: hidden;
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-pd-r .s {
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-pd-r .pr {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+.tb-logi-pd-r .pr b {
+  font-weight: 600;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-logi-pd-r .co,
+.tb-logi-pd-r .mg {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+.tb-logi-pd-r .mg .b {
+  flex: none;
+  width: 56px;
+}
+.tb-logi-pd-r .mg > span:last-child {
+  min-width: 44px;
+  text-align: right;
+}
+.tb-logi-pd-r .none {
+  color: var(--tb-text-3);
+}
+.tb-logi-pd-r .a {
+  justify-self: end;
+}
+.tb-logi-pd-r .a .tb-btn.tb-btn {
+  height: 32px;
+}
+.tb-logi-pd-r.is-off .nm b,
+.tb-logi-pd-r.is-off .pr b,
+.tb-logi-pd-r.is-off .co,
+.tb-logi-pd-r.is-off .mg {
+  color: var(--tb-text-3);
+}
+.tb-logi-pd-r.is-off .mg .b i {
+  background: var(--cool-300);
+}
+
+/* 고치기 창: 두 칸 폼 */
+.tb-logi-pdf {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tb-logi-pdf .tb-logi-f {
+  margin-top: 0;
+  min-width: 0;
+}
+.tb-logi-pdf .tb-logi-f.is-wide {
+  grid-column: 1 / -1;
+}
+.tb-logi-pdf:disabled .tb-in {
+  background: var(--tb-sunken);
+  color: var(--tb-text);
+}
+.tb-logi-pdf .tb-seg {
+  height: 36px;
+}
+.tb-logi-pdf .tb-seg button {
+  height: 28px;
+}
+
+/* ===================================================================
+ * 점주 포털
+ * =================================================================== */
+.tb .tb-logi-url {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  font: var(--tb-title-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-logi-url-a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tb-logi-pth .tb-kv dd {
+  text-align: right;
+}
+.tb-logi-pth .tb-hero-c > .tb-sec-h {
+  margin-bottom: 8px;
+}
+/* 매장별 점주 계정 */
+.tb-logi-ow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-logi-ow li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 12px;
+  align-items: center;
+  height: 44px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-logi-ow b {
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-logi-ow .w {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-logi-ow-more.tb-btn {
+  display: none;
+}
+
+/* 점주 공지: 쓰는 칸 | 미리 보기 */
+.tb-logi-nt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  column-gap: 32px;
+  align-items: start;
+}
+.tb-logi-nt-w {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.tb-logi-nt-ta.tb-logi-ta.tb-in {
+  min-height: 216px;
+  padding: 12px 16px;
+  line-height: 1.6;
+}
+.tb-logi-nt-ta:read-only {
+  background: var(--tb-sunken);
+}
+.tb-logi-nt-f {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.tb-logi-nt-f > span {
+  margin-right: auto;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+/* 점주 폰 화면을 줄여 그린 미리 보기 (실제 점주 포털 발주 화면 짜임: 마감 띠 → 공지 → 발주하기) */
+.tb-logi-nt-p {
+  margin: 0;
+}
+.tb-logi-nt-p figcaption {
+  margin-bottom: 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-logi-nt-p .sc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--tb-r-xl);
+  background: var(--tb-sunken);
+}
+.tb .tb-logi-nt-p .sc p {
+  margin: 0;
+}
+.tb .tb-logi-nt-p .bn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-success-soft);
+}
+.tb-logi-nt-p .bn b {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-success-text);
+}
+.tb-logi-nt-p .bn span {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-logi-nt-p .nt {
+  max-height: 240px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-surface);
+  font: var(--tb-caption);
+  line-height: 1.6;
+  color: var(--tb-text);
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tb .tb-logi-nt-p .nt.is-none {
+  color: var(--tb-text-3);
+}
+.tb .tb-logi-nt-p .ph {
+  margin-top: 4px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-logi-nt-p .sc i {
+  height: 32px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-surface);
+}
+
+/* ===================================================================
+ * 제때 연동
+ * =================================================================== */
+.tb-logi-hbar .c.now .st em {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-logi-hbar .st i.app,
+.tb-logi-k-app.tb-sw {
+  background: var(--cool-200);
+}
+.tb-logi-jh .tb-hero-d .tb-lv {
+  flex: none;
+}
+/* 제때와 나누는 일 */
+.tb-logi-jc {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.tb-logi-jc .c {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border-radius: var(--tb-r-l);
+  background: var(--cool-50);
+}
+.tb .tb-logi-jc p {
+  margin: 0;
+}
+.tb .tb-logi-jc .t {
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-logi-jc .d {
+  flex: 1;
+  margin-top: 8px;
+  word-break: keep-all;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-logi-jc .a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+/* 매장별 제때 주문 */
+.tb-logi-js-h,
+.tb-logi-js-r {
+  display: grid;
+  grid-template-columns: minmax(112px, 200px) minmax(0, 1fr) 104px 112px 88px;
+  column-gap: 16px;
+  align-items: center;
+}
+.tb-logi-js-h {
+  height: 36px;
+  border-bottom: 1px solid var(--tb-line-strong);
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-logi-js-h .r {
+  text-align: right;
+}
+.tb-logi-js-r {
+  height: 48px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tb-logi-js-r .n {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+}
+.tb-logi-js-r .q {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  column-gap: 12px;
+  align-items: center;
+}
+.tb-logi-js-r .q b {
+  font-weight: 600;
+  text-align: right;
+}
+.tb-logi-js-r .v {
+  text-align: right;
+}
+.tb-logi-js-r .v.l,
+.tb-logi-js-r .v.a {
+  color: var(--tb-text-2);
+}
+.tb-logi-js-r .k {
+  display: none;
+}
+
+/* ===================================================================
+ * 휴대폰 (모바일-다듬기-기준.md)
+ * =================================================================== */
+@media (max-width: 860px) {
+  /* 품목 관리 윗부분 오른쪽: [품목 | 마진] / [막대 | 개당 남는 값] */
+  html[data-tb='n'] .tb-logi-mg button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'n v' 'b g';
+    row-gap: 4px;
+    height: auto;
+    min-height: 56px;
+    padding: 8px 0;
+  }
+  html[data-tb='n'] .tb-logi-mg button:hover {
+    border-radius: 0;
+    background: none;
+  }
+  html[data-tb='n'] .tb-logi-mg .n {
+    grid-area: n;
+  }
+  html[data-tb='n'] .tb-logi-mg .v {
+    grid-area: v;
+  }
+  html[data-tb='n'] .tb-logi-mg .b {
+    grid-area: b;
+  }
+  html[data-tb='n'] .tb-logi-mg .g {
+    grid-area: g;
+  }
+
+  /* 품목 목록: 머리줄 숨기고 한 품목을 세 줄로 — [품목 · 구입강제 | 판매] / [분류 · 단위 · 거래처] / [점주가 · 매입가 · 마진 | 고치기] */
+  html[data-tb='n'] .tb-logi-pd-h {
+    display: none;
+  }
+  html[data-tb='n'] .tb-logi-pd-r {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    grid-template-areas: 'nm nm nm st' 'pr co mg a';
+    row-gap: 12px;
+    column-gap: 12px;
+    align-items: start;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .nm {
+    grid-area: nm;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .nm b {
+    white-space: normal;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .s {
+    white-space: normal;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .st {
+    grid-area: st;
+    justify-self: end;
+  }
+  html[data-tb='n'] .tb-logi-pd-r :is(.pr, .co, .mg) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 4px;
+    min-width: 0;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .pr {
+    grid-area: pr;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .co {
+    grid-area: co;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .mg {
+    grid-area: mg;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .k {
+    display: block;
+    font: var(--tb-caption);
+    color: var(--tb-text-2);
+  }
+  html[data-tb='n'] .tb-logi-pd-r .pr .s {
+    display: none;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .mg .b {
+    display: none;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .mg > span:last-child {
+    min-width: 0;
+    text-align: left;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .co .tb-lv {
+    margin-top: -2px;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .a {
+    grid-area: a;
+    align-self: end;
+  }
+  html[data-tb='n'] .tb-logi-pd-r .a .tb-btn.tb-btn {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-pd-g.tb-logi-pd-g {
+    margin-top: 12px;
+  }
+  /* 고치기 창: 한 칸씩 */
+  html[data-tb='n'] .tb-logi-pdf {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-tb='n'] .tb-logi-pdf .tb-seg {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-pdf .tb-seg button {
+    height: 32px;
+  }
+
+  /* 점주 포털: 주소 단추는 폭을 나눠 엄지로, 계정 목록은 한 칸 */
+  html[data-tb='n'] .tb-logi-url-a .tb-btn {
+    flex: 1 1 0;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-pth .tb-hero-c > .tb-sec-h {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  html[data-tb='n'] .tb-logi-pth .tb-hero-c > .tb-sec-h > p {
+    flex-basis: 100%;
+    order: 2;
+  }
+  html[data-tb='n'] .tb-logi-pth .tb-hero-c > .tb-sec-h .tb-sec-a {
+    flex-basis: 100%;
+    order: 3;
+    margin: 8px 0 0;
+  }
+  html[data-tb='n'] .tb-logi-pth .tb-hero-c > .tb-sec-h .tb-sec-a .tb-btn {
+    flex: 1;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-ow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-tb='n'] .tb-logi-ow li {
+    height: 48px;
+  }
+  html[data-tb='n'] .tb-logi-ow:not(.is-all) li:nth-child(n + 7) {
+    display: none;
+  }
+  html[data-tb='n'] .tb-logi-ow-more.tb-btn {
+    display: flex;
+    width: 100%;
+    height: 40px;
+    margin-top: 12px;
+  }
+  html[data-tb='n'] .tb-logi-pth .tb-kv > div {
+    gap: 16px;
+  }
+  html[data-tb='n'] .tb-logi-nt {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 24px;
+  }
+  html[data-tb='n'] .tb-logi-nt-ta.tb-logi-ta.tb-in {
+    min-height: 176px;
+  }
+  html[data-tb='n'] .tb-logi-nt-f .tb-btn {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-nt-f .tb-btn-pri {
+    min-width: 88px;
+  }
+
+  /* 제때 연동 */
+  html[data-tb='n'] .tb-logi-jh .tb-hero-d {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  html[data-tb='n'] .tb-logi-jh .tb-hero-c > .tb-sec-h {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  html[data-tb='n'] .tb-logi-jh .tb-hero-c > .tb-sec-h > p {
+    flex-basis: 100%;
+    order: 2;
+  }
+  html[data-tb='n'] .tb-logi-jh .tb-hero-c > .tb-sec-h .tb-sec-a {
+    flex-basis: 100%;
+    order: 3;
+    margin-left: 0;
+  }
+  html[data-tb='n'] .tb-logi-jh .tb-hero-c > .tb-sec-h .tb-sec-a .tb-btn {
+    flex: 1;
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-logi-jc {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  html[data-tb='n'] .tb-logi-jc .c {
+    padding: 16px;
+  }
+  html[data-tb='n'] .tb-logi-jc .a .tb-btn {
+    flex: 1 1 0;
+    height: 40px;
+  }
+  /* 매장별: [매장 | 건수] / [막대] / [금액 · 마지막 · 앱 발주] */
+  html[data-tb='n'] .tb-logi-js-h {
+    display: none;
+  }
+  html[data-tb='n'] .tb-logi-js-r {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'n q q' 'v l a';
+    row-gap: 8px;
+    column-gap: 12px;
+    height: auto;
+    padding: 12px 0;
+  }
+  html[data-tb='n'] .tb-logi-js-r .n {
+    grid-area: n;
+  }
+  html[data-tb='n'] .tb-logi-js-r .q {
+    grid-area: q;
+    grid-template-columns: 64px auto;
+  }
+  html[data-tb='n'] .tb-logi-js-r .v {
+    grid-area: v;
+    text-align: left;
+  }
+  html[data-tb='n'] .tb-logi-js-r .v.l {
+    grid-area: l;
+  }
+  html[data-tb='n'] .tb-logi-js-r .v.a {
+    grid-area: a;
+  }
+  html[data-tb='n'] .tb-logi-js-r .k {
+    display: inline;
+    margin-right: 4px;
+    font: var(--tb-caption);
+    color: var(--tb-text-3);
+  }
+}
+
+@media (max-width: 860px) {
+  /* 설명 줄: 낱말이 쪼개지거나 꼬리 한두 글자만 넘어가지 않게 */
+  html[data-tb='n']
+    :is(.tb-logi-prod, .tb-logi-portal, .tb-logi-jette)
+    :is(.tb-foot, .tb-empty, .tb-sec-h > p, .tb-hero-d) {
+    word-break: keep-all;
+    text-wrap: pretty;
+  }
+}

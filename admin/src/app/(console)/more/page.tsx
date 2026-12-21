@@ -6,6 +6,11 @@ import { canSeeMenu, menuHref, menuIcon } from '@/lib/menus';
 import { Icon, type IconName } from '@the-besir/ui';
 import { useMe } from '@the-besir/web/client';
 import { openConsult } from '@/components/consult-panel';
+import { useSkin } from '@/design/skin';
+import { badgeText, useBadges } from '@/lib/badges';
+import './more-n.css';
+import { ConsoleSwitch } from '@/components/top-header';
+import { useOption } from '@/design/options';
 
 /** 모바일 하단바 '더보기': 이 계정이 볼 수 있는 메뉴만. */
 /** 마케팅 하위 메뉴 (사이드바 SUB_MENUS 와 같은 순서) */
@@ -18,6 +23,73 @@ const MKT_SUBS: [string, IconName, string][] = [
 ];
 
 export default function MorePage() {
+  const skin = useSkin();
+  return skin === 'n' ? <MoreN /> : <MoreLegacy />;
+}
+
+/** 2차: 왼쪽 메뉴와 같은 줄 모양(아이콘 · 이름 · 회색 배지)을 그룹째 회색 덩어리에 담는다 */
+function MoreN() {
+  const { me } = useMe();
+  const bd = useBadges();
+  const mTop = useOption('m_top');
+  const groups = HQ_MENU_GROUPS.map((g) => ({ ...g, keys: g.keys.filter((k) => canSeeMenu(me?.access, k)) })).filter((g) => g.keys.length > 0);
+  const Row = ({ to, icon, label, n, sub, onClick }: { to?: string; icon: IconName; label: string; n?: number; sub?: boolean; onClick?: () => void }) => {
+    const inner = (
+      <>
+        <Icon name={icon} size={sub ? 18 : 20} />
+        <span className="tb-mm-t">{label}</span>
+        {n ? <span className="tb-mm-n">{badgeText(n)}</span> : null}
+        <Icon name="chevR" size={16} />
+      </>
+    );
+    const cls = `tb-mm-r ${sub ? 'is-sub' : ''}`;
+    return to ? (
+      <Link href={to} className={cls}>
+        {inner}
+      </Link>
+    ) : (
+      <button type="button" className={cls} onClick={onClick}>
+        {inner}
+      </button>
+    );
+  };
+  return (
+    <div className="tb-mm">
+      {mTop === 'a' ? (
+        <section className="tb-mm-g tb-mm-sw">
+          <h2>화면</h2>
+          <ConsoleSwitch />
+        </section>
+      ) : null}
+      {groups.map((g) => (
+        <section key={g.label || 'top'} className="tb-mm-g">
+          {g.label ? <h2>{g.label}</h2> : null}
+          <div className="tb-mm-b">
+            {g.keys.map((k) => (
+              <div key={k}>
+                <Row to={menuHref(k)} icon={menuIcon(k)} label={HQ_MENUS[k].label} n={k === 'mkt' ? undefined : bd[k]} />
+                {k === 'mkt' && MKT_SUBS.map(([h, ic, l]) => <Row key={h} sub to={h} icon={ic} label={l} n={h === '/mkt/reply' ? bd.mkt : undefined} />)}
+                {k === 'ai' && (
+                  <>
+                    <Row sub to="/ai?focus=1" icon="ask" label="깍두기 문의" />
+                    <Row sub icon="consult" label="깍두기 상담" onClick={() => openConsult()} />
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+      <section className="tb-mm-g">
+        <div className="tb-mm-b">
+          <Row to="/me" icon="user" label="마이페이지" />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function MoreLegacy() {
   const { me } = useMe();
   return (
     <div className="col" style={{ gap: 14 }}>

@@ -12,7 +12,7 @@ import { SkTable } from '@the-besir/ui';
 type Amt = Record<string, number>;
 
 /* ---------- 기존 rk* 도우미 ---------- */
-function rkPeriod(unit: string, key: string): [string, string, string] {
+export function rkPeriod(unit: string, key: string): [string, string, string] {
   const td = today();
   if (unit === 'day') return [key, key, Number(key.slice(5, 7)) + '/' + Number(key.slice(8)) + ' (' + '일월화수목금토'[new Date(key + 'T12:00:00+09:00').getDay()] + ')'];
   if (unit === 'month') {
@@ -21,7 +21,7 @@ function rkPeriod(unit: string, key: string): [string, string, string] {
   }
   return [key + '-01-01', key + '-12-31' < td ? key + '-12-31' : td, key + '년'];
 }
-function rkShift(unit: string, from: string, to: string, n: number): [string, string] {
+export function rkShift(unit: string, from: string, to: string, n: number): [string, string] {
   if (unit === 'day') return [addDays(from, n * 7), addDays(to, n * 7)];
   if (unit === 'month') {
     const f = addYm(from.slice(0, 7), n) + from.slice(7);
@@ -31,7 +31,7 @@ function rkShift(unit: string, from: string, to: string, n: number): [string, st
   const y = Number(from.slice(0, 4)) + n;
   return [y + from.slice(4), y + to.slice(4)];
 }
-function rkNav(unit: string, key: string, dir: number) {
+export function rkNav(unit: string, key: string, dir: number) {
   if (unit === 'day') return addDays(key, dir);
   if (unit === 'month') return addYm(key, dir);
   return String(Number(key) + dir);
@@ -58,7 +58,7 @@ function RkMedal({ i }: { i: number }) {
  * 기간 매장별 매출(만원). 다 끝난 달은 월매출 표, 걸친 달은 일매출 합계.
  * 아직 불러오는 중이면 undefined
  */
-function rkAmt(data: SalesData, from: string, to: string): Amt | undefined {
+export function rkAmt(data: SalesData, from: string, to: string): Amt | undefined {
   const o: Amt = {};
   let loading = false;
   const cur = ymNow();
@@ -210,54 +210,8 @@ function RkMenus({ data, sub, set, unit, k: key, from, to, label, partial, pName
   const M = menuModel(data);
   if (M === undefined) return <SkTable rows={8} cols={4} label="메뉴 판매 데이터를 불러오는 중" />;
   if (!M) return <div className="card"><div className="empty">메뉴 데이터를 읽지 못했어요: 서버 응답 오류</div></div>;
-  const st = (sub.rkSt as string) || '전체';
-  const grp = (sub.rkG as string) || '';
-  const by = (sub.rkBy as string) || 'a';
-  const gOf: Record<string, string> = {};
-  M.R.forEach((x) => { if (!gOf[x.m]) gOf[x.m] = x.g; });
-  const SKIP = ['옵션(0원)', '배달료', '리뷰이벤트'];
-  const okG = (g: string) => (grp ? g === grp : !SKIP.includes(g));
-  type X = { q: number; a: number; g: string };
-  const agg = (f: string, t: string) => {
-    const o: Record<string, X> = {};
-    if (unit === 'day') {
-      for (let ym = f.slice(0, 7); ym <= t.slice(0, 7); ym = addYm(ym, 1))
-        dayxOf(data, ym).forEach((r) => {
-          if (r.date < f || r.date > t || (st !== '전체' && r.store !== st)) return;
-          r.top.forEach(([n, q, a]) => { const g = gOf[n] || '기타'; if (!okG(g)) return; const x = o[n] || (o[n] = { q: 0, a: 0, g }); x.q += Number(q) || 0; x.a += (Number(a) || 0) / 10000; });
-        });
-    } else
-      M.R.forEach((x) => {
-        if (x.ym < f.slice(0, 7) || x.ym > t.slice(0, 7) || (st !== '전체' && x.st !== st) || !okG(x.g)) return;
-        const y = o[x.m] || (o[x.m] = { q: 0, a: 0, g: x.g });
-        y.q += x.q; y.a += x.a;
-      });
-    return o;
-  };
-  const cur = agg(from, to);
-  let pf: string, pt: string;
-  if (unit === 'year') {
-    const lm = M.months.filter((m) => m.slice(0, 4) === key).pop() || key + '-12';
-    pf = Number(key) - 1 + '-01-01';
-    pt = Number(key) - 1 + lm.slice(4) + '-28';
-  } else [pf, pt] = rkShift(unit, from, to, -1);
-  const prev = agg(pf, pt);
-  // 진행 중인 달 · 해는 메뉴 데이터가 어제까지만 있으니, 비교 기간을 같은 일수로 환산
-  if (partial && unit !== 'day') {
-    const yd = addDays(today(), -1);
-    const days = (a: string, b: string) => Math.max(1, Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5) + 1);
-    const pm = addYm(key, -1);
-    const pEnd = unit === 'month'
-      ? pm + '-' + String(lastDay(pm)).padStart(2, '0')
-      : Number(key) - 1 + '-' + yd.slice(5, 7) + '-' + String(new Date(Number(key) - 1, Number(yd.slice(5, 7)), 0).getDate()).padStart(2, '0');
-    const f = days(from, yd) / days(pf, pEnd);
-    Object.values(prev).forEach((x) => { x.q *= f; x.a *= f; });
-    pName = unit === 'month' ? '지난달 (같은 일수 환산)' : '작년 같은 기간';
-  }
-  const val = (x: X) => (by === 'q' ? x.q : x.a);
-  const rows = Object.entries(cur).filter(([, x]) => val(x) > 0).sort((a, b) => val(b[1]) - val(a[1]));
-  const prk: Record<string, number> = {};
-  Object.entries(prev).filter(([, x]) => val(x) > 0).sort((a, b) => val(b[1]) - val(a[1])).forEach(([n], i) => (prk[n] = i + 1));
+  const { st, grp, by, val, rows, prev, prk } = rkMenuRows(data, sub, M, unit, key, from, to, partial);
+  pName = partial && unit !== 'day' ? (unit === 'month' ? '지난달 (같은 일수 환산)' : '작년 같은 기간') : pName;
   const groups = ['메인(쭈꾸미)', '볶음밥', '사이드', '추가·사리', '주류', '음료'];
   const ctl = (
     <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
@@ -326,4 +280,56 @@ function RkMenus({ data, sub, set, unit, k: key, from, to, label, partial, pName
       </div>
     </>
   );
+}
+
+/** 메뉴 판매 순위 계산 (기존 rkMenus 에서 뺐다. 2차 화면도 같이 쓴다) */
+export function rkMenuRows(data: SalesData, sub: Sub, M: NonNullable<ReturnType<typeof menuModel>>, unit: string, key: string, from: string, to: string, partial: boolean) {
+  const st = (sub.rkSt as string) || '전체';
+  const grp = (sub.rkG as string) || '';
+  const by = (sub.rkBy as string) || 'a';
+  const gOf: Record<string, string> = {};
+  M.R.forEach((x) => { if (!gOf[x.m]) gOf[x.m] = x.g; });
+  const SKIP = ['옵션(0원)', '배달료', '리뷰이벤트'];
+  const okG = (g: string) => (grp ? g === grp : !SKIP.includes(g));
+  type X = { q: number; a: number; g: string };
+  const agg = (f: string, t: string) => {
+    const o: Record<string, X> = {};
+    if (unit === 'day') {
+      for (let ym = f.slice(0, 7); ym <= t.slice(0, 7); ym = addYm(ym, 1))
+        dayxOf(data, ym).forEach((r) => {
+          if (r.date < f || r.date > t || (st !== '전체' && r.store !== st)) return;
+          r.top.forEach(([n, q, a]) => { const g = gOf[n] || '기타'; if (!okG(g)) return; const x = o[n] || (o[n] = { q: 0, a: 0, g }); x.q += Number(q) || 0; x.a += (Number(a) || 0) / 10000; });
+        });
+    } else
+      M.R.forEach((x) => {
+        if (x.ym < f.slice(0, 7) || x.ym > t.slice(0, 7) || (st !== '전체' && x.st !== st) || !okG(x.g)) return;
+        const y = o[x.m] || (o[x.m] = { q: 0, a: 0, g: x.g });
+        y.q += x.q; y.a += x.a;
+      });
+    return o;
+  };
+  const cur = agg(from, to);
+  let pf: string, pt: string;
+  if (unit === 'year') {
+    const lm = M.months.filter((m) => m.slice(0, 4) === key).pop() || key + '-12';
+    pf = Number(key) - 1 + '-01-01';
+    pt = Number(key) - 1 + lm.slice(4) + '-28';
+  } else [pf, pt] = rkShift(unit, from, to, -1);
+  const prev = agg(pf, pt);
+  // 진행 중인 달 · 해는 메뉴 데이터가 어제까지만 있으니, 비교 기간을 같은 일수로 환산
+  if (partial && unit !== 'day') {
+    const yd = addDays(today(), -1);
+    const days = (a: string, b: string) => Math.max(1, Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5) + 1);
+    const pm = addYm(key, -1);
+    const pEnd = unit === 'month'
+      ? pm + '-' + String(lastDay(pm)).padStart(2, '0')
+      : Number(key) - 1 + '-' + yd.slice(5, 7) + '-' + String(new Date(Number(key) - 1, Number(yd.slice(5, 7)), 0).getDate()).padStart(2, '0');
+    const f = days(from, yd) / days(pf, pEnd);
+    Object.values(prev).forEach((x) => { x.q *= f; x.a *= f; });
+  }
+  const val = (x: X) => (by === 'q' ? x.q : x.a);
+  const rows = Object.entries(cur).filter(([, x]) => val(x) > 0).sort((a, b) => val(b[1]) - val(a[1]));
+  const prk: Record<string, number> = {};
+  Object.entries(prev).filter(([, x]) => val(x) > 0).sort((a, b) => val(b[1]) - val(a[1])).forEach(([n], i) => (prk[n] = i + 1));
+  return { st, grp, by, val, rows, prev, prk };
 }

@@ -1,0 +1,317 @@
+/* =====================================================================
+ * 회계 2차 · 청구 세 탭 (로열티 청구 · 물류비 청구 · 오픈비 청구) 전용. 선택자는 .tb-acctb- 로 시작한다
+ * 윗부분 · 상태 막대 · 표 · 대화 상자는 공용(.tb-hero · .tb-lv · .tb-table · AcctDialog)을 그대로 쓰고
+ * 여기서는 이 탭들만의 자리(할 일 칸 · 확인 줄 · 표 칸 두 줄 · 오픈비 입력)만 잡는다
+ * ===================================================================== */
+
+/* ---------- 윗부분 오른쪽: 할 일 ---------- */
+.tb-acctb-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  padding: 4px 0 12px;
+}
+.tb .tb-acctb-side > .tb-sec-h {
+  margin-bottom: 0;
+}
+.tb .tb-acctb-pend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  column-gap: 24px;
+  max-height: 256px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.tb-acctb-pend li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  height: 36px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-acctb-pend-n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-acctb-pend-v {
+  flex: none;
+  font-weight: 500;
+}
+.tb .tb-acctb-pend-v.is-mute {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+/* 입금을 기다리는 곳: 한 줄 = 매장 · 상태 · 남은 돈. 줄 전체가 청구서를 여는 버튼 */
+.tb .tb-acctb-pend.is-wait {
+  grid-template-columns: 1fr;
+  margin-top: 12px;
+}
+.tb .tb-acctb-pend.is-wait button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 96px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--tb-r-s);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tb .tb-acctb-pend.is-wait button:hover {
+  background: var(--tb-onblock-bg);
+}
+.tb .tb-acctb-pend.is-wait .tb-acctb-pend-v {
+  text-align: right;
+}
+.tb .tb-acctb-pend-v.is-late {
+  color: var(--tb-danger-text);
+}
+.tb .tb-acctb-msg {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb .tb-acctb-msg.is-s {
+  font: var(--tb-caption);
+}
+/* 버튼 줄은 칸 맨 아래에 붙인다 (왼쪽 숫자 칸과 높이를 맞춰서) */
+.tb-acctb-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+}
+.tb .tb-acctb-do > p {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+
+/* ---------- 확인 줄: 버튼 줄 자리에 질문 · 취소 · 실행 ---------- */
+.tb-acctb-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  width: 100%;
+}
+.tb .tb-acctb-ask p {
+  flex: 1 1 240px;
+  margin: 0;
+  font: var(--tb-body-xs);
+  font-weight: 500;
+  color: var(--tb-text);
+}
+.tb-acctb-ask-b {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ---------- 표: 덩어리 면 위라 칸 바탕을 비우고, 이름 칸은 두 줄 ---------- */
+.tb .tb-table.tb-acctb-tb th,
+.tb .tb-table.tb-acctb-tb td {
+  background: transparent;
+}
+.tb .tb-table.tb-acctb-tb td {
+  height: 56px;
+}
+.tb .tb-table.tb-acctb-tb th:last-child,
+.tb .tb-table.tb-acctb-tb td:last-child {
+  padding-right: 0;
+}
+.tb .tb-table.tb-acctb-tb tr.tot td {
+  height: 48px;
+  border-bottom: 0;
+  background: transparent;
+  font-weight: 600;
+}
+.tb-acctb-nm {
+  display: block;
+  font-weight: 500;
+}
+.tb .tb-acctb-sub {
+  display: block;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-table.tb-acctb-tb .tb-acctb-sub-c {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-acctb-off {
+  color: var(--tb-text-3);
+}
+
+/* ---------- 오픈비 청구서 만들기 창 ---------- */
+.tb-acctb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+/* 옛 전역 label 규칙(작은 회색 글 · 블록)을 이긴다 */
+.tb .tb-acctb-fg {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+.tb .tb-acctb-fl {
+  padding: 0;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-acctb-fh {
+  margin: 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb .tb-acctb-fg .tb-sel,
+.tb .tb-acctb-fg .tb-sel-btn {
+  width: 100%;
+}
+.tb .tb-acctb-fg .tb-sel-v {
+  flex: 1;
+}
+.tb .tb-acctb-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tb .tb-acctb-items > legend {
+  margin-bottom: 8px;
+}
+.tb-acctb-it {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 192px;
+  align-items: center;
+  gap: 12px;
+}
+.tb .tb-acctb-ck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  cursor: pointer;
+}
+.tb .tb-acctb-ck input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--cool-900);
+}
+.tb .tb-acctb-ck em {
+  display: block;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+.tb-acctb-amt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tb .tb-acctb-amt .tb-in {
+  text-align: right;
+}
+.tb .tb-acctb-amt em {
+  flex: none;
+  font: var(--tb-label);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+/* 체크를 끈 항목은 금액을 옅게 (값은 그대로 둔다) */
+.tb-acctb-it.is-off .tb-acctb-amt {
+  opacity: 0.4;
+}
+.tb .tb-acctb-date {
+  width: 192px;
+}
+.tb-acctb-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-sunken);
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb .tb-acctb-sum b {
+  margin-left: auto;
+  font: var(--tb-title-s);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb .tb-acctb-sum em {
+  flex-basis: 100%;
+  font: var(--tb-caption);
+  font-style: normal;
+  text-align: right;
+  color: var(--tb-text-2);
+}
+
+/* 좁은 창: 항목 줄을 두 줄로 */
+@media (max-width: 560px) {
+  .tb-acctb-it {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .tb .tb-acctb-date {
+    width: 100%;
+  }
+}
+
+/* 휴대폰 폭 (860 이하 · 2차 틀): 입금을 기다리는 곳 줄은 매장 · 남은 돈 위, 상태는 아래 줄 */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb .tb-acctb-pend.is-wait li {
+    height: auto;
+  }
+  html[data-tb='n'] .tb .tb-acctb-pend.is-wait button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+    min-height: 56px;
+    padding: 8px 4px;
+  }
+  html[data-tb='n'] .tb .tb-acctb-pend.is-wait button > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  html[data-tb='n'] .tb .tb-acctb-pend {
+    max-height: none;
+  }
+  html[data-tb='n'] .tb-acctb-pend li {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-acctb-do > .tb-btn {
+    height: 40px;
+  }
+}

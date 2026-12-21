@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react';
 import { Kpi, SkList, SkTable, toast, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { useSkin } from '@/design/skin';
+import { COMP_AT, COMP_BR } from './comp-data';
+import { CompN } from './v2/comp-n';
 
 interface Store {
   id: string;
@@ -18,32 +21,16 @@ const TABS: [Tab, string][] = [
   ['dlv', '배달'],
 ];
 
-/* 쭈꾸미 프랜차이즈 정보공개서 값 (기존 본사앱 COMP_BR 그대로)
-   [브랜드, 가맹점, 직영, 2025 신규, 종료·해지, 가맹점 평균 연매출(만원), 창업 비용(만원), 가맹 시작, 메모] */
-const COMP_AT = '2026-11-26';
-type Br = [string, number, number, number, number, number | null, number, string, string];
-const COMP_BR: Br[] = [
-  ['안성깍뚜기', 11, 0, 3, 4, 26670, 8160, '2018.01', '우리 브랜드'],
-  ['진돗가비불쭈꾸미', 38, 0, 18, 1, 111564, 16400, '2020.01', ''],
-  ['만복한쭈꾸미낙지볶음', 22, 0, 3, 0, 117195, 18210, '2014.06', ''],
-  ['사월에보리밥과쭈꾸미', 13, 6, 4, 1, 68659, 16680, '2017.04', ''],
-  ['쭈꾸미도사', 32, 0, 2, 5, 37451, 6550, '2019.04', ''],
-  ['황금쭈꾸미집', 5, 0, 1, 1, 38177, 5830, '2021.05', '대구'],
-  ['홍스쭈꾸미', 6, 0, 0, 0, 35405, 5665, '2009.07', ''],
-  ['형제쭈꾸미', 3, 1, 3, 0, 33333, 8340, '2025.04', ''],
-  ['강금옥쭈꾸미', 9, 0, 1, 0, 27605, 6789, '2021.12', ''],
-  ['신화쭈꾸미', 3, 1, 1, 0, 27037, 9630, '2023.08', ''],
-  ['火남촌쭈꾸미', 3, 0, 0, 1, 23971, 7680, '2024.09', ''],
-  ['뚜선장 쭈꾸미호', 121, 0, 40, 33, 1641, 5205, '2023.10', '소형 · 배달형'],
-  ['쭈꾸미협동조합', 91, 0, 42, 0, null, 1320, '2024.08', '소자본 · 매출 미공시'],
-  ['쭈꾸미한판', 8, 0, 0, 3, null, 13820, '2022.01', ''],
-  ['이수쭈꾸미', 2, 0, 0, 3, 13300, 12695, '2023.08', '철판 쭈꾸미'],
-];
-
 const fmt = (n: number) => n.toLocaleString('ko-KR');
 
-/** 경쟁 · 배달: 기존 본사앱 viewComp (경쟁 브랜드 · 우리 매장 주변 경쟁점 · 배달) */
+/** 경쟁 · 배달: 2차 시안(skin=n)은 v2 폴더, 그 밖에는 기존 화면 */
 export default function CompPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <CompN /> : <CompLegacy />;
+}
+
+/** 기존 화면: 본사앱 viewComp (경쟁 브랜드 · 우리 매장 주변 경쟁점 · 배달) */
+function CompLegacy() {
   const { me } = useMe();
   const [tab, setTab] = useState<Tab>('brand');
   const [stores, setStores] = useState<Store[]>([]);

@@ -1,0 +1,810 @@
+/* =====================================================================
+ * 내 설정 › 음성 설정 · AI 사용량 2차 (skin n) — 2026-12-19
+ * AI 비서 폴더의 voice · usage 부품. ai-n.css 와 따로 불러오므로 같이 쓰는 작은 이름도 여기 다시 둔다.
+ * 토큰만 쓴다 · 글자 12px 이상 · 여백 4의 배수
+ * ===================================================================== */
+
+.tb-ai-me {
+  gap: 16px;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* 옛 전역 입력칸 모양(둥근 14px · 주황 번짐)이 오지 않게 이 화면 안에서만 되돌린다 */
+.tb-ai-me .tb-in {
+  border-radius: var(--tb-r-m) !important;
+  border-color: var(--tb-line-strong) !important;
+  background: var(--tb-surface) !important;
+  box-shadow: none !important;
+}
+.tb-ai-me .tb-in:focus {
+  border-color: var(--tb-text) !important;
+  box-shadow: none !important;
+  outline: none;
+}
+.tb-ai-me .tb-ai-none {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb-ai-me .tb-ai-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tb .tb-ai-me .tb-ai-sm {
+  height: 32px;
+  padding: 0 12px;
+  font: var(--tb-label);
+}
+.tb .tb-ai-foot-n {
+  margin: 12px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-ai-me .tb-ai-err {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.tb .tb-ai-me .tb-ai-err h2 {
+  margin: 0;
+  font: var(--tb-title-s);
+}
+.tb .tb-ai-me .tb-ai-err p {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+
+/* 맨 위 한 줄: 설명 + 기간 */
+.tb-ai-uhd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.tb .tb-ai-uhd p {
+  flex: 1 1 240px;
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+
+/* 불러오는 중 */
+.tb-ai-sk2 {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 32px;
+}
+.tb-ai-sk2 > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tb-ai-sk2-c {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 120px;
+}
+.tb-ai-sk2-c .sk {
+  flex: 1;
+}
+.tb-ai-sk2-l {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tb-ai-me .skw {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------- 사용량: 날짜별 막대 ---------- */
+.tb-ai-days {
+  padding-top: 4px;
+}
+.tb .tb-ai-days-r {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 22px;
+  margin: 0 0 8px;
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-ai-days-r b {
+  font-weight: 600;
+}
+.tb-ai-days-r span {
+  color: var(--tb-text-2);
+}
+.tb-ai-days-b {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 120px;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-ai-days-b.is-many {
+  gap: 1px;
+}
+.tb .tb-ai-days-b button {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+}
+.tb-ai-days-b i {
+  display: block;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--tb-mark-soft);
+}
+.tb-ai-days-b .is-today i {
+  background: var(--tb-mark);
+}
+.tb-ai-days-b .is-at i {
+  background: var(--tb-part-b);
+}
+.tb .tb-ai-days-x {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb .tb-ai-jobs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-ai-jobs b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-ai-jobs b.tb-down {
+  color: var(--tb-danger-text);
+}
+.tb-kv dd b.tb-lv {
+  margin-left: 0;
+}
+
+/* ---------- 사용량: 어디에 썼나 ---------- */
+.tb .tb-ai-brk > .tb-chips {
+  margin-bottom: 8px;
+}
+.tb-ai-brk-t {
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) minmax(80px, 1fr) max-content max-content max-content;
+  column-gap: 16px;
+}
+.tb-ai-brk-t.is-tok {
+  grid-template-columns: minmax(96px, max-content) minmax(64px, 1fr) max-content max-content max-content max-content max-content max-content;
+}
+.tb-ai-brk-h,
+.tb-ai-brk-r {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.tb-ai-brk-h {
+  min-height: 32px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-ai-brk-r {
+  min-height: 40px;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-ai-brk-r .l {
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-ai-brk-r .b {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--tb-sunken);
+}
+.tb-ai-brk-r .b i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tb-mark);
+}
+.tb-ai-brk-t .r {
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-ai-brk-r .v {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-ai-brk-r .t {
+  font: var(--tb-label);
+  font-weight: 400;
+}
+
+/* ---------- 사용량: 읽어주기 목소리 ---------- */
+.tb .tb-ai-tier {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-ai-tier li {
+  display: grid;
+  grid-template-columns: 168px minmax(80px, 1fr) 176px 48px;
+  align-items: center;
+  gap: 16px;
+  min-height: 40px;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-ai-tier .l {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.tb-ai-tier .b {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--tb-sunken);
+}
+.tb-ai-tier .b i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tb-mark);
+}
+.tb-ai-tier .b i.is-full {
+  background: var(--tb-mark-mute);
+}
+.tb-ai-tier .v {
+  color: var(--tb-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-ai-tier .p {
+  font-weight: 600;
+  text-align: right;
+}
+
+/* ---------- 계산 방법 (접힘) ---------- */
+.tb .tb-ai-how {
+  padding: 0;
+}
+.tb .tb-ai-how summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 0 24px;
+  font: var(--tb-body-xs);
+  font-weight: 500;
+  color: var(--tb-text-2);
+  list-style: none;
+  cursor: pointer;
+}
+.tb-ai-how summary::-webkit-details-marker {
+  display: none;
+}
+/* 옛 전역 '▸ · ▾' 표시는 쓰지 않는다 (오른쪽 화살표로 대신) */
+.tb .tb-ai-how > summary::before {
+  content: none;
+}
+.tb-ai-how summary svg {
+  transition: transform 0.16s ease-out;
+}
+.tb-ai-how[open] summary svg {
+  transform: rotate(180deg);
+}
+.tb .tb-ai-how ul {
+  margin: 0;
+  padding: 0 24px 20px 40px;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-ai-how li + li {
+  margin-top: 4px;
+}
+
+/* ---------- 음성: 기기별 실제 사용 ---------- */
+.tb-ai-dev {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) repeat(5, max-content);
+  column-gap: 20px;
+}
+.tb-ai-dev-h,
+.tb-ai-dev-r {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.tb-ai-dev-h {
+  min-height: 32px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-ai-dev-r {
+  padding: 8px 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-ai-dev .r {
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-ai-dev-r .l,
+.tb-ai-dev-r .r {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb-ai-dev-r .r {
+  align-items: flex-end;
+}
+.tb-ai-dev-r b {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-ai-dev-r small {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+}
+.tb-ai-dev-r .is-warn b {
+  color: var(--tb-warning-text);
+}
+
+/* ---------- 음성: 읽어주는 목소리 ---------- */
+.tb-ai-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-ai-row-l {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb-ai-row-l b {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-ai-row-l small {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-ai-row .tb-sel {
+  width: 240px;
+}
+.tb .tb-ai-sw {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--cool-300);
+  cursor: pointer;
+  transition: background-color 0.16s ease-out;
+}
+.tb .tb-ai-sw[aria-checked='true'] {
+  background: var(--cool-900);
+}
+.tb-ai-sw i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--cool-950) 20%, transparent);
+  transition: transform 0.16s ease-out;
+}
+.tb-ai-sw[aria-checked='true'] i {
+  transform: translateX(16px);
+}
+.tb-ai-snd {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+}
+.tb .tb-ai-snd p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: var(--tb-body-xs);
+}
+.tb-ai-snd p > span {
+  width: 48px;
+  color: var(--tb-text-2);
+}
+.tb-ai-snd small {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb .tb-ai-snd .tb-ai-snd-n {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+
+/* ---------- 음성: 보정 사전 ---------- */
+.tb-ai-fix-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-3);
+}
+.tb .tb-ai-rules {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-ai-rules li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+}
+.tb-ai-rules .a {
+  color: var(--tb-text-3);
+  text-align: center;
+}
+.tb-ai-rules b {
+  font-weight: 600;
+}
+.tb-ai-rules time {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+}
+.tb .tb-ai-me .tb-ai-gap {
+  margin-top: 16px;
+}
+
+/* ---------- 음성: 최근 인식 기록 ---------- */
+.tb .tb-ai-rl {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-ai-rl li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+}
+.tb-ai-rl time {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+}
+.tb-ai-rl .s {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tb-ai-rl .a {
+  margin: 0 8px;
+  color: var(--tb-text-3);
+}
+.tb-ai-rl .s b {
+  font-weight: 600;
+  color: var(--tb-success-text);
+}
+.tb-ai-rl .act {
+  display: flex;
+  gap: 4px;
+}
+.tb-ai-rl-ed {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+.tb-ai-rl-ed .h {
+  grid-column: 1 / -1;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+
+/* ---------- 음성: 인식률 시험 ---------- */
+.tb-ai-vt-f {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 12px 16px;
+}
+.tb .tb-ai-vt-f label,
+.tb-ai-vt-e {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+.tb-ai-vt-f label > span,
+.tb-ai-vt-e > span {
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb-ai-vt-e > b {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  font-weight: 500;
+}
+.tb-ai-vt-l {
+  margin-top: 12px;
+}
+.tb .tb-ai-vt-l > .tb-btn-text {
+  margin-left: -8px;
+}
+.tb-ai-vt-l > .tb-btn-text svg {
+  transition: transform 0.16s ease-out;
+}
+.tb-ai-vt-l > .tb-btn-text[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.tb .tb-ai-me .tb-ai-ta {
+  display: block;
+  height: auto;
+  min-height: 200px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  font: var(--tb-body-xs);
+  resize: vertical;
+}
+.tb-ai-vt-run {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 0 8px;
+  text-align: center;
+}
+.tb .tb-ai-vt-run .s {
+  margin: 0;
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb .tb-ai-vt-run .q {
+  margin: 12px 0 0;
+  font: var(--tb-title-xl);
+  color: var(--tb-text);
+  word-break: keep-all;
+}
+.tb .tb-ai-vt-run .p {
+  min-height: 22px;
+  margin: 8px 0 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb-ai-vt-res {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-ai-vt-sum {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.tb .tb-ai-vt-sum dt {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-ai-vt-sum dd {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 4px 0 0;
+  font: var(--tb-title-s);
+  font-variant-numeric: tabular-nums;
+}
+.tb-ai-vt-sum small {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb .tb-ai-vt-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-ai-vt-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-ai-vt-rows li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto 120px auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-ai-vt-rows .i {
+  font: var(--tb-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-3);
+}
+.tb-ai-vt-rows .e {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb-ai-vt-rows .e b {
+  font: var(--tb-body-xs);
+  font-weight: 500;
+}
+.tb-ai-vt-rows .e small {
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-ai-vt-rows .c {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: right;
+}
+
+/* ---------- 음성: 시험 기록 ---------- */
+.tb-ai-tlg {
+  display: grid;
+  grid-template-columns: minmax(104px, max-content) minmax(120px, 1fr) minmax(120px, 160px) max-content max-content max-content;
+  column-gap: 20px;
+}
+.tb-ai-tlg-h,
+.tb-ai-tlg-r {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.tb-ai-tlg-h {
+  min-height: 32px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb-ai-tlg-r {
+  padding: 8px 0;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  font-variant-numeric: tabular-nums;
+}
+.tb-ai-tlg .r {
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-ai-tlg-r .l {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb-ai-tlg-r .l b {
+  font-weight: 500;
+}
+.tb-ai-tlg-r .l small {
+  overflow: hidden;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-ai-tlg-r .g {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 8px;
+}
+.tb-ai-tlg-r .g .b {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--tb-sunken);
+}
+.tb-ai-tlg-r .g i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tb-mark);
+}
+.tb-ai-tlg-r .g b {
+  font-weight: 600;
+  text-align: right;
+}
+
+/* ---------- 좁을 때 ---------- */
+@container tbs (max-width: 699px) {
+  .tb-ai-sk2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tb-ai-tier li {
+    grid-template-columns: 136px minmax(60px, 1fr) 48px;
+  }
+  .tb-ai-tier .v {
+    display: none;
+  }
+  .tb-ai-dev {
+    column-gap: 12px;
+  }
+  .tb-ai-vt-f {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tb-ai-vt-f > .tb-btn {
+    justify-self: start;
+  }
+  .tb .tb-ai-vt-sum {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tb-ai-tlg {
+    grid-template-columns: minmax(96px, max-content) minmax(96px, 1fr) minmax(96px, 136px) max-content max-content;
+  }
+  .tb-ai-tlg > div > :nth-child(6) {
+    display: none;
+  }
+}

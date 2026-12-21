@@ -123,7 +123,7 @@ export function LiveCard({ data }: { data: SalesData }) {
   );
 }
 
-const KK_NONFOOD = /^(소주|맥주|막걸리|청하|무알콜맥주|음료|공기밥|날치알|우동사리|치즈사리|떡사리|쌈·야채·소스 추가|.*추가)$/;
+export const KK_NONFOOD = /^(소주|맥주|막걸리|청하|무알콜맥주|음료|공기밥|날치알|우동사리|치즈사리|떡사리|쌈·야채·소스 추가|.*추가)$/;
 
 /* ===== 일매출 달력 (기존 salesDayView) ===== */
 export function SalesDayView({ data, sub, set }: { data: SalesData; sub: Sub; set: SetSub }) {
@@ -352,8 +352,8 @@ export function SalesDayView({ data, sub, set }: { data: SalesData; sub: Sub; se
 }
 
 /* ---------- 시간대 (기존 hrsOf / hrsAvg) ---------- */
-interface HX { H: number[]; C: number[]; n: number; by: Record<string, number[]>; days?: number }
-function hOf(rows: Hrs[], d: string, stf: string): HX | null {
+export interface HX { H: number[]; C: number[]; n: number; by: Record<string, number[]>; days?: number }
+export function hOf(rows: Hrs[], d: string, stf: string): HX | null {
   const H = Array(24).fill(0), C = Array(24).fill(0), by: Record<string, number[]> = {};
   let n = 0;
   rows.forEach((x) => {
@@ -364,7 +364,7 @@ function hOf(rows: Hrs[], d: string, stf: string): HX | null {
   });
   return n ? { H, C, n, by } : null;
 }
-function hAvg(rows: Hrs[], days: string[], stf: string): HX | null {
+export function hAvg(rows: Hrs[], days: string[], stf: string): HX | null {
   const A = days.map((d) => hOf(rows, d, stf)).filter((o): o is HX => !!o && sum(o.H) > 0);
   if (!A.length) return null;
   const H = Array(24).fill(0), C = Array(24).fill(0), by: Record<string, number[]> = {};
@@ -494,10 +494,10 @@ function HourCard({ data, sel, stf, cur, sub, set }: { data: SalesData; sel: str
 }
 
 /* ===== 점심 · 저녁 매출 (기존 ldCard · 16시 전 결제 = 점심, 16시부터 = 저녁 · 2026-09-01부터) ===== */
-const LD_CUT = 16, LD_FROM = '2026-09-01';
-type LdDay = { l: number; d: number; by: Record<string, [number, number]> };
-type LdSum = { l: number; d: number; n: number; by: Record<string, [number, number, number]> };
-function ldSum(M: Record<string, LdDay>, pred: (d: string) => boolean): LdSum {
+export const LD_CUT = 16, LD_FROM = '2026-09-01';
+export type LdDay = { l: number; d: number; by: Record<string, [number, number]> };
+export type LdSum = { l: number; d: number; n: number; by: Record<string, [number, number, number]> };
+export function ldSum(M: Record<string, LdDay>, pred: (d: string) => boolean): LdSum {
   const o: LdSum = { l: 0, d: 0, n: 0, by: {} };
   Object.entries(M).forEach(([dt, x]) => {
     if (!pred(dt)) return;

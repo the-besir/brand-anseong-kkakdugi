@@ -11,3 +11,4 @@ export { ChipBar } from './components/chip-bar';
 export { NotificationBell, type NotificationItem } from './components/notification-bell';
 export { Sk, SkWrap, SkLines, SkKpis, SkChart, SkTable, SkList, SkCards, SkChips, SkForm, SkCal, SkChat, SkMap, SkBlock, SkPage, type SkKind } from './components/skeleton';
 export { DevicePerms, askDevicePerm, getDevicePerms, type PermKey } from './components/device-perms';
+export { TbTabs, TbSeg, TbStepper, TbSelect, TbStats, TbSection, TbPanel, TbDelta, TbTag, TbTrendChart, TbSpark, TbSplit, TbSplitTall, type TbOption, type TbStat, type TbTrendPoint } from './tb';

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Card, Empty, toast, SkCards, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { useSkin } from '@/design/skin';
+import { ApprovalsN } from './v2/approvals-n';
 
 type Status = 'PENDING' | 'APPROVED' | 'EXECUTED' | 'FAILED' | 'REJECTED' | 'EXPIRED';
 
@@ -51,7 +53,13 @@ const dt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
 /** 승인함: 밖으로 나가는 일(게시·답글·발주 입력·문자)을 확인하고 승인하거나 반려한다 */
+/** 2차 시안(skin=n)은 v2/approvals-n.tsx (2026-12-19 연결) */
 export default function ApprovalsPage() {
+  const skin = useSkin();
+  return skin === 'n' ? <ApprovalsN /> : <ApprovalsLegacy />;
+}
+
+function ApprovalsLegacy() {
   const { me } = useMe();
   const [filter, setFilter] = useState<Status | ''>('PENDING');
   const [rows, setRows] = useState<ApprovalRow[] | null>(null);

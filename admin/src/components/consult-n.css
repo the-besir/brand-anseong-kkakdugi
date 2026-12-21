@@ -1,0 +1,577 @@
+/* 깍두기 상담 창 · 떠 있는 상담 버튼: 2차 시안 (html[data-tb='n']) 에서만 건다.
+ * 원본 모양은 packages/ui/src/styles/kk.css (.cs-* · .wkfab) 그대로 둔다.
+ * Krea 대화 화면 느낌: 흰 판 · 회색 입력 길(모서리 24, 색 테두리 없음) · 답은 흰 바탕 위 글 · 탭은 회색 길.
+ * 내 질문 말풍선은 선택지 cs_me (#kcon[data-me]) */
+
+/* ---------- 판 ---------- */
+html[data-tb='n'] #kcon .cs-dim {
+  background: rgba(18, 22, 28, 0.12);
+  backdrop-filter: none;
+}
+html[data-tb='n'] #kcon .cs-pan {
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  border: 0;
+  border-radius: var(--tb-r-xl);
+  background: var(--white);
+  color: var(--tb-text);
+  font-family: var(--tb-font);
+  box-shadow: 0 24px 48px -12px rgba(18, 22, 28, 0.24);
+}
+/* 좁은 화면: 화면 전체를 덮는 한 장 (원본도 640 아래는 꽉 채운다) */
+@media (max-width: 640px) {
+  html[data-tb='n'] #kcon .cs-pan {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+html[data-tb='n'] #kcon .cs-pan.drag {
+  outline: 2px dashed var(--tb-line-strong);
+  outline-offset: -8px;
+}
+
+/* ---------- 머리 ---------- */
+html[data-tb='n'] #kcon .cs-hd {
+  gap: 12px;
+  padding: 20px 16px 16px 20px;
+  border-bottom: 0;
+}
+html[data-tb='n'] #kcon .cs-hd b {
+  display: block;
+  font: 600 16px/24px var(--tb-font);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-hd .xs {
+  font: 400 12px/18px var(--tb-font);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-hav {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+}
+html[data-tb='n'] #kcon .cs-hd .cs-ib {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tb-ctl-bg);
+  font: 500 13px/20px var(--tb-font);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-hd .cs-ib:hover {
+  background: var(--tb-ctl-bg-hover);
+}
+html[data-tb='n'] #kcon .cs-hd .cs-ib.x {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+  background: none;
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-hd .cs-ib.x:hover {
+  background: var(--tb-ctl-bg);
+  color: var(--tb-text);
+}
+
+/* ---------- 주제 탭: 회색 길 위에 고른 칸만 흰 면 (대시보드 '이번 달 / 열두 달' 과 같은 모양) ---------- */
+html[data-tb='n'] #kcon .chipbar.cs-tabs {
+  flex: none;
+  gap: 4px;
+  margin: 0 20px 8px;
+  padding: 2px;
+  /* 안쪽 4 중 2는 같은 색 테두리: 가로로 넘친 탭이 길 모서리까지 삐져나오지 않고 테두리 안에서 잘린다 */
+  border: 2px solid var(--tb-ctl-bg);
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+}
+html[data-tb='n'] #kcon .chipbar.cs-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: none;
+  font: 500 13px/20px var(--tb-font);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .chipbar.cs-tabs > button:hover {
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .chipbar.cs-tabs > button.on {
+  background: var(--white);
+  box-shadow: var(--tb-shadow-lift);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .chipbar.cs-tabs .cs-cn {
+  display: inline;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: 500 12px/20px var(--tb-font);
+  color: var(--tb-text-3);
+}
+
+/* ---------- 대화 ---------- */
+html[data-tb='n'] #kcon .cs-body {
+  gap: 24px;
+  padding: 16px 20px 16px;
+}
+html[data-tb='n'] #kcon .cs-body > .col {
+  gap: 16px !important;
+}
+html[data-tb='n'] #kcon .cs-m {
+  gap: 0;
+}
+/* 답 옆 큐브는 빼고 답 글을 판 너비로 */
+html[data-tb='n'] #kcon .cs-av {
+  display: none;
+}
+html[data-tb='n'] #kcon .cs-b {
+  font: 400 14px/24px var(--tb-font);
+  word-break: keep-all;
+}
+
+/* 내 질문: 기본 회색 */
+html[data-tb='n'] #kcon .cs-m.me .cs-b {
+  max-width: 80%;
+  padding: 8px 16px;
+  border-radius: 20px;
+  border-bottom-right-radius: 20px;
+  background: var(--tb-ctl-bg);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon[data-me='dark'] .cs-m.me .cs-b {
+  background: var(--tb-text);
+  color: var(--white);
+}
+html[data-tb='n'] #kcon[data-me='brand'] .cs-m.me .cs-b {
+  background: var(--tb-accent);
+  color: var(--white);
+}
+html[data-tb='n'] #kcon .cs-tg {
+  margin-right: 8px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--white);
+  font: 500 12px/20px var(--tb-font);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-fl {
+  gap: 4px;
+  margin-bottom: 4px;
+}
+html[data-tb='n'] #kcon .cs-fl span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--white);
+  font: 500 12px/18px var(--tb-font);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon:is([data-me='dark'], [data-me='brand']) .cs-m.me :is(.cs-tg, .cs-fl span) {
+  background: color-mix(in srgb, var(--white) 18%, transparent);
+  color: var(--white);
+}
+
+/* 답: 흰 바탕 위 글 (상자 없음) */
+html[data-tb='n'] #kcon .cs-m.ai .cs-b {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-m.ai .cs-b.err {
+  padding: 12px 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-danger-bg);
+  color: var(--tb-danger-text);
+}
+html[data-tb='n'] #kcon .cs-b h4 {
+  margin: 16px 0 4px;
+  font: 600 15px/24px var(--tb-font);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-b h5 {
+  margin: 12px 0 4px;
+  font: 600 14px/22px var(--tb-font);
+}
+html[data-tb='n'] #kcon .cs-b h4:first-child,
+html[data-tb='n'] #kcon .cs-b h5:first-child {
+  margin-top: 0;
+}
+html[data-tb='n'] #kcon .cs-b p {
+  margin: 0 0 8px;
+}
+html[data-tb='n'] #kcon .cs-b ul,
+html[data-tb='n'] #kcon .cs-b ol {
+  margin: 4px 0 12px;
+  padding-left: 20px;
+}
+html[data-tb='n'] #kcon .cs-b li {
+  margin: 2px 0;
+}
+html[data-tb='n'] #kcon .cs-b li::marker {
+  color: var(--tb-text-3);
+}
+html[data-tb='n'] #kcon .cs-b ul.ck {
+  padding-left: 0;
+}
+html[data-tb='n'] #kcon .cs-b ul.ck li::before {
+  color: var(--tb-text-3);
+  font-weight: 400;
+}
+html[data-tb='n'] #kcon .cs-b ul.ck li.on::before {
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-b hr {
+  margin: 12px 0;
+  border-top-color: var(--tb-line);
+}
+html[data-tb='n'] #kcon .cs-b code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--tb-ctl-bg);
+  font-size: 13px;
+}
+html[data-tb='n'] #kcon .cs-m.ai .cs-b a {
+  color: var(--tb-text);
+  text-decoration: underline;
+  text-decoration-color: var(--tb-line-strong);
+  text-underline-offset: 2px;
+}
+
+/* 표: 선 없는 옅은 면, 가로줄만 */
+html[data-tb='n'] #kcon .cs-tw {
+  margin: 8px 0 12px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-block);
+}
+html[data-tb='n'] #kcon .cs-tw table {
+  font: 400 13px/20px var(--tb-font);
+}
+html[data-tb='n'] #kcon .cs-tw th,
+html[data-tb='n'] #kcon .cs-tw td {
+  padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+html[data-tb='n'] #kcon .cs-tw tr:last-child td {
+  border-bottom: 0;
+}
+html[data-tb='n'] #kcon .cs-tw th {
+  background: none;
+  font: 500 12px/18px var(--tb-font);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-tw td.rk3 {
+  font-weight: 600;
+  color: var(--tb-danger-text);
+}
+html[data-tb='n'] #kcon .cs-tw td.rk2 {
+  font-weight: 600;
+  color: var(--tb-warning-text);
+}
+html[data-tb='n'] #kcon .cs-tw td.rk1 {
+  font-weight: 600;
+  color: var(--tb-success-text);
+}
+html[data-tb='n'] #kcon .cs-disc {
+  margin-top: 12px !important;
+  padding-top: 8px;
+  border-top: 1px solid var(--tb-line);
+  font: 400 12px/18px var(--tb-font);
+  color: var(--tb-text-2);
+}
+
+/* 참고 · 복사 · 시각 */
+html[data-tb='n'] #kcon .cs-src {
+  gap: 4px;
+  margin-top: 12px;
+  font: 400 12px/18px var(--tb-font);
+  color: var(--tb-text-3);
+}
+html[data-tb='n'] #kcon .cs-m.ai .cs-src a {
+  margin-left: 4px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tb-ctl-bg);
+  font: 500 12px/18px var(--tb-font);
+  color: var(--tb-text-2);
+  text-decoration: none;
+}
+html[data-tb='n'] #kcon .cs-m.ai .cs-src a:hover {
+  background: var(--tb-ctl-bg-hover);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-act {
+  gap: 8px;
+  margin-top: 8px;
+}
+html[data-tb='n'] #kcon .cs-act button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: 500 12px/18px var(--tb-font);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-act button:hover {
+  background: var(--tb-ctl-bg);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-m.ai .cs-b.err .cs-act button {
+  margin-left: 0;
+  background: var(--white);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-act .xs {
+  margin-left: 0;
+  font: 400 12px/18px var(--tb-font);
+  color: var(--tb-text-3);
+}
+html[data-tb='n'] #kcon .cs-b .xs.mut {
+  font: 400 12px/18px var(--tb-font);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-typing {
+  height: 24px;
+  align-items: center;
+}
+html[data-tb='n'] #kcon .cs-typing i {
+  width: 6px;
+  height: 6px;
+  background: var(--tb-text-3);
+}
+
+/* 처음 화면 */
+html[data-tb='n'] #kcon .cs-wel {
+  padding: 8px 0;
+}
+html[data-tb='n'] #kcon .cs-wel > :first-child {
+  margin: 0 auto 16px;
+}
+html[data-tb='n'] #kcon .cs-wel h3 {
+  margin: 0 0 8px;
+  font: 600 20px/28px var(--tb-font);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-wel p {
+  margin: 0 0 24px;
+  font: 400 14px/22px var(--tb-font);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-ex {
+  gap: 8px;
+}
+html[data-tb='n'] #kcon .cs-ex button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+  font: 500 14px/20px var(--tb-font);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-ex button:hover {
+  background: var(--tb-ctl-bg-hover);
+}
+html[data-tb='n'] #kcon .cs-ex button svg {
+  flex: none;
+  color: var(--tb-text-2);
+}
+
+/* ---------- 입력 길: 회색 · 모서리 24 · 색 테두리 없음 ---------- */
+html[data-tb='n'] #kcon .cs-in {
+  padding: 8px 16px 16px;
+  border-top: 0;
+}
+html[data-tb='n'] #kcon .cs-row {
+  align-items: flex-end;
+  gap: 4px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--tb-r-xl);
+  background: var(--tb-ctl-bg);
+  box-shadow: none;
+}
+html[data-tb='n'] #kcon .cs-row:focus-within {
+  border: 0;
+  box-shadow: none;
+}
+html[data-tb='n'] #kcon .cs-row .cs-ib {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-row .cs-ib:hover {
+  background: var(--tb-ctl-bg-hover);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-row textarea {
+  min-height: 40px;
+  padding: 8px 4px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font: 400 14px/24px var(--tb-font);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-row textarea::placeholder {
+  color: var(--tb-text-3);
+}
+html[data-tb='n'] #kcon .cs-send {
+  width: 40px;
+  height: 40px;
+  border-radius: 16px;
+  background: var(--tb-accent);
+  color: var(--white);
+}
+html[data-tb='n'] #kcon .cs-send:hover:not(:disabled) {
+  background: var(--tb-accent-strong);
+}
+html[data-tb='n'] #kcon .cs-send:disabled {
+  opacity: 1;
+  background: var(--tb-ctl-bg-hover);
+  color: var(--tb-text-3);
+}
+html[data-tb='n'] #kcon .cs-note {
+  margin-top: 8px;
+  font: 400 12px/18px var(--tb-font);
+  color: var(--tb-text-3);
+}
+
+/* 붙인 파일 */
+html[data-tb='n'] #kcon .cs-files {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+html[data-tb='n'] #kcon .cs-fc {
+  gap: 8px;
+  padding: 4px 4px 4px 4px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+}
+html[data-tb='n'] #kcon .cs-fc img,
+html[data-tb='n'] #kcon .cs-fc > b {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--white);
+  font: 600 12px/18px var(--tb-font);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-fc em {
+  font: 500 12px/18px var(--tb-font);
+  color: var(--tb-text);
+}
+html[data-tb='n'] #kcon .cs-fc small {
+  font: 400 12px/18px var(--tb-font);
+  color: var(--tb-text-3);
+}
+html[data-tb='n'] #kcon .cs-fc button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] #kcon .cs-fc button:hover {
+  background: var(--tb-ctl-bg-hover);
+}
+
+/* ---------- 떠 있는 상담 버튼 (wake.tsx #wkfab) ----------
+ * 원본은 어두운 알약 + 빛나는 주황 구슬. 2차는 흰 알약 · 옅은 그림자 · 깍두기 큐브 그대로 · 마이크는 선 아이콘 */
+html[data-tb='n'] body #wkfab {
+  gap: 8px !important;
+  height: 48px;
+  padding: 0 8px 0 8px !important;
+  border: 0 !important;
+  border-radius: var(--tb-r-xl) !important;
+  background: var(--white) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 8px 24px -8px rgba(18, 22, 28, 0.18), 0 1px 2px rgba(18, 22, 28, 0.06) !important;
+  font-family: var(--tb-font);
+  color: var(--tb-text) !important;
+}
+html[data-tb='n'] body #wkfab:hover {
+  background: var(--tb-block) !important;
+}
+html[data-tb='n'] body #wkfab::before {
+  display: none;
+}
+html[data-tb='n'] body #wkfab .kcube {
+  display: block !important;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  perspective: 200px;
+}
+html[data-tb='n'] body #wkfab .kcube .kc i {
+  border-radius: 8px;
+}
+html[data-tb='n'] body #wkfab .kcube .f1 { transform: translateZ(16px); }
+html[data-tb='n'] body #wkfab .kcube .f2 { transform: rotateY(180deg) translateZ(16px); }
+html[data-tb='n'] body #wkfab .kcube .f3 { transform: rotateY(90deg) translateZ(16px); }
+html[data-tb='n'] body #wkfab .kcube .f4 { transform: rotateY(-90deg) translateZ(16px); }
+html[data-tb='n'] body #wkfab .kcube .f5 { transform: rotateX(90deg) translateZ(16px); }
+html[data-tb='n'] body #wkfab .kcube .f6 { transform: rotateX(-90deg) translateZ(16px); }
+html[data-tb='n'] body #wkfab > span {
+  padding-right: 8px;
+  font: 600 14px/20px var(--tb-font);
+}
+html[data-tb='n'] body #wkfab .wk-mic {
+  width: 32px;
+  height: 32px;
+  margin-left: -4px;
+  border-radius: 16px;
+  background: var(--tb-ctl-bg);
+  color: var(--tb-text-2);
+}
+html[data-tb='n'] body #wkfab .wk-mic:hover {
+  background: var(--tb-ctl-bg-hover);
+  color: var(--tb-text);
+}
+/* 듣는 중 · 대기 중: 테두리 색 대신 옅은 띠 */
+html[data-tb='n'] body #wkfab.on,
+html[data-tb='n'] body #wkfab.hear {
+  box-shadow: 0 0 0 2px var(--tb-line-strong), 0 8px 24px -8px rgba(18, 22, 28, 0.18) !important;
+}

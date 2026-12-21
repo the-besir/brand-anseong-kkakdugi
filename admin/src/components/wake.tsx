@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChatItem } from '@the-besir/shared';
-import { askDevicePerm, getDevicePerms, toast } from '@the-besir/ui';
+import { askDevicePerm, getDevicePerms, Icon, toast } from '@the-besir/ui';
+import { useSkin } from '@/design/skin';
 import { api, useMe } from '@the-besir/web/client';
 import { loadTpl, score, threshold } from '@/lib/kws';
 import { openWakeSetup, WakeSetupHint, WakeSetupSheet } from './wake-setup';
@@ -1419,6 +1420,8 @@ export function WakeLayer() {
     };
   }, []);
 
+  // 2차 시안이면 상담 버튼의 🎙 를 선 아이콘으로 (모양은 consult-n.css)
+  const skinN = useSkin() === 'n';
   // 마이크가 막혀 있으면 안내 (기존 micWarn)
   const [blocked, setBlocked] = useState(false);
   useEffect(() => {
@@ -1497,7 +1500,7 @@ export function WakeLayer() {
               wakeNow();
             }}
           >
-            🎙
+            {skinN ? <Icon name="mic" size={16} /> : '🎙'}
           </i>
         )}
       </button>

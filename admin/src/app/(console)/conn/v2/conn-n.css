@@ -1,0 +1,1196 @@
+/* =====================================================================
+ * 연동 2차 (2026-12-19). 이 화면에서만 실린다 (conn-n.tsx 에서 불러옴).
+ * 색은 뜻이 있을 때만: 끊김 --tb-down · 확인 전 --tb-warn. 연결됨은 회색으로 두어 문제가 먼저 보이게 한다.
+ * ===================================================================== */
+
+/* 연결됨은 조용하게: 이 화면에서는 초록 대신 회색 (공용 .tb-lv · 상태 막대를 이 화면 안에서만 고침) */
+.tb-conn .tb-lv.is-ok {
+  background: var(--tb-sunken);
+  color: var(--tb-text-2);
+}
+.tb-conn .tb-lvbar i.is-ok,
+.tb-conn .tb-lvbar-l i.is-ok {
+  background: var(--cool-300);
+}
+.tb-conn-anchor {
+  scroll-margin-top: 72px;
+}
+
+/* ---------- 윗부분 오른쪽 A: 다시 연결할 계정 ---------- */
+.tb .tb-conn-todo {
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.tb-conn-todo li {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-conn-todo li > .tb-lv {
+  justify-self: start;
+}
+.tb .tb-conn-todo p {
+  margin: 0;
+}
+.tb .tb-conn-todo .t {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-conn-todo .t span {
+  margin-left: 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb .tb-conn-todo .d {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-conn-hero .tb-hero-c > .tb-foot {
+  margin-top: 12px;
+}
+
+/* ---------- 윗부분 오른쪽 B: 서비스 판 ---------- */
+.tb-conn-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 8px;
+  padding: 8px 0 12px;
+}
+.tb .tb-conn-bc {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+  text-align: left;
+}
+.tb .tb-conn-bc:hover {
+  border-color: var(--tb-line-strong);
+}
+.tb .tb-conn-bc.is-risk {
+  background: var(--tb-danger-bg);
+}
+.tb .tb-conn-bc.is-warn {
+  background: var(--tb-warning-bg);
+}
+.tb-conn-bc .n {
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-conn-bc .s {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tb-conn-bc .s,
+.tb-conn-bc .w {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-conn-bc .w {
+  overflow-wrap: anywhere;
+}
+.tb-conn-bc .pt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 4px 0;
+}
+/* 계정 점 (서비스 판 · 매장 판 · 범례가 같이 쓴다) */
+.tb-conn-bc .pt i,
+.tb-conn-sb-r .c i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--cool-300);
+}
+.tb-conn-bc .pt i.is-risk,
+.tb-conn-sb-r .c i.is-risk,
+.tb-sw.tb-conn-k-risk {
+  background: var(--tb-danger);
+}
+.tb-conn-bc .pt i.is-warn,
+.tb-conn-sb-r .c i.is-warn,
+.tb-sw.tb-conn-k-warn {
+  background: var(--tb-warning);
+}
+.tb-sw.tb-conn-k-ok {
+  background: var(--cool-300);
+}
+.tb-sw.tb-conn-k-none {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--tb-line-strong);
+}
+
+/* ---------- 윗부분 오른쪽 C: 매장 판 ---------- */
+.tb-conn-sb {
+  padding-top: 4px;
+}
+.tb .tb-conn-sb-r {
+  display: grid;
+  grid-template-columns: 104px repeat(6, minmax(0, 1fr));
+  column-gap: 8px;
+  align-items: center;
+  width: 100%;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--tb-r-s);
+  background: none;
+  text-align: left;
+}
+.tb .tb-conn-sb-r:not(.is-h):hover {
+  background: var(--tb-hover);
+}
+.tb .tb-conn-sb-r.is-h {
+  height: 32px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-conn-sb-r .n {
+  overflow: hidden;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-conn-sb-r.is-bad .n {
+  font-weight: 600;
+}
+.tb-conn-sb-r .c {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+.tb-conn-sb-r .c em {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--tb-line-strong);
+}
+.tb .tb-conn-sb-k {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 12px 0 0;
+}
+.tb-conn-sb-k .tb-sw {
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+}
+
+/* ---------- 모든 계정: 조절 줄 ---------- */
+.tb-conn-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.tb-conn-q {
+  position: relative;
+  display: block;
+  width: 200px;
+}
+.tb-conn-q svg {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  color: var(--tb-text-3);
+}
+.tb .tb-conn-q .tb-in {
+  padding-left: 36px;
+}
+.tb-conn-cnt {
+  margin-left: auto;
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+
+/* ---------- 모든 계정: 표 (서비스별 · 상태순) ---------- */
+.tb-conn-th,
+.tb .tb-conn-r {
+  display: grid;
+  grid-template-columns: 128px minmax(176px, 1.1fr) 96px minmax(180px, 1.4fr) 72px 248px;
+  grid-template-areas: 'w id pw st t a';
+  column-gap: 16px;
+  align-items: center;
+}
+.tb-conn-th.has-k,
+.tb .tb-conn-r.has-k {
+  grid-template-columns: 148px minmax(176px, 1.1fr) 96px minmax(180px, 1.4fr) 72px 248px;
+}
+.tb-conn-th {
+  height: 40px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-conn-th > :nth-child(5) {
+  text-align: right;
+}
+.tb .tb-conn-r {
+  min-height: 56px;
+  margin: 0 -12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb .tb-conn-r.is-risk {
+  border-radius: var(--tb-r-m);
+  border-bottom-color: transparent;
+  background: var(--tb-danger-bg);
+}
+.tb-conn-w,
+.tb-conn-k {
+  grid-area: w;
+}
+.tb-conn-w {
+  font: var(--tb-body-xs);
+  font-weight: 500;
+  color: var(--tb-text);
+}
+.tb-conn-k {
+  display: flex;
+  flex-direction: column;
+}
+.tb-conn-k .k {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-conn-k .w {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-conn-id {
+  display: flex;
+  flex-direction: column;
+  grid-area: id;
+  min-width: 0;
+}
+.tb-conn-id .u {
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  overflow-wrap: anywhere;
+}
+.tb-conn-id .x {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  overflow-wrap: anywhere;
+}
+.tb-conn-pw {
+  grid-area: pw;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-conn-pw.is-off {
+  font-weight: 600;
+  color: var(--tb-danger-text);
+}
+.tb-conn-pw .p,
+.tb-conn-t .p {
+  display: none;
+}
+.tb-conn-st {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  grid-area: st;
+  min-width: 0;
+}
+.tb-conn-st .m {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-conn-r.is-risk .tb-conn-st .m {
+  color: var(--tb-text);
+}
+.tb-conn-t {
+  grid-area: t;
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-conn-a {
+  grid-area: a;
+  justify-self: end;
+}
+.tb-conn-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* 검토 메모 (2026-12-19): 글자 버튼은 마우스를 올려야 면이 보여 버튼끼리 구분이 안 됐다 → 처음부터 회색 면 */
+.tb .tb-conn-acts .tb-btn {
+  padding: 0 12px;
+}
+/* 지우기: 다른 삭제 버튼(연결 끊기 등)과 같은 위계. 빨강 글자 + 휴지통, 마우스 올리면 옅은 빨강 면 */
+.tb .tb-conn-acts .tb-conn-del {
+  gap: 4px;
+  padding: 0 12px 0 8px;
+  color: var(--tb-danger-text) !important;
+}
+.tb .tb-conn-acts .tb-conn-del:hover {
+  background: var(--tb-danger-bg) !important;
+}
+/* 끊긴 계정 줄 conn_risk (검토 메모 2026-12-19: 빨강 면이 위 선에 붙어 보였다)
+ * A: 면 없이 상태 이름표 · 이유 글자만 빨강 / B: 면은 두고 위아래 선에서 띄운다 */
+.tb-conn[data-risk='a'] .tb-conn-r.is-risk {
+  border-radius: 0;
+  border-bottom-color: var(--tb-line);
+  background: none;
+}
+.tb-conn[data-risk='a'] .tb-conn-r.is-risk .tb-conn-st .m {
+  color: var(--tb-danger-text);
+}
+.tb-conn[data-risk='b'] .tb-conn-r.is-risk {
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+
+/* 서비스별 묶음 머리 줄 */
+.tb-conn-kh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--tb-line-strong);
+}
+.tb-conn-kb:first-of-type .tb-conn-kh {
+  margin-top: 16px;
+}
+.tb-conn-kh > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  min-width: 0;
+}
+.tb-conn-kh b {
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-conn-kh .c {
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-conn-kh .u {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-3);
+}
+.tb-conn-kh .tb-btn-text {
+  flex: none;
+}
+
+/* ---------- 모든 계정 B: 매장별 한 줄 ---------- */
+.tb-conn-ob-r {
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-conn-ob-r .n {
+  display: flex;
+  flex-direction: column;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-conn-ob-r .n em {
+  font: var(--tb-caption);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-conn-ob-r .L {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.tb .tb-conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-m);
+  background: var(--tb-surface);
+  font: var(--tb-label);
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb .tb-conn-pill:hover:not(:disabled) {
+  border-color: var(--tb-line-strong);
+  background: var(--tb-hover);
+}
+.tb .tb-conn-pill:disabled {
+  cursor: default;
+}
+.tb-conn-pill i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--cool-300);
+}
+.tb-conn-pill em {
+  font: var(--tb-caption);
+  font-style: normal;
+  font-weight: 500;
+}
+.tb .tb-conn-pill.is-risk {
+  border-color: transparent;
+  background: var(--tb-danger-soft);
+}
+.tb-conn-pill.is-risk i {
+  background: var(--tb-danger);
+}
+.tb-conn-pill.is-risk em {
+  color: var(--tb-danger-text);
+}
+.tb .tb-conn-pill.is-warn {
+  border-color: transparent;
+  background: var(--tb-warning-soft);
+}
+.tb-conn-pill.is-warn i {
+  background: var(--tb-warning);
+}
+.tb-conn-pill.is-warn em {
+  color: var(--tb-warning-text);
+}
+
+/* 비어 있음 · 오류 */
+.tb-conn-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 0 8px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-conn-none p {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb-panel > .tb-conn-none:first-child {
+  padding-top: 8px;
+  border-top: 0;
+}
+
+/* ---------- 바로가기 ---------- */
+.tb-conn-lnk {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 32px;
+}
+.tb .tb-conn-lnk .tb-h3 {
+  margin: 0 0 4px;
+}
+.tb .tb-conn-lnk ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb .tb-conn-lnk a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  column-gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--tb-line);
+  color: var(--tb-text);
+  text-decoration: none;
+}
+.tb-conn-lnk a .l {
+  font: var(--tb-body-xs);
+  font-weight: 500;
+}
+.tb-conn-lnk a .h {
+  grid-row: 2;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  overflow-wrap: anywhere;
+}
+.tb-conn-lnk a svg {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  color: var(--tb-text-3);
+}
+.tb-conn-lnk a:hover .l {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb-conn-lnk a:hover svg {
+  color: var(--tb-text);
+}
+
+/* ---------- 팝업 ---------- */
+.tb-conn-dlg {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: safe center;
+  padding: 64px 32px;
+  overflow-y: auto;
+  background: rgba(18, 22, 28, 0.32);
+}
+.tb-conn-dlg-box {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  max-width: 100%;
+  border-radius: var(--tb-r-l);
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-pop);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.tb-conn-dlg-box:focus {
+  outline: none;
+}
+.tb-conn-dlg-h {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 20px 0 24px;
+}
+.tb-conn-dlg-h > div {
+  flex: 1;
+  min-width: 0;
+}
+.tb .tb-conn-dlg-h h2 {
+  margin: 0;
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}
+.tb .tb-conn-dlg-h p {
+  margin: 4px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-conn-dlg-x {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-2);
+}
+.tb .tb-conn-dlg-x:hover {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb-conn-dlg-b {
+  padding: 20px 24px 24px;
+}
+.tb-conn-dlg-f {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-conn-dlg-t {
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb-conn-dlg-st {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 12px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-sunken);
+}
+.tb-conn-dlg-st.is-risk {
+  background: var(--tb-danger-bg);
+}
+.tb-conn-dlg-st.is-warn {
+  background: var(--tb-warning-bg);
+}
+.tb-conn-dlg-st .tb-lv {
+  flex: none;
+  margin-top: 2px;
+  background: var(--tb-surface);
+}
+.tb .tb-conn-dlg-st p {
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text);
+}
+.tb-conn-fg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+}
+.tb-conn-fg + .tb-conn-f,
+.tb-conn-f + .tb-conn-f,
+.tb-conn-f + .tb-conn-fg,
+.tb-conn-hint + .tb-conn-f,
+.tb-conn-hint + .tb-conn-fg {
+  margin-top: 16px;
+}
+.tb-conn-f {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tb-conn-fg > .tb-conn-f {
+  margin-top: 0;
+}
+.tb-conn-f > .tb-chips {
+  align-self: flex-start;
+}
+.tb-conn-f > span {
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+}
+.tb-conn-f > span em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--tb-text-3);
+}
+.tb .tb-conn-ro {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-sunken);
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+}
+.tb .tb-conn-hint {
+  margin: 8px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb .tb-conn-safe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-conn-safe svg {
+  flex: none;
+  color: var(--tb-text-3);
+}
+.tb-conn-dlg .tb-sel {
+  width: 100%;
+}
+.tb.tb-conn-dlg .tb-sel-btn {
+  width: 100%;
+}
+.tb-conn-dlg .tb-sel-l {
+  display: none;
+}
+.tb.tb-conn-dlg .tb-sel-v {
+  flex: 1;
+  min-width: 0;
+  font: var(--tb-body-xs);
+}
+.tb-conn-dlg .tb-pop {
+  width: 100%;
+}
+.tb-conn-dlg .tb-in:focus {
+  border-color: var(--tb-text) !important;
+  box-shadow: none !important;
+}
+.tb .tb-btn.tb-conn-btn-del {
+  border-color: var(--tb-danger-text);
+  color: var(--tb-danger-text);
+}
+.tb .tb-btn.tb-conn-btn-del:hover {
+  background: var(--tb-danger-bg);
+}
+
+/* =====================================================================
+ * 좁은 화면: 본문 폭 기준 (900 미만 · 700 미만)
+ * ===================================================================== */
+@container tbs (max-width: 899px) {
+  .tb-conn-th {
+    display: none;
+  }
+  .tb .tb-conn-r,
+  .tb .tb-conn-r.has-k {
+    grid-template-columns: 120px minmax(0, 1fr) 128px 248px;
+    grid-template-areas:
+      'w id pw a'
+      'w st st t';
+    row-gap: 4px;
+  }
+  .tb .tb-conn-r.has-k {
+    grid-template-columns: 144px minmax(0, 1fr) 128px 248px;
+  }
+  .tb-conn-pw .p,
+  .tb-conn-t .p {
+    display: inline;
+  }
+  .tb-conn-st {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .tb-conn-lnk {
+    column-gap: 24px;
+  }
+  /* 윗부분 왼쪽이 두 칸이 될 때: 큰 숫자 · 설명 · 막대 · 범례를 위에서부터 붙이고, 남는 높이는 맨 아래로 */
+  .tb .tb-conn-hero .tb-hero-k {
+    grid-template-rows: repeat(4, auto) 1fr;
+  }
+  .tb .tb-conn-hero .tb-hero-k > .tb-kv {
+    grid-row: 1 / span 5;
+  }
+}
+@container tbs (max-width: 699px) {
+  .tb .tb-conn-r {
+    grid-template-columns: 96px minmax(0, 1fr) 112px 248px;
+  }
+  .tb .tb-conn-r.has-k {
+    grid-template-columns: 144px minmax(0, 1fr) 104px 248px;
+  }
+  .tb .tb-conn-hero .tb-hero-k > .tb-kv {
+    grid-row: auto;
+  }
+  .tb-conn-ob-r {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+  .tb-conn-lnk {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 24px;
+  }
+  .tb-conn-q {
+    width: 168px;
+  }
+  .tb .tb-conn-sb-r {
+    grid-template-columns: 88px repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* 연결됨 상태: 체크 + 한 줄 (이름표 없이) */
+.tb-conn-st.is-ok {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.tb-conn-st.is-ok svg {
+  flex: none;
+  color: var(--tb-text-3);
+}
+
+/* 수정 팝업 버튼 줄 왼쪽: 받기 · 지우기 */
+.tb-conn-dlg-side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  margin-left: -8px;
+}
+.tb .tb-conn-dlg-side .tb-conn-del:hover {
+  color: var(--tb-danger-text);
+}
+
+/* 한국어 설명은 낱말 단위로 줄을 바꾼다 (한 글자만 다음 줄로 떨어지지 않게) */
+.tb-conn-st .m,
+.tb-conn-todo .d,
+.tb-conn-hint,
+.tb-conn-dlg-st p {
+  word-break: keep-all;
+}
+
+/* 계정 줄 위아래 여백 conn_pad (3차 검토 메모 2026-12-19: 상태 글과 위아래 선이 너무 붙음, 원래 8) */
+.tb-conn[data-pad='a'] .tb-conn-r {
+  min-height: 64px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+.tb-conn[data-pad='b'] .tb-conn-r {
+  min-height: 64px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.tb-conn[data-pad='c'] .tb-conn-r {
+  min-height: 72px;
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+
+/* =====================================================================
+ * 휴대폰 (2차 틀 · 860 이하, 2026-12-19)
+ * 계정 줄은 머리 줄 없이 세로로: 매장 · 확인 시각 / 아이디 / 상태 / 비밀번호 / 버튼 줄.
+ * PC 는 그대로 둔다 (아래 규칙은 모두 이 안에서만).
+ * ===================================================================== */
+@media (max-width: 860px) {
+  /* 큰 덩어리: 공용 휴대폰 규칙의 판 안쪽 20 이 숫자 칸 안쪽과 겹쳐 44 가 되던 것 → 칸 안쪽만 20 */
+  html[data-tb='n'][data-mood='krea'] .tb-panel.tb-conn-hero {
+    padding: 0;
+  }
+  html[data-tb='n'] .tb .tb-conn-hero .tb-hero-k {
+    padding: 20px;
+  }
+  html[data-tb='n'] .tb .tb-conn-hero .tb-hero-c {
+    padding: 20px 20px 12px;
+  }
+  @container tbs (max-width: 559px) {
+    /* 다시 연결할 계정: 이름표 · 버튼 한 줄, 설명은 아래 전체 폭 */
+    html[data-tb='n'] .tb-conn-todo li {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'lv fx'
+        'tx tx';
+      row-gap: 8px;
+    }
+    html[data-tb='n'] .tb-conn-todo li > .tb-lv {
+      grid-area: lv;
+    }
+    html[data-tb='n'] .tb-conn-todo li > div {
+      grid-area: tx;
+    }
+    html[data-tb='n'] .tb-conn-todo li > .tb-btn {
+      grid-area: fx;
+      height: 40px;
+    }
+    html[data-tb='n'] .tb .tb-conn-todo .t span {
+      display: block;
+      margin-left: 0;
+    }
+    /* 서비스 묶음 머리: 이름 · 설명 한 덩어리, 계정 추가는 그 아래 */
+    html[data-tb='n'] .tb-conn-kh {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
+    html[data-tb='n'] .tb-conn-kh > span {
+      flex: 1 1 100%;
+    }
+    html[data-tb='n'] .tb-conn-kh .u {
+      word-break: keep-all;
+    }
+    html[data-tb='n'] .tb .tb-conn-kh .tb-btn-text {
+      margin-left: -8px;
+    }
+    /* 바로가기: 한 칸 */
+    html[data-tb='n'] .tb-conn-lnk {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    html[data-tb='n'] .tb .tb-conn-lnk a {
+      min-height: 48px;
+    }
+    /* 매장별 묶음: 매장 이름 위, 계정 이름표 아래 */
+    html[data-tb='n'] .tb-conn-ob-r {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 8px;
+    }
+    html[data-tb='n'] .tb .tb-conn-pill {
+      height: 40px;
+    }
+    /* 서비스 판: 두 칸씩 */
+    html[data-tb='n'] .tb-conn-board {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* 매장 판: 서비스 여섯 칸은 이 판 안에서만 옆으로 밀어 본다. 매장 이름 칸은 왼쪽에 붙여 둔다 */
+    html[data-tb='n'] .tb-conn-hero .tb-hero-c:has(> .tb-conn-sb),
+    html[data-tb='n'] .tb-conn-sb,
+    html[data-tb='n'] .tb .tb-conn-sb-r,
+    html[data-tb='n'] .tb-conn-sb-r > :first-child {
+      background-color: inherit;
+    }
+    html[data-tb='n'] .tb-conn-sb {
+      margin-right: -20px;
+      padding-right: 20px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    html[data-tb='n'] .tb-conn-sb::-webkit-scrollbar {
+      display: none;
+    }
+    html[data-tb='n'] .tb .tb-conn-sb-r {
+      grid-template-columns: 96px repeat(6, 48px);
+      width: max-content;
+      height: 40px;
+      padding: 0;
+    }
+    html[data-tb='n'] .tb .tb-conn-sb-r.is-h {
+      align-items: end;
+      height: auto;
+      padding-bottom: 4px;
+      white-space: normal;
+      word-break: keep-all;
+    }
+    html[data-tb='n'] .tb-conn-sb-r > :first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+    }
+    /* 찾기 칸은 남는 폭을 다 쓴다 */
+    html[data-tb='n'] .tb-conn-q {
+      flex: 1 1 160px;
+      width: auto;
+      min-width: 0;
+    }
+    html[data-tb='n'] .tb-conn-q svg {
+      top: 12px;
+    }
+    html[data-tb='n'] .tb .tb-conn-r,
+    html[data-tb='n'] .tb .tb-conn-r.has-k {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'w t'
+        'id id'
+        'st st'
+        'pw pw'
+        'a a';
+      row-gap: 4px;
+      column-gap: 12px;
+      align-items: start;
+    }
+    html[data-tb='n'] .tb-conn-t {
+      font: var(--tb-caption);
+      color: var(--tb-text-3);
+    }
+    html[data-tb='n'] .tb-conn-t .p {
+      display: inline;
+    }
+    html[data-tb='n'] .tb-conn-w {
+      font-weight: 600;
+    }
+    html[data-tb='n'] .tb-conn-st {
+      margin-top: 4px;
+    }
+    html[data-tb='n'] .tb-conn-a {
+      justify-self: stretch;
+      margin-top: 8px;
+    }
+    html[data-tb='n'] .tb-conn-a:empty {
+      display: none;
+    }
+    html[data-tb='n'] .tb-conn-acts {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  }
+}
+
+/* 휴대폰: 누르는 것은 높이 40 (줄 버튼 · 묶음 머리 · 팝업 안) */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb .tb-conn-acts .tb-btn,
+  html[data-tb='n'] .tb .tb-conn-kh .tb-btn-text,
+  html[data-tb='n'] .tb-conn-hero .tb-btn {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-conn-dlg-x {
+    width: 40px;
+    height: 40px;
+    margin: -4px -8px 0 0;
+  }
+  html[data-tb='n'] .tb-conn-dlg .tb-chip {
+    height: 40px;
+  }
+  html[data-tb='n'] .tb-conn-dlg-f .tb-btn,
+  html[data-tb='n'] .tb .tb-conn-dlg-side .tb-btn-text {
+    height: 40px;
+  }
+}
+
+/* =====================================================================
+ * 휴대폰 다듬기 (2026-12-20): 이름표가 혼자 한 줄을 차지하지 않게
+ *  - 다시 연결할 계정: 매장 · 서비스 + 버튼 한 줄, 아래 줄 맨 앞에 이름표 · 이유
+ *  - 계정 줄 상태: 이름표(또는 체크) 왼쪽 고정, 이유 글은 그 오른쪽 칸 안에서 줄바꿈
+ * ===================================================================== */
+@media (max-width: 860px) {
+  @container tbs (max-width: 559px) {
+    html[data-tb='n'] .tb .tb-conn-todo li {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        't t fx'
+        'lv d d';
+      column-gap: 8px;
+      row-gap: 8px;
+      align-items: start;
+      padding: 16px 0;
+    }
+    html[data-tb='n'] .tb-conn-todo li > div {
+      display: contents;
+    }
+    html[data-tb='n'] .tb .tb-conn-todo .t {
+      grid-area: t;
+      align-self: center;
+      font: var(--tb-body-s);
+      font-weight: 600;
+    }
+    html[data-tb='n'] .tb .tb-conn-todo .t span {
+      margin-top: 2px;
+    }
+    html[data-tb='n'] .tb .tb-conn-todo .d {
+      grid-area: d;
+      padding-top: 2px;
+      text-wrap: pretty;
+    }
+    html[data-tb='n'] .tb-conn-todo li > .tb-lv {
+      grid-area: lv;
+    }
+    html[data-tb='n'] .tb-conn-todo li > .tb-btn {
+      grid-area: fx;
+      align-self: center;
+    }
+    html[data-tb='n'] .tb .tb-conn-r .tb-conn-st,
+    html[data-tb='n'] .tb .tb-conn-r .tb-conn-st.is-ok {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 8px;
+      align-items: start;
+      margin-top: 8px;
+    }
+    html[data-tb='n'] .tb .tb-conn-r .tb-conn-st .m {
+      padding-top: 2px;
+      text-wrap: pretty;
+    }
+    html[data-tb='n'] .tb .tb-conn-r .tb-conn-st.is-ok svg {
+      margin-top: 2px;
+    }
+    html[data-tb='n'] .tb .tb-conn-r .tb-conn-st.is-ok .m {
+      padding-top: 0;
+    }
+    html[data-tb='n'] .tb .tb-conn-r .tb-conn-pw {
+      margin-top: 4px;
+    }
+    html[data-tb='n'] .tb .tb-conn-r .tb-conn-a {
+      margin-top: 12px;
+    }
+  }
+}
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-conn-todo .d .tb-nw {
+    white-space: nowrap;
+  }
+}
+/* 팝업(아래에서 올라오는 판): 설명 낱말 단위 줄바꿈, 아래 버튼은 같은 폭으로 꽉 채운다 */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-conn-dlg-h p {
+    word-break: keep-all;
+    text-wrap: pretty;
+  }
+  html[data-tb='n'] .tb .tb-conn-dlg-f {
+    flex-wrap: wrap;
+    row-gap: 12px;
+    column-gap: 8px;
+  }
+  html[data-tb='n'] .tb .tb-conn-dlg-f > .tb-btn {
+    flex: 1 1 0;
+  }
+  html[data-tb='n'] .tb .tb-conn-dlg-f > .tb-conn-dlg-side {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+}
+
+/* =====================================================================
+ * 휴대폰 5차 (2026-12-20): 글자 버튼이 손가락엔 너무 작아 보인다 (hover 면이 없어서)
+ *  → 휴대폰에서만 회색 면 버튼(높이 40 · 아이콘 + 글)으로. PC 는 아이콘 숨김 · 모양 그대로.
+ * ===================================================================== */
+.tb-conn-ic {
+  display: none;
+}
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb .tb-conn .tb-btn-text,
+  html[data-tb='n'] .tb .tb-conn-dlg-side .tb-btn-text {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: var(--tb-r-m);
+    background: var(--tb-ctl-bg);
+    font: var(--tb-label);
+    font-weight: 500;
+    color: var(--tb-text);
+  }
+  html[data-tb='n'] .tb .tb-conn .tb-btn-text:has(> .tb-conn-ic) {
+    padding: 0 16px 0 12px;
+  }
+  html[data-tb='n'] .tb-conn-ic {
+    display: flex;
+    flex: none;
+    color: var(--tb-text-2);
+  }
+  /* 묶음 머리: 계정 추가는 이름 · 설명 아래 12 띄워 왼쪽에 (앞의 -8 당김은 면이 생겼으니 없앤다) */
+  html[data-tb='n'] .tb .tb-conn-kh .tb-btn-text {
+    margin-top: 8px;
+    margin-left: 0;
+  }
+  html[data-tb='n'] .tb-conn-kh {
+    padding-bottom: 12px;
+  }
+  /* 팝업 왼쪽 받기 · 지우기: 두 개 같은 폭, 지우기는 빨간 글 */
+  html[data-tb='n'] .tb .tb-conn-dlg-side {
+    gap: 8px;
+    margin-left: 0;
+  }
+  html[data-tb='n'] .tb .tb-conn-dlg-side .tb-btn-text {
+    flex: 1 1 0;
+    padding: 0 12px;
+  }
+  html[data-tb='n'] .tb .tb-conn-dlg-side .tb-conn-del,
+  html[data-tb='n'] .tb .tb-conn-dlg-side .tb-conn-del .tb-conn-ic {
+    color: var(--tb-danger-text);
+  }
+}

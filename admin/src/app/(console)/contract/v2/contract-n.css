@@ -1,0 +1,1648 @@
+/* =====================================================================
+ * 계약서 2차 전용 모양. 이 화면에서만 실린다 (contract-n.tsx 에서 import).
+ * 선택자는 모두 .tb-contract- 로 시작한다. 공용 클래스는 .tb-contract-x 아래에서만 고친다.
+ * 값은 tb-tokens.css 의 뜻 이름만 쓴다. 글자 12px 이상 · 굵기 400/500/600 · 여백 4의 배수(예외 2)
+ * 색: 본사 차례 = 주의(주황) · 서명 대기 = 정보(파랑) · 기한 지남 · 만료 지남 = 위험(빨강) · 끝난 것 = 회색
+ * ===================================================================== */
+
+/* ----- 공용 이름표: 서명 대기는 파랑 ----- */
+.tb-contract-x .tb-lv.is-info {
+  background: var(--tb-info-soft);
+  color: var(--tb-info-text);
+}
+
+/* ----- 사람별 서명 점: ● 서명 · ◐ 열어 봄 · ○ 아직 · 빨강 거절 ----- */
+.tb-contract-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-contract-marks .m {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.tb-contract-marks .m .n {
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-contract-marks .m.is-ok .n {
+  color: var(--tb-text);
+}
+.tb-contract-marks.is-paper {
+  color: var(--tb-text-3);
+}
+.tb-contract-marks i,
+.tb-contract-mkey i {
+  position: relative;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--cool-400);
+}
+.tb-contract-marks .is-ok i,
+.tb-contract-mkey i.is-ok {
+  background: var(--tb-success);
+  box-shadow: none;
+}
+.tb-contract-marks .is-seen i,
+.tb-contract-mkey i.is-seen {
+  box-shadow: inset 0 0 0 2px var(--cool-600);
+}
+.tb-contract-marks .is-seen i::after,
+.tb-contract-mkey i.is-seen::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  background: var(--cool-600);
+}
+.tb-contract-marks .is-no i {
+  background: var(--tb-danger);
+  box-shadow: none;
+}
+.tb-contract-mkey {
+  margin-left: auto;
+}
+
+/* ----- 제목 줄 오른쪽: 새 계약서 메뉴 ----- */
+.tb-contract-new {
+  position: relative;
+}
+.tb-contract-new .tb-btn.tb-btn-pri svg {
+  color: currentColor;
+}
+.tb-contract-new .tb-contract-new-pop {
+  top: 44px;
+  right: 0;
+  left: auto;
+  width: 320px;
+  padding: 8px;
+}
+.tb .tb-contract-new-pop .h {
+  margin: 0;
+  padding: 4px 8px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+.tb .tb-contract-new-pop .h.is-line {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb .tb-contract-new-pop button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  text-align: left;
+}
+.tb .tb-contract-new-pop button:hover {
+  background: var(--tb-hover);
+}
+.tb-contract-new-pop .n {
+  font: var(--tb-body-xs);
+  font-weight: 500;
+  color: var(--tb-text);
+}
+.tb-contract-new-pop .d {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+
+/* ----- 불러오는 중 · 못 불러옴 ----- */
+.tb-contract-sk-kv {
+  margin-top: 24px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-contract-sk-kv > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+}
+.tb-contract-sk-kv > div + div {
+  border-top: 1px solid var(--tb-line);
+}
+.tb-contract-sk-li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb .tb-contract-fail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+
+/* ----- 윗부분 왼쪽 아래 한 줄 설명 ----- */
+.tb .tb-contract-else {
+  margin-top: 16px;
+}
+.tb .tb-contract-else + .tb-contract-else {
+  margin-top: 4px;
+}
+
+/* ----- 윗부분 오른쪽 A: 할 일 ----- */
+.tb .tb-contract-todo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-contract-todo li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-contract-todo li > .tb-lv {
+  align-self: start;
+  justify-self: start;
+  margin-top: 2px;
+}
+.tb .tb-contract-todo .txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.tb-contract-todo .w {
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-todo .w em {
+  margin-left: 8px;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-3);
+}
+.tb-contract-todo .txt:hover .w {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb-contract-todo .t {
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text);
+}
+.tb-contract-todo .s {
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+}
+.tb-contract-todo .s.is-warn {
+  font-weight: 500;
+  color: var(--tb-warning-text);
+}
+.tb-contract-todo .due {
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-contract-todo .due.is-risk {
+  font-weight: 600;
+  color: var(--tb-danger-text);
+}
+.tb-contract-todo .due.is-warn {
+  font-weight: 600;
+  color: var(--tb-warning-text);
+}
+/* 할 일이 적을 때 아래에 두는 최근 완료 (조용하게) */
+.tb-contract-recent {
+  margin-top: 16px;
+}
+.tb .tb-contract-recent .h {
+  margin: 0 0 4px;
+  font: var(--tb-caption);
+  font-weight: 500;
+  color: var(--tb-text-3);
+}
+.tb .tb-contract-recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb .tb-contract-recent button {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--tb-line);
+  background: none;
+  text-align: left;
+}
+.tb-contract-recent i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tb-success);
+}
+.tb-contract-recent .w {
+  overflow: hidden;
+  font: var(--tb-label);
+  font-weight: 500;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-recent .w em {
+  margin-left: 8px;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-3);
+}
+.tb-contract-recent .d {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-contract-recent button:hover .w {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb .tb-contract-morelink {
+  margin-top: 8px;
+}
+
+/* ----- 윗부분 오른쪽 B: 단계 판 ----- */
+.tb .tb-contract-stage {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.tb-contract-stage li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 216px;
+  padding: 12px;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+}
+.tb-contract-stage li.is-info {
+  background: var(--tb-info-bg);
+}
+.tb-contract-stage li.is-warn {
+  background: var(--tb-warning-bg);
+}
+.tb .tb-contract-stage p {
+  margin: 0;
+}
+.tb .tb-contract-stage .h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-contract-stage .h b {
+  font: var(--tb-title-s);
+  font-variant-numeric: tabular-nums;
+}
+.tb-contract-stage li.is-info .h b {
+  color: var(--tb-info-text);
+}
+.tb-contract-stage li.is-warn .h b {
+  color: var(--tb-warning-text);
+}
+.tb .tb-contract-stage .nt {
+  margin-bottom: 4px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb .tb-contract-stage button {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-s);
+  background: var(--tb-surface);
+  text-align: left;
+}
+.tb .tb-contract-stage button:hover {
+  border-color: var(--tb-line-strong);
+}
+.tb-contract-stage button .w {
+  font: var(--tb-label);
+  color: var(--tb-text);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tb-contract-stage button .d {
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tb .tb-contract-stage .mo {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+
+/* ----- 윗부분 오른쪽 C: 서명 기한 막대 ----- */
+.tb-contract-clock {
+  display: flex;
+  flex-direction: column;
+}
+.tb .tb-contract-clock .r {
+  display: grid;
+  grid-template-columns: 136px minmax(112px, 1fr) 48px minmax(0, 200px);
+  align-items: center;
+  column-gap: 16px;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--tb-line);
+  background: none;
+  text-align: left;
+}
+.tb .tb-contract-clock .r:hover {
+  background: var(--cool-50);
+}
+.tb-contract-clock .w {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-clock .w em {
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+.tb-contract-clock .w em.is-warn {
+  font-weight: 500;
+  color: var(--tb-warning-text);
+}
+.tb-contract-clock .bar {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+}
+.tb-contract-clock .bar i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--tb-sunken);
+}
+.tb-contract-clock .bar i.on {
+  background: var(--cool-400);
+}
+.tb-contract-clock .bar.is-hot i.on {
+  background: var(--tb-danger);
+}
+.tb-contract-clock .d {
+  font: var(--tb-label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  text-align: right;
+}
+.tb-contract-clock .d.is-risk {
+  color: var(--tb-danger-text);
+}
+.tb .tb-contract-drafts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+
+/* ----- 계약서 목록 ----- */
+.tb-contract-list .h,
+.tb .tb-contract-list .r {
+  display: grid;
+  grid-template-columns: 88px minmax(176px, 1fr) minmax(0, 1fr) 136px 88px 16px;
+  align-items: center;
+  column-gap: 16px;
+}
+.tb-contract-list .h {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-contract-list .h .ar {
+  text-align: right;
+}
+.tb .tb-contract-list .r {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--tb-line);
+  background: none;
+  font: var(--tb-body-xs);
+  color: var(--tb-text);
+  text-align: left;
+}
+.tb .tb-contract-list .r:hover {
+  background: var(--cool-50);
+}
+.tb-contract-list .r > span:first-child {
+  justify-self: start;
+}
+.tb-contract-list .n {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb-contract-list .n b {
+  overflow: hidden;
+  font: var(--tb-body-s);
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-list .n em {
+  overflow: hidden;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-list .r.is-void .n b,
+.tb-contract-list .r.is-lapsed .n b {
+  color: var(--tb-text-2);
+}
+.tb-contract-list .d {
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-contract-list .d.is-off {
+  color: var(--tb-text-3);
+}
+.tb-contract-list .d.is-warn {
+  font-weight: 600;
+  color: var(--tb-warning-text);
+}
+.tb-contract-list .d.is-risk {
+  font-weight: 600;
+  color: var(--tb-danger-text);
+}
+.tb-contract-list .u {
+  font: var(--tb-label);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-contract-list .r > svg {
+  color: var(--tb-text-3);
+}
+.tb .tb-contract-none {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+}
+.tb .tb-contract-none p {
+  margin: 0;
+}
+/* 할 일이 비었을 때: 위 칸 안이라 선 없이 */
+.tb .tb-contract-none.is-todo {
+  padding-top: 16px;
+  border-top: 0;
+}
+
+/* ----- 서명 받는 순서 ----- */
+.tb .tb-contract-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-contract-steps li {
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 2px solid var(--tb-line);
+}
+.tb-contract-steps .i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tb-sunken);
+  font: var(--tb-label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb .tb-contract-steps .t {
+  margin: 8px 0 0;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb .tb-contract-steps .d {
+  margin: 4px 0 0;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  word-break: keep-all;
+}
+
+/* ----- 곧 만료되는 가맹점 줄 ----- */
+.tb .tb-contract-renew {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-contract-renew li {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) 72px auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--tb-line);
+}
+.tb-contract-renew li > .tb-lv {
+  justify-self: start;
+}
+.tb-contract-renew .txt {
+  min-width: 0;
+}
+.tb .tb-contract-renew .w {
+  margin: 0;
+  overflow: hidden;
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  color: var(--tb-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-renew .w em {
+  margin-left: 8px;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+.tb .tb-contract-renew .t {
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+}
+.tb-contract-renew .d {
+  font: var(--tb-body-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.tb-contract-renew .d.is-risk {
+  color: var(--tb-danger-text);
+}
+.tb-contract-renew .d.is-warn {
+  color: var(--tb-warning-text);
+}
+.tb-contract-renew .d.is-off {
+  color: var(--tb-text-2);
+}
+/* 가맹점 탭: 두 줄로 나란히 */
+.tb .tb-contract-renew.is-compact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+
+/* ----- 만료 현황 A: 구간 판 ----- */
+.tb .tb-contract-win {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.tb-contract-win li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 232px;
+  padding: 12px;
+  border-radius: var(--tb-r-m);
+  background: var(--cool-50);
+}
+.tb-contract-win li.is-risk {
+  background: var(--tb-danger-bg);
+}
+.tb-contract-win li.is-warn {
+  background: var(--tb-warning-bg);
+}
+.tb .tb-contract-win p {
+  margin: 0;
+}
+.tb .tb-contract-win .h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font: var(--tb-label);
+  font-weight: 600;
+  color: var(--tb-text);
+  white-space: nowrap;
+}
+.tb-contract-win .h b {
+  font: var(--tb-title-s);
+  font-variant-numeric: tabular-nums;
+}
+.tb-contract-win li.is-risk .h b {
+  color: var(--tb-danger-text);
+}
+.tb-contract-win li.is-warn .h b {
+  color: var(--tb-warning-text);
+}
+.tb .tb-contract-win .nt {
+  min-height: 36px;
+  margin-bottom: 4px;
+  font: var(--tb-caption);
+  color: var(--tb-text-2);
+  word-break: keep-all;
+}
+.tb .tb-contract-win .it {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  font: var(--tb-label);
+  color: var(--tb-text);
+}
+.tb-contract-win .it span {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-win .it em {
+  overflow: hidden;
+  font: var(--tb-caption);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-win li.is-risk .it em {
+  color: var(--tb-danger-text);
+}
+.tb-contract-win li.is-warn .it em {
+  color: var(--tb-warning-text);
+}
+.tb .tb-contract-win .mo {
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+
+/* ----- 만료 현황 B: 앞으로 2년 줄 ----- */
+.tb-contract-line {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 64px;
+  column-gap: 16px;
+  padding: 8px 0 12px;
+}
+.tb-contract-line .gut {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-danger-bg);
+}
+.tb-contract-line .gut.is-r {
+  background: var(--cool-50);
+}
+.tb .tb-contract-line .h {
+  margin: 0;
+  font: var(--tb-caption);
+  font-weight: 500;
+  color: var(--tb-text-2);
+}
+.tb .tb-contract-line .it {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font: var(--tb-label);
+  color: var(--tb-text);
+}
+.tb-contract-line .it em {
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-danger-text);
+}
+.tb-contract-line .ax {
+  position: relative;
+  height: 232px;
+}
+.tb-contract-line .band {
+  position: absolute;
+  top: 0;
+  bottom: 28px;
+  left: 0;
+  background: var(--tb-warning-bg);
+}
+.tb-contract-line .band.is-180 {
+  border-left: 1px dashed var(--tb-line-strong);
+}
+.tb-contract-line .band em {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-warning-text);
+  white-space: nowrap;
+}
+.tb-contract-line .base {
+  position: absolute;
+  right: 0;
+  bottom: 28px;
+  left: 0;
+  height: 1px;
+  background: var(--tb-line-strong);
+}
+.tb-contract-line .lane {
+  position: absolute;
+  bottom: 28px;
+  width: 1px;
+  background: var(--tb-line-strong);
+}
+.tb-contract-line .lane.ln-0 {
+  top: 72px;
+}
+.tb-contract-line .lane.ln-1 {
+  top: 124px;
+}
+.tb-contract-line .lane.ln-2 {
+  top: 176px;
+}
+.tb-contract-line .lane::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cool-600);
+  transform: translateX(-50%);
+}
+.tb-contract-line .lane.is-warn::after {
+  background: var(--tb-warning);
+}
+.tb-contract-line .lb {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 4px;
+  font: var(--tb-label);
+  color: var(--tb-text);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.tb-contract-line .lb em {
+  font: var(--tb-caption);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+}
+.tb-contract-line .lane.is-warn .lb em {
+  color: var(--tb-warning-text);
+}
+.tb-contract-line .tk {
+  position: absolute;
+  bottom: 4px;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.tb-contract-line .tk.is-now {
+  left: 0;
+  font-weight: 500;
+  color: var(--tb-text);
+  transform: none;
+}
+
+/* ----- 가맹점별 계약 기간 ----- */
+.tb-contract-exp .h,
+.tb-contract-exp .r {
+  display: grid;
+  grid-template-columns: minmax(128px, 1fr) minmax(200px, 1.4fr) 104px minmax(152px, 1fr) 216px;
+  align-items: center;
+  column-gap: 16px;
+}
+.tb-contract-exp .h {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-contract-exp .r {
+  min-height: 64px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--tb-line);
+  font: var(--tb-body-xs);
+}
+.tb-contract-exp .n {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tb .tb-contract-exp .nb {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  font: var(--tb-body-s);
+  color: var(--tb-text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb .tb-contract-exp .nb:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb-contract-exp .n em {
+  font: var(--tb-caption);
+  font-style: normal;
+  color: var(--tb-text-2);
+}
+.tb-contract-exp .p {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tb-contract-exp .bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--tb-r-s);
+  background: var(--tb-sunken);
+}
+.tb-contract-exp .bar i {
+  display: block;
+  height: 100%;
+  border-radius: var(--tb-r-s);
+  background: var(--cool-400);
+}
+.tb-contract-exp .bar.is-warn i {
+  background: var(--tb-warning);
+}
+.tb-contract-exp .bar.is-risk i {
+  background: var(--tb-danger);
+}
+.tb-contract-exp .dt {
+  overflow: hidden;
+  font: var(--tb-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-exp .pre {
+  font: var(--tb-caption);
+  font-weight: 500;
+  color: var(--tb-info-text);
+}
+.tb .tb-contract-foot2 {
+  margin-top: 4px;
+}
+.tb-contract-exp .d {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tb-contract-exp .off {
+  color: var(--tb-text-3);
+}
+.tb .tb-contract-exp .cb {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--tb-label);
+  font-weight: 400;
+  color: var(--tb-text-2);
+  text-align: left;
+}
+.tb-contract-exp .cb > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-contract-exp .cb:hover > span:last-child {
+  color: var(--tb-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tb-contract-exp .a {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* =====================================================================
+ * 좁은 화면 (본문 폭 기준, .tb-stack 컨테이너)
+ *   900 미만 (창 1140 정도): 목록 '마지막 변경' 열 · 만료 '매장 정보' 버튼 빼기, 순서 셋씩, 곧 만료 한 줄
+ *   700 미만 (창 1024 정도): 서명 점은 이름 없이, 만료 '전자계약' 열 빼기, 순서 둘씩
+ * ===================================================================== */
+@container tbs (max-width: 899px) {
+  /* 큰 숫자 | 요약 줄 두 칸일 때: 요약 줄이 왼쪽 모든 줄에 걸치고 남는 높이는 맨 아래 빈 줄이 가져간다
+     (공용 규칙은 셋째 줄이 늘어나 큰 숫자와 설명 사이가 벌어진다) */
+  .tb .tb-contract-x .tb-hero-k {
+    grid-template-rows: repeat(5, auto) 1fr;
+  }
+  .tb .tb-contract-x .tb-hero-k > .tb-kv {
+    grid-row: 1 / -1;
+  }
+  .tb-contract-list .h,
+  .tb .tb-contract-list .r {
+    grid-template-columns: 88px minmax(160px, 1fr) minmax(0, 220px) 128px 16px;
+  }
+  .tb-contract-list .h > :nth-child(5),
+  .tb-contract-list .r > .u {
+    display: none;
+  }
+  .tb .tb-contract-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 20px;
+  }
+  .tb .tb-contract-renew.is-compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tb-contract-exp .h,
+  .tb-contract-exp .r {
+    grid-template-columns: minmax(112px, 1fr) minmax(176px, 1.2fr) 96px minmax(128px, 1fr) 112px;
+  }
+  .tb-contract-exp .a .tb-btn-text:first-child {
+    display: none;
+  }
+}
+@container tbs (max-width: 699px) {
+  .tb .tb-contract-x .tb-hero-k {
+    grid-template-rows: none;
+  }
+  /* 요약 줄은 두 칸씩 (첫 화면에 할 일이 한 줄이라도 더 보이게) */
+  .tb .tb-contract-x .tb-hero-k > .tb-kv {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-row: auto;
+    column-gap: 24px;
+    border-top: 0;
+  }
+  .tb .tb-contract-x .tb-hero-k > .tb-kv > div {
+    border-top: 1px solid var(--tb-line);
+  }
+  .tb-contract-list .h,
+  .tb .tb-contract-list .r {
+    grid-template-columns: 80px minmax(140px, 1fr) 72px 120px 16px;
+    column-gap: 12px;
+  }
+  .tb-contract-list .r .tb-contract-marks .n {
+    display: none;
+  }
+  .tb-contract-list .r .tb-contract-marks {
+    gap: 4px;
+  }
+  .tb .tb-contract-clock .r {
+    grid-template-columns: 120px minmax(96px, 1fr) 40px 72px;
+    column-gap: 12px;
+  }
+  .tb-contract-clock .tb-contract-marks .n {
+    display: none;
+  }
+  .tb .tb-contract-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tb-contract-exp .h,
+  .tb-contract-exp .r {
+    grid-template-columns: minmax(104px, 1fr) minmax(160px, 1.2fr) 96px 112px;
+  }
+  .tb-contract-exp .h > :nth-child(4) {
+    display: none;
+  }
+  /* 전자계약 상태는 남은 날 아래로 (양식 이름은 빼고 상태 이름표만) */
+  .tb-contract-exp .r {
+    grid-template-areas: 'n p d a' 'n p c a';
+    row-gap: 4px;
+  }
+  .tb-contract-exp .r > .n {
+    grid-area: n;
+  }
+  .tb-contract-exp .r > .p {
+    grid-area: p;
+  }
+  .tb-contract-exp .r > .d {
+    grid-area: d;
+    align-self: end;
+  }
+  .tb-contract-exp .r > .c {
+    grid-area: c;
+    align-self: start;
+  }
+  .tb-contract-exp .r > .a {
+    grid-area: a;
+  }
+  .tb-contract-exp .r > .c .cb > span:last-child,
+  .tb-contract-exp .r > .c .off {
+    display: none;
+  }
+  .tb .tb-contract-stage,
+  .tb .tb-contract-win {
+    gap: 4px;
+  }
+  .tb-contract-stage li,
+  .tb-contract-win li {
+    padding: 8px;
+  }
+  .tb-contract-line {
+    grid-template-columns: 96px minmax(0, 1fr) 56px;
+    column-gap: 12px;
+  }
+}
+
+/* ----- 서명 받는 순서 contract_steps (3차 검토 메모 2026-12-19: '조금만 더 다듬어 봐') ----- */
+/* A 누가 하는지로 묶기: 위에 '본사 · 자동 · 점주 · 본사' 묶음, 번호는 한 줄로 이어진 선 위에 */
+.tb-contract-who {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.tb-contract-who span {
+  padding: 4px 12px;
+  border-radius: var(--tb-r-pill);
+  background: var(--tb-ctl-bg);
+  font: var(--tb-caption);
+  font-weight: 500;
+  color: var(--tb-text-2);
+}
+.tb-contract-who span.is-owner {
+  background: var(--tb-text);
+  color: var(--tb-surface);
+}
+.tb .tb-contract-steps.is-a li,
+.tb .tb-contract-steps.is-b li {
+  position: relative;
+  padding-top: 0;
+  border-top: 0;
+}
+/* 번호 사이를 잇는 선: 자기 번호 오른쪽에서 다음 칸 번호까지 */
+.tb .tb-contract-steps.is-a li:not(:last-child)::after,
+.tb .tb-contract-steps.is-b li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: 32px;
+  right: -16px;
+  height: 1px;
+  background: var(--tb-line-strong);
+}
+.tb .tb-contract-steps.is-a .i {
+  background: var(--tb-surface);
+  box-shadow: inset 0 0 0 1px var(--tb-line-strong);
+}
+.tb .tb-contract-steps.is-a li.is-owner .i {
+  background: var(--tb-text);
+  box-shadow: none;
+  color: var(--tb-surface);
+}
+.tb .tb-contract-steps.is-a .t {
+  margin-top: 12px;
+}
+/* B 아이콘으로 이은 줄: 단계마다 모양 하나 */
+.tb .tb-contract-steps.is-b li:not(:last-child)::after {
+  top: 20px;
+  left: 48px;
+}
+.tb .tb-contract-steps.is-b .i {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+  color: var(--tb-text);
+}
+.tb .tb-contract-steps.is-b li.is-owner .i {
+  background: var(--tb-text);
+  color: var(--tb-surface);
+}
+.tb .tb-contract-steps.is-b .t {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 12px;
+}
+.tb .tb-contract-steps.is-b .t .n {
+  font: var(--tb-caption);
+  font-weight: 600;
+  color: var(--tb-text-3);
+  font-variant-numeric: tabular-nums;
+}
+/* C 한 줄로 접어 두기 */
+.tb .tb-contract-steps.is-c {
+  gap: 8px;
+}
+.tb .tb-contract-steps.is-c li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-top: 0;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg);
+}
+.tb .tb-contract-steps.is-c .i {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: var(--tb-surface);
+  font: var(--tb-caption);
+  font-weight: 600;
+}
+.tb .tb-contract-steps.is-c .t {
+  margin: 0;
+  font: var(--tb-label);
+  font-weight: 600;
+}
+.tb .tb-contract-steps.is-c .d {
+  margin-top: 4px;
+}
+.tb-panel .tb-sec-a .tb-btn-text[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+/* 좁으면(단계가 세 줄 · 두 줄로 꺾이는 폭) 묶음 줄은 빼고, 잇는 선도 뺀다 */
+@container tbs (max-width: 899px) {
+  .tb-contract-who {
+    display: none;
+  }
+  .tb .tb-contract-steps.is-a li::after,
+  .tb .tb-contract-steps.is-b li::after {
+    display: none;
+  }
+}
+
+/* =====================================================================
+ * 좁은 화면 (~860px, 2차 틀). PC 모양은 그대로 두고 여기서만 다시 짠다.
+ *  - 대표 칸: 판 안쪽 여백이 겹치지 않게 (판 0 · 칸 20), 요약 줄은 다시 한 칸
+ *  - 할 일 · 목록 · 만료 줄: 머리줄을 빼고 위아래로 쌓는 두세 줄
+ *  - 단계 판 · 구간 판: 판 안에서만 옆으로 민다
+ *  - 누르는 곳은 높이 40 이상
+ * ===================================================================== */
+@media (max-width: 860px) {
+  html[data-tb='n'][data-mood='krea'] .tb-contract-x .tb-panel.tb-hero,
+  html[data-tb='n'] .tb .tb-contract-x .tb-panel.tb-hero {
+    padding: 0;
+  }
+  html[data-tb='n'] .tb .tb-contract-x .tb-hero .tb-hero-k {
+    padding: 20px 20px 16px;
+  }
+  html[data-tb='n'] .tb .tb-contract-x .tb-hero .tb-hero-c {
+    padding: 16px 20px 16px;
+  }
+  html[data-tb='n'] .tb .tb-contract-x .tb-hero-k > .tb-kv {
+    display: block;
+    border-top: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb .tb-contract-x .tb-hero-k > .tb-kv > div {
+    border-top: 0;
+  }
+  html[data-tb='n'] .tb .tb-contract-x .tb-hero-k > .tb-kv > div + div {
+    border-top: 1px solid var(--tb-line);
+  }
+  html[data-tb='n'] .tb .tb-contract-x .tb-btn,
+  html[data-tb='n'] .tb .tb-contract-x .tb-chip {
+    height: 40px;
+  }
+
+  /* 대표 칸 아래 알림: 12px 글자 링크 대신 설명 한 줄 + 아래에 조용한 버튼(40) */
+  html[data-tb='n'] .tb .tb-contract-notes {
+    margin-top: 16px;
+  }
+  html[data-tb='n'] .tb .tb-contract-else {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--tb-line);
+    font: var(--tb-body-xs);
+    color: var(--tb-text-2);
+    text-wrap: pretty;
+  }
+  html[data-tb='n'] .tb .tb-contract-else + .tb-contract-else {
+    margin-top: 0;
+  }
+  html[data-tb='n'] .tb .tb-contract-else:last-child {
+    padding-bottom: 0;
+  }
+  html[data-tb='n'] .tb .tb-contract-else .t {
+    word-break: keep-all;
+  }
+  html[data-tb='n'] .tb .tb-contract-else .a {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  html[data-tb='n'] .tb .tb-contract-else .a > span {
+    display: contents;
+  }
+  html[data-tb='n'] .tb .tb-contract-else .sep {
+    display: none;
+  }
+  html[data-tb='n'] .tb .tb-contract-else .tb-link {
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--tb-line);
+    border-radius: var(--tb-r-m);
+    background: var(--tb-surface);
+    font: var(--tb-label);
+    color: var(--tb-text);
+    text-decoration: none;
+  }
+
+  /* 만료 탭 맨 아래 글 속 '매장' 링크: 글 줄은 그대로, 누르는 범위만 위아래로 넓힌다 */
+  html[data-tb='n'] .tb .tb-contract-foot2 .tb-link {
+    padding: 12px 0;
+    font-weight: 500;
+    color: var(--tb-text);
+  }
+
+  /* 새 계약서 메뉴: 버튼 왼쪽 끝에 맞춰 화면 안에 */
+  html[data-tb='n'] .tb-contract-new .tb-contract-new-pop {
+    right: auto;
+    left: 0;
+    width: min(320px, calc(100vw - 32px));
+  }
+
+  /* A 할 일 */
+  html[data-tb='n'] .tb-contract-todo li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'lv due'
+      'txt txt'
+      'b b';
+    row-gap: 8px;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-contract-todo li > .tb-lv {
+    grid-area: lv;
+    margin-top: 0;
+  }
+  html[data-tb='n'] .tb-contract-todo .txt {
+    grid-area: txt;
+  }
+  html[data-tb='n'] .tb-contract-todo .due {
+    grid-area: due;
+  }
+  html[data-tb='n'] .tb-contract-todo li > .tb-btn {
+    grid-area: b;
+    justify-self: end;
+    margin-top: 4px;
+  }
+
+  /* B 단계 판 · 만료 A 구간 판: 옆으로 */
+  html[data-tb='n'] .tb .tb-contract-stage,
+  html[data-tb='n'] .tb .tb-contract-win {
+    grid-template-columns: none;
+    grid-auto-columns: 160px;
+    grid-auto-flow: column;
+    align-items: start;
+    margin-right: -20px;
+    margin-left: -20px;
+    padding: 0 20px;
+    overflow-x: auto;
+    scroll-padding: 0 20px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] .tb .tb-contract-stage::-webkit-scrollbar,
+  html[data-tb='n'] .tb .tb-contract-win::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] .tb-contract-stage li,
+  html[data-tb='n'] .tb-contract-win li {
+    min-height: 0;
+    padding: 12px;
+    scroll-snap-align: start;
+  }
+  html[data-tb='n'] .tb .tb-contract-stage button {
+    min-height: 40px;
+  }
+  /* B 단계 판: 옆으로 밀면 완료 칸 높이에 맞춰 다른 칸 아래가 텅 빈다.
+     휴대폰에선 다섯 칸을 위에서 아래로 쌓고, 칸 안 계약서는 두 개씩 */
+  html[data-tb='n'] .tb .tb-contract-stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 8px;
+    margin: 4px 0 12px;
+    padding: 0;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+  html[data-tb='n'] .tb .tb-contract-stage li {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px 16px 16px;
+    min-height: 0;
+  }
+  html[data-tb='n'] .tb .tb-contract-stage li > p {
+    grid-column: 1 / -1;
+  }
+  html[data-tb='n'] .tb .tb-contract-stage .h {
+    align-items: baseline;
+  }
+  html[data-tb='n'] .tb .tb-contract-stage .nt {
+    margin: -4px 0 0;
+  }
+  html[data-tb='n'] .tb .tb-contract-stage button {
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 12px;
+  }
+
+  /* C 서명 기한 막대: 이름 · 남은 날 / 막대 / 서명 점 */
+  html[data-tb='n'] .tb .tb-contract-clock .r {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'w d'
+      'bar bar'
+      'p p';
+    row-gap: 8px;
+  }
+  html[data-tb='n'] .tb-contract-clock .w {
+    grid-area: w;
+  }
+  html[data-tb='n'] .tb-contract-clock .bar {
+    grid-area: bar;
+  }
+  html[data-tb='n'] .tb-contract-clock .d {
+    grid-area: d;
+  }
+  html[data-tb='n'] .tb-contract-clock .r > .p {
+    grid-area: p;
+  }
+  html[data-tb='n'] .tb-contract-clock .tb-contract-marks .n {
+    display: inline;
+  }
+  html[data-tb='n'] .tb .tb-contract-drafts .tb-link {
+    min-height: 40px;
+  }
+
+  /* 계약서 목록: 상태 · 기한 / 이름 · 양식 / 서명 점 */
+  html[data-tb='n'] .tb-contract-list .h {
+    display: none;
+  }
+  html[data-tb='n'] .tb .tb-contract-list .r {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'st d'
+      'n n'
+      'p p';
+    row-gap: 4px;
+    padding: 12px 0;
+  }
+  html[data-tb='n'] .tb-contract-list .r > span:first-child {
+    grid-area: st;
+  }
+  html[data-tb='n'] .tb-contract-list .r > .n {
+    grid-area: n;
+  }
+  html[data-tb='n'] .tb-contract-list .r > .p {
+    grid-area: p;
+    margin-top: 4px;
+  }
+  html[data-tb='n'] .tb-contract-list .r > .d {
+    grid-area: d;
+  }
+  html[data-tb='n'] .tb-contract-list .r > .u,
+  html[data-tb='n'] .tb-contract-list .r > svg {
+    display: none;
+  }
+  html[data-tb='n'] .tb-contract-list .r .tb-contract-marks .n {
+    display: inline;
+  }
+  html[data-tb='n'] .tb-contract-list .r .tb-contract-marks {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  /* 곧 만료 · 만료 C 할 일 */
+  html[data-tb='n'] .tb .tb-contract-renew.is-compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* 이름 · 만료일은 두 줄뿐이라 버튼을 그 오른쪽에 (버튼만 한 줄을 차지하지 않게) */
+  html[data-tb='n'] .tb-contract-renew li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'lv d'
+      'txt b';
+    row-gap: 8px;
+    column-gap: 12px;
+    padding: 16px 0;
+  }
+  html[data-tb='n'] .tb-contract-renew li > .tb-lv {
+    grid-area: lv;
+  }
+  html[data-tb='n'] .tb-contract-renew .txt {
+    grid-area: txt;
+  }
+  html[data-tb='n'] .tb-contract-renew .d {
+    grid-area: d;
+  }
+  html[data-tb='n'] .tb-contract-renew li > .tb-btn {
+    grid-area: b;
+    align-self: end;
+    justify-self: end;
+  }
+
+  /* 만료 현황 표: 가맹점 · 남은 날 / 기간 막대 / 전자계약 · 버튼 */
+  html[data-tb='n'] .tb-contract-exp .h {
+    display: none;
+  }
+  html[data-tb='n'] .tb-contract-exp .r {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'n d'
+      'p p'
+      'c a';
+    row-gap: 8px;
+    padding: 12px 0;
+  }
+  html[data-tb='n'] .tb-contract-exp .r > .c .cb > span:last-child {
+    display: inline;
+  }
+  html[data-tb='n'] .tb-contract-exp .r > .c .off {
+    display: inline;
+  }
+  html[data-tb='n'] .tb-contract-exp .r > .d,
+  html[data-tb='n'] .tb-contract-exp .r > .c {
+    align-self: center;
+  }
+  html[data-tb='n'] .tb-contract-exp .r > .d {
+    justify-self: end;
+  }
+  /* 만료 B 앞으로 2년 줄: 지남 · 그 뒤 칸은 위아래로, 줄은 판 안에서 옆으로 밀어 본다 (이름이 겹치지 않는 폭 560) */
+  html[data-tb='n'] .tb-contract-line {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+    margin: 0 -20px;
+    padding: 8px 20px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] .tb-contract-line::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] .tb-contract-line .gut {
+    position: sticky;
+    left: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+  }
+  html[data-tb='n'] .tb-contract-line .gut .h {
+    flex: 1 1 100%;
+  }
+  html[data-tb='n'] .tb-contract-line .ax {
+    width: 560px;
+  }
+  html[data-tb='n'] .tb .tb-contract-exp .cb {
+    min-height: 40px;
+  }
+  html[data-tb='n'] .tb .tb-contract-exp .nb {
+    min-height: 32px;
+  }
+
+  /* 서명 받는 순서: 한 칸, 번호(모양) 왼쪽 · 글 오른쪽 */
+  html[data-tb='n'] .tb .tb-contract-steps {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
+  }
+  html[data-tb='n'] .tb .tb-contract-steps.is-a li,
+  html[data-tb='n'] .tb .tb-contract-steps.is-b li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    column-gap: 12px;
+  }
+  html[data-tb='n'] .tb .tb-contract-steps.is-a .i,
+  html[data-tb='n'] .tb .tb-contract-steps.is-b .i {
+    grid-row: 1 / span 2;
+  }
+  html[data-tb='n'] .tb .tb-contract-steps.is-a .t,
+  html[data-tb='n'] .tb .tb-contract-steps.is-b .t {
+    margin-top: 2px;
+  }
+  html[data-tb='n'] .tb .tb-contract-steps.is-b .t {
+    margin-top: 8px;
+  }
+  html[data-tb='n'] .tb .tb-contract-steps.is-a .d,
+  html[data-tb='n'] .tb .tb-contract-steps.is-b .d {
+    grid-column: 2;
+  }
+  html[data-tb='n'] .tb .tb-contract-x .tb-chips {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] .tb .tb-contract-x .tb-chips::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* 좁은 화면 공통: 한글은 낱말 단위로 줄을 바꾼다 (한두 글자만 아랫줄로 넘어가지 않게) */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-contract-x,
+  html[data-tb='n'] .tb-contract-dlg {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+}

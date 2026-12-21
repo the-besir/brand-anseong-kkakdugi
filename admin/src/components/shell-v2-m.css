@@ -1,0 +1,442 @@
+/* =====================================================================
+ * 2차 틀 · 좁은 화면 (~860px) — 2026-12-19 사용자 '모바일은 PC 에 맞춰서 적용'
+ * 왼쪽 메뉴는 숨기고, 위 줄(로고 · 화면 전환 · 알림 · 내 정보) + 아래 탭(홈 · 매출 · 발주 · AI 비서 · 더보기).
+ * 본문은 흰 바탕 한 장, 좌우 16. 넓은 화면 규칙(메뉴 판 krea_side · 오른쪽 위 krea_top)을 여기서 되돌린다.
+ * ===================================================================== */
+.tb-bnav {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  html[data-tb='n'] body {
+    background: var(--white) !important;
+  }
+  html[data-tb='n'] .tb-app,
+  html[data-tb='n'] .tb-app.is-collapsed {
+    display: block;
+    min-height: 100vh;
+  }
+  html[data-tb='n'] .tb-side {
+    display: none !important;
+  }
+
+  /* 위 줄: 맨 위에 붙는 흰 줄 */
+  html[data-tb='n'] .tb-top,
+  html[data-tb='n'][data-mood='krea'] .tb-top,
+  html[data-tb='n'][data-mood='krea'][data-ktop] .tb-top {
+    position: sticky !important;
+    top: 0 !important;
+    right: auto !important;
+    left: auto !important;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: auto !important;
+    height: 56px !important;
+    margin: 0 !important;
+    padding: 0 8px 0 16px !important;
+    border: 0;
+    border-radius: 0 !important;
+    background: var(--white) !important;
+    box-shadow: none !important;
+  }
+  html[data-tb='n'] .tb-top > .tb-top-logo {
+    display: block !important;
+    height: 24px;
+    margin-right: 8px;
+  }
+  html[data-tb='n'] .tb-top > .tb-seg {
+    display: inline-flex !important;
+  }
+  html[data-tb='n'] .tb-top > .tb-grow {
+    display: block !important;
+    flex: 1;
+  }
+  html[data-tb='n'] .tb-top > .nbell,
+  html[data-tb='n'] .tb-top > .profile {
+    margin: 0 !important;
+    background: none !important;
+  }
+  html[data-tb='n'] .tb-top .avatar {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: var(--tb-r-m) !important;
+    background: none !important;
+    color: var(--tb-text) !important;
+  }
+
+  /* 본문: 흰 바탕 한 장 */
+  html[data-tb='n'] .tb-main,
+  html[data-tb='n'][data-mood='krea'] .tb-main,
+  html[data-tb='n'][data-mood='krea'][data-kside] .tb-main {
+    margin: 0 !important;
+    padding: 8px 16px calc(96px + env(safe-area-inset-bottom)) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--white) !important;
+    box-shadow: none !important;
+  }
+
+  /* 제목 줄: 제목 아래로 화면 버튼이 내려온다 */
+  html[data-tb='n'] .tb-page-h,
+  html[data-tb='n'][data-mood='krea'][data-ktop] .tb-page-h,
+  html[data-tb='n']:has(.tb-app.is-collapsed) .tb-page-h {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    min-height: 0;
+    margin-bottom: 16px;
+    padding-right: 0 !important;
+  }
+  html[data-tb='n'] .tb-page-hx {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  html[data-tb='n'] .tb .tb-page-h h1 {
+    font: 600 24px/32px var(--tb-font);
+    letter-spacing: -0.2px;
+  }
+  /* 마이페이지 하위 화면 ‹ 뒤로: 누르는 칸 40, 아이콘은 제목 왼쪽 끝에 맞춘다 */
+  html[data-tb='n'] .tb-page-back a {
+    width: 40px;
+    height: 40px;
+    margin-left: -12px;
+  }
+  html[data-tb='n'] .tb-page-back {
+    gap: 0;
+  }
+  html[data-tb='n'] .tb-page-a {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  html[data-tb='n'] .tb-page-a:empty {
+    display: none;
+  }
+
+  /* 아래 탭 (배지는 왼쪽 메뉴처럼 조용한 회색) */
+  html[data-tb='n'] .tb-bnav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 70;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    height: calc(64px + env(safe-area-inset-bottom));
+    padding: 4px 8px env(safe-area-inset-bottom);
+    background: var(--white);
+    box-shadow: 0 -1px 0 var(--tb-line);
+  }
+  html[data-tb='n'] .tb-bnav-i {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    border-radius: var(--tb-r-m);
+    font: 500 12px/16px var(--tb-font);
+    color: var(--tb-text-3);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html[data-tb='n'] .tb-bnav-i[aria-current='page'] {
+    color: var(--tb-text);
+  }
+  html[data-tb='n'] .tb-bnav-ic {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 28px;
+    border-radius: 14px;
+  }
+  html[data-tb='n'] .tb-bnav-i[aria-current='page'] .tb-bnav-ic {
+    background: var(--tb-ctl-bg);
+  }
+  html[data-tb='n'] .tb-bnav-n {
+    position: absolute;
+    top: -4px;
+    left: 30px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border: 2px solid var(--white);
+    border-radius: 10px;
+    background: var(--cool-200);
+    font: 500 12px/16px var(--tb-font);
+    font-variant-numeric: tabular-nums;
+    color: var(--tb-text-2);
+    text-align: center;
+  }
+}
+
+/* 시안 도구(개발 모드)와 상담 버튼: 좁은 화면에서는 아래 탭 위로 올리고 작게 */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-skinsw {
+    left: 8px;
+    bottom: 76px;
+    height: 36px;
+    padding: 0 8px;
+    transform: none;
+    white-space: nowrap;
+  }
+  html[data-tb='n'] .tb-skinsw button {
+    white-space: nowrap;
+  }
+  html[data-tb='n'] .tb-optp {
+    left: 8px !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: 120px !important;
+    max-width: calc(100vw - 16px);
+    max-height: 60vh;
+    overflow-y: auto;
+    transform: none !important;
+  }
+  html[data-tb='n'] .tb-rv-mini,
+  html[data-tb='n'] .tb-rv {
+    right: 8px;
+    bottom: 76px;
+  }
+  html[data-tb='n'] .tb-rv {
+    width: calc(100vw - 16px);
+    max-height: 64vh;
+  }
+  html[data-tb='n'] body #wkfab {
+    right: 8px !important;
+    bottom: 124px !important;
+  }
+  /* 코멘트 개수 안내: 위 줄의 화면 전환을 가리지 않게 위 줄 바로 아래로 */
+  html[data-tb='n'] .tb-note-count {
+    top: 60px;
+    z-index: 59;
+  }
+  /* 알림 · 내 정보 팝업: 화면 양옆 8 */
+  html[data-tb='n'] .tb-top .profile-pop {
+    right: 8px !important;
+    left: 8px !important;
+    width: auto !important;
+  }
+}
+
+/* ---------- 공통 부품 · 좁은 화면 ----------
+ * 탭 줄: 옆으로 밀어 본다 (끝이 화면 끝까지 닿게). 덩어리: 안쪽 28 → 20.
+ * 입력: 글자 16 (아이폰이 입력할 때 화면을 확대하지 않게). 모달: 아래에서 올라오는 판 */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-tabs {
+    flex-wrap: nowrap;
+    gap: 20px;
+    margin-right: -16px;
+    margin-left: -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] .tb-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] .tb .tb-tab {
+    flex: none;
+    height: 44px;
+  }
+  html[data-tb='n'][data-mood='krea'] .tb-panel:not(.tb-hero):not(.tb-brief-paper):not(.tb-brief-read) {
+    padding: 20px;
+  }
+  /* 두 칸 · 여러 칸 스위치: 누르는 칸 40 */
+  html[data-tb='n'][data-mood='krea'] .tb .tb-seg button,
+  html[data-tb='n'][data-mood='krea'] .tb .tb-chip,
+  html[data-tb='n'][data-mood='krea'] .tb-main .tb-chips .tb-chip {
+    height: 40px;
+  }
+  /* 칩 줄: 자기 줄 안에서 옆으로 민다 (원래 inline-flex 라 폭을 넘쳤다) */
+  html[data-tb='n'] .tb-main .tb-chips {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html[data-tb='n'] .tb-main .tb-chips::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-tb='n'] .tb-main .tb-chips > * {
+    flex: none;
+  }
+  /* 모달 상자가 열리며 받은 포커스 테두리는 숨긴다 (안의 칸 · 버튼 테두리는 그대로) */
+  html[data-tb='n'] [role='dialog'][aria-modal='true'][tabindex='-1']:focus {
+    outline: none;
+  }
+  /* 고르기 칸 이름(지역 · 정렬 …)이 좁아져도 세로로 쪼개지지 않게 */
+  html[data-tb='n'] .tb-sel-l {
+    white-space: nowrap;
+  }
+  /* 흐름 차트 날짜: 끝에서부터 세 칸마다 하나만, 고른 날은 늘 보이고 바로 옆 날짜는 숨긴다 */
+  html[data-tb='n'] .tb-trend g:not(:nth-last-child(3n + 1 of g:has(> .tb-trend-x))) > .tb-trend-x:not(.is-sel),
+  html[data-tb='n'] .tb-trend g:has(> .tb-trend-x.is-sel) + g > .tb-trend-x,
+  html[data-tb='n'] .tb-trend g:has(+ g > .tb-trend-x.is-sel) > .tb-trend-x {
+    display: none;
+  }
+  html[data-tb='n'] .tb input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  html[data-tb='n'] .tb select,
+  html[data-tb='n'] .tb textarea {
+    font-size: 16px !important;
+  }
+
+  /* 모달 → 아래 판. 덮개(모달의 부모)는 아래로 붙이고, 상자는 가로 꽉 · 위 모서리만 둥글게 */
+  html[data-tb='n'] :not(body):has(> [role='dialog'][aria-modal='true']:not(.tb-ai-drw):not(.modal)) {
+    align-items: flex-end !important;
+    justify-content: stretch !important;
+    padding: 0 !important;
+  }
+  html[data-tb='n'] [role='dialog'][aria-modal='true']:not(.tb-ai-drw):not(.tb-area-dlg):not(.modal) {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 48px) !important;
+    margin: 0 !important;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important;
+    overflow-y: auto;
+    border-radius: var(--tb-r-xl) var(--tb-r-xl) 0 0 !important;
+  }
+}
+
+/* 옛 모달(.modal = 덮개에 role=dialog, 안 상자 .box): 덮개는 화면 전체 그대로, 안 상자를 아래 판으로 */
+@media (max-width: 860px) {
+  html[data-tb='n'] body .modal[role='dialog'] {
+    z-index: 100;
+    align-items: flex-end !important;
+    justify-content: stretch !important;
+    padding: 0 !important;
+  }
+  html[data-tb='n'] body .modal[role='dialog'] > .box {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 48px);
+    margin: 0 !important;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom)) !important;
+    border-radius: var(--tb-r-xl) var(--tb-r-xl) 0 0 !important;
+    overflow-y: auto;
+  }
+  html[data-tb='n'] body .modal[role='dialog'] .btn {
+    min-height: 40px;
+  }
+}
+
+/* ---------- 아래 탭 가운데 깍두기 버튼 (원본 앱 핵심: 누르면 AI 비서로 가서 바로 듣는다) ----------
+ * m_orb: orb 원본 구슬(기본) · flat 주홍 동그라미 · dark 검정 동그라미 + 주홍 점 */
+.tb-bnav-orb {
+  display: none;
+}
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-bnav-orb {
+    display: grid;
+    place-items: center;
+    align-self: start;
+    margin-top: -24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html[data-tb='n'] .tb-bnav-orb .orb {
+    width: 60px;
+    height: 60px;
+    border: 4px solid var(--white);
+  }
+  html[data-tb='n'] .tb-bnav-orb.is-flat .orb {
+    background: var(--tb-accent);
+    box-shadow: 0 4px 12px -4px rgba(18, 22, 28, 0.24);
+  }
+  html[data-tb='n'] .tb-bnav-orb.is-dark .orb {
+    background: var(--cool-900);
+    box-shadow: 0 4px 12px -4px rgba(18, 22, 28, 0.24);
+  }
+  html[data-tb='n'] .tb-bnav-orb.is-dark .orb::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 16px;
+    height: 16px;
+    margin: auto;
+    border-radius: 50%;
+    background: var(--tb-accent);
+  }
+  html[data-tb='n'] .tb-bnav-orb:active .orb {
+    transform: scale(0.96);
+  }
+}
+
+/* 위 줄 관리자/AI 본사 전환 m_top: a 더보기로(기본, 위 줄에서 뺀다) · b 위 줄에 */
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-top.is-sw-a > .tb-seg {
+    display: none !important;
+  }
+}
+
+/* ---------- 덩어리(판) 모양 m_panel (2026-12-20 5차 검토) ----------
+ * a 화면 폭 그대로(기본): 판을 감싸지 않고 본문 여백 16 까지 다 쓴다. 덩어리 사이는 끝까지 닿는 회색 띠 8
+ * b 테두리 판: 흰 판 + 테두리, 안 여백 20
+ * 요약판(.tb-hero) · 브리핑 종이 · AI 묻는 칸 · 판 안의 판은 그대로 */
+.tb-sr {
+  left: 0;
+  top: 0;
+}
+@media (max-width: 860px) {
+  html[data-tb='n'] .tb-app.is-mp-a .tb-main .tb-panel:not(.tb-hero):not(.tb-brief-paper):not(.tb-brief-read):not(.tb-ai-ask):not(.tb-panel .tb-panel):not([role='dialog'] .tb-panel) {
+    margin-right: -16px !important;
+    margin-left: -16px !important;
+    padding: 32px 16px 8px !important;
+    border: 0 !important;
+    border-top: 8px solid var(--tb-block) !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  /* 맨 위 덩어리(앞에 다른 게 없을 때)는 띠 없이 */
+  html[data-tb='n'] .tb-app.is-mp-a .tb-main .tb-stack > .tb-panel:first-child:not(.tb-hero) {
+    padding-top: 8px !important;
+    border-top: 0 !important;
+  }
+  /* 판 맨 아래 펼침 줄: 판 안 여백에 맞춰 양끝을 맞춘다 */
+  html[data-tb='n'] .tb-app.is-mp-a .tb-main .tb-panel .tb-more {
+    width: 100%;
+    margin: 16px 0 0;
+    border-radius: 0;
+  }
+  html[data-tb='n'] .tb-app.is-mp-b .tb-main .tb-panel:not(.tb-hero) .tb-more {
+    width: calc(100% + 40px);
+    margin: 16px -20px -20px;
+    border-radius: 0 0 var(--tb-r-xl) var(--tb-r-xl);
+  }
+}
+
+/* 요약판(.tb-hero) 안쪽 여백이 판 28 + 안 24 로 겹치던 것: 휴대폰에선 판 0 · 안 20 하나로 (모든 화면 공통) */
+@media (max-width: 860px) {
+  html[data-tb='n'][data-mood='krea'] .tb-main .tb-panel.tb-hero {
+    padding: 0;
+  }
+  html[data-tb='n'][data-mood='krea'] .tb-main .tb-panel.tb-hero > .tb-hero-k {
+    padding: 20px;
+  }
+}
+
+/* 판을 걷어 낸 휴대폰(m_panel a)에서는 판 위 흰 버튼 · 흰 고르기 칸이 흰 화면에 묻힌다 (6차 검토, 캘린더 구글 연결 칸).
+ * 판이 없으니 바닥 위 조작 규칙(회색 면 · 그림자 없음)을 그대로 쓴다. 모든 화면 공통 */
+@media (max-width: 860px) {
+  html[data-tb='n'][data-mood='krea'] .tb-app.is-mp-a .tb-main .tb-panel:not(.tb-hero) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text) {
+    background: var(--tb-ctl-bg);
+    box-shadow: none;
+  }
+  html[data-tb='n'][data-mood='krea'] .tb-app.is-mp-a .tb-main .tb-panel:not(.tb-hero) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):hover {
+    background: var(--tb-ctl-bg-hover);
+  }
+  html[data-tb='n'][data-mood='krea'] .tb-app.is-mp-a .tb-main .tb-panel:not(.tb-hero) .tb-sel-btn,
+  html[data-tb='n'][data-mood='krea'] .tb-app.is-mp-a .tb-main .tb-panel:not(.tb-hero) .tb-step {
+    background: var(--tb-ctl-bg);
+  }
+}

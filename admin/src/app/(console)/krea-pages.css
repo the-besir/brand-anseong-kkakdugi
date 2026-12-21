@@ -1,0 +1,652 @@
+/* =====================================================================
+ * Krea 무드 · 화면별 맞춤 (2026-12-19, 정한 규칙을 나머지 화면에 입힐 때)
+ * 공용 규칙(tb-krea.css)이 화면 자체 CSS 에 가려지는 곳만 여기서 맞춘다.
+ * 원칙 (design-references/krea-mood/components.md):
+ *  - 흰 바탕 위 흰 카드 + 옅은 선  →  회색 덩어리(cool 50) · 선 없음 · 모서리 24
+ *  - 회색 덩어리 위 흰 카드 + 선     →  흰 면 · 선 없음
+ *  - 덩어리 위 기본 버튼             →  흰 버튼 + --tb-shadow-btn
+ *  - 고른 것(목록에서 고른 줄)        →  흰 면 + --tb-shadow-lift (탭과 같은 표시)
+ *  - 지도 위에 뜬 조각                →  선 없이 그림자 하나
+ *  - 표 · 목록 줄 사이 선 · 차트 안 표시(점선 = 준비 중 등)는 읽기용이라 그대로 둔다
+ * 2차 시안(skin=n)일 때만 data-mood='krea' 가 켜지므로 다른 시안에는 영향 없다.
+ * ===================================================================== */
+
+/* ---------- 오늘의 브리핑 ---------- */
+html[data-mood='krea'] .tb-brief-x .tb-brief-play {
+  border: 0;
+  background: var(--white);
+  box-shadow: var(--tb-shadow-btn);
+}
+html[data-mood='krea'] .tb-brief-x .tb-brief-play:hover {
+  background: var(--cool-25);
+}
+/* 듣기 버튼 brief_play (검토 메모 2026-12-19: 더 잘 보이게) */
+html[data-mood='krea'] .tb-brief-x[data-play='a'] .tb-brief-play {
+  background: var(--cool-900);
+  box-shadow: none;
+  color: var(--white);
+}
+html[data-mood='krea'] .tb-brief-x[data-play='a'] .tb-brief-play:hover {
+  background: var(--cool-800);
+}
+html[data-mood='krea'] .tb-brief-x[data-play='a'] .tb-brief-play .i {
+  background: var(--white);
+  color: var(--cool-900);
+}
+html[data-mood='krea'] .tb-brief-x[data-play='a'] .tb-brief-play small,
+html[data-mood='krea'] .tb-brief-x[data-play='b'] .tb-brief-play small {
+  color: var(--cool-300);
+}
+html[data-mood='krea'] .tb-brief-x[data-play='b'] .tb-brief-play {
+  background: var(--tb-accent);
+  box-shadow: none;
+  color: var(--white);
+}
+html[data-mood='krea'] .tb-brief-x[data-play='b'] .tb-brief-play:hover {
+  background: var(--brand-700);
+}
+html[data-mood='krea'] .tb-brief-x[data-play='b'] .tb-brief-play .i {
+  background: var(--white);
+  color: var(--tb-accent);
+}
+html[data-mood='krea'] .tb-brief-x[data-play='b'] .tb-brief-play small {
+  color: var(--brand-100);
+}
+html[data-mood='krea'] .tb-brief-x[data-play='c'] .tb-brief-play {
+  border: 1px solid var(--tb-line-strong);
+  box-shadow: var(--tb-shadow-btn);
+}
+html[data-mood='krea'] .tb-brief-x[data-play='c'] .tb-brief-play .i {
+  background: var(--tb-accent);
+}
+/* 기사 머리말 (검토 메모 2026-12-19: '소식' 같은 소제목은 더 굵게, '쭈꾸미 소식' 같은 기사 제목은 더 진하게)
+ * 600 이 가장 굵은 단계라 소제목은 크기(13 → 15)와 진한 글자로 올린다 */
+html[data-mood='krea'] .tb-brief-x .tb-brief-ah h3,
+html[data-mood='krea'] .tb-brief-x .tb-brief-nwh h3 {
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+html[data-mood='krea'] .tb-brief-x .tb-brief-ah h4 {
+  color: var(--tb-text);
+}
+/* 매장별 발주 칸: 들어온 곳은 흰 면, 빈 곳은 회색, 준비 중은 점선 그대로 */
+html[data-mood='krea'] .tb-brief-ord li {
+  border-color: transparent;
+  background: var(--cool-100);
+}
+html[data-mood='krea'] .tb-brief-ord .is-ok {
+  border-color: transparent;
+  background: var(--white);
+}
+html[data-mood='krea'] .tb-brief-ord .is-gap {
+  border-color: transparent;
+}
+
+/* ---------- AI 비서 ---------- */
+/* 묻는 칸: 덩어리 위 흰 면 · 선 없음 · 흰 버튼 그림자. 누르면 2px 링 */
+html[data-mood='krea'] .tb-ai-q {
+  border: 0;
+  background: var(--white);
+  box-shadow: var(--tb-shadow-btn);
+}
+html[data-mood='krea'] .tb-ai-q:focus-within {
+  box-shadow: 0 0 0 2px var(--tb-line-strong);
+}
+html[data-mood='krea'] .tb-ai-q.is-hear {
+  box-shadow: 0 0 0 2px var(--brand-400);
+}
+html[data-mood='krea'] .tb .tb-ai-q input {
+  background: none !important;
+}
+/* 이렇게 물어볼 수 있어요: 덩어리 위 흰 면 · 선 없음 */
+html[data-mood='krea'] .tb .tb-ai-chip {
+  border: 0;
+  background: var(--white);
+}
+html[data-mood='krea'] .tb .tb-ai-chip:hover {
+  background: var(--cool-25);
+  color: var(--tb-text);
+}
+/* 질문 · 답 카드: 흰 바탕 위라 회색 덩어리로. 고른 카드는 한 단계 진하게, 읽어 주는 중은 2px 링 */
+html[data-mood='krea'] .tb-ai-qa {
+  border: 0;
+  border-radius: var(--tb-r-xl);
+  background: var(--tb-block);
+}
+html[data-mood='krea'] .tb-ai-qa.is-sel {
+  background: var(--tb-block-hi);
+}
+html[data-mood='krea'] .tb-ai-qa.is-say {
+  box-shadow: 0 0 0 2px var(--brand-300);
+}
+html[data-mood='krea'] .tb .tb-ai-act {
+  border: 0;
+  background: var(--white);
+}
+html[data-mood='krea'] .tb .tb-ai-qa .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text) {
+  border-color: transparent;
+  background: var(--white);
+  box-shadow: var(--tb-shadow-btn);
+}
+
+/* ---------- 캘린더 (2026-12-19 다시: Krea 전체 318장 면 규칙 S1~S8) ----------
+ * 달력 격자는 주인공 작업 면이라 셋 다 흰 바탕 + 옅은 선 상자 + 회색 요일 줄 (표와 같은 모양, S2-다 · S3)
+ * 나머지 면은 선택지 cal_face 로: a 흰 바탕 + 선 / b 회색 옆 칸 / c 옅은 선 카드 */
+html[data-mood='krea'] .tb-cal-n .tb-cal-m {
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+  background: var(--white);
+}
+html[data-mood='krea'] .tb-cal-n .tb-cal-mh {
+  background: var(--tb-block);
+}
+html[data-mood='krea'] .tb-cal-n .tb-cal-d.is-out,
+html[data-mood='krea'] .tb-cal-n .tb-cal-dc.is-out {
+  background: none;
+}
+html[data-mood='krea'] .tb-cal-n .tb-cal-d:hover {
+  background: var(--tb-block-lo);
+}
+html[data-mood='krea'] .tb-cal-n .tb-cal-d.is-sel {
+  background: var(--tb-block);
+}
+/* 일정 종류 걸러 보기: 켜진 것은 회색 면, 꺼진 것은 점선 (꺼짐 표시는 그대로) */
+html[data-mood='krea'] .tb-cal-n .tb-cal-cats button {
+  border-color: transparent;
+  background: var(--tb-ctl-bg);
+}
+html[data-mood='krea'] .tb-cal-n .tb-cal-cats button:hover {
+  background: var(--tb-ctl-bg-hover);
+}
+html[data-mood='krea'] .tb-cal-n .tb-cal-cats button[aria-pressed='false'] {
+  border-color: var(--tb-line-strong);
+  background: none;
+}
+/* 다가오는 마감(긴 목록): a · b 는 그릇 없이 흰 바탕에 제목 + 줄 선 (S2-다) */
+html[data-mood='krea'] .tb-cal-n:is([data-face='a'], [data-face='b']) .tb-cal-dues {
+  padding: 8px 0 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* A 흰 바탕 + 선: 옆 칸은 그릇 없이 왼쪽 세로 선 하나. 회색 덩어리는 구글 연결 하나 (S4) */
+html[data-mood='krea'] .tb-cal-n[data-face='a'] .tb-cal-rail {
+  padding: 4px 0 4px 20px;
+  border: 0;
+  border-left: 1px solid var(--tb-line);
+  border-radius: 0;
+  background: none;
+}
+
+/* B 흰 달력 + 회색 옆 칸: 고른 날 · 마감 요약은 한 덩어리로 읽는 요약이라 회색 덩어리 (S2-가) */
+html[data-mood='krea'] .tb-cal-n[data-face='b'] .tb-cal-rail {
+  padding: 20px;
+  border: 0;
+  border-radius: var(--tb-r-xl);
+  background: var(--tb-block);
+}
+html[data-mood='krea'] .tb-cal-n[data-face='b'] .tb-cal-rail > .tb-cal-dm {
+  border-top-color: var(--tb-onblock-bg);
+}
+html[data-mood='krea'] .tb-cal-n[data-face='b'] .tb-cal-rail .tb-cal-add {
+  background: var(--white);
+  box-shadow: var(--tb-shadow-btn);
+}
+
+/* C 옅은 선 카드: 옆 칸 두 묶음 · 마감 목록 · 구글 연결을 거의 흰 카드 + 옅은 선으로 (S2-나) */
+html[data-mood='krea'] .tb-cal-n[data-face='c'] .tb-cal-rail {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+html[data-mood='krea'] .tb-cal-n[data-face='c'] .tb-cal-rail > .tb-cal-ag,
+html[data-mood='krea'] .tb-cal-n[data-face='c'] .tb-cal-rail > .tb-cal-dm,
+html[data-mood='krea'] .tb-cal-n[data-face='c'] .tb-cal-dues,
+html[data-mood='krea'] .tb-cal-n[data-face='c'] .tb-cal-gg {
+  padding: 16px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+  background: var(--tb-block-lo);
+}
+html[data-mood='krea'] .tb-cal-n[data-face='c'] .tb-cal-dues,
+html[data-mood='krea'] .tb-cal-n[data-face='c'] .tb-cal-gg {
+  padding: 24px;
+}
+html[data-mood='krea'] .tb-cal-n[data-face='c'] .tb-cal-rail .tb-cal-add {
+  background: var(--white);
+  box-shadow: var(--tb-shadow-btn);
+}
+
+/* ---------- 매장 ---------- */
+/* 목록에서 고른 매장: 선 대신 흰 면 + 살짝 뜬 그림자 (탭에서 고른 것과 같은 표시) */
+html[data-mood='krea'] .tb .tb-stores-li {
+  border: 0;
+}
+html[data-mood='krea'] .tb .tb-stores-li:hover {
+  background: var(--tb-onblock-bg);
+}
+html[data-mood='krea'] .tb .tb-stores-li[aria-current='true'] {
+  background: var(--white);
+  box-shadow: var(--tb-shadow-lift);
+}
+/* 오른쪽 매장 정보: 덩어리 위 흰 면 · 선 없음 */
+html[data-mood='krea'] .tb-stores-side {
+  border: 0;
+  border-radius: var(--tb-r-xl);
+}
+/* 입력칸: 덩어리 위는 cool 200, 흰 정보 칸 안은 회색 면 */
+html[data-mood='krea'][data-tb] .tb .tb-stores-in {
+  border: 0 !important;
+  background: var(--tb-onblock-bg) !important;
+}
+html[data-mood='krea'][data-tb] .tb .tb-stores-side .tb-stores-in,
+html[data-mood='krea'][data-tb] .tb .tb-dlg .tb-stores-in {
+  background: var(--tb-ctl-bg) !important;
+}
+html[data-mood='krea'][data-tb] .tb .tb-stores-in:focus {
+  box-shadow: 0 0 0 2px var(--tb-line-strong) !important;
+}
+html[data-mood='krea'][data-tb] .tb .tb-stores-in[readonly] {
+  background: var(--tb-sunken) !important;
+  box-shadow: none !important;
+}
+
+/* ---------- 상권 분석 ---------- */
+/* 지도 · 오른쪽 칸: 선 없이. 오른쪽 칸은 회색 덩어리 */
+html[data-mood='krea'] .tb-area-mapw {
+  border: 0;
+  border-radius: var(--tb-r-xl);
+}
+html[data-mood='krea'] .tb-area-side {
+  border: 0;
+  border-radius: var(--tb-r-xl);
+  background: var(--tb-block);
+}
+/* 지도 위에 뜬 조절 줄 · 범례 · 확대 버튼: 선 없이 그림자 하나 */
+html[data-mood='krea'] .tb-area-ctl,
+html[data-mood='krea'] .tb-area-lg {
+  border: 0;
+}
+html[data-mood='krea'] .tb-area-mapw .leaflet-bar {
+  border: 0;
+  border-radius: var(--tb-r-m);
+  box-shadow: var(--tb-shadow-panel);
+}
+html[data-mood='krea'] .tb .tb-area-chip {
+  border: 0;
+  background: var(--white);
+}
+html[data-mood='krea'] .tb .tb-area-chip:hover {
+  background: var(--cool-25);
+}
+html[data-mood='krea'][data-tb] .tb .tb-area-in {
+  border: 0 !important;
+  background: var(--tb-onblock-bg) !important;
+}
+
+/* ---------- 연동 ---------- */
+/* 맨 위 덩어리의 이름표가 두 줄로 꺾이지 않게 */
+html[data-mood='krea'] .tb-hero-d .tb-tag {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* ---------- 계정 관리 ---------- */
+/* 대표 · 관리자 '모든 메뉴' 띠: 옅은 테두리 없이 면만 */
+html[data-mood='krea'] .tb .tb-settings-st-r .g .all {
+  box-shadow: none;
+  background: var(--brand-50);
+}
+
+/* ---------- 승인함 화면 2차가 아직 없던 옛 화면들 (루틴 · 마이페이지) ----------
+ * 2026-12-19: 2차 시안에서 옛 화면 틀(.card · .btn · .tag · table)을 그대로 쓰되 Krea 규칙으로 입힌다.
+ * 2차 화면들은 .card 를 쓰지 않으므로 .tb-main .card 는 이 옛 화면들에만 걸린다.
+ * 흰 떠 있는 카드 + 그림자 → 회색 덩어리(cool 50) · 선 · 그림자 없음 · 모서리 24 */
+html[data-mood='krea'] .tb-main .card {
+  padding: 24px !important;
+  border: 0 !important;
+  border-radius: var(--tb-r-xl) !important;
+  background: var(--tb-block) !important;
+  box-shadow: none !important;
+}
+html[data-mood='krea'] .tb-main .card h3 {
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}
+html[data-mood='krea'] .tb-main .tw {
+  overflow-x: auto;
+}
+html[data-mood='krea'] .tb-main .card table th {
+  background: none !important;
+  font: var(--tb-caption);
+  color: var(--tb-text-3);
+}
+/* 알림 띠: 선 없이 면만 */
+html[data-mood='krea'] .tb-main .note {
+  border: 0 !important;
+  border-radius: var(--tb-r-m) !important;
+  background: var(--tb-block) !important;
+  box-shadow: none !important;
+  font: var(--tb-body-xs);
+}
+html[data-mood='krea'] .tb-main .note.red {
+  background: var(--tb-danger-bg) !important;
+  color: var(--tb-danger-text);
+}
+/* 옛 버튼: 알약 · 그라데이션 대신 Krea 버튼. 덩어리 위 기본은 흰 버튼 */
+html[data-mood='krea'] body .tb-main .btn {
+  height: 36px !important;
+  padding: 0 16px !important;
+  border: 0 !important;
+  border-radius: var(--tb-r-m) !important;
+  background: var(--white) !important;
+  box-shadow: var(--tb-shadow-btn) !important;
+  font: var(--tb-label);
+  color: var(--tb-text) !important;
+}
+html[data-mood='krea'] body .tb-main .btn:hover {
+  background: var(--cool-25) !important;
+}
+html[data-mood='krea'] body .tb-main .btn.sm {
+  height: 32px !important;
+  padding: 0 12px !important;
+}
+html[data-mood='krea'] body .tb-main .btn.pri {
+  background: var(--tb-accent) !important;
+  box-shadow: none !important;
+  color: var(--white) !important;
+}
+html[data-mood='krea'] body .tb-main .btn.pri:hover {
+  background: var(--tb-accent-strong) !important;
+}
+html[data-mood='krea'] body .tb-main .btn.ghost {
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--tb-text-2) !important;
+}
+html[data-mood='krea'] body .tb-main .btn.ghost:hover {
+  background: var(--tb-onblock-bg) !important;
+}
+html[data-mood='krea'] .tb-main select,
+html[data-mood='krea'] .tb-main .card input:not([type='checkbox']):not([type='radio']) {
+  border: 0 !important;
+  border-radius: var(--tb-r-m) !important;
+  background: var(--tb-onblock-bg) !important;
+  box-shadow: none !important;
+}
+
+/* 마이페이지: 프로필 · 메뉴 묶음 */
+html[data-mood='krea'] .tb-main .my-who .avatar {
+  border: 0 !important;
+  background: var(--white) !important;
+}
+html[data-mood='krea'] .tb-main .card.my-list {
+  padding: 8px !important;
+}
+html[data-mood='krea'] .tb-main .my-list .profile-item {
+  border-radius: var(--tb-r-m);
+}
+html[data-mood='krea'] .tb-main .my-list .profile-item:hover {
+  background: var(--tb-onblock-bg);
+}
+
+/* 루틴 표: 설명이 한 줄로 길게 늘어나 오른쪽 칸(최근 실행 · 다음 · 켜기 · 실행)이 잘려서, 첫 칸만 줄을 바꾼다 */
+html[data-mood='krea'] .tb-main .routines-tw table td:first-child {
+  min-width: 240px;
+  white-space: normal;
+}
+
+/* 옛 라이트 테마의 기본 버튼 규칙(:not 네 겹 + !important)보다 세게: 덩어리 위 흰 버튼 */
+html[data-mood='krea'] body .tb-main .btn:not(.pri):not(.acc):not(.brand):not(.ghost) {
+  background: var(--white) !important;
+  box-shadow: var(--tb-shadow-btn) !important;
+}
+html[data-mood='krea'] body .tb-main .btn:not(.pri):not(.acc):not(.brand):not(.ghost):hover {
+  background: var(--cool-25) !important;
+}
+html[data-mood='krea'] body .tb-main .btn:not(.pri):not(.acc):not(.brand):not(.ghost):disabled {
+  box-shadow: none !important;
+  opacity: 0.48;
+}
+
+/* 옛 고르기 버튼(.sel, 회계 › 오픈비 청구 등): 덩어리 위 고르기 규칙대로 */
+html[data-mood='krea'] body .tb-main .card .sel {
+  border: 0 !important;
+  border-radius: var(--tb-r-m) !important;
+  background: var(--tb-onblock-bg) !important;
+  box-shadow: none !important;
+}
+
+/* ---------- 계정 관리 › 점주 계정: 찾기 칸 (테두리 상자 안에 input) ---------- */
+html[data-mood='krea'] .tb-settings-q {
+  height: 40px;
+  border: 0;
+  background: var(--tb-ctl-bg);
+}
+html[data-mood='krea'] .tb-panel .tb-settings-q {
+  background: var(--tb-onblock-bg);
+}
+html[data-mood='krea'] .tb-settings-q:focus-within {
+  box-shadow: 0 0 0 2px var(--tb-line-strong);
+}
+html[data-mood='krea'] .tb .tb-settings-q input {
+  background: none !important;
+}
+
+/* ---------- 아래 덩어리 그릇 krea_face (2026-12-19, Krea 전체 318장 면 규칙 S1~S8) ----------
+ * 선택지는 design/opts/krea.ts, <html data-kface> 로 건다 (design/mood.ts).
+ * 표 · 목록 · 차트를 담은 덩어리까지 회색으로 칠해 화면이 한 가지 색으로 뭉개지던 것을 고친다.
+ *  A 요약만 회색: 맨 위 요약(.tb-hero) · 옆 칸만 회색, 아래 표 · 목록은 그릇 없이 흰 바탕 (캘린더 B와 같은 원리)
+ *  B 요약 회색 + 옅은 선 상자: 아래 표 · 목록은 흰 바탕 + 옅은 선 상자
+ *  C 모두 옅은 선 카드: 요약 · 옆 칸도 거의 흰 카드 + 옅은 선, 회색은 조작(입력 · 탭 길 · 버튼)에만
+ * 대시보드처럼 나란히 놓인 덩어리는 셋 다 옅은 선 카드 (서로 비교해 읽는 카드, S2-나).
+ * 연동 모든 계정 · 가맹 개설 단계 목록은 감싸개 안에 있어 따로 넣었다 (2차 검토 메모 2026-12-19: 흰 바탕 + 옅은 선 카드로.
+ *   가맹 개설은 사용자가 '흰 카드로 맞추기'를 골라 같이 맞춤)
+ * 묻는 칸(AI) · 설정 묶음(내 설정) · 캘린더(cal_face) · 승인함(approvals_list)은 이 선택지를 따르지 않는다 */
+html[data-mood='krea'][data-kface='a'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg),
+html[data-mood='krea'][data-kface='a'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel,
+html[data-mood='krea'][data-kface='a'] .tb-main .tb-dash-in .tb-panel {
+  --tb-onblock-bg: var(--tb-ctl-bg);
+  --tb-onblock-hover: var(--tb-ctl-bg-hover);
+}
+html[data-mood='krea'][data-kface='a'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white),
+html[data-mood='krea'][data-kface='a'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white),
+html[data-mood='krea'][data-kface='a'] .tb-main .tb-dash-in .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white) {
+  background: var(--tb-ctl-bg);
+  box-shadow: none;
+}
+html[data-mood='krea'][data-kface='a'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover,
+html[data-mood='krea'][data-kface='a'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover,
+html[data-mood='krea'][data-kface='a'] .tb-main .tb-dash-in .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover {
+  background: var(--tb-ctl-bg-hover);
+}
+html[data-mood='krea'][data-kface='b'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg),
+html[data-mood='krea'][data-kface='b'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel,
+html[data-mood='krea'][data-kface='b'] .tb-main .tb-dash-in .tb-panel {
+  --tb-onblock-bg: var(--tb-ctl-bg);
+  --tb-onblock-hover: var(--tb-ctl-bg-hover);
+}
+html[data-mood='krea'][data-kface='b'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white),
+html[data-mood='krea'][data-kface='b'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white),
+html[data-mood='krea'][data-kface='b'] .tb-main .tb-dash-in .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white) {
+  background: var(--tb-ctl-bg);
+  box-shadow: none;
+}
+html[data-mood='krea'][data-kface='b'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover,
+html[data-mood='krea'][data-kface='b'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover,
+html[data-mood='krea'][data-kface='b'] .tb-main .tb-dash-in .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover {
+  background: var(--tb-ctl-bg-hover);
+}
+html[data-mood='krea'][data-kface='c'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg),
+html[data-mood='krea'][data-kface='c'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-dash-in .tb-panel,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-ai-side > .tb-panel,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-area-side,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-panel.tb-hero {
+  --tb-onblock-bg: var(--tb-ctl-bg);
+  --tb-onblock-hover: var(--tb-ctl-bg-hover);
+}
+html[data-mood='krea'][data-kface='c'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white),
+html[data-mood='krea'][data-kface='c'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white),
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-dash-in .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white),
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-ai-side > .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white),
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-area-side .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white),
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-panel.tb-hero .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white) {
+  background: var(--tb-ctl-bg);
+  box-shadow: none;
+}
+html[data-mood='krea'][data-kface='c'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover,
+html[data-mood='krea'][data-kface='c'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-dash-in .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-ai-side > .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-area-side .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-panel.tb-hero .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):not(.tb-btn-white):hover {
+  background: var(--tb-ctl-bg-hover);
+}
+/* A: 아래 덩어리는 그릇 없이. 덩어리 사이는 흰 여백 32 (stack 16 + 16) */
+html[data-mood='krea'][data-kface='a'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg) {
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+/* 옅은 선 상자 · 카드: A 의 나란한 덩어리, B 의 아래 덩어리, C 의 모든 덩어리 */
+html[data-mood='krea'][data-kface='a'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel,
+html[data-mood='krea'][data-kface='a'] .tb-main .tb-dash-in .tb-panel,
+html[data-mood='krea'][data-kface='b'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg),
+html[data-mood='krea'][data-kface='b'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel,
+html[data-mood='krea'][data-kface='b'] .tb-main .tb-dash-in .tb-panel,
+html[data-mood='krea'][data-kface='c'] .tb-main :is(.tb-stack, .tb-open-list, .tb-conn-anchor, .tb-acct-anchor) > .tb-panel:not(.tb-hero):not(.tb-ai-ask):not(.tb-approvals-split):not(.tb-cal-dues):not(.tb-cal-gg),
+html[data-mood='krea'][data-kface='c'] .tb-main :is(.tb-dash-2, .tb-dash-3) > .tb-panel,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-dash-in .tb-panel,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-ai-side > .tb-panel,
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-area-side {
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+  background: var(--white);
+}
+/* C: 맨 위 요약은 거의 흰 카드 + 옅은 선 (Krea 사용량 화면의 숫자 칸) */
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-panel.tb-hero {
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+  background: var(--tb-block-lo);
+}
+html[data-mood='krea'][data-kface='c'] .tb-main .tb-area-side {
+  padding: 16px;
+}
+/* AI 비서 질문 · 답 카드: A 는 그릇 없이 줄 선으로 나눈 목록, B · C 는 옅은 선 상자. 고른 카드는 옅은 회색 면 */
+html[data-mood='krea'][data-kface='a'] .tb-ai-qa {
+  border: 0;
+  border-bottom: 1px solid var(--tb-line);
+  border-radius: 0;
+  background: none;
+}
+html[data-mood='krea'][data-kface='a'] .tb-ai-qa.is-sel {
+  border-bottom-color: transparent;
+  border-radius: var(--tb-r-l);
+  background: var(--tb-block);
+}
+html[data-mood='krea']:is([data-kface='b'], [data-kface='c']) .tb-ai-qa {
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-r-l);
+  background: var(--white);
+}
+html[data-mood='krea']:is([data-kface='b'], [data-kface='c']) .tb-ai-qa.is-sel {
+  border-color: var(--tb-line-strong);
+  background: var(--tb-block-lo);
+}
+html[data-mood='krea'][data-kface] .tb .tb-ai-qa:not(.is-sel) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text),
+html[data-mood='krea'][data-kface] .tb .tb-ai-qa:not(.is-sel) .tb-ai-act {
+  background: var(--tb-ctl-bg);
+  box-shadow: none;
+}
+/* 루틴(옛 화면) 표 카드: A 는 그릇 없이, B · C 는 옅은 선 상자. 안의 옛 버튼은 흰 버튼 대신 회색 */
+html[data-mood='krea'][data-kface='a'] .tb-main .card:has(table) {
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+}
+html[data-mood='krea']:is([data-kface='b'], [data-kface='c']) .tb-main .card:has(table) {
+  border: 1px solid var(--tb-line) !important;
+  border-radius: var(--tb-r-l) !important;
+  background: var(--white) !important;
+}
+html[data-mood='krea'][data-kface] body .tb-main .card:has(table) .btn:not(.pri):not(.acc):not(.brand):not(.ghost) {
+  background: var(--tb-ctl-bg) !important;
+  box-shadow: none !important;
+}
+html[data-mood='krea'][data-kface] body .tb-main .card:has(table) .btn:not(.pri):not(.acc):not(.brand):not(.ghost):hover {
+  background: var(--tb-ctl-bg-hover) !important;
+}
+
+/* ---------- 마이페이지 (검토 메모 2026-12-19: PC 에서는 본문 가운데) ----------
+ * 폭을 좁게 잡은 화면이라 왼쪽에 붙어 있으면 오른쪽이 비어 보인다. 아래 세부 화면(내 정보 · 알림 등)도 같이 */
+html[data-mood='krea'] .tb-main .my-page,
+html[data-mood='krea'] .tb-main .my-sub {
+  width: 100%;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+/* ---------- 계정 관리: 사람 줄 마우스 · 나 표시 settings_face ----------
+ * 검토 메모 2026-12-19: 줄 마우스 면(cool-100)과 프로필 · 나 표시 바탕(cool-100)이 같은 색이라 겹쳐 보였다 */
+html[data-mood='krea'] .tb-settings-x[data-face='a'] :is(.tb-settings-ul-r, .tb-settings-rg button):hover {
+  background: var(--tb-block);
+}
+html[data-mood='krea'] .tb-settings-x[data-face='b'] :is(.tb-settings-ul-r, .tb-settings-rg button):hover :is(.tb-settings-face:not(.is-off), .me) {
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--tb-line-strong);
+}
+html[data-mood='krea'] .tb-settings-x[data-face='c'] .tb-settings-face:not(.is-off) {
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--tb-line-strong);
+  color: var(--tb-text);
+}
+html[data-mood='krea'] .tb-settings-x[data-face='c'] b .me {
+  background: var(--cool-900);
+  color: var(--white);
+}
+
+/* ---------- 승인함 A · B · C: 종류 상자 높이를 옆 상태 칸(44)에 맞춘다 (검토 메모 2026-12-19) ---------- */
+html[data-mood='krea'] .tb .tb-approvals-ctl .tb-sel-btn {
+  height: 44px;
+  border-radius: var(--tb-r-m);
+}
+
+/* 묻는 칸 초점 선 ai_focus (2차 검토 메모 2026-12-19: '연한 선 말고 조금 더 진한 선으로'). 원래는 2px line-strong(cool-300) */
+html[data-mood='krea'] .tb-ai[data-focus='a'] .tb-ai-q:focus-within {
+  box-shadow: 0 0 0 2px var(--cool-500);
+}
+html[data-mood='krea'] .tb-ai[data-focus='b'] .tb-ai-q:focus-within {
+  box-shadow: 0 0 0 1px var(--cool-900);
+}
+html[data-mood='krea'] .tb-ai[data-focus='c'] .tb-ai-q:focus-within {
+  box-shadow:
+    0 0 0 1px var(--cool-600),
+    0 0 0 4px var(--cool-100);
+}
+
+/* ---------- 흰 바탕 위 버튼은 회색 (2026-12-19 사용자 요청 '흰 바탕에 들어간 흰색 버튼은 회색바탕 버튼으로')
+ * Krea 기본 버튼(흰 면 + 옅은 그림자)은 회색 덩어리 위에서만 쓴다. 흰 바탕에 놓이면 회색 면 · 그림자 없음.
+ * 대시보드 카드 버튼은 위 krea_face 규칙(선택자 고장을 고침)으로, 여기는 그 밖의 자리들 */
+/* 옛 화면 버튼: 회색 .card 밖(흰 바탕)에 놓인 것 */
+html[data-mood='krea'] body .tb-main .btn:not(.pri):not(.ghost):not(.card .btn) {
+  background: var(--tb-ctl-bg) !important;
+  box-shadow: none !important;
+}
+html[data-mood='krea'] body .tb-main .btn:not(.pri):not(.ghost):not(.card .btn):hover {
+  background: var(--tb-ctl-bg-hover) !important;
+}
+/* AI 비서: 묻는 칸 아래 도구(지난 질문 · 승인함)와 추천 질문 */
+html[data-mood='krea'] .tb .tb-ai-tool:not(.tb-btn-pri),
+html[data-mood='krea'] .tb .tb-ai-chip {
+  background: var(--tb-ctl-bg) !important;
+  box-shadow: none !important;
+}
+html[data-mood='krea'] .tb .tb-ai-tool:not(.tb-btn-pri):hover,
+html[data-mood='krea'] .tb .tb-ai-chip:hover {
+  background: var(--tb-ctl-bg-hover) !important;
+}

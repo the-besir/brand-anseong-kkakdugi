@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Modal, Select, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
+import { phoneChange } from '@/lib/phone';
 import {
   TEMPLATES,
   addDays,
@@ -226,7 +227,7 @@ export function ContractForm({
             <div key={i} className="fg" style={{ gridTemplateColumns: '60px 1.3fr 1fr 1fr 32px', marginBottom: 6 }}>
               <input value={s.role} onChange={(e) => setSigner(i, 'role', e.target.value)} />
               <input value={s.name} onChange={(e) => setSigner(i, 'name', e.target.value)} placeholder="이름/회사" />
-              <input value={s.phone ?? ''} onChange={(e) => setSigner(i, 'phone', e.target.value)} placeholder="휴대폰 010-" inputMode="tel" />
+              <input value={s.phone ?? ''} onChange={(e) => setSigner(i, 'phone', phoneChange(e, s.phone ?? ''))} placeholder="휴대폰 010-" inputMode="tel" maxLength={13} />
               <input value={s.email ?? ''} onChange={(e) => setSigner(i, 'email', e.target.value)} placeholder="이메일 (선택)" />
               <button className="btn sm ghost" onClick={() => setC((x) => ({ ...x, signers: x.signers.filter((_, j) => j !== i) }))}>
                 ×
