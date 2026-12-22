@@ -51,8 +51,8 @@ export class BriefingRoutines {
     routines.define({
       key: 'report.evening',
       label: '오늘 마감 리포트 알림',
-      desc: '매일 21:00 오늘 실시간 매출(POS) · 지난주 같은 요일 대비 · 1위 · 최하 · 오늘 새 리뷰 · 승인 대기를 본사 앱 푸시로',
-      schedule: '0 21 * * *',
+      desc: '매일 22:00 오늘 실시간 매출(POS) · 지난주 같은 요일 대비 · 1위 · 최하 · 오늘 새 리뷰 · 승인 대기를 본사 앱 푸시로',
+      schedule: '0 22 * * *',
       run: () => this.send('report.evening', this.evening()),
     });
     routines.define({

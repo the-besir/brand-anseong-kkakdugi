@@ -113,7 +113,7 @@ export function morning(d: MorningIn): Push {
   };
 }
 
-// ───────── 마감 리포트 (21:00): 오늘 실시간 숫자
+// ───────── 마감 리포트 (22:00): 오늘 실시간 숫자
 
 export interface EveningIn {
   today: string;
