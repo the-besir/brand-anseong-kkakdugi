@@ -107,7 +107,7 @@ export class CollectorService {
       key: 'collector.openub',
       label: '오픈업 로그인 유지 (맥미니)',
       // 오픈업 로그인 토큰은 하루를 못 버틴다(12-16 17:35 쓴 뒤 다음 날 09:00 에 이미 풀림). 2시간마다 새로 받아 둔다
-      desc: '2시간마다 맥미니가 오픈업을 열어 로그인 토큰을 새로 받는다. 풀려 있으면 본사 관리자에게 다시 로그인하라고 알린다 (오픈업 계정은 모든 브랜드 공용)',
+      desc: '2시간마다 맥미니가 오픈업을 열어 로그인 토큰을 새로 받는다. 풀려 있으면 연동 화면에 "로그인이 풀렸어요"로 표시한다 (알림은 보내지 않음, 오픈업 계정은 모든 브랜드 공용)',
       schedule: '10 */2 * * *',
       run: (c) => this.enqueueOpenubKeepalive(c.slot),
     });
@@ -577,16 +577,8 @@ export class CollectorService {
           link: '/mkt?tab=reply',
         });
     }
-    // 오픈업은 운영사 계정(브랜드 공용)이라 운영사에만 알린다
-    if (needsLogin && j.kind.startsWith('openub.') && j.kind !== 'openub.login')
-      await this.notifications.notifyOperators({
-        kind: 'collector.login',
-        title:
-          '오픈업 로그인이 풀렸어요 · 상권 화면 [오픈업 로그인]에서 인증번호로 다시 로그인해 주세요',
-        body: `${j.kind} · ${error.slice(0, 200)}`,
-        link: '/area',
-      });
-    else if (needsLogin && !j.kind.startsWith('openub.'))
+    // 오픈업 로그인이 풀려도 알림은 보내지 않는다 (서버가 로그인 없이 이어서 찾고, 상태는 연동 화면에 남는다)
+    if (needsLogin && !j.kind.startsWith('openub.'))
       await this.notifications.notifyHqAdmins({
         kind: 'collector.login',
         title: '맥미니 수집기: 다시 로그인이 필요해요',
