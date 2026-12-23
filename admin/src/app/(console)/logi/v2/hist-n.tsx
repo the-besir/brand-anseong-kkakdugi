@@ -307,9 +307,7 @@ export function HistN({
         {sel ? (
           <button type="button" className="tb-btn tb-logi-daysel" onClick={() => setDay(null)} aria-label={`${dayL(sel)}만 보기 풀기`}>
             {dayL(sel)}만
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={16} />
           </button>
         ) : null}
       </div>
@@ -366,9 +364,7 @@ export function HistN({
                             ))}
                           </span>
                         ) : null}
-                        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <Icon name="chevD" size={16} />
                       </button>
                       {op ? (
                         <ul className="tb-logi-ol">

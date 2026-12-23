@@ -190,9 +190,7 @@ function Dialog({
             {note ? <p>{note}</p> : null}
           </div>
           <button type="button" className="tb-rt-dlg-x" aria-label="닫기" onClick={onClose}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={16} />
           </button>
         </header>
         {children ? <div className="tb-rt-dlg-b">{children}</div> : null}
@@ -734,7 +732,7 @@ function Logs({
       actions={
         <>
           <TbSelect label="루틴" value={fk} options={opts} onChange={setFk} searchable />
-          <button type="button" className="tb-btn" onClick={reload}>
+          <button type="button" className="tb-btn is-quiet" onClick={reload}>
             <Icon name="refresh" size={16} />
             새로고침
           </button>
@@ -770,7 +768,7 @@ function Logs({
               ))}
           {runs.length > n ? (
             <div className="tb-rt-more">
-              <button type="button" className="tb-btn" onClick={() => setN((v) => v + 40)}>
+              <button type="button" className="tb-btn is-quiet" onClick={() => setN((v) => v + 40)}>
                 더 보기 <span>{runs.length - n}번 더</span>
               </button>
             </div>
@@ -860,7 +858,7 @@ export function RoutinesN() {
       <TbPanel>
         <div className="tb-rt-none">
           <p>루틴을 불러오지 못했어요. {err}</p>
-          <button type="button" className="tb-btn" onClick={loadRows}>
+          <button type="button" className="tb-btn is-quiet" onClick={loadRows}>
             다시 불러오기
           </button>
         </div>

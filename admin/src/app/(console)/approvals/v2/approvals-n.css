@@ -217,7 +217,12 @@
   flex: 1;
   min-width: 0;
 }
-/* 흰 미리보기 칸 안 기본 버튼은 회색 면 (흰 면 위 흰 버튼은 안 보여서) */
+/* 흰 미리보기 칸 안 기본 버튼은 회색 면 (흰 바탕 위 버튼 규칙) */
+html[data-mood='krea'] .tb :is(.tb-approvals-pane, .tb-approvals-d.is-card, .tb-approvals-grp li) {
+  --tb-onblock-btn: var(--tb-ctl-bg);
+  --tb-onblock-btn-hover: var(--tb-ctl-bg-hover);
+  --tb-onblock-btn-text: var(--tb-text);
+}
 html[data-mood='krea'] .tb .tb-approvals-pane .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text),
 html[data-mood='krea'] .tb .tb-approvals-d.is-card .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text),
 html[data-mood='krea'] .tb .tb-approvals-grp li .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text) {

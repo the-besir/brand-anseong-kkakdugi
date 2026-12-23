@@ -603,12 +603,16 @@ html[data-mood='krea'] .tb-pop {
  *  - 강 cool 100 (.tb-panel.tb-hero): 화면마다 맨 위 핵심 덩어리
  *  - 보통 cool 50: 나머지 덩어리 · 자주 가는 곳 · 숫자 카드
  *  - 약 cool 25: 참고용 (대시보드 아래 두 줄 · 매출 화면 세 번째 덩어리부터)
- * 덩어리 위 버튼 · 고르기 · 전환 길은 면보다 진한 회색 cool 200 (흰 버튼 · 그림자 없음) */
+ * 덩어리 위 고르기 · 입력 · 전환 길은 면보다 진한 회색 cool 200. 버튼은 검정 (2026-12-23) */
 html[data-mood='krea'] {
   --tb-block-hi: var(--cool-100);
   --tb-block-lo: var(--cool-25);
   --tb-onblock-bg: var(--cool-200);
   --tb-onblock-hover: var(--cool-300);
+  /* 덩어리 위 버튼 */
+  --tb-onblock-btn: var(--cool-900);
+  --tb-onblock-btn-hover: var(--cool-800);
+  --tb-onblock-btn-text: var(--white);
   /* 흰 면이 회색 위에 살짝 떠 보이게 하는 그림자 (고른 탭 · 흰 버튼) */
   --tb-shadow-lift: 0 1px 3px rgba(18, 22, 28, 0.1), 0 1px 1px rgba(18, 22, 28, 0.04);
   /* 흰 버튼 그림자: 넓고 아주 옅게 (사용자가 조절기로 맞춘 값, 2026-12-19) */
@@ -640,14 +644,33 @@ html[data-mood='krea'] .tb .tb-panel .tb-seg,
 html[data-mood='krea'] .tb .tb-panel .tb-chips {
   background: var(--tb-onblock-bg);
 }
-/* 덩어리 위 기본 버튼은 흰 버튼 (사용자 선택 2026-12-19: 진한 회색 cool 200 은 잘 안 보여서)
- * 그림자는 --tb-shadow-btn (0 2px 10px 2px · 진하기 4%). 흰 버튼 종류(.tb-btn-white)와 같은 값 */
+/* 덩어리 위 기본 버튼은 검정 (사용자 결정 2026-12-22: 흰 버튼은 연한 면 위에서 잘 안 보인다)
+ *  - 혼자 있거나 묶음의 첫 버튼: 검정
+ *  - 같은 묶음에 주 · 검정 버튼이 있거나 두 번째부터: 진한 회색 cool 200 (검정이 나란히 서지 않게)
+ *  - 지우기 · 끊기: 회색 면 + 빨간 글자
+ *  - 새로고침 · 더 보기 · 취소처럼 가벼운 일(.is-quiet): 혼자 있어도 진한 회색 (2026-12-23) */
 html[data-mood='krea'] .tb .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text) {
-  background: var(--white);
-  box-shadow: var(--tb-shadow-btn);
+  background: var(--tb-onblock-btn);
+  box-shadow: none;
+  color: var(--tb-onblock-btn-text);
 }
 html[data-mood='krea'] .tb .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):hover {
-  background: var(--cool-25);
+  background: var(--tb-onblock-btn-hover);
+}
+html[data-mood='krea'] .tb .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):is(:has(~ .tb-btn-pri), :has(~ .tb-btn-dark), .tb-btn-pri ~ *, .tb-btn-dark ~ *, .tb-btn:not(.tb-btn-text) ~ *, .tb-cal-del, .tb-settings-danger, .is-quiet) {
+  background: var(--tb-onblock-bg);
+  color: var(--tb-text);
+}
+html[data-mood='krea'] .tb .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):is(:has(~ .tb-btn-pri), :has(~ .tb-btn-dark), .tb-btn-pri ~ *, .tb-btn-dark ~ *, .tb-btn:not(.tb-btn-text) ~ *, .tb-cal-del, .tb-settings-danger, .is-quiet):hover {
+  background: var(--tb-onblock-hover);
+}
+html[data-mood='krea'] .tb .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):is(.tb-cal-del, .tb-settings-danger):not(:disabled) {
+  background: var(--tb-ctl-bg);
+  color: var(--tb-danger-text);
+}
+html[data-mood='krea'] .tb .tb-panel .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text):is(:disabled, .tb-btn):disabled {
+  background: var(--tb-onblock-bg);
+  color: var(--tb-text-off);
 }
 
 /* ---------- 탭 (.tb-seg 전환 · .tb-chips 묶음 칩): Krea 탭 (2026-12-19) ----------

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Sk, SkChips, SkList, SkWrap, toast } from '@the-besir/ui';
+import { Icon, Sk, SkChips, SkList, SkWrap, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { LoadFail, PageH, Sec, St, type Tone } from '@/components/on';
 import { dLabel, won } from '@/lib/format';
@@ -53,14 +53,10 @@ const ST: Record<Status, [string, Tone]> = {
 };
 const FAV = '우리 매장 자주 시키는 품목';
 const Minus = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-    <path d="M5 12h14" />
-  </svg>
+  <Icon name="minus" size={18} />
 );
 const Plus = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-    <path d="M12 5v14M5 12h14" />
-  </svg>
+  <Icon name="plus" size={18} />
 );
 
 /** 발주 탭: 기존 점주앱 renderOrder. 말로 발주는 2차 */
@@ -259,7 +255,7 @@ export default function OrderTab() {
                 <div className="on-order-its">{o.items.map((i) => `${i.name}\u00a0×\u00a0${i.qty}`).join(' · ')}</div>
                 {o.hqNote && <div className="on-order-hq">본사: {o.hqNote}</div>}
                 {o.orderDate === S.cutoff.today && open && ['SUBMITTED', 'CONFIRMED'].includes(o.status) && (
-                  <button type="button" className="tb-btn tb-btn-white is-s" onClick={() => void cancel(o)}>
+                  <button type="button" className="tb-btn is-s is-quiet" onClick={() => void cancel(o)}>
                     발주 취소
                   </button>
                 )}

@@ -11,4 +11,5 @@ import type { OptDef } from '../options';
 // dash_ql (자주 가는 곳) 은 2026-12-19 B 숫자 카드로 정해 지웠다
 // dash_mood 는 2026-12-19 C(Krea 쿨 그레이)로 정해 지웠다. 무드는 packages/ui/src/styles/tb-krea.css
 // kr_onbtn(덩어리 위 버튼): 2026-12-19 '흰 버튼'으로 정했다. 그림자는 사용자가 조절기로 맞춘 0 2px 10px 2px · 4% 로 굳히고 조절기를 지웠다 (tb-krea.css --tb-shadow-btn)
+//   → 2026-12-22 검정 버튼으로 바꿨다 (tb-krea.css --tb-onblock-btn)
 export const OPTS: Record<string, OptDef> = {};

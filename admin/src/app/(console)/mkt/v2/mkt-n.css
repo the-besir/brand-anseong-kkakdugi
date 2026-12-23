@@ -1882,15 +1882,15 @@
 /* =====================================================================
  * 5차 검토 (2026-12-20)
  * ===================================================================== */
-/* 알림 줄 안 버튼: 연한 빨강 · 노랑 · 파랑 면 위에서 회색 버튼은 잘 안 보여서 흰 버튼으로 (모든 폭) */
+/* 알림 줄 안 버튼: 연한 빨강 · 노랑 · 파랑 면 위에서도 덩어리 위 버튼 규칙대로 검정 (모든 폭) */
 :root .tb .tb-mkt-alert.tb-mkt-alert > .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):not(.tb-btn-dark):not(.tb-btn-dan) {
   border-color: transparent;
-  background: var(--white);
-  box-shadow: var(--tb-shadow-btn);
-  color: var(--tb-text);
+  background: var(--tb-onblock-btn);
+  box-shadow: none;
+  color: var(--white);
 }
 :root .tb .tb-mkt-alert.tb-mkt-alert > .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):not(.tb-btn-dark):not(.tb-btn-dan):hover {
-  background: var(--cool-25);
+  background: var(--tb-onblock-btn-hover);
 }
 
 /* 매장 고르기(공용 TbSelect)의 펼친 목록: 폰에서 버튼이 한 줄 꽉이면 목록도 같은 폭 · 줄 높이 44

@@ -22,13 +22,21 @@
 :root .tb .tb-pst .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):not(.tb-btn-dark):hover {
   background: var(--tb-ctl-bg-hover);
 }
-/* 회색 덩어리 안 버튼은 흰색 */
+/* 회색 덩어리 안 버튼은 검정, 더 중요한 버튼이 옆에 있으면 진한 회색 */
 :root .tb .tb-pst :is(.tb-pst-drop, .tb-pst-tray, .tb-pst-cell) .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):not(.tb-btn-dark) {
-  background: var(--white);
-  box-shadow: var(--tb-shadow-lift);
+  background: var(--tb-onblock-btn);
+  box-shadow: none;
+  color: var(--white);
 }
 :root .tb .tb-pst :is(.tb-pst-drop, .tb-pst-tray, .tb-pst-cell) .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):not(.tb-btn-dark):hover {
-  background: var(--tb-hover);
+  background: var(--tb-onblock-btn-hover);
+}
+:root .tb .tb-pst :is(.tb-pst-drop, .tb-pst-tray, .tb-pst-cell) .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):not(.tb-btn-dark):is(:has(~ .tb-btn-pri), :has(~ .tb-btn-dark), .tb-btn:not(.tb-btn-text) ~ *) {
+  background: var(--tb-onblock-bg);
+  color: var(--tb-text);
+}
+:root .tb .tb-pst :is(.tb-pst-drop, .tb-pst-tray, .tb-pst-cell) .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):not(.tb-btn-dark):is(:has(~ .tb-btn-pri), :has(~ .tb-btn-dark), .tb-btn:not(.tb-btn-text) ~ *):hover {
+  background: var(--tb-onblock-hover);
 }
 /* 진한 버튼: 더 넣기 · 매장별 글 만들기 */
 :root .tb .tb-pst .tb-btn-dark {

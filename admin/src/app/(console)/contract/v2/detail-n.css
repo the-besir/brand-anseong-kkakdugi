@@ -154,8 +154,12 @@
   color: var(--tb-text-2);
   word-break: keep-all;
 }
-.tb-contract-dlg .tb-contract-todo1 .tb-btn:not(.tb-btn-pri) {
-  background: var(--tb-surface);
+.tb-contract-dlg .tb-contract-todo1 .tb-btn:not(.tb-btn-pri):not(.tb-btn-text) {
+  /* 늘 주 버튼과 나란히 서서 진한 회색 */
+  background: var(--cool-200);
+}
+.tb-contract-dlg .tb-contract-todo1 .tb-btn:not(.tb-btn-pri):not(.tb-btn-text):hover {
+  background: var(--cool-300);
 }
 .tb-contract-todo1 .b {
   display: flex;

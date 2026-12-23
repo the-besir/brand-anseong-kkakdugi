@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { TbPanel } from '@the-besir/ui';
+import { Icon, TbPanel } from '@the-besir/ui';
 import { useOption } from '@/design/options';
 import { addDays, type SvAction, type TplGroup } from '../sv-items';
 import { CATS, dueText, itemOf, lvOf, mdLabel, memoOf, type SvM } from './model';
@@ -81,9 +81,7 @@ function Row({
           aria-label={`${name} 완료로 바꾸기`}
           onClick={() => onDone(a)}
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="check" size={16} />
           {busy ? '처리 중' : '완료 처리'}
         </button>
       ) : null}

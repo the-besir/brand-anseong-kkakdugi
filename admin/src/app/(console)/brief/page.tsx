@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { toast, SkCards, SkKpis, SkWrap } from '@the-besir/ui';
+import { Icon, toast, SkCards, SkKpis, SkWrap } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
 import { addDays, addYm, DOW, greeting, kstHour, man, sum, today, ymNow } from '../_dash/kk';
 import { brandSales, dailySum, heroSales, okOrder, useKkData, type KkData, type OrderRow } from '../_dash/data';
@@ -249,14 +249,9 @@ function BriefView() {
         <div className="bf-play" onClick={() => (playing ? stopSpeak() : void speakText(txt, title))}>
           <span className="pb">
             {playing ? (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="6" y="5" width="4" height="14" rx="1" />
-                <rect x="14" y="5" width="4" height="14" rx="1" />
-              </svg>
+              <Icon name="pause" size={20} />
             ) : (
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
-              </svg>
+              <Icon name="play" size={22} />
             )}
           </span>
           <span>

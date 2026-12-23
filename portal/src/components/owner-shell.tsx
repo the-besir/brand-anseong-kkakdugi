@@ -77,7 +77,8 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
         {isMy || tabOn(tab) ? children : <p className="on-empty">{OWNER_TABS[tab]} 탭은 준비 중이에요.</p>}
       </main>
 
-      {/* 아래 탭 (웹에서도 휴대폰처럼 늘 아래 탭). 본사 폰 화면과 같은 모양: 고른 칸은 회색 알약 */}
+      {/* 아래 탭 (웹에서도 휴대폰처럼 늘 아래 탭). 바닥에서 띄운 흰 막대, 고른 칸은 회색 면 */}
+      <div className="on-bnav-bg" aria-hidden="true" />
       <nav className="on-bnav" aria-label="점주 메뉴">
         {[...ownerTabs, 'my' as const].map((k) => (
           <button

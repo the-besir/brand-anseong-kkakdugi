@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { SkChart, SkKpis, SkTable, SkWrap } from '@the-besir/ui';
+import { Icon, SkChart, SkKpis, SkTable, SkWrap } from '@the-besir/ui';
 
 /* =====================================================================
  * 회계 2차가 같이 쓰는 작은 도구: 금액 표기 · 큰 숫자 · 넓이 재기 · 대화 상자 · 뼈대 화면.
@@ -111,9 +111,7 @@ export function AcctDialog({ title, sub, onClose, children, foot }: { title: str
           </div>
           {/* 닫기: 다른 창(계약서 · 청구서 · 비용)과 같은 X 칸 (2026-12-19 사용자 요청) */}
           <button type="button" className="tb-acct-dlg-x" aria-label="닫기" onClick={onClose}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={16} />
           </button>
         </header>
         <div className="tb-acct-dlg-c">{children}</div>
@@ -154,8 +152,6 @@ export const digits = (v: string) => v.replace(/[^\d]/g, '');
 /** 거르기를 푸는 × (아이콘 묶음에 없어 창 닫기와 같은 모양으로 그린다) */
 export function XMark() {
   return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
+    <Icon name="x" size={16} />
   );
 }

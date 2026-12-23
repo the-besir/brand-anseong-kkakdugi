@@ -113,9 +113,7 @@ export function MktAlert({ tone = 'warn', head, children, action }: { tone?: 'wa
 /* ---------- 바깥 주소로 가는 작은 아이콘 링크 ---------- */
 export function ExtIcon({ size = 16 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" />
-    </svg>
+    <Icon name="ext" size={size} />
   );
 }
 export function ExtLink({ href, label }: { href: string; label: string }) {
@@ -416,9 +414,7 @@ export function MktDialog({
         <header className="tb-mkt-dlg-h">
           <h2 id={id}>{title}</h2>
           <button type="button" className="tb-mkt-x" aria-label="닫기" onClick={() => close.current()}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <Icon name="x" size={18} />
           </button>
         </header>
         <div className="tb-mkt-dlg-b">{children}</div>

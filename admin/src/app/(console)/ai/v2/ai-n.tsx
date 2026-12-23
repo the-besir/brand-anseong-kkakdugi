@@ -582,9 +582,7 @@ function ApvBox({ rv, ctx, onClose }: { rv: ChatItem[]; ctx: Ctx; onClose: () =>
           <h2>승인함</h2>
           <p>{rv.length ? `${rv.length}건 기다려요` : '비어 있어요'}</p>
           <button ref={closeRef} type="button" className="tb-ai-x" onClick={onClose} aria-label="닫기">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <Icon name="x" size={20} />
           </button>
         </header>
         <p className="tb-ai-drw-s">깍두기가 대신 만들어 둔 일이에요. 맞으면 실행, 바꿀 게 있으면 고치기를 눌러요.</p>
@@ -647,9 +645,7 @@ function HisBox({ L, ctx, onClose }: { L: ChatItem[]; ctx: Ctx; onClose: () => v
           <h2>지난 질문</h2>
           <p>{L.length}개</p>
           <button ref={closeRef} type="button" className="tb-ai-x" onClick={onClose} aria-label="닫기">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <Icon name="x" size={20} />
           </button>
         </header>
         <p className="tb-ai-drw-s">누르면 대화의 그 자리로 가요.</p>

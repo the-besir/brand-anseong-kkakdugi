@@ -409,10 +409,7 @@ function OwnerList({
       note={`${rows.length}명 · 매장 칸을 누르면 매장을 바꿔요`}
       actions={
         <label className="tb-settings-q">
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
+          <Icon name="ask" size={16} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 · 매장 · 아이디 찾기" aria-label="점주 찾기" />
         </label>
       }

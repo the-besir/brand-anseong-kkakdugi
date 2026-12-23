@@ -1,24 +1,10 @@
 'use client';
 
-import { ICONS } from '@the-besir/ui';
-import { XICON } from './kk';
+import { Icon, type IconName } from '@the-besir/ui';
 
-/** 기존 svg(k, s) — 공용 아이콘 + 대시보드에서만 쓰는 몇 개 */
+/** 기존 svg(k, s) 호출을 공용 아이콘으로 잇는다. chev 는 기존 이름 */
 export function Svg({ k, s = 18 }: { k: string; s?: number }) {
-  const body = (ICONS as Record<string, string>)[k] ?? XICON[k] ?? '';
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={s}
-      height={s}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      dangerouslySetInnerHTML={{ __html: body }}
-    />
-  );
+  return <Icon name={(k === 'chev' ? 'chevR' : k) as IconName} size={s} />;
 }
 
 /** 기존 문자열 HTML(차트 등)을 그대로 넣는다 */

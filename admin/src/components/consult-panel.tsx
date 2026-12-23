@@ -40,14 +40,6 @@ const Cube = () => (
   </div>
 );
 
-/** 2차 시안 전용 선 아이콘 (Icon 묶음에 없는 클립 · 닫기). Icon 과 같은 굵기 */
-const Line = ({ d, size = 18 }: { d: string; size?: number }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d={d} />
-  </svg>
-);
-const CLIP = 'M20 11.5l-8.1 8.1a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8';
-const XMARK = 'M6 6l12 12M18 6L6 18';
 
 const fmtSize = (n: number) => (n / 1024 / 1024 < 1 ? `${Math.round(n / 1024)}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`);
 
@@ -300,7 +292,7 @@ export function ConsultPanel() {
             </button>
           )}
           <button className="cs-ib x" onClick={close} aria-label="닫기">
-            {n ? <Line d={XMARK} /> : '×'}
+            {n ? <Icon name="x" /> : '×'}
           </button>
         </div>
         <ChipBar
@@ -405,7 +397,7 @@ export function ConsultPanel() {
                   <button key={q} onClick={() => ask(q)}>
                     {n && /^📎/.test(q) ? (
                       <>
-                        <Line d={CLIP} size={16} />
+                        <Icon name="clip" size={16} />
                         {q.replace(/^📎\s*/, '')}
                       </>
                     ) : (
@@ -445,7 +437,7 @@ export function ConsultPanel() {
                     <small>{fmtSize(f.size)}</small>
                   </em>
                   <button onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label="삭제">
-                    {n ? <Line d={XMARK} size={14} /> : '×'}
+                    {n ? <Icon name="x" size={14} /> : '×'}
                   </button>
                 </span>
               ))}
@@ -453,7 +445,7 @@ export function ConsultPanel() {
           )}
           <div className="cs-row">
             <label className="cs-ib clip" title="사진 · PDF 첨부">
-              {n ? <Line d={CLIP} /> : '📎'}
+              {n ? <Icon name="clip" /> : '📎'}
               <input
                 ref={fileRef}
                 type="file"

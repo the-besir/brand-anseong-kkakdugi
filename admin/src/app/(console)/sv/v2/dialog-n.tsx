@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@the-besir/ui';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -72,9 +73,7 @@ export function SvDialog({
             {note ? <p>{note}</p> : null}
           </div>
           <button type="button" className="tb-sv-dlg-x" aria-label="닫기" onClick={onClose}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={16} />
           </button>
         </header>
         {top ? <div className="tb-sv-dlg-top">{top}</div> : null}

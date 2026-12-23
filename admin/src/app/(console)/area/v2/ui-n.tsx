@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon, type IconName } from '@the-besir/ui';
 import type { Area } from '../area-geo';
 import { STAGES, STAGE_CLS, STAGE_KO, areaColorN, shapePath } from './lib-n';
 
@@ -9,33 +10,29 @@ import { STAGES, STAGE_CLS, STAGE_KO, areaColorN, shapePath } from './lib-n';
  * 상권 분석 2차의 작은 부품: 아이콘 · 가운데 창 · 묻는 창 · 더보기 메뉴 · 패널 제목 줄 · 모양 그림 · 단계 막대
  * ===================================================================== */
 
-/** 작은 선 아이콘 (24 칸 · 선 1.8) */
-export function Ico({ d, size = 16 }: { d: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
+/** 작은 선 아이콘: 공용 아이콘에서 이 화면이 쓰는 것 */
+export function Ico({ d, size = 16 }: { d: IconName; size?: number }) {
+  return <Icon name={d} size={size} />;
 }
 export const IC = {
-  x: 'M6 6l12 12M18 6L6 18',
-  back: 'M15 6l-6 6 6 6',
-  next: 'M9 6l6 6-6 6',
-  chev: 'M6 9l6 6 6-6',
-  more: 'M5 11.2a.8.8 0 100 1.6.8.8 0 000-1.6zM12 11.2a.8.8 0 100 1.6.8.8 0 000-1.6zM19 11.2a.8.8 0 100 1.6.8.8 0 000-1.6z',
-  pen: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
-  poly: 'M5 18l2-11 9-2 3 9-8 6z',
-  free: 'M4 15c2-6 5-9 8-8s2 6 5 6 3-3 3-3',
-  circle: 'M12 3a9 9 0 100 18 9 9 0 000-18z',
-  rect: 'M4 6h16v12H4z',
-  hand: 'M8 13V5.5a1.5 1.5 0 013 0V11m0-1V4.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-1a6 6 0 01-5-2.7L3.6 14a1.5 1.5 0 012.4-1.8L8 14',
-  fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
-  pin: 'M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
-  search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3',
-  map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
-  down: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
-  up: 'M12 20V9M7.5 13.5L12 9l4.5 4.5M5 5h14',
-};
+  x: 'x',
+  back: 'chevL',
+  next: 'chevR',
+  chev: 'chevD',
+  more: 'more',
+  pen: 'pen',
+  poly: 'poly',
+  free: 'free',
+  circle: 'circle',
+  rect: 'rect',
+  hand: 'hand',
+  fit: 'fit',
+  pin: 'area',
+  search: 'ask',
+  map: 'map',
+  down: 'download',
+  up: 'upload',
+} as const satisfies Record<string, IconName>;
 
 /** 가운데 창: 본문 쌓임 순서에 갇히지 않게 body 에 붙이고, .tb 를 다시 둘러 2차 모양을 그대로 쓴다 */
 export function DlgN({ label, onClose, children, size = 'm' }: { label: string; onClose: () => void; children: ReactNode; size?: 's' | 'm' }) {

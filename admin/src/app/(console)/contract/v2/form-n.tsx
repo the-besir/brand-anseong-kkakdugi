@@ -347,9 +347,7 @@ function Fields({ f, onGap }: { f: F; onGap?: ReactNode }) {
 /* 서명자 칸 contract_signers (2026-12-19 피드백: 이름 · 회사 · 휴대폰 · 이메일을 한 줄에 넣으니 칸이 너무 좁다)
  *  A 한 사람을 두 줄로 · B 요약 줄을 눌러 펼쳐 고치기 · C 한 줄 그대로, 왼쪽 칸을 넓힌다 */
 const XIco = () => (
-  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-    <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-  </svg>
+  <Icon name="x" size={16} />
 );
 function Signers({ f }: { f: F }) {
   const v = useOption('contract_signers') as 'a' | 'b' | 'c';

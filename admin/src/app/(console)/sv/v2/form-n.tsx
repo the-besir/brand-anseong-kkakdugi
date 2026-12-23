@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { TbSelect, toast } from '@the-besir/ui';
+import { Icon, TbSelect, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { storeShort } from '@/design/brand';
 import { dLabel, imgShrink, kstToday, svScore, type Inspection, type TplGroup } from '../sv-items';
@@ -215,10 +215,7 @@ export function SvFormN({
                         })}
                       </div>
                       <label className="tb-btn tb-sv-ph">
-                        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                          <path d="M2.5 5.5h2l1-1.5h5l1 1.5h2v7h-11z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-                          <circle cx="8" cy="8.75" r="2.25" fill="none" stroke="currentColor" strokeWidth="1.3" />
-                        </svg>
+                        <Icon name="camera" size={16} />
                         사진{old + mine.length ? ` ${old + mine.length}` : ''}
                         <input
                           type="file"
@@ -248,9 +245,7 @@ export function SvFormN({
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={p.data} alt={`${label} 사진`} />
                             <button type="button" aria-label="이 사진 빼기" onClick={() => setPhotos((l) => l.filter((x) => x.id !== p.id))}>
-                              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                              </svg>
+                              <Icon name="x" size={12} />
                             </button>
                           </span>
                         ))}

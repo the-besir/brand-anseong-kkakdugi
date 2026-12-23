@@ -428,6 +428,11 @@
 /* 판을 걷어 낸 휴대폰(m_panel a)에서는 판 위 흰 버튼 · 흰 고르기 칸이 흰 화면에 묻힌다 (6차 검토, 캘린더 구글 연결 칸).
  * 판이 없으니 바닥 위 조작 규칙(회색 면 · 그림자 없음)을 그대로 쓴다. 모든 화면 공통 */
 @media (max-width: 860px) {
+  html[data-tb='n'][data-mood='krea'] .tb-app.is-mp-a .tb-main .tb-panel:not(.tb-hero) {
+    --tb-onblock-btn: var(--tb-ctl-bg);
+    --tb-onblock-btn-hover: var(--tb-ctl-bg-hover);
+    --tb-onblock-btn-text: var(--tb-text);
+  }
   html[data-tb='n'][data-mood='krea'] .tb-app.is-mp-a .tb-main .tb-panel:not(.tb-hero) .tb-btn:not(.tb-btn-pri):not(.tb-btn-dark):not(.tb-btn-dan):not(.tb-btn-text) {
     background: var(--tb-ctl-bg);
     box-shadow: none;

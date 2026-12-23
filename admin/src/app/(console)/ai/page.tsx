@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChatAction, ChatItem } from '@the-besir/shared';
-import { toast, SkChat } from '@the-besir/ui';
+import { Icon, toast, SkChat } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { KCube } from '@/components/kcube';
 import { dictate, useWake, wakeAvailable, wakeBarOn } from '@/components/wake';
@@ -245,12 +245,7 @@ function AiChat() {
     slot &&
     createPortal(
       <button className="aibox-btn" onClick={() => setBoxOpen(true)} aria-label={`승인함${rv.length ? ` ${rv.length}건` : ''}`} title="승인함">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M3 13.5h4.2l1.6 2.6h6.4l1.6-2.6H21" />
-          <path d="M5.2 6.6 3 13.5V19a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 19v-5.5l-2.2-6.9" />
-          <path d="M8 10V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V10" />
-          <path d="M10.5 6.5h3M10.5 9h3" />
-        </svg>
+        <Icon name="inbox" size={17} />
         <span>승인함</span>
         {rv.length > 0 && <b className="aibox-n">{rv.length > 99 ? '99+' : rv.length}</b>}
       </button>,

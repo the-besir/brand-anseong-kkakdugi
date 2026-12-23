@@ -1,24 +1,19 @@
 'use client';
 
+import { Icon } from '@the-besir/ui';
 import { storeShort } from '@/design/brand';
 import type { CalStore } from '../cal-utils';
 import { dDiff, dayItems, dLabelD, dueLv, KIND_NAME, md, mdw, mdwLong, type Due, type Item } from './cal-model';
 
 /* ---------- 작은 그림 ---------- */
 export const IcPlus = ({ light }: { light?: boolean }) => (
-  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" className="tb-cal-ic" style={light ? { color: 'var(--white)' } : undefined}>
-    <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-  </svg>
+  <Icon name="plus" size={16} className="tb-cal-ic" style={light ? { color: 'var(--white)' } : undefined} />
 );
 export const IcOut = () => (
-  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" className="tb-cal-ic">
-    <path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-  </svg>
+  <Icon name="ext" size={16} className="tb-cal-ic" />
 );
 export const IcX = () => (
-  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" className="tb-cal-ic">
-    <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-  </svg>
+  <Icon name="x" size={16} className="tb-cal-ic" />
 );
 
 /** 범주 표시: 본사 일정은 구글 캘린더 색 점, 앱이 넣은 마감은 마름모 */
@@ -34,12 +29,9 @@ export function Mark({ it }: { it: Pick<Item, 'cat' | 'col'> }) {
 export function SyncWarn({ it }: { it: Pick<Item, 'ev'> }) {
   if (!it.ev?.syncError) return null;
   return (
-    <svg viewBox="0 0 12 12" width="12" height="12" className="tb-cal-sw" role="img" aria-label="구글 캘린더에 못 넣음">
-      <title>{`구글 캘린더에 못 넣었어요 · ${it.ev.syncError}`}</title>
-      <path d="M6 1.2 11 10.4H1z" fill="currentColor" />
-      <path d="M6 4.6v2.6" stroke="var(--white)" strokeWidth="1.3" strokeLinecap="round" />
-      <circle cx="6" cy="8.7" r=".75" fill="var(--white)" />
-    </svg>
+    <span className="tb-cal-sw" role="img" aria-label="구글 캘린더에 못 넣음" title={`구글 캘린더에 못 넣었어요 · ${it.ev.syncError}`}>
+      <Icon name="alert" size={14} />
+    </span>
   );
 }
 

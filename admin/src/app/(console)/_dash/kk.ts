@@ -177,12 +177,3 @@ export function heatColor(p: number | null) {
   return x < 0 ? `rgba(255,92,92,${(0.12 + -x * 1.3).toFixed(2)})` : `rgba(52,211,153,${(0.12 + x * 1.3).toFixed(2)})`;
 }
 
-/** 공용 아이콘에 없는 기존 아이콘 (svg(k) 와 같은 모양) */
-export const XICON: Record<string, string> = {
-  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
-  menu: '<path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5"/><path d="M17 21V3c-2 0-3 2-3 5v5h3"/>',
-  star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
-  insta: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/>',
-  chev: '<path d="M9 6l6 6-6 6"/>',
-  clip: '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
-};

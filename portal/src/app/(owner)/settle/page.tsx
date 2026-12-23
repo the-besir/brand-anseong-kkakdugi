@@ -124,7 +124,7 @@ export default function SettleTab() {
             {unpaid.map((b) => (
               <div key={b.id} className="on-li">
                 <div className="on-li-x">
-                  <div className="on-order-h">
+                  <div className="on-li-h">
                     <St tone={ST[b.status][1]}>{ST[b.status][0]}</St>
                     <span className="on-li-n">{b.kindName}</span>
                   </div>

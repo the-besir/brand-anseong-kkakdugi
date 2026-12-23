@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { toast } from '@the-besir/ui';
+import { Icon, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 
 /**
@@ -780,14 +780,10 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const vpHi = (s: string) => esc(s).replace(/([+-]?\d[\d,]*(?:\.\d+)?\s*(?:억\s*)?(?:[\d,]+\s*)?(?:만\s*원|만|원|건|곳|개|명|%|퍼센트))/g, '<b>$1</b>');
 
 const IcPrev = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-    <path d="M6 5h2v14H6zM20 5v14L9 12z" />
-  </svg>
+  <Icon name="prev" size={18} />
 );
 const IcNext = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-    <path d="M16 5h2v14h-2zM4 5v14l11-7z" />
-  </svg>
+  <Icon name="next" size={18} />
 );
 
 /** 화면 오른쪽 아래(모바일은 아래) 읽어주기 팝업. 콘솔 레이아웃에 한 번 둔다 */
@@ -899,13 +895,9 @@ export function VoicePlayer() {
                 {VP.loading ? (
                   <span className="vp-spin" />
                 ) : VP.paused ? (
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-                    <path d="M7 4v16l13-8z" />
-                  </svg>
+                  <Icon name="play" size={22} />
                 ) : (
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-                    <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
-                  </svg>
+                  <Icon name="pause" size={22} />
                 )}
               </button>
               <button className="vp-rb" onClick={() => vpJump(Math.min(VP.parts.length - 1, VP.idx + 1))} aria-label="다음" disabled={VP.loading}>

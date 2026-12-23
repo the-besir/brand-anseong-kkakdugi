@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Sk, SkWrap } from '@the-besir/ui';
+import { Sk, SkWrap, type IconName } from '@the-besir/ui';
 import { OpenubLogin, openubExpired } from '@/components/openub-login';
 import { perim, polyArea, rLabel, type Area, type AreaStore, type LL } from '../area-geo';
 import { obWon, type ObBuilding, type ObResult } from '../area-openub';
@@ -800,7 +800,7 @@ export function AreaDetail({
 
 /* ---------- 그리는 중 ---------- */
 export type Tool = 'poly' | 'free' | 'circle' | 'rect';
-export const TOOLS: [Tool, string, string, string][] = [
+export const TOOLS: [Tool, string, string, IconName][] = [
   ['poly', '다각형', '꼭짓점을 찍어서', IC.poly],
   ['free', '자유', '누른 채 끌어서', IC.free],
   ['circle', '원', '중심과 반경', IC.circle],

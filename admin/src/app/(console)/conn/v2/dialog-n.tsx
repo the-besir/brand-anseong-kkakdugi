@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { CONN_KINDS, connLabels, type ConnField, type ConnKind } from '@the-besir/shared';
-import { TbSelect, toast, type TbOption } from '@the-besir/ui';
+import { Icon, TbSelect, toast, type TbOption } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { useOperator } from '@/components/openub-login';
 import { storeShort } from '@/design/brand';
@@ -68,9 +68,7 @@ export function ConnDialog({
             {note ? <p>{note}</p> : null}
           </div>
           <button type="button" className="tb-conn-dlg-x" aria-label="닫기" onClick={onClose}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={16} />
           </button>
         </header>
         <div className="tb-conn-dlg-b">{children}</div>
@@ -244,10 +242,7 @@ export function ConnFormN({
         ) : null}
       </div>
       {f.kind !== 'openub' ? <p className="tb-conn-safe">
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
+        <Icon name="lock" size={16} />
         {lab.secret}는 암호화해 저장하고, 화면 · 기록 어디에도 다시 보여 주지 않아요.
       </p> : null}
     </ConnDialog>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { TbPanel, TbTag, toast } from '@the-besir/ui';
+import { Icon, TbPanel, TbTag, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { BRAND } from '@/design/brand';
 import { useOption } from '@/design/options';
@@ -526,9 +526,7 @@ function List({ m, onPick }: { m: M; onPick: (r: Row) => void }) {
       {table ? <FullTable m={m} /> : null}
       <button type="button" className={`tb-more ${table ? 'is-open' : ''}`} aria-expanded={table} onClick={() => setTable((x) => !x)}>
         {table ? '표 접기' : '정보공개서 표로 보기'}
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Icon name="chevD" size={14} />
       </button>
     </TbPanel>
   );

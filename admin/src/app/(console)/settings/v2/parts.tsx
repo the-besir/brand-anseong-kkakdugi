@@ -74,9 +74,7 @@ export function SetDialog({
             {note ? <p>{note}</p> : null}
           </div>
           <button type="button" className="tb-settings-dlg-x" aria-label="닫기" onClick={onClose}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={16} />
           </button>
         </header>
         <div className="tb-settings-dlg-b">{children}</div>

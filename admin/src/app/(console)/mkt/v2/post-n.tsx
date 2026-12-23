@@ -1249,9 +1249,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
               <div className="tb-pst tb-pst-flow" role="dialog" aria-label={pid ? '게시물 고치기' : '게시물 올리기'}>
                 <header className="tb-pst-flow-h">
                   <button type="button" className="tb-pst-flow-x" aria-label="닫기" onClick={() => setFlow(false)}>
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
-                      <path d="M6 6l12 12M18 6L6 18" />
-                    </svg>
+                    <Icon name="x" size={20} />
                   </button>
                   <h2>{pid ? '게시물 고치기' : '게시물 올리기'}</h2>
                   <button type="button" className="tb-btn tb-btn-text" disabled={busy} onClick={() => void save(false)}>

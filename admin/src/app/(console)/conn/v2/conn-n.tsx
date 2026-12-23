@@ -82,15 +82,7 @@ function Acts({ c, x }: { c: Conn; x: Ctx }) {
       </button>
       {/* 검토 메모 (2026-12-19): 지우기는 삭제 버튼과 같은 위계 → 빨강 글자 + 휴지통 */}
       <button type="button" className="tb-btn is-s tb-conn-del" onClick={() => x.del(c)}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path
-            d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M7 7v4M9 7v4"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Icon name="trash" size={16} />
         지우기
       </button>
     </span>
@@ -433,7 +425,7 @@ function ListByKind({ L, x }: { L: Conn[]; x: Ctx }) {
               </span>
               {x.canWrite && known(k) && (k !== 'openub' || x.op) ? (
                 <button type="button" className="tb-btn-text" onClick={() => x.add(k)}>
-                  <span className="tb-conn-ic" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></span>
+                  <span className="tb-conn-ic" aria-hidden="true"><Icon name="plus" size={16} /></span>
                   {kindLabel(k)} 계정 추가
                 </button>
               ) : null}
@@ -483,7 +475,7 @@ function ListByStore({ L, stores, x, showEmpty }: { L: Conn[]; stores: Store[]; 
               })}
               {x.canWrite && o.id !== 'hq' && !R.length ? (
                 <button type="button" className="tb-btn-text" onClick={() => x.add()}>
-                  <span className="tb-conn-ic" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></span>
+                  <span className="tb-conn-ic" aria-hidden="true"><Icon name="plus" size={16} /></span>
                   계정 추가
                 </button>
               ) : null}
@@ -565,10 +557,7 @@ function AllList({
         </div>
         <TbSelect label="서비스" value={svc} options={svcOpts} onChange={setSvc} searchable />
         <label className="tb-conn-q">
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
+          <Icon name="ask" size={16} />
           <input className="tb-in" value={q} onChange={(e) => setQ(e.target.value)} placeholder="매장 · 아이디 찾기" aria-label="매장 · 아이디 찾기" />
         </label>
         {filtered ? (
@@ -622,9 +611,7 @@ function Shortcuts() {
                   <a href={href} target="_blank" rel="noreferrer">
                     <span className="l">{label}</span>
                     <span className="h">{hostOf(href)}</span>
-                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                      <path d="M6 4h6v6M12 4l-7 7" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                    <Icon name="ext" size={16} />
                   </a>
                 </li>
               ))}
@@ -638,9 +625,7 @@ function Shortcuts() {
 
 function Plus() {
   return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
+    <Icon name="plus" size={16} />
   );
 }
 

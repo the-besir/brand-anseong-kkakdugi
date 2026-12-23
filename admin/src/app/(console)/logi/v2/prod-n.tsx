@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { TbPanel, TbSeg, toast } from '@the-besir/ui';
+import { Icon, TbPanel, TbSeg, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { useOption } from '@/design/options';
 import { LogiDialog } from './dialog-n';
@@ -46,14 +46,7 @@ const taxNote = (p: Pick<Product, 'price' | 'taxable' | 'vatIncluded'>) =>
 
 function Plus() {
   return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <path
-        d="M8 3v10M3 8h10"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
+    <Icon name="plus" size={16} />
   );
 }
 

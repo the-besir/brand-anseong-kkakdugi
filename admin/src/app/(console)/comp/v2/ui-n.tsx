@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Sk, SkWrap, TbPanel } from '@the-besir/ui';
+import { Icon, Sk, SkWrap, TbPanel } from '@the-besir/ui';
 
 /* =====================================================================
  * 경쟁 · 배달 2차 작은 부품: 불러오는 중 뼈대 · 오류 · 팝업 · 제목 줄 오른쪽 자리
@@ -118,9 +118,7 @@ export function CompDialog({
             {note ? <p>{note}</p> : null}
           </div>
           <button type="button" className="tb-comp-dlg-x" aria-label="닫기" onClick={onClose}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={16} />
           </button>
         </header>
         <div className="tb-comp-dlg-b">{children}</div>
