@@ -30,7 +30,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
   const store = me?.stores.map((s) => s.name).join(' · ') ?? '';
 
   return (
-    <div className="tb on-frame">
+    <div className="tb on-frame sw-app">
       <header className={`on-top ${scrolled ? 'is-scrolled' : ''}`}>
         <img className="on-logo" src={BRAND.logo} alt={BRAND.name} />
         <span className="on-store">{store}</span>

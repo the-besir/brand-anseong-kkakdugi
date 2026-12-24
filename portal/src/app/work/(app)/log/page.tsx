@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Icon, Modal, toast } from '@the-besir/ui';
-import { LoadFail, PageH, Sec, St } from '@/components/on';
+import { LoadFail } from '@/components/on';
 import { addMonths, dLabel, won } from '@/lib/format';
-import { dur, hm, kstToday, staffApi, useStaff } from '@/lib/staff';
+import { dayParts, dur, hm, kstToday, staffApi, useStaff } from '@/lib/staff';
 
 interface Pay {
   storeId: string;
@@ -64,13 +64,27 @@ export default function LogPage() {
       .catch(() => undefined);
   }, [again]);
 
+  const head = (
+    <header className="sw-head">
+      <div>
+        <p className="sw-eyebrow">출퇴근 기록과 예상 급여</p>
+        <h1 className="sw-title">내 기록</h1>
+      </div>
+      <button type="button" className="sw-ghost" onClick={() => setAsk(true)}>
+        <Icon name="pen" size={14} />
+        기록이 틀렸어요
+      </button>
+    </header>
+  );
   const monthBar = (
-    <div className="wk-month">
-      <button type="button" className="tb-btn is-s" aria-label="이전 달" onClick={() => setYm(addMonths(ym, -1))}>
+    <div className="sw-month">
+      <button type="button" className="sw-icbtn" aria-label="이전 달" onClick={() => setYm(addMonths(ym, -1))}>
         <Icon name="chevL" size={16} />
       </button>
-      <b>{Number(ym.slice(5))}월</b>
-      <button type="button" className="tb-btn is-s" aria-label="다음 달" onClick={() => setYm(addMonths(ym, 1))} disabled={ym >= cur}>
+      <b>
+        {ym.slice(0, 4)}년 {Number(ym.slice(5))}월
+      </b>
+      <button type="button" className="sw-icbtn" aria-label="다음 달" onClick={() => setYm(addMonths(ym, 1))} disabled={ym >= cur}>
         <Icon name="chevR" size={16} />
       </button>
     </div>
@@ -78,16 +92,16 @@ export default function LogPage() {
 
   if (err)
     return (
-      <div className="on-pg">
-        <PageH title="내 기록" />
+      <div className="sw-pg">
+        {head}
         {monthBar}
         <LoadFail msg={err} retry={() => setAgain((x) => x + 1)} />
       </div>
     );
   if (!d || d.month !== ym)
     return (
-      <div className="on-pg" aria-busy="true">
-        <PageH title="내 기록" />
+      <div className="sw-pg" aria-busy="true">
+        {head}
         {monthBar}
       </div>
     );
@@ -97,30 +111,23 @@ export default function LogPage() {
   const pending = d.pays.some((p) => p.weeks.some((w) => w.pending));
 
   return (
-    <div className="on-pg">
-      <PageH
-        title="내 기록"
-        actions={
-          <button type="button" className="tb-btn is-s" onClick={() => setAsk(true)}>
-            기록이 틀렸어요
-          </button>
-        }
-      />
+    <div className="sw-pg">
+      {head}
       {monthBar}
 
-      <div className="on-hero">
-        <div className="on-hero-l">{ym === cur ? '이번 달 예상 급여' : `${Number(ym.slice(5))}월 급여`}</div>
-        <div className="on-hero-v">
+      <section className="sw-card">
+        <div className="sw-pay-l">{ym === cur ? '이번 달 예상 급여' : `${Number(ym.slice(5))}월 급여`}</div>
+        <div className="sw-pay-v">
           {total.toLocaleString('ko-KR')}
           <small>원</small>
         </div>
-        <div className="on-hero-s">
+        <div className="sw-pay-s">
           {dur(mins)} 일했어요 · 시급 {won(d.wage)} · {TAX[d.tax]}
         </div>
         {d.pays.map((p) => (
-          <dl key={p.storeId} className="wk-kv">
+          <dl key={p.storeId} className="sw-kv">
             {d.pays.length > 1 ? (
-              <div className="is-sum">
+              <div className="is-store">
                 <dt>{p.storeName}</dt>
                 <dd>{p.days}일</dd>
               </div>
@@ -157,50 +164,67 @@ export default function LogPage() {
             </div>
           </dl>
         ))}
-        <p className="on-cap" style={{ marginTop: 12 }}>
+        <p className="sw-note">
           {pending ? '이번 주 주휴수당은 주가 끝나면(일요일 다음 날) 더해져요. ' : ''}
           매장에서 확정한 금액과 다를 수 있어요.
         </p>
-      </div>
+      </section>
 
-      <Sec title="출퇴근 기록" note={`${d.rows.length}번`}>
-        {d.rows.length ? (
-          <ul className="on-list">
-            {d.rows.map((r) => (
-              <li key={r.id} className="on-li">
-                <div className="on-li-x">
-                  <div className="on-li-h">
-                    <span className="on-li-n">{dLabel(r.day)}</span>
-                    {r.edited ? <St tone="info">매장에서 고침</St> : null}
-                  </div>
-                  <div className="on-li-s">
-                    {hm(r.inAt)} ~ {r.outAt ? hm(r.outAt) : '퇴근 전'}
-                    {me && me.stores.length > 1 ? ` · ${r.storeName}` : ''}
-                  </div>
-                </div>
-                <div className="on-li-v">{r.outAt ? dur(r.minutes) : <St tone="warning">퇴근 전</St>}</div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="on-empty">이 달 기록이 없어요.</p>
-        )}
-      </Sec>
+      <section className="sw-sec">
+        <div className="sw-sec-h">
+          <h2>출퇴근 기록</h2>
+          <span>{d.rows.length}번</span>
+        </div>
+        <div className="sw-card" style={{ padding: 0 }}>
+          {d.rows.length ? (
+            <ul className="sw-list">
+              {d.rows.map((r) => {
+                const dp = dayParts(r.day);
+                return (
+                  <li key={r.id} className="sw-row">
+                    <span className={`sw-day ${dp.sun ? 'is-sun' : dp.sat ? 'is-sat' : ''}`}>
+                      <b>{dp.d}</b>
+                      <small>{dp.wd}</small>
+                    </span>
+                    <div className="sw-row-x">
+                      <b>
+                        {hm(r.inAt)} – {r.outAt ? hm(r.outAt) : '퇴근 전'}
+                        {r.edited ? <span className="sw-tag is-info">매장에서 고침</span> : null}
+                      </b>
+                      <small>{r.storeName}</small>
+                    </div>
+                    <div className="sw-row-v">{r.outAt ? dur(r.minutes) : <span className="sw-tag is-warn">퇴근 전</span>}</div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="sw-empty">이 달 기록이 없어요.</p>
+          )}
+        </div>
+      </section>
 
       {reqs.length ? (
-        <Sec title="보낸 요청">
-          <ul className="on-list">
-            {reqs.map((r) => (
-              <li key={r.id} className="on-li">
-                <div className="on-li-x">
-                  <div className="on-li-n">{dLabel(r.day)}</div>
-                  <div className="on-li-s">{r.text}</div>
-                </div>
-                <div className="on-li-v">{r.status === 'done' ? <St tone="success">처리됨</St> : <St tone="warning">확인 중</St>}</div>
-              </li>
-            ))}
-          </ul>
-        </Sec>
+        <section className="sw-sec">
+          <div className="sw-sec-h">
+            <h2>보낸 요청</h2>
+          </div>
+          <div className="sw-card" style={{ padding: 0 }}>
+            <ul className="sw-list">
+              {reqs.map((r) => (
+                <li key={r.id} className="sw-row">
+                  <div className="sw-row-x">
+                    <b>{dLabel(r.day)}</b>
+                    <small>{r.text}</small>
+                  </div>
+                  <div className="sw-row-v">
+                    {r.status === 'done' ? <span className="sw-tag is-on">처리됨</span> : <span className="sw-tag is-warn">확인 중</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
       ) : null}
 
       {ask ? (

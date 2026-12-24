@@ -1,10 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from '@the-besir/ui';
-import { LoadFail, PageH, Sec, St } from '@/components/on';
-import { dLabel } from '@/lib/format';
-import { distanceM, dur, getFix, hm, kstToday, staffApi, useStaff, type Fix, type StaffStore } from '@/lib/staff';
+import { Icon, toast } from '@the-besir/ui';
+import { LoadFail } from '@/components/on';
+import { BigDur, distanceM, dur, getFix, hm, kstToday, longDate, staffApi, useStaff, type Fix, type StaffStore } from '@/lib/staff';
 
 /** 위치 정보 동의 (이 기기). 출퇴근 버튼을 누를 때만 위치를 읽는다 */
 const CONSENT = 'kk.staff.geo-ok';
@@ -51,7 +50,7 @@ export default function PunchPage() {
   }, [consent, me, locate]);
 
   if (err) return <LoadFail msg={err} retry={reload} />;
-  if (!me || consent === null) return <div className="on-pg" aria-busy="true" />;
+  if (!me || consent === null) return <div className="sw-pg" aria-busy="true" />;
 
   const agree = () => {
     try {
@@ -62,13 +61,16 @@ export default function PunchPage() {
 
   if (!consent)
     return (
-      <div className="on-pg">
-        <PageH title="위치 정보 동의" />
-        <div className="on-hero wk-consent">
+      <div className="sw-pg">
+        <div className="sw-card sw-consent">
+          <span className="sw-consent-ic">
+            <Icon name="pin" size={24} />
+          </span>
+          <h2>출퇴근할 때 위치를 확인해요</h2>
           <p>
             출근 · 퇴근을 누를 때 <b>매장 근처에 있는지</b> 확인하려고 지금 위치를 읽어요.
           </p>
-          <dl className="wk-kv">
+          <dl className="sw-kv">
             <div>
               <dt>읽는 때</dt>
               <dd>출퇴근 화면을 열거나 버튼을 누를 때만</dd>
@@ -86,9 +88,9 @@ export default function PunchPage() {
               <dd>근로 기록 보존 기간(3년) 동안</dd>
             </div>
           </dl>
-          <p className="on-cap">동의하지 않으면 출퇴근을 앱으로 찍을 수 없어요. 그때는 매장 관리자에게 말해 주세요.</p>
+          <p className="sw-note">동의하지 않으면 출퇴근을 앱으로 찍을 수 없어요. 그때는 매장 관리자에게 말해 주세요.</p>
         </div>
-        <button type="button" className="tb-btn tb-btn-pri wk-big" onClick={agree}>
+        <button type="button" className="sw-punch" onClick={agree}>
           동의하고 시작하기
         </button>
       </div>
@@ -125,76 +127,104 @@ export default function PunchPage() {
   const todayMin = me.today.reduce((s, p) => s + p.minutes, 0);
   const openMin = open ? Math.max(0, Math.floor((now - new Date(open.inAt).getTime()) / 60_000)) : 0;
 
-  return (
-    <div className="on-pg">
-      <PageH title="출퇴근" sub={`${dLabel(today)} · ${me.name}님`} />
+  // 위치 줄: 상태 · 큰 글 · 작은 글
+  const loc: { tone: 'ok' | 'warn' | 'bad' | 'wait'; b: string; s?: string } = !me.stores.length
+    ? { tone: 'bad', b: '일하는 매장이 없어요', s: '매장 관리자에게 말해 주세요' }
+    : fixErr
+      ? { tone: 'bad', b: '위치를 확인하지 못했어요', s: fixErr }
+      : !fix
+        ? { tone: 'wait', b: '위치 확인 중…' }
+        : near?.dist == null
+          ? { tone: 'warn', b: '매장 위치가 아직 없어요', s: '본사에 알려 주세요' }
+          : {
+              tone: inRange ? 'ok' : 'warn',
+              b: `${near.s.name}까지 ${near.dist.toLocaleString('ko-KR')}m`,
+              s: inRange ? '지금 찍을 수 있어요' : `${near.s.radiusM}m 안으로 가면 찍을 수 있어요`,
+            };
 
-      <div className={`on-hero wk-hero ${open ? 'is-on' : ''}`}>
-        <div className="on-hero-l">{open ? '근무 중' : '출근 전'}</div>
-        <div className="on-hero-v">
-          {open ? (
-            <>
-              {dur(openMin)}
-              <small> 째</small>
-            </>
-          ) : todayMin ? (
-            <>
-              {dur(todayMin)}
-              <small> 일했어요</small>
-            </>
-          ) : (
-            '오늘도 힘내요'
-          )}
+  return (
+    <div className="sw-pg">
+      <header className="sw-head">
+        <div>
+          <p className="sw-eyebrow">{longDate(today)}</p>
+          <h1 className="sw-title">{open ? '지금 근무 중이에요' : `${me.name}님, 오늘도 힘내요`}</h1>
         </div>
-        <div className="on-hero-s">{open ? `${hm(open.inAt)} 출근 · ${storeName(me.stores, open.storeId)}` : '매장 근처에서 출근을 눌러 주세요'}</div>
-        <div className="wk-where">
-          {!me.stores.length ? (
-            <St tone="danger">일하는 매장이 없어요 · 매장 관리자에게 말해 주세요</St>
-          ) : fixErr ? (
-            <St tone="danger">{fixErr}</St>
-          ) : !fix ? (
-            <St tone="neutral">위치 확인 중…</St>
-          ) : near?.dist == null ? (
-            <St tone="warning">매장 위치가 아직 없어요 · 본사에 알려 주세요</St>
-          ) : (
-            <St tone={inRange ? 'success' : 'warning'}>
-              {near.s.name}까지 {near.dist.toLocaleString('ko-KR')}m {inRange ? '· 찍을 수 있어요' : `· ${near.s.radiusM}m 안에서 찍어요`}
-            </St>
-          )}
-          <button type="button" className="tb-btn tb-btn-text is-s" onClick={() => void locate()}>
-            위치 다시 확인
-          </button>
+      </header>
+
+      <section className={`sw-card sw-clock ${open ? 'is-on' : ''}`}>
+        <div className="sw-clock-top">
+          <span className={`sw-chip ${open ? 'is-on' : ''}`}>
+            <i aria-hidden="true" />
+            {open ? '근무 중' : '출근 전'}
+          </span>
+          <span className="sw-clock-store">{open ? storeName(me.stores, open.storeId) : me.stores.map((s) => s.name).join(' · ')}</span>
         </div>
-      </div>
+        <div className="sw-clock-l">{open ? '일한 시간' : todayMin ? '오늘 일한 시간' : '지금 시각'}</div>
+        <div className="sw-clock-v">{open ? <BigDur min={openMin} /> : todayMin ? <BigDur min={todayMin} /> : hm(new Date(now))}</div>
+        <div className="sw-clock-s">{open ? `${hm(open.inAt)}에 출근했어요` : '매장 근처에서 출근을 눌러 주세요'}</div>
+        <button type="button" className={`sw-loc is-${loc.tone}`} onClick={() => void locate()} aria-label="위치 다시 확인">
+          <span className="sw-loc-ic">
+            <Icon name={loc.tone === 'wait' ? 'refresh' : 'pin'} size={18} />
+          </span>
+          <span className="sw-loc-x">
+            <b>{loc.b}</b>
+            {loc.s ? <small>{loc.s}</small> : null}
+          </span>
+          {loc.tone !== 'wait' ? (
+            <span className="sw-loc-re">
+              <Icon name="refresh" size={16} />
+            </span>
+          ) : null}
+        </button>
+      </section>
 
       <button
         type="button"
-        className={`tb-btn tb-btn-pri wk-big ${open ? 'is-out' : ''}`}
+        className={`sw-punch ${open ? 'is-out' : ''} ${busy ? 'is-busy' : ''}`}
         onClick={() => void punch()}
         disabled={busy || !me.stores.length}
       >
-        {busy ? '위치 확인 중…' : open ? '퇴근하기' : '출근하기'}
+        {busy ? (
+          <>
+            <span className="sw-spin" aria-hidden="true" />
+            위치 확인 중…
+          </>
+        ) : (
+          <>
+            <Icon name={open ? 'logout' : 'clock'} size={20} />
+            {open ? '퇴근하기' : '출근하기'}
+          </>
+        )}
       </button>
 
-      <Sec title="오늘 기록" note={me.today.length ? `${me.today.length}번 · ${dur(todayMin + openMin)}` : undefined}>
-        {me.today.length ? (
-          <ul className="on-list">
-            {me.today.map((p) => (
-              <li key={p.id} className="on-li">
-                <div className="on-li-x">
-                  <div className="on-li-n">
-                    {hm(p.inAt)} ~ {p.outAt ? hm(p.outAt) : '근무 중'}
+      <section className="sw-sec">
+        <div className="sw-sec-h">
+          <h2>오늘 기록</h2>
+          {me.today.length ? <span>{me.today.length}번 · {dur(todayMin + openMin)}</span> : null}
+        </div>
+        <div className="sw-card" style={{ padding: 0 }}>
+          {me.today.length ? (
+            <ul className="sw-list">
+              {me.today.map((p) => (
+                <li key={p.id} className="sw-row">
+                  <span className={`sw-row-ic ${p.outAt ? '' : 'is-on'}`}>
+                    <Icon name="clock" size={18} />
+                  </span>
+                  <div className="sw-row-x">
+                    <b>
+                      {hm(p.inAt)} – {p.outAt ? hm(p.outAt) : '지금'}
+                    </b>
+                    <small>{storeName(me.stores, p.storeId)}</small>
                   </div>
-                  <div className="on-li-s">{storeName(me.stores, p.storeId)}</div>
-                </div>
-                <div className="on-li-v">{p.outAt ? dur(p.minutes) : <St tone="success">근무 중</St>}</div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="on-empty">아직 오늘 기록이 없어요.</p>
-        )}
-      </Sec>
+                  <div className="sw-row-v">{p.outAt ? dur(p.minutes) : <span className="sw-tag is-on">근무 중</span>}</div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="sw-empty">아직 오늘 기록이 없어요.</p>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

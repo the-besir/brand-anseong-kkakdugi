@@ -123,3 +123,40 @@ export const dur = (min: number) => {
 
 /** 오늘(한국) 'YYYY-MM-DD' */
 export const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** 'YYYY-MM-DD' → 날 · 요일 (날짜 배지) */
+export function dayParts(day: string) {
+  const d = new Date(`${day}T00:00:00Z`);
+  const w = d.getUTCDay();
+  return { m: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: WD[w], sun: w === 0, sat: w === 6 };
+}
+
+/** 'YYYY-MM-DD' → '12월 24일 목요일' */
+export function longDate(day: string) {
+  const p = dayParts(day);
+  return `${p.m}월 ${p.d}일 ${p.wd}요일`;
+}
+
+/** 분 → 숫자는 크게, 단위는 작게 (예: 1시간 23분) */
+export function BigDur({ min }: { min: number }) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return (
+    <>
+      {h ? (
+        <>
+          {h}
+          <small>시간</small>
+        </>
+      ) : null}
+      {h && !m ? null : (
+        <>
+          {m}
+          <small>분</small>
+        </>
+      )}
+    </>
+  );
+}
