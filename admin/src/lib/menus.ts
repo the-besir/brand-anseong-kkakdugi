@@ -17,5 +17,5 @@ export function firstMenu(access: Access | undefined): HqMenuKey | null {
 
 export const menuHref = (k: HqMenuKey) => (k === 'dash' ? '/' : `/${k}`);
 
-/** 메뉴 아이콘. 계정 메뉴(키 settings)는 톱니 대신 사람 아이콘 — 톱니는 개인 설정(/me)에 쓴다 */
-export const menuIcon = (k: HqMenuKey): IconName => (k === 'settings' ? 'users' : (k as IconName));
+/** 메뉴 아이콘. 계정 메뉴(키 settings)는 톱니 대신 사람 아이콘 — 톱니는 개인 설정(/me)에 쓴다. 출/퇴근 관리는 시계 */
+export const menuIcon = (k: HqMenuKey): IconName => (k === 'settings' ? 'users' : k === 'attend' ? 'clock' : (k as IconName));

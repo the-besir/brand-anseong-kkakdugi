@@ -28,6 +28,7 @@ export const HQ_MENUS = {
   area: { label: '상권 분석', title: '상권 분석', sub: '주소 검색 · 주변 매출 · 상권(영업지역) 그리기' },
   comp: { label: '경쟁 · 배달', title: '경쟁 · 배달', sub: '쭈꾸미 경쟁 브랜드 · 매장 주변 경쟁점 · 배달 현황' },
   acct: { label: '회계', title: '회계', sub: '본사 손익 · 로열티 · 물류 수익 · 청구와 입금 관리' },
+  attend: { label: '출/퇴근 관리', title: '출/퇴근 관리', sub: '매장 알바 출퇴근 기록 · 직원 계정 · 월급(주휴수당) 분석' },
   conn: { label: '연동', title: '연동', sub: 'POS · 물류 · 네이버 · 인스타 · 카카오 · 구글 계정 연결' },
   approvals: { label: '승인함', title: '승인함', sub: '게시 · 답글 · 발주 입력 · 문자 발송 전 확인' },
   routines: { label: '루틴', title: '루틴', sub: '자동 수집 · 발행 · 리포트 실행 현황' },
@@ -49,7 +50,7 @@ export const HQ_MENU_GROUPS: { label: string; keys: HqMenuKey[] }[] = [
   { label: '', keys: ['dash', 'brief', 'ai', 'cal'] },
   { label: '운영', keys: ['stores', 'sales', 'logi', 'mkt', 'sv', 'notice'] },
   { label: '성장', keys: ['open', 'contract', 'area', 'comp'] },
-  { label: '관리', keys: ['acct', 'approvals', 'routines', 'conn', 'settings'] },
+  { label: '관리', keys: ['acct', 'attend', 'approvals', 'routines', 'conn', 'settings'] },
 ];
 
 /** 점주 포털 탭. 기존 점주앱(owner.anseongkkakdugi.com)의 상단 탭 순서를 따른다. */

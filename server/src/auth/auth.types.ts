@@ -18,4 +18,6 @@ export interface AuthUser {
 export interface JwtPayload {
   sub: string;
   kind: UserKind;
+  /** 직원(알바) 토큰에만 있다. 있으면 본사 가드가 막는다 */
+  typ?: string;
 }

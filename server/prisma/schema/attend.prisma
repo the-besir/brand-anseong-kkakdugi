@@ -1,0 +1,111 @@
+// 출퇴근 관리: 매장 알바(직원) 계정 · 출퇴근 기록 · 월급 계산.
+// 직원은 본사 · 점주 계정(User)과 따로 둔다. 직원 토큰으로는 본사 · 점주 API 를 열 수 없다 (src/attend/staff-auth.ts)
+
+/// 직원(알바) 계정. 로그인은 휴대폰 번호 + 비밀번호(처음엔 본사가 정한 고정값)
+model Staff {
+  id           String    @id @default(uuid(7))
+  name         String
+  phone        String // 암호화 (enc:v1:...)
+  phoneHash    String    @unique // 번호로 찾을 때 쓰는 HMAC
+  password     String // scrypt 해시
+  wage         Int // 시급(원)
+  tax          String    @default("none") // none(공제 없음) | biz33(3.3%) | ins4(4대보험)
+  joinedOn     String? // 'YYYY-MM-DD'
+  leftOn       String? // 퇴사일. 퇴사하면 active=false
+  active       Boolean   @default(true)
+  tokenVersion Int       @default(0) // 비밀번호 초기화 · 퇴사 때 올려서 그 전 로그인을 끊는다
+  memo         String?
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  stores   StaffStore[]
+  punches  Punch[]
+  requests PunchRequest[]
+}
+
+/// 직원이 일하는 매장 (여러 곳 가능)
+model StaffStore {
+  staffId   String
+  storeId   String
+  createdAt DateTime @default(now())
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, storeId])
+  @@index([storeId])
+}
+
+/// 매장 출근 위치 · 반경 · 5인 이상 여부. 좌표가 없으면 매장 좌표(Store.lat/lng)를 쓴다
+model AttendSite {
+  storeId   String   @id
+  lat       Float?
+  lng       Float?
+  address   String?
+  radiusM   Int      @default(100)
+  fivePlus  Boolean  @default(false) // 상시 5인 이상: 연장 · 야간 가산수당
+  updatedAt DateTime @updatedAt
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+}
+
+/// 출퇴근 한 번 (출근 ~ 퇴근). 퇴근 전이면 outAt 이 비어 있다
+model Punch {
+  id        String    @id @default(uuid(7))
+  staffId   String
+  storeId   String
+  day       String // 출근한 날 'YYYY-MM-DD' (한국 시간)
+  inAt      DateTime
+  outAt     DateTime?
+  inLat     Float?
+  inLng     Float?
+  inDist    Int? // 매장까지 거리(m)
+  inAcc     Int? // GPS 오차(m)
+  outLat    Float?
+  outLng    Float?
+  outDist   Int?
+  outAcc    Int?
+  breakMin  Int? // 휴게(분). 비우면 근무 길이로 자동 (4시간 30분, 8시간 1시간)
+  source    String    @default("app") // app(직원 앱) | hq(본사가 넣음)
+  note      String?
+  editedBy  String?
+  editedAt  DateTime?
+  createdAt DateTime  @default(now())
+  staff     Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  store     Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, day])
+  @@index([staffId, day])
+}
+
+/// 직원이 보낸 기록 고쳐 달라는 요청
+model PunchRequest {
+  id        String    @id @default(uuid(7))
+  staffId   String
+  storeId   String
+  day       String
+  text      String
+  status    String    @default("open") // open | done
+  doneBy    String?
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+  staff     Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  store     Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+/// 월급 확정 (매장 · 달). 직영 매장이면 회계 비용(인건비)에 넣고 expenseId 를 둔다
+model Payroll {
+  id          String   @id @default(uuid(7))
+  month       String // 'YYYY-MM'
+  storeId     String
+  gross       Int
+  net         Int
+  lines       Json // 확정할 때의 직원별 계산
+  expenseId   String?
+  confirmedBy String?
+  confirmedAt DateTime @default(now())
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([month, storeId])
+}

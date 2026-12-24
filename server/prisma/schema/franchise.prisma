@@ -61,6 +61,13 @@ model Store {
   members  StoreMember[]
   orders   Order[]
   billings Billing[]
+
+  // 출퇴근 관리 (attend.prisma)
+  staffs        StaffStore[]
+  attendSite    AttendSite?
+  punches       Punch[]
+  punchRequests PunchRequest[]
+  payrolls      Payroll[]
 }
 
 enum ProductCategory {

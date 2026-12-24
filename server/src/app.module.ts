@@ -17,6 +17,7 @@ import { LeadsModule } from './leads/leads.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { AreasModule } from './areas/areas.module';
 import { AcctModule } from './acct/acct.module';
+import { AttendModule } from './attend/attend.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { RoutinesModule } from './routines/routines.module';
 import { MktModule } from './mkt/mkt.module';
@@ -78,6 +79,7 @@ import { VoiceModule } from './voice/voice.module';
     PosModule,
     JetteModule,
     AccountModule,
+    AttendModule,
   ],
 })
 export class AppModule {}

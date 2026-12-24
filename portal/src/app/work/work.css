@@ -1,0 +1,85 @@
+/* =====================================================================
+ * 직원(알바) 앱 /work. 점주 앱 2차 틀(app/owner-n.css)을 그대로 쓰고 여기에는 더한 것만
+ * ===================================================================== */
+
+/* 출근 · 퇴근 큰 버튼 */
+.on-frame .tb-btn.wk-big {
+  width: 100%;
+  height: 64px;
+  border-radius: var(--tb-r-xl);
+  font: var(--tb-title-s);
+}
+.on-frame .tb-btn.wk-big.is-out {
+  background: var(--tb-text);
+  color: var(--white);
+}
+
+.wk-hero.is-on {
+  background: var(--tb-success-bg, var(--tb-block-hi));
+}
+.wk-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--tb-onblock-bg);
+}
+
+/* 위치 동의 · 급여 풀이: 이름 왼쪽 · 값 오른쪽 */
+.wk-consent p {
+  font: var(--tb-body-s);
+  color: var(--tb-text);
+}
+.wk-consent .on-cap {
+  margin-top: 16px;
+}
+.wk-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+.wk-kv > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font: var(--tb-body-xs);
+}
+.wk-kv dt {
+  color: var(--tb-text-2);
+}
+.wk-kv dd {
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+  text-align: right;
+}
+.wk-kv .is-minus dd {
+  color: var(--tb-danger-text);
+}
+.wk-kv .is-sum {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--tb-onblock-bg);
+}
+.wk-kv .is-sum dt,
+.wk-kv .is-sum dd {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+
+/* 달 넘기기 */
+.wk-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wk-month b {
+  font: var(--tb-title-s);
+  color: var(--tb-text);
+}

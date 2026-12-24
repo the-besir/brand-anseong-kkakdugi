@@ -17,6 +17,11 @@ export interface BffOptions {
   cookie: string;
   /** 로그인에 쓸 server 경로 (/api/v1 뒤) */
   loginPath: string;
+  /** 갱신 · 로그아웃 server 경로. 기본 auth/refresh · auth/logout (직원 앱은 staff/auth/…) */
+  refreshPath?: string;
+  logoutPath?: string;
+  /** 그 밖의 요청 앞에 붙일 server 경로. 직원 앱은 'staff/' (/api/staff/me → /api/v1/staff/me) */
+  prefix?: string;
 }
 
 const ACCESS_MAX_AGE = 60 * 60;
@@ -31,6 +36,9 @@ const apiBase = () => (process.env.API_URL ?? 'http://localhost:14080').replace(
 
 export function createBff(opts: BffOptions) {
   const AT = `${opts.cookie}_at`;
+  const refreshPath = opts.refreshPath ?? 'auth/refresh';
+  const logoutPath = opts.logoutPath ?? 'auth/logout';
+  const prefix = opts.prefix ?? '';
   const RT = `${opts.cookie}_rt`;
 
   const setTokens = (res: NextResponse, t: Tokens) => {
@@ -87,7 +95,7 @@ export function createBff(opts: BffOptions) {
     if (joined === 'session/logout' && req.method === 'POST') {
       const rt = jar.get(RT)?.value;
       if (rt) {
-        await fetch(`${apiBase()}/api/v1/auth/logout`, {
+        await fetch(`${apiBase()}/api/v1/${logoutPath}`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ refreshToken: rt }),
@@ -98,7 +106,7 @@ export function createBff(opts: BffOptions) {
       return res;
     }
 
-    const url = `${apiBase()}/api/v1/${joined}${req.nextUrl.search}`;
+    const url = `${apiBase()}/api/v1/${prefix}${joined}${req.nextUrl.search}`;
     const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer();
     const call = (token?: string) =>
       fetch(url, { method: req.method, headers: forwardHeaders(req, token), body });
@@ -110,7 +118,7 @@ export function createBff(opts: BffOptions) {
     const rt = jar.get(RT)?.value;
     if (!rt) return toResponse(r);
     // content-type 은 원래 요청 것을 쓰면 안 된다: GET 이면 비어 text/plain 으로 가서 server 가 본문을 못 읽고 400 → 로그아웃된다
-    const rr = await fetch(`${apiBase()}/api/v1/auth/refresh`, {
+    const rr = await fetch(`${apiBase()}/api/v1/${refreshPath}`, {
       method: 'POST',
       headers: { ...forwardHeaders(req), 'content-type': 'application/json' },
       body: JSON.stringify({ refreshToken: rt }),

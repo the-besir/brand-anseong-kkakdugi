@@ -54,6 +54,9 @@ export class AuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('로그인이 만료됐어요.');
     }
+    // 직원(알바) 토큰은 본사 · 점주 API 를 열지 못한다 (src/attend/staff-auth.ts)
+    if (payload.typ)
+      throw new UnauthorizedException('사용할 수 없는 계정이에요.');
     const user = await loadAuthUser(this.prisma, payload.sub);
     if (!user) throw new UnauthorizedException('사용할 수 없는 계정이에요.');
     return user;

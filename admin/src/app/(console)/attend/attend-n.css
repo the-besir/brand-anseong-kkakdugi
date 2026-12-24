@@ -1,0 +1,167 @@
+/* =====================================================================
+ * 출/퇴근 관리 (2026-12-24). 선택자는 .tb-att- 로 시작한다. 표 · 패널 · 창은 공용(tb.css · contract/v2/form-n.css)
+ * ===================================================================== */
+
+/* 지금 근무 중: 이름 · 매장 · 시작 시각 칩 */
+.tb-att-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--tb-line);
+  list-style: none;
+}
+.tb-att-chips li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--tb-success-bg);
+  font: var(--tb-body-xs);
+}
+.tb-att-chips b {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-att-chips span {
+  color: var(--tb-text-2);
+}
+
+/* 직원 요청 */
+.tb-att-reqs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-att-reqs li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-att-reqs li > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tb-att-reqs b {
+  font: var(--tb-body-s);
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-att-reqs span {
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+  overflow-wrap: anywhere;
+}
+
+/* 조절 줄: 좁은 창에서는 줄을 바꾼다 */
+.tb-att-ctl {
+  flex-wrap: wrap;
+}
+.tb .tb-att-q {
+  width: 140px;
+}
+.tb-att-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.tb-att-site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.tb-att-note {
+  margin: 12px 0 0;
+}
+.tb-att-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 일하는 매장 고르기 (여러 개) */
+.tb-att-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg, var(--tb-sunken));
+}
+.tb-contract-dlg .tb-att-pick button,
+.tb-contract-dlg .tb-att-hits button {
+  min-height: 36px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: var(--tb-label);
+  color: var(--tb-text-2);
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+}
+.tb-contract-dlg .tb-att-pick button[aria-pressed='true'],
+.tb-contract-dlg .tb-att-hits button[aria-pressed='true'] {
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-lift, 0 0 0 1px var(--tb-line-strong));
+  font-weight: 600;
+  color: var(--tb-text);
+}
+
+/* 주소 찾기 */
+.tb-att-search {
+  display: flex;
+  gap: 8px;
+}
+.tb-att-search .tb-in {
+  flex: 1;
+  min-width: 0;
+}
+.tb-att-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 4px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-ctl-bg, var(--tb-sunken));
+  list-style: none;
+}
+.tb-contract-dlg .tb-att-hits button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+}
+.tb-att-hits b {
+  font-weight: 600;
+  color: var(--tb-text);
+}
+.tb-att-hits span {
+  font: var(--tb-caption);
+}
+
+/* 안내 문자 */
+.tb-att-guide {
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--tb-r-m);
+  background: var(--tb-sunken);
+  font: var(--tb-body-xs);
+  white-space: pre-wrap;
+  color: var(--tb-text);
+}
