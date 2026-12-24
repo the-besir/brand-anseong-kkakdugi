@@ -367,11 +367,17 @@ extension WebViewController: WKScriptMessageHandler {
             printPage(popup?.webView ?? message.webView ?? webView)
         case "theme":
             if message.webView === webView { applyTheme(body["value"] as? String ?? "light") }
-        case "push":
-            if message.webView === webView {
-                PushCenter.shared.web = self
-                PushCenter.shared.request()
-            }
+        #if KK_STAFF
+            // 직원 앱만: 지금 위치 (bridge.js 의 window.kkLocation)
+            case "location":
+                if message.webView === webView { StaffLocation.shared.request(from: self) }
+        #else
+            case "push":
+                if message.webView === webView {
+                    PushCenter.shared.web = self
+                    PushCenter.shared.request()
+                }
+        #endif
         case "stt":
             guard message.webView === webView else { return }
             NativeStt.shared.web = self
@@ -449,7 +455,9 @@ enum DevicePerms {
                 case "notify":
                     UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
                         DispatchQueue.main.async {
-                            if granted { UIApplication.shared.registerForRemoteNotifications() }
+                            #if !KK_STAFF
+                                if granted { UIApplication.shared.registerForRemoteNotifications() }
+                            #endif
                             done()
                         }
                     }

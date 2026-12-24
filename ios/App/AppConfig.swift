@@ -1,12 +1,12 @@
 import Foundation
 
-/// 타깃(Hq · Owner)마다 다른 값. project.yml 의 KK_* 설정이 Info.plist 를 거쳐 들어온다.
+/// 타깃(Hq · Owner · Staff)마다 다른 값. project.yml 의 KK_* 설정이 Info.plist 를 거쳐 들어온다.
 enum AppConfig {
     private static func value(_ key: String) -> String {
         (Bundle.main.object(forInfoDictionaryKey: key) as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
     }
 
-    /// hq(본사) · owner(점주)
+    /// hq(본사) · owner(점주) · staff(직원)
     static let flavor = value("KKFlavor")
 
     /// 앱이 처음 여는 주소

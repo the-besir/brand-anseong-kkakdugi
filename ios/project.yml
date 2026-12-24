@@ -1,5 +1,6 @@
 # XcodeGen 설정. 이 파일을 고친 뒤 `xcodegen` 을 실행하면 AnseongKkakdugi.xcodeproj 가 다시 만들어진다.
 # 앱 두 개 (2026-12-15 결정): Hq = 안성깍두기 본사(admin), Owner = 안성깍두기 점주(portal)
+# 세 번째 앱 (2026-12-24): Staff = 안성깍두기 직원(알바 출퇴근, portal /work)
 name: AnseongKkakdugi
 options:
   bundleIdPrefix: kr.spectrify.anseongkkakdugi
@@ -27,11 +28,6 @@ targetTemplates:
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"   # iPhone 전용. 타깃에 둬야 XcodeGen 기본값(1,2)을 덮는다
-    # 푸시 알림. 개발 빌드는 development, App Store · TestFlight 로 내보낼 때 Xcode 가 production 으로 바꾼다
-    entitlements:
-      path: App/App.entitlements
-      properties:
-        aps-environment: development
     sources:
       - path: App
         excludes:
@@ -41,9 +37,16 @@ targetTemplates:
         buildPhase: resources
         group: App
 
+  # 푸시 알림 (본사 · 점주). 개발 빌드는 development, App Store · TestFlight 로 내보낼 때 Xcode 가 production 으로 바꾼다
+  Push:
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        aps-environment: development
+
 targets:
   Hq:
-    templates: [Shell]
+    templates: [Shell, Push]
     sources:
       - path: Hq
       # 깍두기 부르기 (시리 · 단축어 · 동작 버튼). 제어 센터 버튼(HqControls)과 같이 쓴다
@@ -85,7 +88,7 @@ targets:
         SKIP_INSTALL: YES
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) KK_EXTENSION
   Owner:
-    templates: [Shell]
+    templates: [Shell, Push]
     sources:
       - path: Owner
     settings:
@@ -96,4 +99,25 @@ targets:
         KK_FLAVOR: owner
         KK_START_URL: https://ow.anseongkkakdugi.com
         KK_HOSTS: ow.anseongkkakdugi.com
+    scheme: {}
+  # 직원(알바) 출퇴근 앱. 점주 웹의 /work 를 띄운다. 위치 브리지(window.kkLocation)는 이 앱만.
+  # 서버가 직원에게 알림을 보내지 않아 Push 틀(엔타이틀먼트)을 쓰지 않는다. 빌드 번호도 본사 · 점주와 따로 센다
+  Staff:
+    templates: [Shell]
+    sources:
+      - path: Staff
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_NAME: AnseongStaff
+        INFOPLIST_FILE: Staff/Info.plist   # 위치 권한 문구가 있는 직원 앱 전용
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) KK_STAFF
+        PRODUCT_BUNDLE_IDENTIFIER: kr.spectrify.anseongkkakdugi.staff
+        KK_DISPLAY_NAME: 안성깍두기 직원
+        KK_FLAVOR: staff
+        KK_START_URL: https://ow.anseongkkakdugi.com/work
+        KK_HOSTS: ow.anseongkkakdugi.com
+        MARKETING_VERSION: 1.0.0
+        CURRENT_PROJECT_VERSION: 1
     scheme: {}

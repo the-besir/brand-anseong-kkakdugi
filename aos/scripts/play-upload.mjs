@@ -2,7 +2,7 @@
 /**
  * 서명된 .aab 를 Google Play 트랙(기본 internal)에 올린다. 외부 패키지 없이 Node 22 만 쓴다.
  *
- * 사용:  node aos/scripts/play-upload.mjs <hq|owner|all> [track]
+ * 사용:  node aos/scripts/play-upload.mjs <hq|owner|staff|all> [track]     (all = hq · owner. 직원 앱은 버전을 따로 세서 따로 올린다)
  *        track: internal(기본) · alpha · beta · production
  *
  * 전제
@@ -20,12 +20,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const APPS = {
   hq: { pkg: 'com.anseongkkakdugi.hq', aab: 'app/build/outputs/bundle/hqRelease/app-hq-release.aab' },
   owner: { pkg: 'com.anseongkkakdugi.owner', aab: 'app/build/outputs/bundle/ownerRelease/app-owner-release.aab' },
+  staff: { pkg: 'com.anseongkkakdugi.staff', aab: 'app/build/outputs/bundle/staffRelease/app-staff-release.aab' },
 };
 const which = process.argv[2] ?? 'all';
 const track = process.argv[3] ?? 'internal';
-const targets = which === 'all' ? Object.keys(APPS) : [which];
+const targets = which === 'all' ? ['hq', 'owner'] : [which];
 if (!targets.every((t) => APPS[t])) {
-  console.error('사용: node aos/scripts/play-upload.mjs <hq|owner|all> [track]');
+  console.error('사용: node aos/scripts/play-upload.mjs <hq|owner|staff|all> [track]');
   process.exit(1);
 }
 

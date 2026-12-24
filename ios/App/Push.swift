@@ -32,10 +32,12 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate {
             // 녹화 · 스크린샷용: 실행 인자 -kkNoPushPrompt YES 면 권한 팝업을 띄우지 않는다
             if UserDefaults.standard.bool(forKey: "kkNoPushPrompt") { return }
         #endif
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-            guard granted else { return }
-            DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() }
-        }
+        #if !KK_STAFF // 직원 앱은 푸시가 없다 (엔타이틀먼트도 없다)
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                guard granted else { return }
+                DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() }
+            }
+        #endif
     }
 
     func didRegister(_ deviceToken: Data) {

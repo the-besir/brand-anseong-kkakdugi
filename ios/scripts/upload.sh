@@ -1,6 +1,6 @@
 #!/bin/zsh
-# 본사 · 점주 앱을 아카이브해서 App Store Connect(TestFlight)에 올린다.
-# 사용: ios/scripts/upload.sh [Hq|Owner|all]   (기본 all)
+# 본사 · 점주 · 직원 앱을 아카이브해서 App Store Connect(TestFlight)에 올린다.
+# 사용: ios/scripts/upload.sh [Hq|Owner|Staff|all]   (기본 all = Hq · Owner. Staff 는 빌드 번호를 따로 세서 따로 올린다)
 # 전제: Xcode → Settings → Accounts 에 project.yml 의 DEVELOPMENT_TEAM 팀 계정이 로그인돼 있고,
 #       App Store Connect 에 같은 번들 ID 로 앱이 만들어져 있다. 빌드 번호(CURRENT_PROJECT_VERSION)는 매번 올린다.
 set -euo pipefail

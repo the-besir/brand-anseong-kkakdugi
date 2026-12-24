@@ -7,6 +7,8 @@ plugins {
 
 // 푸시 알림(FCM): Firebase 콘솔에서 받은 app/google-services.json 이 있을 때만 켠다 (없으면 푸시 없이 빌드된다)
 if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+// 직원 앱은 푸시(Firebase)를 쓰지 않는다: google-services.json 에 com.anseongkkakdugi.staff 가 없어도 빌드되게 그 작업을 끈다
+tasks.matching { it.name.startsWith("processStaff") && it.name.endsWith("GoogleServices") }.configureEach { enabled = false }
 
 // 업로드 키 (aos/keystore.properties, 레포에 넣지 않는다). 없으면 release 는 서명 없이 만들어진다
 val keystore = Properties().apply {
@@ -32,6 +34,7 @@ android {
     }
 
     // 앱 두 개 (2026-12-15 결정): hq = 안성깍두기 본사(admin), owner = 안성깍두기 점주(portal)
+    // 세 번째 앱 (2026-12-24): staff = 안성깍두기 직원(알바 출퇴근, portal /work). 버전은 따로 센다
     flavorDimensions += "app"
     productFlavors {
         create("hq") {
@@ -51,6 +54,17 @@ android {
             // 홈 화면 아이콘 아래 이름 (길면 잘린다)
             resValue("string", "launcher_name", "안성깍두기 점주")
             buildConfigField("String", "START_URL", "\"https://ow.anseongkkakdugi.com\"")
+            buildConfigField("String", "HOSTS", "\"ow.anseongkkakdugi.com\"")
+        }
+        create("staff") {
+            dimension = "app"
+            applicationId = "com.anseongkkakdugi.staff"
+            versionCode = 1
+            versionName = "1.0.0"
+            resValue("string", "app_name", "안성깍두기 직원")
+            // 홈 화면 아이콘 아래 이름 (길면 잘린다)
+            resValue("string", "launcher_name", "안성깍두기 직원")
+            buildConfigField("String", "START_URL", "\"https://ow.anseongkkakdugi.com/work\"")
             buildConfigField("String", "HOSTS", "\"ow.anseongkkakdugi.com\"")
         }
     }
@@ -104,4 +118,6 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     // 깍두기 항상 듣기 호출어 엔진 (본사 앱만)
     "hqImplementation"("ai.picovoice:porcupine-android:3.0.3")
+    // 출퇴근 위치 읽기 (직원 앱만)
+    "staffImplementation"("com.google.android.gms:play-services-location:21.3.0")
 }

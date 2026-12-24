@@ -360,6 +360,8 @@ class MainActivity : AppCompatActivity() {
             "wake" -> if (view === webView) WakeFeature.onMessage(this, o)
             "perm" -> if (view === webView) DevicePerms.onMessage(this, o)
             "stt" -> if (view === webView) NativeStt.onMessage(this, o)
+            // 직원 앱만: 지금 위치 (bridge.js 의 window.kkLocation)
+            "location" -> if (view === webView) LocationFeature.onMessage(this)
         }
     }
 
@@ -483,6 +485,11 @@ class MainActivity : AppCompatActivity() {
                     micPermission.launch(Manifest.permission.RECORD_AUDIO)
                 }
             }
+        }
+
+        // 직원 앱: 위치는 앱(LocationFeature)이 읽는다. 웹이 직접 묻는 것은 창 없이 거절
+        override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: android.webkit.GeolocationPermissions.Callback?) {
+            if (LocationFeature.supported) callback?.invoke(origin, false, false) else super.onGeolocationPermissionsShowPrompt(origin, callback)
         }
 
         override fun onPermissionRequestCanceled(request: PermissionRequest) {

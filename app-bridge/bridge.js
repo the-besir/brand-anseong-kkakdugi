@@ -19,7 +19,10 @@
  *  9. 휴대폰 음성 인식(받아쓰기): window.KKSpeechRecognition — 브라우저 SpeechRecognition 과 같은 모양(start · stop · abort,
  *     onresult · onerror · onend). 앱이 휴대폰 안 음성 인식(아이폰 Apple 음성 인식 · 안드로이드 음성 인식)으로 받아 적고
  *     window.__kkStt({ id, type: 'partial' | 'final' | 'error' | 'end', text, error }) 로 돌려준다. 서버 받아쓰기 대신 쓴다(무료 · 횟수 제한 없음)
- * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' } | { type: 'wake', action } | { type: 'perm', action, name } | { type: 'stt', action: 'start' | 'stop' | 'cancel', id, lang, partial, continuous }
+ * 10. 위치 (직원 앱만, User-Agent AnseongKkakdugi/staff): window.kkLocation() → Promise<{ lat, lng, acc, mock }>. 앱이 정확한 위치를 한 번
+ *     읽어 window.__kkLocation({ lat, lng, acc, mock } 또는 { error }) 로 돌려준다. 실패하면 한국어 메시지로 reject.
+ *     웹뷰가 따로 위치 허용 창을 띄우지 않게 navigator.geolocation 도 같은 길로 보낸다
+ * 앱에 보내는 메시지: { type: 'download', name, mime, data(base64) } | { type: 'print' } | { type: 'theme', value: 'light' | 'dark' } | { type: 'push' } | { type: 'wake', action } | { type: 'perm', action, name } | { type: 'stt', action: 'start' | 'stop' | 'cancel', id, lang, partial, continuous } | { type: 'location' }
  */
 (function () {
   if (window.__kkApp) return;
@@ -179,6 +182,50 @@
     }
   };
   window.KKSpeechRecognition = KKRec;
+
+  // 10. 위치 (직원 앱만)
+  if (/AnseongKkakdugi\/staff /.test(navigator.userAgent)) {
+    var locWait = [];
+    var locTimer = 0;
+    window.kkLocation = function () {
+      return new Promise(function (ok, no) {
+        locWait.push({ ok: ok, no: no });
+        // 읽는 중이면 그 결과를 같이 받는다
+        if (locWait.length > 1) return;
+        // 앱이 답이 없을 때 버튼이 멈춰 있지 않게 (권한 창에 답하는 시간을 넣어 넉넉히)
+        locTimer = setTimeout(function () {
+          window.__kkLocation({ error: '위치를 찾는 데 시간이 오래 걸려요. 창가나 밖에서 다시 해 주세요' });
+        }, 90000);
+        post({ type: 'location' });
+      });
+    };
+    window.__kkLocation = function (r) {
+      var waiting = locWait;
+      locWait = [];
+      clearTimeout(locTimer);
+      waiting.forEach(function (p) {
+        if (r && !r.error) p.ok({ lat: r.lat, lng: r.lng, acc: r.acc, mock: !!r.mock });
+        else p.no(new Error((r && r.error) || '위치를 찾지 못했어요. 위치(GPS)가 켜져 있는지 확인해 주세요'));
+      });
+    };
+    if (navigator.geolocation) {
+      var geo = function (ok, no) {
+        window.kkLocation().then(
+          function (f) {
+            ok({ coords: { latitude: f.lat, longitude: f.lng, accuracy: f.acc }, timestamp: Date.now() });
+          },
+          function (e) {
+            if (no) no({ code: 2, message: e.message, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+          },
+        );
+      };
+      navigator.geolocation.getCurrentPosition = geo;
+      navigator.geolocation.watchPosition = function (ok, no) {
+        geo(ok, no);
+        return 0;
+      };
+    }
+  }
 
   function print() {
     post({ type: 'print' });
