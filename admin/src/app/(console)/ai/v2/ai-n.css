@@ -1114,7 +1114,7 @@ html[data-tb] .tb .tb-ai-q input:focus {
   font: var(--tb-caption);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 
 /* ---------- 팝업: 승인함 (오른쪽에서 열리는 칸) ---------- */

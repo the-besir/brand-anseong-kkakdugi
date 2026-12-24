@@ -192,7 +192,7 @@
   color: var(--tb-text-3);
 }
 .tb-logi-wk-r.is-h .we em {
-  color: var(--brand-600);
+  color: var(--tb-brand-text, var(--brand-600));
 }
 .tb-logi-wk-r.is-h .now {
   font-weight: 600;
@@ -671,7 +671,7 @@
   text-align: left;
 }
 .tb-logi-grid .r.is-h .we {
-  color: var(--brand-600);
+  color: var(--tb-brand-text, var(--brand-600));
 }
 .tb-logi-grid .r.is-h .now {
   font-weight: 600;
@@ -1035,7 +1035,7 @@
   overflow: visible;
 }
 .tb-logi-hbar .x .we {
-  color: var(--brand-600);
+  color: var(--tb-brand-text, var(--brand-600));
 }
 .tb-logi-hbar .x .now {
   font-weight: 600;

@@ -160,7 +160,7 @@ html[data-tb='n'] #kcon[data-me='dark'] .cs-m.me .cs-b {
 }
 html[data-tb='n'] #kcon[data-me='brand'] .cs-m.me .cs-b {
   background: var(--tb-accent);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 html[data-tb='n'] #kcon .cs-tg {
   margin-right: 8px;
@@ -186,7 +186,7 @@ html[data-tb='n'] #kcon .cs-fl span {
 }
 html[data-tb='n'] #kcon:is([data-me='dark'], [data-me='brand']) .cs-m.me :is(.cs-tg, .cs-fl span) {
   background: color-mix(in srgb, var(--white) 18%, transparent);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 
 /* 답: 흰 바탕 위 글 (상자 없음) */
@@ -459,7 +459,7 @@ html[data-tb='n'] #kcon .cs-send {
   height: 40px;
   border-radius: 16px;
   background: var(--tb-accent);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 html[data-tb='n'] #kcon .cs-send:hover:not(:disabled) {
   background: var(--tb-accent-strong);

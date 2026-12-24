@@ -259,3 +259,137 @@
   --tb-r-pill: 999px; /* 칩 */
   --tb-dim: rgba(10, 13, 18, 0.4); /* 모달 덮개 (cool 950 의 40%) */
 }
+
+/*
+ * 어두운 화면 (html[data-theme='dark'], 내 정보 · 화면 모드).
+ * 2차 화면은 원색 이름(--white · --cool-*)을 많이 쓰므로 원색을 뒤집는다:
+ *  --white 는 '가장 밝은 면' → 가장 바깥 면(어두운 바탕), --cool-900 은 '가장 진한 글자' → 밝은 글자.
+ * 그래서 '흰 면 위 검정 글자'는 '어두운 면 위 밝은 글자'로, '검정 버튼 위 흰 글자'는 '밝은 버튼 위 어두운 글자'로 짝이 그대로 맞는다.
+ * 주홍 · 상태색 면 위의 흰 글자처럼 뒤집히면 안 되는 흰색은 --tb-on-color 를 쓴다.
+ */
+:root {
+  --tb-on-color: #ffffff; /* 주홍 · 상태색 · 사진 위 글자: 어두운 화면에서도 흰색 */
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --white: #111318;
+  --neutral-0: #111318;
+  --cool-25: #15181d;
+  --cool-50: #1a1d23;
+  --cool-100: #22262d;
+  --cool-200: #2c3139;
+  --cool-300: #3b414b;
+  --cool-400: #5f6772;
+  --cool-500: #8c949f;
+  --cool-600: #aab1bb;
+  --cool-700: #c7cdd5;
+  --cool-800: #dfe3e8;
+  --cool-900: #eef1f4;
+  --cool-950: #f8f9fb;
+
+  /* 주홍: 연한 면은 어둡게 물들인 면으로, 글자 쪽은 어두운 바탕에서 읽히게 한 단 밝게 */
+  --brand-25: #1f1512;
+  --brand-50: #2a1812;
+  --brand-100: #3a1d12;
+  --brand-200: #5a2a16;
+  --brand-300: #8a3a17;
+  --tb-accent: var(--vermilion-500);
+  --tb-accent-strong: var(--vermilion-400);
+  --tb-accent-soft: #2a1812;
+  --tb-brand-text: #ff8a5c; /* 연한 주홍 칩 · 배지 위 주홍 글자 (밝은 화면은 brand-700 · 600 그대로) */
+  --tb-focus: #6aa8ff;
+
+  /* 상태 색: 글자는 밝게, 면은 어둡게 물들인 색 */
+  --tb-success-text: #3ecf8e;
+  --tb-success-bg: rgba(18, 213, 112, 0.1);
+  --tb-success-soft: rgba(18, 213, 112, 0.16);
+  --tb-success-on-strong: #0b341a;
+  --tb-warning-text: #f5a64a;
+  --tb-warning-bg: rgba(232, 128, 11, 0.1);
+  --tb-warning-soft: rgba(232, 128, 11, 0.18);
+  --tb-warning-on-strong: #3a2004;
+  --tb-danger-text: #ff6b6b;
+  --tb-danger-bg: rgba(254, 27, 54, 0.1);
+  --tb-danger-soft: rgba(254, 27, 54, 0.18);
+  --tb-danger-on-strong: #ffffff;
+  --tb-info-text: #7cb8ff;
+  --tb-info-bg: rgba(49, 130, 246, 0.1);
+  --tb-info-soft: rgba(49, 130, 246, 0.18);
+  --tb-info-on-strong: #ffffff;
+  --tb-neutral-on-strong: var(--cool-50);
+
+  /* 그 밖의 연한 원색(아이콘 바탕 등): 어둡게 물들인 면 */
+  --green-50: rgba(18, 213, 112, 0.1);
+  --green-100: rgba(18, 213, 112, 0.16);
+  --red-50: rgba(254, 27, 54, 0.1);
+  --red-100: rgba(254, 27, 54, 0.16);
+  --orange-50: rgba(232, 128, 11, 0.1);
+  --orange-100: rgba(232, 128, 11, 0.16);
+  --yellow-100: rgba(254, 209, 20, 0.14);
+  --yellow-700: #f2c94c;
+  --teal-100: rgba(19, 211, 189, 0.14);
+  --teal-600: #3fe0cc;
+  --sky-100: rgba(61, 202, 254, 0.14);
+  --sky-600: #6fd6ff;
+  --pink-100: rgba(250, 13, 166, 0.14);
+  --pink-600: #ff6ac8;
+  --red-700: #ff7a7a;
+  --vermilion-100: #3a1d12;
+  --vermilion-600: #ff7a50;
+  --cobalt-50: rgba(49, 130, 246, 0.1);
+  --cobalt-100: rgba(49, 130, 246, 0.16);
+
+  --tb-dim: rgba(0, 0, 0, 0.6);
+  --tb-shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+  --tb-shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+}
+
+/* 어두운 화면: 검정 글씨 로고 대신 흰 글씨 로고 (본사 public/logo-w.png) */
+html[data-theme='dark'] :is(.tb-side-logo img, img.tb-top-logo) {
+  content: url('/logo-w.png');
+}
+
+/* 로그인 화면은 사진 바탕 위 유리 카드 한 가지 모양이라 어두운 화면에서도 밝은 색 그대로 */
+html[data-theme='dark'] .tbl {
+  color-scheme: light;
+  --white: #ffffff;
+  --neutral-0: #ffffff;
+  --cool-25: #fcfcfe;
+  --cool-50: #f8fafd;
+  --cool-100: #f1f4f8;
+  --cool-200: #e4e8ee;
+  --cool-300: #cfd5dc;
+  --cool-400: #9ea5b0;
+  --cool-500: #6f7885;
+  --cool-600: #505966;
+  --cool-700: #363e49;
+  --cool-800: #21272f;
+  --cool-900: #12161c;
+  --cool-950: #0a0d12;
+  --tb-bg: var(--cool-50);
+  --tb-surface: var(--white);
+  --tb-sunken: var(--cool-100);
+  --tb-hover: var(--cool-100);
+  --tb-line: var(--cool-200);
+  --tb-line-strong: var(--cool-300);
+  --tb-text: var(--cool-900);
+  --tb-text-2: var(--cool-600);
+  --tb-text-3: var(--cool-500);
+  --tb-text-off: var(--cool-400);
+  --tb-ctl-bg: var(--cool-100);
+  --tb-ctl-bg-hover: var(--cool-200);
+  --tb-danger-text: var(--red-600);
+  --vermilion-100: #ffe9e3;
+  --vermilion-600: #cd4105;
+  --brand-25: var(--vermilion-25);
+  --brand-50: var(--vermilion-50);
+  --brand-100: var(--vermilion-100);
+  --brand-200: var(--vermilion-200);
+  --brand-300: var(--vermilion-300);
+  --brand-600: var(--vermilion-600);
+  --tb-accent: var(--brand-600);
+  --tb-accent-strong: var(--brand-700);
+  --tb-accent-soft: var(--brand-50);
+  --tb-focus: var(--cobalt-600);
+  --tb-dim: rgba(10, 13, 18, 0.4);
+}

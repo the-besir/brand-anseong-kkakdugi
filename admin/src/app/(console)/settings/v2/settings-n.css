@@ -1434,7 +1434,7 @@ html[data-tb] .tb .tb-settings-q input:focus {
 }
 .tb .tb-settings-pr-r.is-write .tb-seg button[aria-pressed='true'] {
   border-color: var(--tb-mark);
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
   font-weight: 600;
 }
 
@@ -1525,7 +1525,7 @@ html[data-tb] .tb .tb-settings-q input:focus {
   background: var(--brand-25);
   font: var(--tb-caption);
   font-weight: 500;
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

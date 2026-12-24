@@ -1838,7 +1838,7 @@ html[data-tb='n'] .tb-side {
 }
 .tb-split-tall .b {
   background: var(--tb-part-b);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb-split {
   display: block;
@@ -2001,7 +2001,7 @@ html[data-tb='n'] .tb-side {
 }
 .tb-ldbar .b {
   background: var(--tb-part-b);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 
 
@@ -2127,7 +2127,7 @@ html[data-tb='n'] .tb-side .tb-nav[aria-current='page'] .tb-nav-n {
   font: var(--tb-label);
   font-weight: 600;
   line-height: 20px;
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
   text-align: center;
 }
 
@@ -2276,7 +2276,7 @@ html[data-tb='n'] .tb-side .tb-nav[aria-current='page'] .tb-nav-n {
 }
 .tb-top5 li:first-child .i {
   font-weight: 600;
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
 }
 .tb-top5 .n {
   overflow: hidden;
@@ -2344,7 +2344,7 @@ html[data-tb='n'] .tb-side .tb-nav[aria-current='page'] .tb-nav-n {
 .tb-cal-c .d em {
   font-style: normal;
   font-weight: 600;
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
 }
 .tb-cal-c b {
   font: var(--tb-label);
@@ -2673,7 +2673,7 @@ html[data-tb='n'] .tb-side .tb-nav[aria-current='page'] .tb-nav-n {
   font: var(--tb-caption);
   font-style: normal;
   font-weight: 500;
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
 }
 /* 진행 중인 해: 연말 예상까지 점선 상자, 안은 지금까지. 연도 아래 "진행 중" */
 .tb .tb-ybar-c .b i.p {
@@ -2738,7 +2738,7 @@ html[data-tb='n'] .tb-side .tb-nav[aria-current='page'] .tb-nav-n {
 }
 .tb-mv.is-new {
   font: var(--tb-caption);
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
 }
 /* 순위 줄: 순위 · 매장 · 막대 · 매출 · 비중 · 지난 기간 대비 · 작년 대비 · 변동 */
 .tb-rk .tb-st-h,
@@ -3476,12 +3476,12 @@ html[data-tb='n'] .tb-side .tb-nav[aria-current='page'] .tb-nav-n {
 .tb-ord .o1,
 .tb-sw.o1 {
   background: var(--brand-100);
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
 }
 .tb-ord .o2,
 .tb-sw.o2 {
   background: var(--brand-200);
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
 }
 .tb-ord .o3,
 .tb-sw.o3 {
@@ -3491,12 +3491,12 @@ html[data-tb='n'] .tb-side .tb-nav[aria-current='page'] .tb-nav-n {
 .tb-ord .o4,
 .tb-sw.o4 {
   background: var(--brand-500);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb-ord .o5,
 .tb-sw.o5 {
   background: var(--brand-700);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb .tb-ord-key {
   display: flex;
@@ -3808,7 +3808,7 @@ html[data-tb='n'] .tb-side .tb-nav[aria-current='page'] .tb-nav-n {
   color: var(--tb-text-3);
 }
 .tb-pstrip-r.is-h .we em {
-  color: var(--brand-600);
+  color: var(--tb-brand-text, var(--brand-600));
 }
 .tb-pstrip-r .n {
   overflow: hidden;

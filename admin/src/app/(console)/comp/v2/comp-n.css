@@ -1276,7 +1276,7 @@
 }
 .tb-comp-mix-r .b .d {
   background: var(--tb-mark);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb-comp-mix-r .b .t {
   background: var(--tb-mark-soft);

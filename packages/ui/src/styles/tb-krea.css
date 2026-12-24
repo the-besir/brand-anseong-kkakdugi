@@ -319,7 +319,7 @@ html[data-mood='krea'] .tb .tb-btn-pri,
 html[data-mood='krea'] .tb .tb-panel .tb-btn-pri {
   border-color: transparent;
   background: var(--tb-accent);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 html[data-mood='krea'] .tb .tb-btn-pri:hover,
 html[data-mood='krea'] .tb .tb-panel .tb-btn-pri:hover {
@@ -543,7 +543,7 @@ html[data-mood='krea'] body #modal .btn:hover {
 }
 html[data-mood='krea'] body #modal .btn.pri {
   background: var(--tb-accent) !important;
-  color: var(--white) !important;
+  color: var(--tb-on-color) !important;
 }
 html[data-mood='krea'] body #modal .btn.pri:hover {
   background: var(--tb-accent-strong) !important;

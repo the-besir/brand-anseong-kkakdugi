@@ -155,7 +155,7 @@
 .tb-contract-dlg.tb .tb-btn.tb-contract-danger {
   border-color: transparent;
   background: var(--tb-danger-text);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb-contract-dlg.tb .tb-btn.tb-contract-danger:hover {
   background: color-mix(in srgb, var(--tb-danger-text) 88%, var(--cool-900));

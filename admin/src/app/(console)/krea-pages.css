@@ -40,7 +40,7 @@ html[data-mood='krea'] .tb-brief-x[data-play='b'] .tb-brief-play small {
 html[data-mood='krea'] .tb-brief-x[data-play='b'] .tb-brief-play {
   background: var(--tb-accent);
   box-shadow: none;
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 html[data-mood='krea'] .tb-brief-x[data-play='b'] .tb-brief-play:hover {
   background: var(--brand-700);
@@ -368,7 +368,7 @@ html[data-mood='krea'] body .tb-main .btn.sm {
 html[data-mood='krea'] body .tb-main .btn.pri {
   background: var(--tb-accent) !important;
   box-shadow: none !important;
-  color: var(--white) !important;
+  color: var(--tb-on-color) !important;
 }
 html[data-mood='krea'] body .tb-main .btn.pri:hover {
   background: var(--tb-accent-strong) !important;

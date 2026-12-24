@@ -974,7 +974,7 @@
   border: 0;
   border-radius: 50%;
   background: rgba(18, 22, 28, 0.64);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb-sv-dlg .tb-sv-fi.is-sum {
   margin-top: 20px;

@@ -59,7 +59,7 @@
 }
 .tb .tb-dash-ask-b.is-go {
   background: var(--tb-accent);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb .tb-dash-ask-b.is-go:hover {
   background: var(--tb-accent-strong);
@@ -203,7 +203,7 @@
 }
 .tb-dash-days-x .is-today {
   font-weight: 600;
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
 }
 .tb .tb-dash-days-l {
   display: flex;
@@ -645,7 +645,7 @@
 }
 .tb-dash-ss-l li:nth-child(-n + 3) .i {
   font-weight: 600;
-  color: var(--brand-700);
+  color: var(--tb-brand-text, var(--brand-700));
 }
 .tb-dash-ss-l .n,
 .tb-dash-or-l .n {

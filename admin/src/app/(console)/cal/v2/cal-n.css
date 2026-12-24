@@ -219,7 +219,7 @@
 .tb-cal-n .tb-cal-dn.is-today,
 .tb-cal-n .is-sel > .tb-cal-dn.is-today {
   background: var(--tb-accent);
-  color: var(--white);
+  color: var(--tb-on-color);
   font-weight: 600;
 }
 
@@ -804,7 +804,7 @@
 }
 .tb-cal-n .tb-cal-tg-h .is-today .n {
   background: var(--tb-accent);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb-cal-tg.is-one .tb-cal-tg-h button {
   flex-direction: row;
@@ -1024,7 +1024,7 @@
 .tb-cal-n .is-today .tb-cal-wl-d .n,
 .tb-cal-n .is-today .tb-cal-wl-d:hover .n {
   background: var(--tb-accent);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb-cal-wl-c > header .c {
   margin-left: auto;
@@ -1236,7 +1236,7 @@
   padding: 0 4px;
   background: var(--tb-accent);
   font: var(--tb-title-s);
-  color: var(--white);
+  color: var(--tb-on-color);
 }
 .tb-cal-n .is-today > .tb-cal-li-n .w {
   color: var(--tb-accent);
