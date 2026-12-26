@@ -102,7 +102,7 @@ export interface MktStoreRow {
   series: { date: string; visitorReviews: number | null; blogReviews: number | null }[];
 }
 export interface MktSummary {
-  settings: { tone: string; autoPost: boolean };
+  settings: { tone: string; autoPost: boolean; autoReply?: boolean };
   lastSync: { at: string | null; status: string; error: string | null } | null;
   kpi: {
     new7: { nv: number; ig: number; th: number };
@@ -140,6 +140,8 @@ export interface InboxItem {
   ai?: string | null;
   /** AI 가 뽑은 불만 요지 */
   aiNote?: string | null;
+  /** 인스타 · 스레드 자동 답글 예정 시각 (댓글 단 뒤 50 ~ 60분) */
+  autoAt?: string | null;
 }
 
 /** 마케팅 첫 화면 숫자 (탭끼리 같이 쓴다) */

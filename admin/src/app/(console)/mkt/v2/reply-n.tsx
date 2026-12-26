@@ -152,6 +152,18 @@ function Tags({ x, status = true }: { x: InboxItem; status?: boolean }) {
         <Lvl t={[`아쉬움${x.aiNote ? ` · ${x.aiNote}` : ''}`, 'warn']} />
       ) : null}
       {x.needsHq ? <Lvl t={['본사 확인 필요', 'warn']} /> : null}
+      {x.autoAt ? (
+        <span title="AI 가 말투 설정대로 답글을 써서 이 시각에 바로 달아요 (먼저 승인 요청하거나 직접 달면 그쪽이 우선)">
+          <Lvl
+            t={[
+              Date.parse(x.autoAt) <= Date.now()
+                ? '자동 답글 다는 중'
+                : `자동 답글 ${dtShort(x.autoAt).split(' ')[1]}`,
+              'ok',
+            ]}
+          />
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -439,10 +451,21 @@ export function ReplyN() {
       changed();
     }
   };
-  const saveSettings = async (b: { tone?: string; autoPost?: boolean }) => {
+  const saveSettings = async (b: {
+    tone?: string;
+    autoPost?: boolean;
+    autoReply?: boolean;
+  }) => {
     try {
       await api('mkt/settings', { method: 'PUT', body: b });
       reload();
+      changed();
+      if (b.autoReply != null)
+        toast(
+          b.autoReply
+            ? '이제부터 달리는 인스타 · 스레드 댓글에 50 ~ 60분 뒤 AI 답글을 자동으로 달아요'
+            : '댓글 자동 답글을 껐어요',
+        );
       if (b.autoPost != null)
         toast(
           b.autoPost
@@ -542,6 +565,7 @@ export function ReplyN() {
   const k = d?.kpi;
   const st = d?.settings;
   const auto = st?.autoPost ?? true;
+  const autoReply = st?.autoReply ?? true;
   const sync = d?.lastSync;
   const oldest = todoAll?.length ? Math.max(...todoAll.map(waitDays)) : null;
   const failed = k ? Math.max(0, k.todo - k.noDraft - k.drafts) : 0;
@@ -608,7 +632,9 @@ export function ReplyN() {
             type="button"
             className="tb-btn tb-mkt-rp-sync"
             disabled={syncing}
-            aria-label={phone ? (syncing ? '가져오는 중' : '새로고침') : undefined}
+            aria-label={
+              phone ? (syncing ? '가져오는 중' : '새로고침') : undefined
+            }
             onClick={() => void syncNow()}
           >
             <Icon name="refresh" size={16} />
@@ -632,7 +658,11 @@ export function ReplyN() {
                     {(
                       [
                         ['reply', '답글 말투', () => setToneEdit(true)],
-                        ['lock', '계정 · 로그인', () => router.push(MKT_PAGES.acct)],
+                        [
+                          'lock',
+                          '계정 · 로그인',
+                          () => router.push(MKT_PAGES.acct),
+                        ],
                         ['download', '엑셀 다운로드', () => setXls(true)],
                       ] as const
                     ).map(([ic, t, fn]) => (
@@ -745,6 +775,23 @@ export function ReplyN() {
                 </button>
               </dd>
             </div>
+            <div>
+              <dt>댓글 자동 답글 (인스타 · 스레드)</dt>
+              <dd className="tb-mkt-rp-auto">
+                <span>{autoReply ? '켜짐' : '꺼짐'}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoReply}
+                  aria-label="인스타 · 스레드 댓글 자동 답글"
+                  title="켜 두면 새 댓글에 말투 설정대로 AI 답글을 써서, 댓글이 달린 뒤 50 ~ 60분 사이에 승인 없이 바로 달아요. 영업시간 · 가격처럼 본사 확인이 필요한 질문은 빼고, 앱에서 이미 답한 댓글은 건너뛰어요"
+                  className={`tb-mkt-rp-sw ${autoReply ? 'is-on' : ''}`}
+                  onClick={() => void saveSettings({ autoReply: !autoReply })}
+                >
+                  <i />
+                </button>
+              </dd>
+            </div>
           </dl>
         </div>
         <div className="tb-hero-c">
@@ -838,7 +885,9 @@ export function ReplyN() {
               onClick={() => setFlt((v) => !v)}
             >
               채널 · 순서
-              {ch !== 'all' || sort !== 'hot' ? <i aria-label="바꾼 조건 있음" /> : null}
+              {ch !== 'all' || sort !== 'hot' ? (
+                <i aria-label="바꾼 조건 있음" />
+              ) : null}
               <Icon name="chevD" size={16} />
             </button>
           ) : null}

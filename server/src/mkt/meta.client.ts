@@ -253,6 +253,35 @@ export class MetaClient {
     });
   }
 
+  /**
+   * 이 계정이 그 댓글에 이미 단 답글 (앱에서 직접 단 경우 등). 있으면 본문, 없으면 null.
+   * 토큰이 없거나 확인에 실패하면 undefined (모름)
+   */
+  async ownReply(
+    channel: 'ig' | 'th',
+    handle: string,
+    commentId: string,
+  ): Promise<string | null | undefined> {
+    const h = handle.replace(/^@/, '').toLowerCase();
+    const c = channel === 'th' ? await this.thFor(h) : await this.igFor(h);
+    if (!c) return undefined;
+    const base = channel === 'th' ? TH : (c as IgConn).base;
+    try {
+      const r = await this.get<{
+        data?: { username?: string; text?: string }[];
+      }>(
+        `${base}/${encodeURIComponent(commentId)}/replies?fields=username,text&access_token=${encodeURIComponent(c.token)}`,
+      );
+      const mine = (r.data ?? []).find((x) => x.username?.toLowerCase() === h);
+      return mine ? (mine.text ?? '') : null;
+    } catch (e) {
+      this.logger.warn(
+        `답글 확인 실패 (${channel} ${commentId}): ${(e as Error).message}`,
+      );
+      return undefined;
+    }
+  }
+
   /** 스레드 댓글에 답글 (만들기 → 게시 두 단계, 그 계정의 토큰으로). 토큰이 없으면 null */
   async replyThreads(handle: string, replyToId: string, text: string) {
     const c = await this.thFor(handle);

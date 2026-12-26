@@ -71,6 +71,7 @@ export class MetricQueryDto {
 export class MktSettingsDto {
   @IsOptional() @IsString() @MaxLength(200) tone?: string;
   @IsOptional() @IsBoolean() autoPost?: boolean;
+  @IsOptional() @IsBoolean() autoReply?: boolean;
 }
 
 export class SocialAccountDto {

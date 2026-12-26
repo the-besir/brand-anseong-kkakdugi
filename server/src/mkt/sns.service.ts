@@ -10,6 +10,13 @@ import { asksHq } from './sns-rules';
 
 const RECENT = 12;
 
+type RawComment = {
+  id: string;
+  text?: string;
+  username?: string;
+  timestamp: string;
+};
+
 /** 수집 결과: newComments 는 이번에 새로 들어온 인스타 · 스레드 댓글 수 */
 type Collected = {
   instagram:
@@ -71,6 +78,13 @@ export class SnsService {
       desc: '팔로워 · 팔로잉 · 게시물 수만 가볍게 가져온다 (30분마다, 기존 어사이드와 같은 주기)',
       schedule: '*/30 * * * *',
       run: () => this.collectFollowers(),
+    });
+    routines.define({
+      key: 'sns.comments',
+      label: '인스타 · 스레드 새 댓글',
+      desc: '최근 게시물의 새 댓글만 가볍게 가져온다 (10분마다, 자동 답글이 50 ~ 60분 뒤에 달리게)',
+      schedule: '*/10 * * * *',
+      run: () => this.collectComments(),
     });
     routines.define({
       key: 'meta.refresh',
@@ -264,25 +278,7 @@ export class SnsService {
         );
         // 댓글 (답글 수신함)
         for (const m of recent.filter((x) => x.comments > 0)) {
-          const cs = await get<{
-            data?: {
-              id: string;
-              text?: string;
-              username?: string;
-              timestamp: string;
-            }[];
-          }>(
-            `${c.base}/${m.id}/comments?fields=id,text,username,timestamp&limit=50&access_token=${tk}`,
-          );
-          comments += await this.saveComments(
-            acc.id,
-            'ig',
-            m.id,
-            m.url,
-            (cs.data ?? []).filter(
-              (x) => x.username?.toLowerCase() !== c.username,
-            ),
-          );
+          comments += await this.igComments(c, acc.id, m.id, m.url);
         }
         sc.n++;
       } catch (e) {
@@ -366,26 +362,15 @@ export class SnsService {
           // 답글은 글마다 늘 읽는다: 스레드 통계(replies)는 늦게 잡히거나 실패해 0 으로 오는 일이 있어
           // 그 숫자만 보고 건너뛰면 새 댓글을 놓친다
           {
-            const rs = await get<{
-              data?: {
-                id: string;
-                text?: string;
-                username?: string;
-                timestamp: string;
-              }[];
-            }>(
-              `${TH}/${p.id}/replies?fields=id,text,username,timestamp&access_token=${tk}`,
-            ).catch(() => ({ data: [] }));
-            r.comments = Math.max(r.comments, rs.data?.length ?? 0);
-            comments += await this.saveComments(
+            const got = await this.thReplies(
+              t,
               acc.id,
-              'th',
+              me.username,
               p.id,
               r.url,
-              (rs.data ?? []).filter(
-                (c) => c.username?.toLowerCase() !== me.username.toLowerCase(),
-              ),
             );
+            r.comments = Math.max(r.comments, got.n);
+            comments += got.added;
           }
         }
         const sum = (
@@ -424,6 +409,108 @@ export class SnsService {
       }
     }
     return out;
+  }
+
+  // ───────── 댓글
+
+  /** 인스타 게시물 하나의 댓글 → 수신함 (새로 들어온 수) */
+  private async igComments(
+    c: IgConn,
+    accountId: string,
+    mediaId: string,
+    url: string | null,
+  ) {
+    const cs = await get<{ data?: RawComment[] }>(
+      `${c.base}/${mediaId}/comments?fields=id,text,username,timestamp&limit=50&access_token=${encodeURIComponent(c.token)}`,
+    );
+    return this.saveComments(
+      accountId,
+      'ig',
+      mediaId,
+      url,
+      (cs.data ?? []).filter((x) => x.username?.toLowerCase() !== c.username),
+    );
+  }
+
+  /** 스레드 글 하나의 답글 → 수신함. n 은 읽은 답글 수, added 는 새로 들어온 수 */
+  private async thReplies(
+    token: string,
+    accountId: string,
+    username: string,
+    postId: string,
+    url: string | null,
+  ) {
+    const rs = await get<{ data?: RawComment[] }>(
+      `${TH}/${postId}/replies?fields=id,text,username,timestamp&access_token=${encodeURIComponent(token)}`,
+    ).catch(() => ({ data: [] as RawComment[] }));
+    const L = rs.data ?? [];
+    const added = await this.saveComments(
+      accountId,
+      'th',
+      postId,
+      url,
+      L.filter((c) => c.username?.toLowerCase() !== username.toLowerCase()),
+    );
+    return { n: L.length, added };
+  }
+
+  /**
+   * 10분마다: 새 댓글만 가볍게 (자동 답글이 댓글 단 뒤 50 ~ 60분에 달리게).
+   * 숫자 · 게시물 반응은 1시간 수집이 맡는다
+   */
+  async collectComments() {
+    if (this.running) return { status: 'skipped', reason: '전체 수집 중' };
+    let ig = 0;
+    let th = 0;
+    const errors: string[] = [];
+    for (const c of await this.igConns()) {
+      try {
+        const media = await get<{
+          data?: { id: string; comments_count?: number; permalink?: string }[];
+        }>(
+          `${c.base}/${c.igId}/media?fields=id,comments_count,permalink&limit=${RECENT}&access_token=${encodeURIComponent(c.token)}`,
+        );
+        const acc = await this.igAccount(c);
+        for (const m of (media.data ?? []).filter(
+          (x) => (x.comments_count ?? 0) > 0,
+        ))
+          ig += await this.igComments(c, acc.id, m.id, m.permalink ?? null);
+      } catch (e) {
+        errors.push(`@${c.username}: ${(e as Error).message.slice(0, 200)}`);
+      }
+    }
+    for (const c of (await this.meta.thConnections()).conns) {
+      try {
+        const L = await get<{ data?: { id: string; permalink?: string }[] }>(
+          `${TH}/me/threads?fields=id,permalink&limit=${RECENT}&access_token=${encodeURIComponent(c.token)}`,
+        );
+        const acc = await this.account(
+          'threads',
+          c.username,
+          c.scope === 'hq' ? [] : [c.scope],
+        );
+        for (const p of L.data ?? [])
+          th += (
+            await this.thReplies(
+              c.token,
+              acc.id,
+              c.username,
+              p.id,
+              p.permalink ?? null,
+            )
+          ).added;
+      } catch (e) {
+        errors.push(
+          `스레드 @${c.username}: ${(e as Error).message.slice(0, 200)}`,
+        );
+      }
+    }
+    return {
+      status: errors.length && !ig && !th ? 'partial' : 'ok',
+      instagram: ig,
+      threads: th,
+      errors,
+    };
   }
 
   // ───────── 저장

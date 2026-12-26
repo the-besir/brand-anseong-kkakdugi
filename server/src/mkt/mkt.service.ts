@@ -26,6 +26,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RoutinesService } from '../routines/routines.service';
 import { MetaClient } from './meta.client';
 import type { IgLocationSetting } from './meta-rules';
+import {
+  AUTO_REPLY_LATE,
+  AUTO_REPLY_MIN,
+  AUTO_REPLY_SPAN,
+  autoReplyAt,
+  autoReplyDue,
+} from './sns-rules';
 import type {
   ImportReviewsDto,
   InboxQueryDto,
@@ -51,10 +58,17 @@ const CH_KO: Record<string, string> = {
 export interface MktSettings {
   tone: string;
   autoPost: boolean;
+  /** 인스타 · 스레드 댓글에 AI 답글을 댓글 단 뒤 50 ~ 60분에 승인 없이 단다 */
+  autoReply: boolean;
+  /** 자동 답글을 켠 시각 (ISO). 이보다 먼저 달린 댓글은 자동으로 달지 않는다 */
+  autoReplySince?: string | null;
 }
 const SETTINGS0: MktSettings = {
   tone: '따뜻하고 짧게, 매장 이름을 넣어서',
   autoPost: true,
+  autoReply: true,
+  // 처음 배포한 시각: 그 전에 달린 댓글은 자동으로 달지 않는다
+  autoReplySince: '2026-12-26T15:30:00.000Z',
 };
 
 const addDays = (ymd: string, n: number) =>
@@ -87,6 +101,8 @@ export interface InboxItem {
   ai: string | null;
   /** AI 가 뽑은 불만 요지 (neg · mix) */
   aiNote: string | null;
+  /** 자동 답글이 달릴 예정 시각 (인스타 · 스레드, 자동 답글 대상일 때만) */
+  autoAt?: string | null;
 }
 
 /** 마케팅: 리뷰 · 댓글 수신함, 답글 승인, 지표, SNS 계정 (기존 본사앱 viewMkt) */
@@ -109,6 +125,115 @@ export class MktService implements OnModuleInit {
       schedule: '20 * * * *',
       run: () => this.autoDraft(),
     });
+    routines.define({
+      key: 'mkt.autoreply',
+      label: '인스타 · 스레드 자동 답글',
+      desc: '새 댓글에 말투 설정대로 AI 답글을 써서 댓글 단 뒤 50 ~ 60분 사이(댓글마다 다르게)에 바로 단다. 영업시간 · 가격처럼 본사 확인이 필요한 질문은 빼고, 이미 앱에서 답한 댓글은 건너뛴다 (5분마다)',
+      schedule: '*/5 * * * *',
+      run: () => this.autoReply(),
+    });
+  }
+
+  private autoReplying = false;
+
+  /** 자동 답글: 정한 시각(댓글 단 뒤 50 ~ 60분)이 된 인스타 · 스레드 댓글에 AI 답글을 바로 단다 */
+  async autoReply() {
+    const st = await this.settings();
+    if (!st.autoReply) return { status: 'skipped', reason: '자동 답글 꺼짐' };
+    if (this.autoReplying) return { status: 'skipped', reason: '이미 도는 중' };
+    this.autoReplying = true;
+    try {
+      const now = Date.now();
+      const L = await this.prisma.comment.findMany({
+        where: {
+          replyStatus: { in: ['none', 'drafting'] },
+          needsHq: false,
+          writtenAt: {
+            gte: new Date(
+              now - AUTO_REPLY_MIN - AUTO_REPLY_SPAN - AUTO_REPLY_LATE,
+            ),
+            lte: new Date(now - AUTO_REPLY_MIN),
+          },
+        },
+        orderBy: { writtenAt: 'asc' },
+        take: 50,
+      });
+      const due = L.filter((c) =>
+        autoReplyDue(c.id, c.writtenAt, now, st.autoReplySince),
+      ).slice(0, 10);
+      let posted = 0;
+      let skipped = 0;
+      let failed = 0;
+      for (const c of due) {
+        try {
+          const r = await this.autoReplyOne(c);
+          if (r === 'posted') posted++;
+          else skipped++;
+        } catch (e) {
+          failed++;
+          this.logger.warn(`autoreply ${c.id}: ${(e as Error).message}`);
+          // 연달아 2번 실패하면(AI · Meta 장애) 이번 차례는 멈추고 5분 뒤 다시
+          if (failed >= 2 && !posted) break;
+        }
+      }
+      return {
+        status: failed && !posted ? 'partial' : 'ok',
+        due: due.length,
+        posted,
+        skipped,
+        failed,
+      };
+    } finally {
+      this.autoReplying = false;
+    }
+  }
+
+  private async autoReplyOne(c: Comment): Promise<'posted' | 'skipped'> {
+    const id = `c:${c.id}`;
+    const acc = await this.prisma.socialAccount.findUnique({
+      where: { id: c.accountId },
+      select: { handle: true },
+    });
+    if (!acc) return 'skipped';
+    const ch = c.channel === 'th' ? 'th' : 'ig';
+    // 사람이 앱에서 이미 답했으면 그 답글로 '게시됨' 처리하고 건너뛴다
+    const mine = await this.meta.ownReply(ch, acc.handle, c.externalId);
+    if (mine != null) {
+      await this.prisma.comment.updateMany({
+        where: { id: c.id, replyStatus: { in: ['none', 'drafting'] } },
+        data: {
+          replyStatus: 'posted',
+          replyBody: mine || c.replyBody,
+          repliedAt: new Date(),
+        },
+      });
+      return 'skipped';
+    }
+    // 초안이 없으면 AI 가 말투 설정대로 쓴다 (있으면 그 초안 · 사람이 고친 초안을 그대로)
+    const body =
+      c.replyStatus === 'drafting' && c.replyBody?.trim()
+        ? c.replyBody.trim()
+        : (await this.draftReply(null, id)).body;
+    // 그 사이 사람이 승인 요청 · 등록했으면 건너뛴다
+    const claim = await this.prisma.comment.updateMany({
+      where: { id: c.id, replyStatus: { in: ['none', 'drafting'] } },
+      data: { replyBody: body, replyStatus: 'approved' },
+    });
+    if (!claim.count) return 'skipped';
+    try {
+      const r = await this.postCommentReply(c.id, body, `auto:${c.id}`);
+      await this.audit.log({
+        actor: null,
+        action: 'comment.reply.auto',
+        target: 'comment',
+        targetId: c.id,
+        diff: { body, ...r },
+      });
+      return 'posted';
+    } catch (e) {
+      await this.setReply('comment', c.id, { replyStatus: 'failed' });
+      throw e;
+    }
   }
 
   /** 초안 없는 답글 필요 항목에 AI 초안. 본사 확인이 필요한 댓글은 뺀다. 연달아 2번 실패하면(맥미니 꺼짐 등) 멈춘다 */
@@ -199,11 +324,16 @@ export class MktService implements OnModuleInit {
   }
 
   async saveSettings(actor: AuthUser, d: MktSettingsDto) {
-    const value = { ...(await this.settings()), ...d };
+    const cur = await this.settings();
+    const value: MktSettings = { ...cur, ...d };
+    // 자동 답글을 새로 켜면 그 뒤 댓글부터 (밀린 댓글에 한꺼번에 달지 않게)
+    if (d.autoReply && !cur.autoReply)
+      value.autoReplySince = new Date().toISOString();
+    const json = value as unknown as Prisma.InputJsonValue;
     await this.prisma.setting.upsert({
       where: { key: 'mkt' },
-      create: { key: 'mkt', value, updatedBy: actor.id },
-      update: { value, updatedBy: actor.id },
+      create: { key: 'mkt', value: json, updatedBy: actor.id },
+      update: { value: json, updatedBy: actor.id },
     });
     await this.audit.log({
       actor,
@@ -453,8 +583,21 @@ export class MktService implements OnModuleInit {
     c: Comment,
     storeId: string | null,
     note: string | null,
+    auto?: MktSettings,
   ): InboxItem {
     const s = sentiment(c.body);
+    const at = autoReplyAt(c.id, c.writtenAt);
+    const autoAt =
+      auto?.autoReply &&
+      !c.needsHq &&
+      (c.replyStatus === 'none' || c.replyStatus === 'drafting') &&
+      Date.now() - at <= AUTO_REPLY_LATE &&
+      !(
+        auto.autoReplySince &&
+        c.writtenAt.getTime() < Date.parse(auto.autoReplySince)
+      )
+        ? new Date(at).toISOString()
+        : null;
     return {
       id: `c:${c.id}`,
       ch: c.channel === 'th' ? 'th' : 'ig',
@@ -474,6 +617,7 @@ export class MktService implements OnModuleInit {
       note,
       ai: null,
       aiNote: null,
+      autoAt,
     };
   }
 
@@ -490,6 +634,7 @@ export class MktService implements OnModuleInit {
             ? ['posted']
             : undefined;
     const accts = await this.storeOfAccount();
+    const auto = await this.settings();
     const [reviews, comments] = await Promise.all([
       ch === 'all' || ch === 'nv'
         ? this.prisma.review.findMany({
@@ -548,6 +693,7 @@ export class MktService implements OnModuleInit {
           st(c),
           accts.get(c.accountId)?.storeIds[0] ?? null,
           note(c.id),
+          auto,
         ),
       ),
     ];
@@ -781,6 +927,17 @@ export class MktService implements OnModuleInit {
 
   private async execCommentReply(a: Approval) {
     const p = a.payload as { id: string; body: string };
+    return this.postCommentReply(p.id, p.body, a.id, a.id);
+  }
+
+  /** 인스타 · 스레드 댓글에 답글 달기 (승인 · 자동 답글 공용). key 는 맥미니 작업 중복 방지용 */
+  private async postCommentReply(
+    commentId: string,
+    body: string,
+    key: string,
+    approvalId?: string,
+  ) {
+    const p = { id: commentId, body };
     const c = await this.prisma.comment.findUnique({ where: { id: p.id } });
     if (!c) throw new Error('댓글이 지워졌어요.');
     // 댓글이 달린 계정(아이디)의 토큰으로 단다: 매장마다 토큰이 따로일 수 있다
@@ -803,8 +960,8 @@ export class MktService implements OnModuleInit {
         'instagram.comment-reply',
         { commentId: c.id, body: p.body },
         {
-          dedupeKey: `instagram.comment-reply:${c.id}:${a.id}`,
-          approvalId: a.id,
+          dedupeKey: `instagram.comment-reply:${c.id}:${key}`,
+          ...(approvalId ? { approvalId } : {}),
           maxAttempts: 2,
         },
       );
