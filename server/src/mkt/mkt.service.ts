@@ -58,7 +58,7 @@ const CH_KO: Record<string, string> = {
 export interface MktSettings {
   tone: string;
   autoPost: boolean;
-  /** 인스타 · 스레드 댓글에 AI 답글을 댓글 단 뒤 50 ~ 60분에 승인 없이 단다 */
+  /** 인스타 · 스레드 댓글에 AI 답글을 댓글 단 뒤 50 ~ 60분에 승인 없이 단다 (기본 꺼짐) */
   autoReply: boolean;
   /** 자동 답글을 켠 시각 (ISO). 이보다 먼저 달린 댓글은 자동으로 달지 않는다 */
   autoReplySince?: string | null;
@@ -66,9 +66,8 @@ export interface MktSettings {
 const SETTINGS0: MktSettings = {
   tone: '따뜻하고 짧게, 매장 이름을 넣어서',
   autoPost: true,
-  autoReply: true,
-  // 처음 배포한 시각: 그 전에 달린 댓글은 자동으로 달지 않는다
-  autoReplySince: '2026-12-26T15:30:00.000Z',
+  // 기본은 꺼짐: 답글 관리 화면에서 켜야 동작한다 (켠 시각부터 달린 댓글만)
+  autoReply: false,
 };
 
 const addDays = (ymd: string, n: number) =>

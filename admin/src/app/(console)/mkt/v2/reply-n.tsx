@@ -565,7 +565,7 @@ export function ReplyN() {
   const k = d?.kpi;
   const st = d?.settings;
   const auto = st?.autoPost ?? true;
-  const autoReply = st?.autoReply ?? true;
+  const autoReply = st?.autoReply ?? false;
   const sync = d?.lastSync;
   const oldest = todoAll?.length ? Math.max(...todoAll.map(waitDays)) : null;
   const failed = k ? Math.max(0, k.todo - k.noDraft - k.drafts) : 0;
