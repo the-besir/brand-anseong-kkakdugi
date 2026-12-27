@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 /**
  * 직원(알바) 화면 /work 의 server 호출. 점주 화면과 로그인이 따로라 /api/staff/* 중계(쿠키 kk_staff)를 쓴다.
@@ -49,15 +49,28 @@ const Ctx = createContext<{ me: StaffMe | null; err: string; reload: () => void 
 export function StaffProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<StaffMe | null>(null);
   const [err, setErr] = useState('');
+  const loaded = useRef(false);
   const reload = useCallback(() => {
     staffApi<StaffMe>('me')
       .then((m) => {
+        loaded.current = true;
         setMe(m);
         setErr('');
       })
-      .catch((e: Error) => setErr(e.message));
+      // 이미 받은 게 있으면 잠깐 끊겨도 화면을 그대로 둔다 (다음에 다시 받는다)
+      .catch((e: Error) => !loaded.current && setErr(e.message));
   }, []);
   useEffect(reload, [reload]);
+  // 매장 위치 · 반경은 본사가 언제든 바꿀 수 있다: 앱으로 돌아올 때, 켜 둔 동안 1분마다 다시 받는다
+  useEffect(() => {
+    const onShow = () => document.visibilityState === 'visible' && reload();
+    document.addEventListener('visibilitychange', onShow);
+    const t = setInterval(onShow, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      clearInterval(t);
+    };
+  }, [reload]);
   return <Ctx.Provider value={{ me, err, reload }}>{children}</Ctx.Provider>;
 }
 

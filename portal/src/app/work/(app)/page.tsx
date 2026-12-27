@@ -9,6 +9,8 @@ import { BigDur, distanceM, dur, getFix, hm, kstToday, longDate, staffApi, useSt
 const CONSENT = 'kk.staff.geo-ok';
 /** 이보다 오차가 크면 서버가 받지 않는다 (server staff.service MAX_ACC 와 같게) */
 const MAX_ACC = 200;
+/** 이만큼 안에 읽은 위치면 출퇴근을 누를 때 다시 읽지 않고 쓴다 (아이폰은 새로 읽는 데 몇 초 ~ 10초 걸려서) */
+const FRESH_MS = 30_000;
 
 /**
  * 직원 앱 첫 화면: 매장까지 거리 · [출근] / [퇴근].
@@ -143,8 +145,9 @@ export default function PunchPage() {
     if (busy || !canPunch) return;
     setBusy(true);
     try {
-      // 누를 때 위치를 새로 읽는다 (화면을 오래 열어 둔 사이 움직였을 수 있어서)
-      const f = await getFix();
+      // 방금 읽은 위치가 있으면 바로 쓴다. 오래됐으면 새로 읽는다 (화면을 오래 열어 둔 사이 움직였을 수 있어서)
+      const fresh = fix && Date.now() - fix.at < FRESH_MS && fix.acc <= MAX_ACC ? fix : null;
+      const f = fresh ?? (await getFix());
       seq.current++;
       manualBusy.current = false;
       setLocating(false);
@@ -214,7 +217,11 @@ export default function PunchPage() {
         <button
           type="button"
           className={`sw-loc is-${loc.tone} ${locating ? 'is-locating' : ''}`}
-          onClick={() => !locating && void locate(true)}
+          onClick={() => {
+            if (locating) return;
+            reload(); // 매장 위치가 바뀌었을 수 있어서 같이 받는다
+            void locate(true);
+          }}
           aria-label="위치 다시 확인"
           aria-busy={locating}
         >
@@ -242,7 +249,7 @@ export default function PunchPage() {
         {busy ? (
           <>
             <span className="sw-spin" aria-hidden="true" />
-            위치 확인 중
+            {open ? '퇴근하는 중' : '출근하는 중'}
           </>
         ) : (
           <>
