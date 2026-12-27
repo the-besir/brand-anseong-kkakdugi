@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { TbPanel, TbSeg, TbSelect, TbTag, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { DateField } from '@/components/date-field';
+import { DaumPostcode, type PostcodeResult } from '@/components/daum-postcode';
 import { PORTAL_URL, copyText } from '@/lib/urls';
 import { Ask, ContractDialog } from '../contract/v2/dialog-n';
 import { AcctErr, AcctSk, wonS } from '../acct/v2/acct-kit';
@@ -388,12 +389,38 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
   const [q, setQ] = useState(site.address ?? '');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [post, setPost] = useState(false);
 
   const search = async () => {
     if (!q.trim()) return;
     setBusy(true);
     try {
       setHits(await api<Hit[]>(`attend/geocode?q=${encodeURIComponent(q.trim())}`));
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // 다음 주소 검색에서 고른 주소 → 좌표 (도로명으로 못 찾으면 지번으로 한 번 더)
+  const fromPostcode = async (r: PostcodeResult) => {
+    setPost(false);
+    setQ(r.address);
+    setBusy(true);
+    try {
+      let L: Hit[] = [];
+      for (const a of [r.roadAddress, r.jibunAddress].filter(Boolean)) {
+        L = await api<Hit[]>(`attend/geocode?q=${encodeURIComponent(a)}`);
+        if (L.length) break;
+      }
+      setHits(L);
+      const h = L[0];
+      if (h) {
+        setLat(h.lat);
+        setLng(h.lng);
+        setAddress(r.buildingName ? `${r.address} (${r.buildingName})` : r.address);
+        toast('주소 위치로 맞췄어요. 저장을 눌러 주세요');
+      } else toast('이 주소의 좌표를 찾지 못했어요. 지금 내 위치로 맞춰 주세요');
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -460,11 +487,24 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
             <button type="button" className="tb-btn" onClick={() => void search()} disabled={busy}>
               찾기
             </button>
+            <button type="button" className="tb-btn tb-btn-pri" onClick={() => setPost((v) => !v)} aria-expanded={post}>
+              {post ? '주소 검색 닫기' : '주소 검색'}
+            </button>
             <button type="button" className="tb-btn" onClick={here}>
               지금 내 위치
             </button>
           </span>
-          {hits ? (
+          {post ? (
+            <DaumPostcode
+              q={q}
+              onPick={(r) => void fromPostcode(r)}
+              onError={(m) => {
+                setPost(false);
+                toast(m);
+              }}
+            />
+          ) : null}
+          {post ? null : hits ? (
             hits.length ? (
               <ul className="tb-att-hits">
                 {hits.slice(0, 6).map((h, i) => (

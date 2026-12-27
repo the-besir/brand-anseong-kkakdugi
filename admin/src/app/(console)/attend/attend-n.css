@@ -165,3 +165,25 @@
   white-space: pre-wrap;
   color: var(--tb-text);
 }
+
+/* 다음 주소 검색 (대화창 안에 띄움) */
+.tb-postcode {
+  margin-top: 8px;
+  height: 420px;
+  border: 1px solid var(--tb-line, #e5e7eb);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+.tb-postcode > em {
+  display: block;
+  padding: 16px;
+}
+@media (max-width: 720px) {
+  .tb-postcode {
+    height: 60vh;
+  }
+  .tb-att-search {
+    flex-wrap: wrap;
+  }
+}
