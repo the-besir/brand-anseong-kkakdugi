@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -51,31 +50,6 @@ export class AttendController {
     @Body() d: SiteDto,
   ) {
     return this.attend.saveSite(actor, storeId, d);
-  }
-
-  @Get('geocode')
-  @Menu('attend', 'READ')
-  geocode(@Query('q') q?: string) {
-    const query = (q ?? '').trim();
-    if (!query || query.length > 100)
-      throw new BadRequestException('주소를 넣어 주세요.');
-    return this.attend.geocode(query);
-  }
-
-  /** 지도에서 고른 좌표 → 주소 (출근 위치 핀) */
-  @Get('reverse')
-  @Menu('attend', 'READ')
-  reverse(@Query('lat') lat?: string, @Query('lng') lng?: string) {
-    const a = Number(lat),
-      o = Number(lng);
-    if (
-      !Number.isFinite(a) ||
-      !Number.isFinite(o) ||
-      Math.abs(a) > 90 ||
-      Math.abs(o) > 180
-    )
-      throw new BadRequestException('좌표가 올바르지 않아요.');
-    return this.attend.reverse(a, o);
   }
 
   /* 직원 계정 */

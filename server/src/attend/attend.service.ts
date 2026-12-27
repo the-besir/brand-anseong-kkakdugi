@@ -13,7 +13,6 @@ import {
   normalizePhone,
   phoneHash,
 } from '../common/crypto';
-import { GeoSearch } from '../geo/geo-search';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   ATTEND_KEY,
@@ -44,7 +43,6 @@ export class AttendService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly geo: GeoSearch,
   ) {}
 
   /* ---------- 매장 출근 위치 ---------- */
@@ -71,12 +69,7 @@ export class AttendService {
   async saveSite(actor: AuthUser, storeId: string, d: SiteDto) {
     const st = await this.prisma.store.findUnique({ where: { id: storeId } });
     if (!st) throw new NotFoundException('매장을 찾을 수 없어요.');
-    if ((d.lat == null) !== (d.lng == null))
-      throw new BadRequestException('위도와 경도를 같이 넣어 주세요.');
     const data = {
-      ...(d.lat !== undefined
-        ? { lat: d.lat, lng: d.lng, address: d.address ?? null }
-        : {}),
       ...(d.radiusM !== undefined ? { radiusM: d.radiusM } : {}),
       ...(d.fivePlus !== undefined ? { fivePlus: d.fivePlus } : {}),
     };
@@ -97,13 +90,6 @@ export class AttendService {
       include: { attendSite: true },
     });
     return siteOf(fresh);
-  }
-
-  geocode(q: string) {
-    return this.geo.search(q);
-  }
-  reverse(lat: number, lng: number) {
-    return this.geo.reverse(lat, lng);
   }
 
   /* ---------- 직원 계정 ---------- */

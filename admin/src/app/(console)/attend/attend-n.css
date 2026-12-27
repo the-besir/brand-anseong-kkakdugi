@@ -217,3 +217,14 @@
   color: var(--tb-text-2, var(--cool-600));
   margin-bottom: 8px;
 }
+
+/* 출근 반경 창: 매장 위치 (매장 메뉴 주소) */
+.tb-att-loc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0;
+  line-height: 1.45;
+  word-break: keep-all;
+}

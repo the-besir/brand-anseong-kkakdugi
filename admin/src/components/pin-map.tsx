@@ -138,11 +138,11 @@ const addrOf = (r: Rev) => {
 export function PinMap({
   start,
   address,
-  geoBase = 'attend',
+  geoBase = 'stores/geo',
   onPick,
   onClose,
 }: {
-  /** 주소 검색 · 좌표→주소 API 앞부분: 'attend'(출퇴근 메뉴 권한) · 'stores/geo'(매장 메뉴 권한) */
+  /** 주소 검색 · 좌표→주소 API 앞부분 (매장 메뉴 권한: stores/geo) */
   geoBase?: string;
   start?: Pt | null;
   /** 좌표가 없을 때 PC 에서 처음 띄울 주소 (매장 주소) */

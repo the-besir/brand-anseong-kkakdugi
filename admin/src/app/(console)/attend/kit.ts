@@ -10,7 +10,6 @@ export interface Site {
   lng: number | null;
   radiusM: number;
   fivePlus: boolean;
-  custom: boolean;
   staff: number;
 }
 

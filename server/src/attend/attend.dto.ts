@@ -64,10 +64,8 @@ export class MonthQueryDto {
 
 /* ---------- 본사 ---------- */
 
+/** 출근 반경 · 상시 5인 이상. 위치는 매장 메뉴의 매장 주소를 쓴다 */
 export class SiteDto {
-  @IsOptional() @IsNumber() @Min(-90) @Max(90) lat?: number | null;
-  @IsOptional() @IsNumber() @Min(-180) @Max(180) lng?: number | null;
-  @IsOptional() @IsString() @MaxLength(200) address?: string | null;
   @IsOptional() @IsInt() @Min(30) @Max(1000) radiusM?: number;
   @IsOptional() @IsBoolean() fivePlus?: boolean;
 }

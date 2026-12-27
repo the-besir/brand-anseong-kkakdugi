@@ -2,7 +2,7 @@ import type { AttendSite, Store } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_PAY_CONFIG, type PayConfig } from './pay';
 
-/** 매장 출근 위치. 출퇴근 관리에서 따로 정한 좌표가 없으면 매장 좌표를 쓴다 */
+/** 매장 출근 위치: 매장 메뉴의 매장 주소 · 좌표. 반경 · 상시 5인 이상만 출퇴근 관리에서 정한다 */
 export interface Site {
   id: string;
   name: string;
@@ -12,23 +12,20 @@ export interface Site {
   lng: number | null;
   radiusM: number;
   fivePlus: boolean;
-  /** 좌표를 출퇴근 관리에서 따로 정했는지 */
-  custom: boolean;
 }
 
 export function siteOf(st: Store & { attendSite: AttendSite | null }): Site {
   const a = st.attendSite;
-  const custom = a?.lat != null && a?.lng != null;
+  // AttendSite.lat · lng · address 는 예전에 출퇴근 관리에서 따로 정하던 값이라 쓰지 않는다 (2026-12-27 매장 주소로 합침)
   return {
     id: st.id,
     name: st.name,
     type: st.type,
-    address: (custom ? a?.address : null) ?? st.address,
-    lat: custom ? a.lat : st.lat,
-    lng: custom ? a.lng : st.lng,
+    address: st.address,
+    lat: st.lat,
+    lng: st.lng,
     radiusM: a?.radiusM ?? 100,
     fivePlus: a?.fivePlus ?? false,
-    custom,
   };
 }
 
