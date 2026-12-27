@@ -192,6 +192,16 @@
 .sw-app .sw-loc.is-wait .sw-loc-ic svg {
   animation: sw-spin 1s linear infinite;
 }
+/* 다시 확인 중: 오른쪽 새로고침 아이콘이 돈다 */
+.sw-app .sw-loc.is-locating .sw-loc-re {
+  color: var(--tb-text-3);
+}
+.sw-app .sw-loc.is-locating .sw-loc-re svg {
+  animation: sw-spin 0.8s linear infinite;
+}
+.sw-app .sw-loc.is-locating small {
+  color: var(--tb-text-3);
+}
 
 /* 출근 · 퇴근 큰 버튼 */
 .sw-app .sw-punch {

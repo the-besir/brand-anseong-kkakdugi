@@ -20,6 +20,12 @@ export default function PunchPage() {
   const [consent, setConsent] = useState<boolean | null>(null);
   const [now, setNow] = useState(Date.now());
   const watching = useRef(false);
+  /** 위치를 읽는 중 (다시 확인 버튼이 돌게) */
+  const [locating, setLocating] = useState(false);
+  /** 늦게 온 이전 결과가 새 결과를 덮지 않게 */
+  const seq = useRef(0);
+  /** 누른 확인이 진행 중이면 자동 확인이 끼어들지 않게 */
+  const manualBusy = useRef(false);
 
   useEffect(() => {
     try {
@@ -33,13 +39,31 @@ export default function PunchPage() {
     return () => clearInterval(t);
   }, []);
 
-  /** 화면을 여는 동안 위치를 한 번 읽어 거리를 보여 준다 */
-  const locate = useCallback(async () => {
-    setFixErr('');
+  /**
+   * 위치를 읽어 거리를 보여 준다. manual 은 사람이 위치 줄을 눌렀을 때:
+   * 읽는 동안 아이콘이 돌고, 끝나면 결과를 토스트로 알려 준다 (거리가 같으면 화면이 그대로라 안 눌린 것처럼 보여서)
+   */
+  const locate = useCallback(async (manual = false) => {
+    if (!manual && manualBusy.current) return;
+    manualBusy.current = manual;
+    const n = ++seq.current;
+    // 20초마다 자동으로 읽을 때는 조용히, 누른 때만 돈다
+    setLocating(manual);
     try {
-      setFix(await getFix());
+      const f = await getFix();
+      if (n !== seq.current) return;
+      setFix(f);
+      setFixErr('');
+      if (manual) toast('위치를 다시 확인했어요');
     } catch (e) {
+      if (n !== seq.current) return;
       setFixErr((e as Error).message);
+      if (manual) toast((e as Error).message);
+    } finally {
+      if (n === seq.current) {
+        setLocating(false);
+        manualBusy.current = false;
+      }
     }
   }, []);
   useEffect(() => {
@@ -115,7 +139,11 @@ export default function PunchPage() {
     try {
       // 누를 때 위치를 새로 읽는다 (화면을 오래 열어 둔 사이 움직였을 수 있어서)
       const f = await getFix();
+      seq.current++;
+      manualBusy.current = false;
+      setLocating(false);
       setFix(f);
+      setFixErr('');
       const body = { lat: f.lat, lng: f.lng, acc: Math.round(f.acc), mock: f.mock, storeId: open ? undefined : near?.s.id };
       if (open) {
         const r = await staffApi<{ minutes: number }>('punch/out', { body });
@@ -142,7 +170,7 @@ export default function PunchPage() {
     : fixErr
       ? { tone: 'bad', b: '위치를 확인하지 못했어요', s: fixErr }
       : !fix
-        ? { tone: 'wait', b: '위치 확인 중…' }
+        ? { tone: 'wait', b: '위치 확인 중' }
         : near?.dist == null
           ? { tone: 'warn', b: '매장 위치가 아직 없어요', s: '본사에 알려 주세요' }
           : {
@@ -171,13 +199,19 @@ export default function PunchPage() {
         <div className="sw-clock-l">{open ? '일한 시간' : todayMin ? '오늘 일한 시간' : '지금 시각'}</div>
         <div className="sw-clock-v">{open ? <BigDur min={openMin} /> : todayMin ? <BigDur min={todayMin} /> : hm(new Date(now))}</div>
         <div className="sw-clock-s">{open ? `${hm(open.inAt)}에 출근했어요` : '매장 근처에서 출근을 눌러 주세요'}</div>
-        <button type="button" className={`sw-loc is-${loc.tone}`} onClick={() => void locate()} aria-label="위치 다시 확인">
+        <button
+          type="button"
+          className={`sw-loc is-${loc.tone} ${locating ? 'is-locating' : ''}`}
+          onClick={() => !locating && void locate(true)}
+          aria-label="위치 다시 확인"
+          aria-busy={locating}
+        >
           <span className="sw-loc-ic">
             <Icon name={loc.tone === 'wait' ? 'refresh' : 'pin'} size={18} />
           </span>
           <span className="sw-loc-x">
             <b>{loc.b}</b>
-            {loc.s ? <small>{loc.s}</small> : null}
+            {locating && loc.tone !== 'wait' ? <small>위치를 다시 읽고 있어요</small> : loc.s ? <small>{loc.s}</small> : null}
           </span>
           {loc.tone !== 'wait' ? (
             <span className="sw-loc-re">
@@ -196,7 +230,7 @@ export default function PunchPage() {
         {busy ? (
           <>
             <span className="sw-spin" aria-hidden="true" />
-            위치 확인 중…
+            위치 확인 중
           </>
         ) : (
           <>
