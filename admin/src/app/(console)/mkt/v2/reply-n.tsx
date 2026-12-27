@@ -784,7 +784,7 @@ export function ReplyN() {
                   role="switch"
                   aria-checked={autoReply}
                   aria-label="인스타 · 스레드 댓글 자동 답글"
-                  title="켜 두면 새 댓글에 말투 설정대로 AI 답글을 써서, 댓글이 달린 뒤 50 ~ 60분 사이에 승인 없이 바로 달아요. 영업시간 · 가격처럼 본사 확인이 필요한 질문은 빼고, 앱에서 이미 답한 댓글은 건너뛰어요"
+                  title="켜 두면 새 댓글에 말투 설정대로 AI 답글을 써서, 댓글이 달린 뒤 50 ~ 60분 사이에 승인 없이 바로 달아요. 질문 댓글은 빼고(직접 답해 주세요), 앱에서 이미 답한 댓글은 건너뛰어요"
                   className={`tb-mkt-rp-sw ${autoReply ? 'is-on' : ''}`}
                   onClick={() => void saveSettings({ autoReply: !autoReply })}
                 >

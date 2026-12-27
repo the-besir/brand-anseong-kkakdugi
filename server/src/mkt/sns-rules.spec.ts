@@ -1,4 +1,10 @@
-import { asksHq, autoReplyAt, autoReplyDue, deltaSince } from './sns-rules';
+import {
+  asksHq,
+  autoReplyAt,
+  autoReplyDue,
+  deltaSince,
+  isQuestion,
+} from './sns-rules';
 
 describe('asksHq', () => {
   it('사실을 묻는 질문은 본사 확인', () => {
@@ -55,5 +61,33 @@ describe('autoReplyDue', () => {
   it('켠 시각보다 먼저 달린 댓글은 안 단다', () => {
     expect(autoReplyDue('x', w, at, '2026-12-27T10:30:00Z')).toBe(false);
     expect(autoReplyDue('x', w, at, '2026-12-27T09:00:00Z')).toBe(true);
+  });
+});
+
+describe('isQuestion', () => {
+  it('질문', () => {
+    for (const s of [
+      '주차 되나요',
+      '몇시까지 해요?',
+      '가격 얼마예요',
+      '포장 가능한가요ㅎㅎ',
+      '여기 어디에요',
+      '언제 오픈해요~',
+      '혹시 단체석 있나',
+      '맛있겠죠',
+      '배달도 되나여',
+    ])
+      expect([s, isQuestion(s)]).toEqual([s, true]);
+  });
+  it('질문이 아닌 댓글', () => {
+    for (const s of [
+      '너무 맛있어요!',
+      '또 갈게요',
+      '최고 👍',
+      '사장님 친절하세요ㅎㅎ',
+      '쭈꾸미 존맛',
+      '다음에 가족이랑 올게요',
+    ])
+      expect([s, isQuestion(s)]).toEqual([s, false]);
   });
 });

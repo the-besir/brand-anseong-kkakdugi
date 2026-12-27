@@ -32,6 +32,7 @@ import {
   AUTO_REPLY_SPAN,
   autoReplyAt,
   autoReplyDue,
+  isQuestion,
 } from './sns-rules';
 import type {
   ImportReviewsDto,
@@ -127,7 +128,7 @@ export class MktService implements OnModuleInit {
     routines.define({
       key: 'mkt.autoreply',
       label: '인스타 · 스레드 자동 답글',
-      desc: '새 댓글에 말투 설정대로 AI 답글을 써서 댓글 단 뒤 50 ~ 60분 사이(댓글마다 다르게)에 바로 단다. 영업시간 · 가격처럼 본사 확인이 필요한 질문은 빼고, 이미 앱에서 답한 댓글은 건너뛴다 (5분마다)',
+      desc: '새 댓글에 말투 설정대로 AI 답글을 써서 댓글 단 뒤 50 ~ 60분 사이(댓글마다 다르게)에 바로 단다. 질문 댓글은 빼고(사람이 직접), 이미 앱에서 답한 댓글은 건너뛴다 (5분마다)',
       schedule: '*/5 * * * *',
       run: () => this.autoReply(),
     });
@@ -157,8 +158,11 @@ export class MktService implements OnModuleInit {
         orderBy: { writtenAt: 'asc' },
         take: 50,
       });
-      const due = L.filter((c) =>
-        autoReplyDue(c.id, c.writtenAt, now, st.autoReplySince),
+      // 질문 댓글은 사람이 직접 답한다
+      const due = L.filter(
+        (c) =>
+          !isQuestion(c.body) &&
+          autoReplyDue(c.id, c.writtenAt, now, st.autoReplySince),
       ).slice(0, 10);
       let posted = 0;
       let skipped = 0;
@@ -589,6 +593,7 @@ export class MktService implements OnModuleInit {
     const autoAt =
       auto?.autoReply &&
       !c.needsHq &&
+      !isQuestion(c.body) &&
       (c.replyStatus === 'none' || c.replyStatus === 'drafting') &&
       Date.now() - at <= AUTO_REPLY_LATE &&
       !(
