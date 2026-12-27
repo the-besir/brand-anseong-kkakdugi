@@ -252,7 +252,7 @@ export function PinMap({
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div
-      className="tb-postcode"
+      className="tb tb-postcode"
       role="dialog"
       aria-modal="true"
       aria-label="지도에서 위치 고르기"
@@ -274,7 +274,10 @@ export function PinMap({
           </button>
         </div>
         <div className="tb-postcode-body">
-          <div className="tb-pinmap-host" ref={host} />
+          {/* 지도 라이브러리가 지도 칸을 position: relative 로 바꾸므로, 자리 잡는 칸과 지도 칸을 나눈다 */}
+          <div className="tb-pinmap-host">
+            <div ref={host} className="tb-pinmap-map" />
+          </div>
           {ready ? (
             <span className="tb-pinmap-pin" aria-hidden="true">
               <svg width="34" height="44" viewBox="0 0 34 44">
