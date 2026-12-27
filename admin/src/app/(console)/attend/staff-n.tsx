@@ -6,6 +6,7 @@ import { TbPanel, TbSeg, TbSelect, TbTag, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { DateField } from '@/components/date-field';
 import { DaumPostcode, type PostcodeResult } from '@/components/daum-postcode';
+import { PinMap, type PinPick } from '@/components/pin-map';
 import { PORTAL_URL, copyText } from '@/lib/urls';
 import { Ask, ContractDialog } from '../contract/v2/dialog-n';
 import { AcctErr, AcctSk, wonS } from '../acct/v2/acct-kit';
@@ -391,6 +392,8 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
   const [busy, setBusy] = useState(false);
   const [post, setPost] = useState(false);
   const closePost = useCallback(() => setPost(false), []);
+  const [pin, setPin] = useState(false);
+  const closePin = useCallback(() => setPin(false), []);
 
   const search = async () => {
     if (!q.trim()) return;
@@ -421,25 +424,21 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
         setLng(h.lng);
         setAddress(r.buildingName ? `${r.address} (${r.buildingName})` : r.address);
         toast('주소 위치로 맞췄어요. 저장을 눌러 주세요');
-      } else toast('이 주소의 좌표를 찾지 못했어요. 지금 내 위치로 맞춰 주세요');
+      } else toast('이 주소의 좌표를 찾지 못했어요. 지도에서 핀으로 골라 주세요');
     } catch (e) {
       toast((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
-  const here = () => {
-    if (!navigator.geolocation) return toast('이 브라우저는 위치를 쓸 수 없어요');
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        setLat(p.coords.latitude);
-        setLng(p.coords.longitude);
-        setAddress(`지금 위치 (오차 ${Math.round(p.coords.accuracy)}m)`);
-        toast('지금 위치로 맞췄어요. 매장 안에서 눌렀을 때만 쓰세요');
-      },
-      () => toast('위치를 읽지 못했어요. 브라우저 위치 권한을 확인해 주세요'),
-      { enableHighAccuracy: true, timeout: 15_000 },
-    );
+  // 지도에서 핀으로 고른 자리 (내 위치에서 시작)
+  const fromPin = (p: PinPick) => {
+    setPin(false);
+    setHits(null);
+    setLat(p.lat);
+    setLng(p.lng);
+    setAddress(p.address ?? `지도에서 고른 위치 (${p.lat.toFixed(5)}, ${p.lng.toFixed(5)})`);
+    toast('지도에서 고른 위치로 맞췄어요. 저장을 눌러 주세요');
   };
   const save = async () => {
     setBusy(true);
@@ -482,10 +481,10 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
             <b>{address ? '다시 검색' : '주소 검색'}</b>
           </button>
           <span className="tb-att-alt">
-            <button type="button" className="tb-link" onClick={here}>
-              지금 내 위치로 맞추기
+            <button type="button" className="tb-link" onClick={() => setPin(true)} disabled={busy}>
+              지도에서 핀으로 고르기
             </button>
-            <span>매장 안에 있을 때만</span>
+            <span>내 위치에서 시작해요</span>
           </span>
           <details className="tb-att-more" open={!!hits && !post}>
             <summary>상호 · 키워드로 찾기</summary>
@@ -513,6 +512,7 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
               }}
             />
           ) : null}
+          {pin ? <PinMap start={lat != null && lng != null ? { lat, lng } : null} onPick={fromPin} onClose={closePin} /> : null}
           {hits ? (
             hits.length ? (
               <ul className="tb-att-hits">

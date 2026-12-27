@@ -9,9 +9,13 @@ type W = Window & { naver?: N; navermap_authFailure?: () => void };
 
 let naverP: Promise<N> | null = null;
 let authFail: (() => void) | null = null;
+/** 다른 화면(출근 위치 핀 등)이 네이버 지도를 쓸 때 인증 실패를 받는다 */
+export const onNaverAuthFail = (fn: (() => void) | null) => {
+  authFail = fn;
+};
 
 /** maps.js 를 한 번만 붙인다. 키가 틀리거나 주소가 등록되지 않았으면 onAuthFail 이 불린다 */
-function loadNaver(keyId: string): Promise<N> {
+export function loadNaver(keyId: string): Promise<N> {
   const w = window as W;
   w.navermap_authFailure = () => authFail?.();
   if (w.naver?.maps?.Map) return Promise.resolve(w.naver.maps);

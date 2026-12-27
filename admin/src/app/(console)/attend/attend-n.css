@@ -287,3 +287,67 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* 지도에서 위치 고르기 (components/pin-map.tsx): 주소 검색 창과 같은 틀, 가운데 고정 핀 */
+.tb-pinmap-host {
+  position: absolute;
+  inset: 0;
+  background: #eef0f2;
+}
+.tb-pinmap-pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 500;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3));
+}
+.tb-pinmap-me {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #2f7cf6;
+  box-shadow: 0 0 0 6px rgba(47, 124, 246, 0.2);
+}
+.tb-pinmap-loc {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #d9dce1;
+  border-radius: 12px;
+  background: #fff;
+  color: #2f7cf6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+.tb-pinmap-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid #eceef1;
+}
+.tb-pinmap-addr {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+.tb-pinmap-sub {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #6b7280;
+}
+.tb .tb-pinmap-ok {
+  width: 100%;
+  min-height: 48px;
+}

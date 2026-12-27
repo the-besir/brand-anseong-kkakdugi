@@ -102,6 +102,9 @@ export class AttendService {
   geocode(q: string) {
     return this.geo.search(q);
   }
+  reverse(lat: number, lng: number) {
+    return this.geo.reverse(lat, lng);
+  }
 
   /* ---------- 직원 계정 ---------- */
 

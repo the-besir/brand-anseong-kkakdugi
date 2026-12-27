@@ -38,4 +38,11 @@ export class GeoSearch {
     if (firstErr) throw firstErr;
     return [];
   }
+
+  /** 좌표 → 주소. 네이버 지도 키가 없으면 주소 없이 (화면은 좌표만 저장) */
+  async reverse(lat: number, lng: number) {
+    if (!this.naver.geocodeEnabled)
+      return { roadAddress: null, jibunAddress: null, building: null };
+    return this.naver.reverse(lat, lng);
+  }
 }

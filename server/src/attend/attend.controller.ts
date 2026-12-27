@@ -62,6 +62,22 @@ export class AttendController {
     return this.attend.geocode(query);
   }
 
+  /** 지도에서 고른 좌표 → 주소 (출근 위치 핀) */
+  @Get('reverse')
+  @Menu('attend', 'READ')
+  reverse(@Query('lat') lat?: string, @Query('lng') lng?: string) {
+    const a = Number(lat),
+      o = Number(lng);
+    if (
+      !Number.isFinite(a) ||
+      !Number.isFinite(o) ||
+      Math.abs(a) > 90 ||
+      Math.abs(o) > 180
+    )
+      throw new BadRequestException('좌표가 올바르지 않아요.');
+    return this.attend.reverse(a, o);
+  }
+
   /* 직원 계정 */
   @Get('staff')
   @Menu('attend', 'READ')
