@@ -1,7 +1,7 @@
 'use client';
 
 import '../contract/v2/form-n.css';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { TbPanel, TbSeg, TbSelect, TbTag, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { DateField } from '@/components/date-field';
@@ -390,6 +390,7 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [post, setPost] = useState(false);
+  const closePost = useCallback(() => setPost(false), []);
 
   const search = async () => {
     if (!q.trim()) return;
@@ -413,8 +414,8 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
         L = await api<Hit[]>(`attend/geocode?q=${encodeURIComponent(a)}`);
         if (L.length) break;
       }
-      setHits(L);
       const h = L[0];
+      setHits(h ? null : L);
       if (h) {
         setLat(h.lat);
         setLng(h.lng);
@@ -475,28 +476,36 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
     >
       <div className="tb-contract-fgrid">
         <div className="tb-contract-fl is-wide">
-          <span>주소로 찾기</span>
-          <span className="tb-att-search">
-            <input
-              className="tb-in"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && void search()}
-              placeholder="예: 경기 평택시 고덕동 …"
-            />
-            <button type="button" className="tb-btn" onClick={() => void search()} disabled={busy}>
-              찾기
+          <span>매장 주소</span>
+          <button type="button" className="tb-att-addr" onClick={() => setPost(true)} disabled={busy}>
+            <span className={address ? '' : 'is-ph'}>{busy ? '위치를 찾는 중…' : address || '주소를 검색해 주세요'}</span>
+            <b>{address ? '다시 검색' : '주소 검색'}</b>
+          </button>
+          <span className="tb-att-alt">
+            <button type="button" className="tb-link" onClick={here}>
+              지금 내 위치로 맞추기
             </button>
-            <button type="button" className="tb-btn tb-btn-pri" onClick={() => setPost((v) => !v)} aria-expanded={post}>
-              {post ? '주소 검색 닫기' : '주소 검색'}
-            </button>
-            <button type="button" className="tb-btn" onClick={here}>
-              지금 내 위치
-            </button>
+            <span>매장 안에 있을 때만</span>
           </span>
+          <details className="tb-att-more" open={!!hits && !post}>
+            <summary>상호 · 키워드로 찾기</summary>
+            <span className="tb-att-search">
+              <input
+                className="tb-in"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && void search()}
+                placeholder="예: 안성깍두기 고덕점"
+              />
+              <button type="button" className="tb-btn" onClick={() => void search()} disabled={busy}>
+                찾기
+              </button>
+            </span>
+          </details>
           {post ? (
             <DaumPostcode
               q={q}
+              onClose={closePost}
               onPick={(r) => void fromPostcode(r)}
               onError={(m) => {
                 setPost(false);
@@ -504,7 +513,7 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
               }}
             />
           ) : null}
-          {post ? null : hits ? (
+          {hits ? (
             hits.length ? (
               <ul className="tb-att-hits">
                 {hits.slice(0, 6).map((h, i) => (

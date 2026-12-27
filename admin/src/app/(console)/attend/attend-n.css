@@ -166,24 +166,124 @@
   color: var(--tb-text);
 }
 
-/* 다음 주소 검색 (대화창 안에 띄움) */
-.tb-postcode {
+/* 매장 주소: 주소 칸 전체를 눌러 다음 주소 검색 */
+.tb-att-addr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--tb-line-strong);
+  border-radius: 12px;
+  background: var(--tb-surface, var(--white));
+  color: var(--tb-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.tb-att-addr > span {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+.tb-att-addr > span.is-ph {
+  color: var(--tb-text-3, var(--cool-500));
+}
+.tb-att-addr > b {
+  flex: none;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--tb-accent);
+  color: var(--tb-on-color);
+  font-size: 14px;
+  font-weight: 600;
+}
+.tb-att-alt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 8px;
-  height: 420px;
-  border: 1px solid var(--tb-line, #e5e7eb);
-  border-radius: 10px;
+  font-size: 13px;
+  color: var(--tb-text-3, var(--cool-500));
+}
+.tb-att-more {
+  margin-top: 10px;
+}
+.tb-att-more > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--tb-text-2, var(--cool-600));
+  margin-bottom: 8px;
+}
+
+/* 다음 주소 검색: 모바일은 화면 전체, PC 는 가운데 카드 */
+.tb-postcode {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tb-dim, rgba(10, 13, 18, 0.4));
+}
+.tb-postcode-card {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100vw - 32px);
+  height: min(640px, 100dvh - 64px);
+  border-radius: 16px;
   overflow: hidden;
   background: #fff;
+  color: #111;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
 }
-.tb-postcode > em {
-  display: block;
-  padding: 16px;
+.tb-postcode-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 8px 12px 18px;
+  border-bottom: 1px solid #eceef1;
+  font-size: 17px;
+}
+.tb-postcode-x {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  font-size: 28px;
+  line-height: 1;
+  color: #444;
+  cursor: pointer;
+}
+.tb-postcode-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.tb-postcode-host {
+  position: absolute;
+  inset: 0;
+}
+.tb-postcode-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #888;
+  font-style: normal;
 }
 @media (max-width: 720px) {
   .tb-postcode {
-    height: 60vh;
+    align-items: stretch;
   }
-  .tb-att-search {
-    flex-wrap: wrap;
+  .tb-postcode-card {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
   }
 }

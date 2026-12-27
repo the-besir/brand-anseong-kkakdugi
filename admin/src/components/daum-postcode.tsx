@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /** 다음(카카오) 우편번호 서비스: 키 없이 쓰는 공식 스크립트. 예전 t1.daumcdn.net 주소는 2027년부터 막혀 kakaocdn 으로 */
 const SRC = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
@@ -52,24 +53,39 @@ function load(): Promise<DaumPostcodeCtor> {
   return loading;
 }
 
-/** 다음 주소 검색을 화면 안에 띄운다 (팝업 차단 · 모바일에서도 그대로 보이게) */
-export function DaumPostcode({ q, onPick, onError }: { q?: string; onPick: (r: PostcodeResult) => void; onError?: (m: string) => void }) {
-  const box = useRef<HTMLDivElement>(null);
+/**
+ * 다음 주소 검색 창. 화면 전체(모바일) · 가운데 카드(PC)로 띄운다.
+ * 검색 화면은 스크립트가 직접 그리는 칸(host)에만 넣는다: React 가 그리는 글자와 섞이면 화면이 깨진다
+ */
+export function DaumPostcode({
+  q,
+  onPick,
+  onClose,
+  onError,
+}: {
+  q?: string;
+  onPick: (r: PostcodeResult) => void;
+  onClose: () => void;
+  onError?: (m: string) => void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const pick = useRef(onPick);
-  pick.current = onPick;
+  const cb = useRef({ onPick, onError });
+  useEffect(() => {
+    cb.current = { onPick, onError };
+  });
   useEffect(() => {
     let off = false;
     load()
       .then((Postcode) => {
-        if (off || !box.current) return;
-        box.current.innerHTML = '';
+        const el = host.current;
+        if (off || !el) return;
         new Postcode({
           width: '100%',
           height: '100%',
           oncomplete: (d) => {
             const jibun = d.jibunAddress || d.autoJibunAddress || '';
-            pick.current({
+            cb.current.onPick({
               address: d.roadAddress || jibun || d.address,
               roadAddress: d.roadAddress,
               jibunAddress: jibun,
@@ -77,19 +93,43 @@ export function DaumPostcode({ q, onPick, onError }: { q?: string; onPick: (r: P
               buildingName: d.buildingName,
             });
           },
-        }).embed(box.current, { q: q?.trim() || undefined, autoClose: false });
+        }).embed(el, { q: q?.trim() || undefined, autoClose: false });
         setReady(true);
       })
-      .catch((e: Error) => onError?.(e.message));
+      .catch((e: Error) => cb.current.onError?.(e.message));
     return () => {
       off = true;
     };
     // q 는 처음 열 때만 쓴다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return (
-    <div className="tb-postcode" ref={box}>
-      {ready ? null : <em className="tb-cell-s">주소 검색을 여는 중…</em>}
-    </div>
+  // 열려 있는 동안 뒤 화면이 같이 스크롤되지 않게, 뒤로 가기 · Esc 로 닫기
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', key);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', key);
+    };
+  }, [onClose]);
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="tb-postcode" role="dialog" aria-modal="true" aria-label="주소 검색" onClick={onClose}>
+      <div className="tb-postcode-card" onClick={(e) => e.stopPropagation()}>
+        <div className="tb-postcode-h">
+          <b>주소 검색</b>
+          <button type="button" className="tb-postcode-x" aria-label="닫기" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <div className="tb-postcode-body">
+          {ready ? null : <em className="tb-postcode-wait">주소 검색을 여는 중…</em>}
+          <div className="tb-postcode-host" ref={host} />
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
