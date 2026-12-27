@@ -7,6 +7,8 @@ import { BigDur, distanceM, dur, getFix, hm, kstToday, longDate, staffApi, useSt
 
 /** 위치 정보 동의 (이 기기). 출퇴근 버튼을 누를 때만 위치를 읽는다 */
 const CONSENT = 'kk.staff.geo-ok';
+/** 이보다 오차가 크면 서버가 받지 않는다 (server staff.service MAX_ACC 와 같게) */
+const MAX_ACC = 200;
 
 /**
  * 직원 앱 첫 화면: 매장까지 거리 · [출근] / [퇴근].
@@ -130,8 +132,12 @@ export default function PunchPage() {
   const near = nearest(me.stores, fix, open?.storeId);
   const inRange = near && near.dist != null ? near.dist <= near.s.radiusM : null;
 
-  // 반경 안일 때만 누를 수 있다 (서버도 출근 · 퇴근 모두 반경 안에서만 받는다)
-  const canPunch = !!me.stores.length && inRange === true;
+  // 오차가 크면 대략적인 위치다 (휴대폰의 '정확한 위치'가 꺼져 있으면 몇 km 씩 어긋난다)
+  const acc = fix ? Math.round(fix.acc) : null;
+  const rough = acc != null && acc > MAX_ACC;
+
+  // 반경 안이고 위치가 정확할 때만 누를 수 있다 (서버도 같은 조건으로만 받는다)
+  const canPunch = !!me.stores.length && inRange === true && !rough;
 
   const punch = async () => {
     if (busy || !canPunch) return;
@@ -173,11 +179,17 @@ export default function PunchPage() {
         ? { tone: 'wait', b: '위치 확인 중' }
         : near?.dist == null
           ? { tone: 'warn', b: '매장 위치가 아직 없어요', s: '본사에 알려 주세요' }
-          : {
-              tone: inRange ? 'ok' : 'warn',
-              b: `${near.s.name}까지 ${near.dist.toLocaleString('ko-KR')}m`,
-              s: inRange ? '지금 찍을 수 있어요' : `${near.s.radiusM}m 안으로 가면 찍을 수 있어요`,
-            };
+          : rough
+            ? {
+                tone: 'bad',
+                b: `위치가 정확하지 않아요 (오차 약 ${meters(acc!)})`,
+                s: '휴대폰 설정에서 이 앱의 위치를 "정확한 위치" 켬으로 바꾼 뒤 다시 확인해 주세요',
+              }
+            : {
+                tone: inRange ? 'ok' : 'warn',
+                b: `${near.s.name}까지 ${near.dist.toLocaleString('ko-KR')}m`,
+                s: `${inRange ? '지금 찍을 수 있어요' : `${near.s.radiusM}m 안으로 가면 찍을 수 있어요`} · 오차 ${meters(acc!)}`,
+              };
 
   return (
     <div className="sw-pg">
@@ -243,6 +255,9 @@ export default function PunchPage() {
     </div>
   );
 }
+
+/** 1,000m 이상은 km 로 */
+const meters = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${m}m`);
 
 const storeName = (stores: StaffStore[], id: string) => stores.find((s) => s.id === id)?.name ?? '';
 
