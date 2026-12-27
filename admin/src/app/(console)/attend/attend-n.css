@@ -355,3 +355,13 @@
   width: 100%;
   min-height: 48px;
 }
+.tb-pinmap-warn {
+  margin: 4px 0 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff4e5;
+  color: #8a4b00;
+  font-size: 13px;
+  line-height: 1.45;
+  word-break: keep-all;
+}

@@ -20,6 +20,12 @@ type Rev = {
   building: string | null;
 };
 
+/** 휴대폰인가 (GPS 가 있는 기기). PC 브라우저 위치는 Wi-Fi · IP 로 추정해 수 km 틀릴 수 있다 */
+const isPhone = () =>
+  typeof window !== 'undefined' &&
+  /Android|iPhone|iPad|iPod|Mobile|KkakdugiApp/i.test(navigator.userAgent) &&
+  window.matchMedia('(pointer: coarse)').matches;
+
 /** 처음 띄울 곳 (위치 · 매장 좌표가 모두 없을 때): 안성 시내 */
 const FALLBACK: Pt = { lat: 37.008, lng: 127.2797 };
 
@@ -130,13 +136,17 @@ const addrOf = (r: Rev) => {
  */
 export function PinMap({
   start,
+  address,
   onPick,
   onClose,
 }: {
   start?: Pt | null;
+  /** 좌표가 없을 때 PC 에서 처음 띄울 주소 (매장 주소) */
+  address?: string | null;
   onPick: (p: PinPick) => void;
   onClose: () => void;
 }) {
+  const [phone] = useState(isPhone);
   const host = useRef<HTMLDivElement>(null);
   const mp = useRef<Mp | null>(null);
   const [ready, setReady] = useState(false);
@@ -193,6 +203,8 @@ export function PinMap({
       .then((m) => {
         if (dead) return m.remove();
         mp.current = m;
+        // 지도를 만드는 사이에 처음 자리(매장 주소)가 정해졌으면 그리로
+        if (first.current !== c) m.go(first.current, 17);
         m.onIdle(() => {
           first.current = m.center();
           setAt(first.current);
@@ -212,9 +224,22 @@ export function PinMap({
     };
   }, [osmOnly]);
 
-  // 처음 한 번 내 위치에서 시작
+  // 처음 자리: 휴대폰은 내 위치(GPS). PC 는 위치가 크게 틀릴 수 있어 매장 좌표 → 매장 주소 → (둘 다 없으면) 내 위치 순서로
   useEffect(() => {
-    locate(true);
+    if (phone) return locate(true);
+    if (start) return locate(false);
+    const a = address?.trim();
+    if (!a) return locate(true);
+    api<{ lat: number; lng: number }[]>(
+      `attend/geocode?q=${encodeURIComponent(a)}`,
+    )
+      .then((L) => {
+        if (!L[0]) return locate(true);
+        first.current = L[0];
+        mp.current?.go(L[0], 17);
+        locate(false);
+      })
+      .catch(() => locate(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -324,6 +349,17 @@ export function PinMap({
                 : (cur.addr ??
                   '이 자리의 주소를 읽지 못했어요 (좌표로 저장돼요)')}
           </p>
+          {!phone ? (
+            <p className="tb-pinmap-warn">
+              PC 위치는 Wi-Fi로 추정해 수 km 틀릴 수 있어요. 지도에서 핀을 매장
+              자리에 직접 맞추거나, 매장 안에서 휴대폰으로 정해 주세요.
+            </p>
+          ) : me && me.acc > 100 ? (
+            <p className="tb-pinmap-warn">
+              위치 오차가 커요 ({me.acc}m). 창가나 밖에서 내 위치 단추를 다시
+              누르거나, 핀을 직접 맞춰 주세요.
+            </p>
+          ) : null}
           <p className="tb-pinmap-sub">
             {locMsg ||
               (me

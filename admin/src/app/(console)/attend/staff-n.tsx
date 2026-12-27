@@ -512,7 +512,7 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
               }}
             />
           ) : null}
-          {pin ? <PinMap start={lat != null && lng != null ? { lat, lng } : null} onPick={fromPin} onClose={closePin} /> : null}
+          {pin ? <PinMap start={lat != null && lng != null ? { lat, lng } : null} address={site.address} onPick={fromPin} onClose={closePin} /> : null}
           {hits ? (
             hits.length ? (
               <ul className="tb-att-hits">
