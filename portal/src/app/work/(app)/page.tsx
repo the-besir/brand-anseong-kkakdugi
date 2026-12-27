@@ -48,6 +48,12 @@ export default function PunchPage() {
       void locate();
     }
   }, [consent, me, locate]);
+  // 화면을 보고 있는 동안 20초마다 위치를 다시 읽는다 (매장에 들어서면 버튼이 켜지게)
+  useEffect(() => {
+    if (!consent || !me) return;
+    const t = setInterval(() => document.visibilityState === 'visible' && void locate(), 20_000);
+    return () => clearInterval(t);
+  }, [consent, me, locate]);
 
   if (err) return <LoadFail msg={err} retry={reload} />;
   if (!me || consent === null) return <div className="sw-pg" aria-busy="true" />;
@@ -100,8 +106,11 @@ export default function PunchPage() {
   const near = nearest(me.stores, fix, open?.storeId);
   const inRange = near && near.dist != null ? near.dist <= near.s.radiusM : null;
 
+  // 반경 안일 때만 누를 수 있다 (서버도 출근 · 퇴근 모두 반경 안에서만 받는다)
+  const canPunch = !!me.stores.length && inRange === true;
+
   const punch = async () => {
-    if (busy) return;
+    if (busy || !canPunch) return;
     setBusy(true);
     try {
       // 누를 때 위치를 새로 읽는다 (화면을 오래 열어 둔 사이 움직였을 수 있어서)
@@ -182,7 +191,7 @@ export default function PunchPage() {
         type="button"
         className={`sw-punch ${open ? 'is-out' : ''} ${busy ? 'is-busy' : ''}`}
         onClick={() => void punch()}
-        disabled={busy || !me.stores.length}
+        disabled={busy || !canPunch}
       >
         {busy ? (
           <>
@@ -197,34 +206,6 @@ export default function PunchPage() {
         )}
       </button>
 
-      <section className="sw-sec">
-        <div className="sw-sec-h">
-          <h2>오늘 기록</h2>
-          {me.today.length ? <span>{me.today.length}번 · {dur(todayMin + openMin)}</span> : null}
-        </div>
-        <div className="sw-card" style={{ padding: 0 }}>
-          {me.today.length ? (
-            <ul className="sw-list">
-              {me.today.map((p) => (
-                <li key={p.id} className="sw-row">
-                  <span className={`sw-row-ic ${p.outAt ? '' : 'is-on'}`}>
-                    <Icon name="clock" size={18} />
-                  </span>
-                  <div className="sw-row-x">
-                    <b>
-                      {hm(p.inAt)} – {p.outAt ? hm(p.outAt) : '지금'}
-                    </b>
-                    <small>{storeName(me.stores, p.storeId)}</small>
-                  </div>
-                  <div className="sw-row-v">{p.outAt ? dur(p.minutes) : <span className="sw-tag is-on">근무 중</span>}</div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="sw-empty">아직 오늘 기록이 없어요.</p>
-          )}
-        </div>
-      </section>
     </div>
   );
 }

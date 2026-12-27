@@ -629,3 +629,27 @@
   font: var(--tb-caption);
   color: var(--tb-text-2);
 }
+
+/* 아래 탭: 떠 있는 막대 대신 화면 바닥에 붙인다 (직원 앱만. 점주 앱은 owner-n.css 그대로) */
+.sw-app .on-bnav {
+  right: max(0px, calc((100vw - 480px) / 2));
+  bottom: 0;
+  left: max(0px, calc((100vw - 480px) / 2));
+  height: calc(60px + env(safe-area-inset-bottom));
+  padding: 4px 8px env(safe-area-inset-bottom);
+  border-radius: 0;
+  box-shadow: 0 -1px 0 var(--tb-line);
+}
+.sw-app .on-bnav .on-bnav-i {
+  border-radius: 14px;
+}
+.sw-app .on-bnav .on-bnav-i[aria-current='page'] {
+  background: none;
+  color: var(--tb-accent);
+}
+.sw-app .on-bnav-bg {
+  display: none;
+}
+.sw-app .on-main {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}
