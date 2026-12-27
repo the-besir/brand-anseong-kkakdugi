@@ -38,8 +38,12 @@ export interface Store {
   bizItem: string | null;
   bizAddress: string | null;
   taxEmail: string | null;
+  /** 매장 좌표 (상권 지도 · 출퇴근 · 경쟁사가 쓴다) */
+  lat?: number | null;
+  lng?: number | null;
 }
-export type Draft = Partial<Store>;
+/** geoPicked: 주소 검색 · 지도로 좌표를 골랐다 (저장할 때 그 좌표를 보낸다. 아니면 서버가 주소로 찾는다) */
+export type Draft = Partial<Store> & { geoPicked?: boolean };
 
 /* ---------- 탭 (옛 화면과 같은 키) ---------- */
 export const TAB_KEYS = ['open', 'closed', 'partner'] as const;
@@ -216,6 +220,7 @@ export function toBody(f: Draft) {
     status: f.status,
     closeNote: f.closeNote ?? undefined,
     address: f.address ?? undefined,
+    ...(f.geoPicked ? { lat: f.lat ?? null, lng: f.lng ?? null } : {}),
     phone: f.phone ?? undefined,
     hours: f.hours ?? undefined,
     links: f.links ?? undefined,

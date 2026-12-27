@@ -1,5 +1,6 @@
 'use client';
 
+import './geo-pick.css';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -34,6 +35,20 @@ declare global {
   interface Window {
     daum?: { Postcode?: DaumPostcodeCtor };
   }
+}
+
+/**
+ * 검색창에 미리 넣을 말: 저장된 주소에서 괄호(건물 이름) · 산 번지 · 번지 뒤 층 · 호를 뗀다.
+ * 지도에서 고른 '산' 번지 주소는 그대로 넣으면 검색 결과가 없다
+ */
+export function postcodeHint(addr: string | null | undefined) {
+  if (!addr || /^지도에서 고른/.test(addr)) return '';
+  return addr
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/\s+산\s*\d+(-\d+)?.*$/, '')
+    .replace(/(\d+(-\d+)?)\s.*$/, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 let loading: Promise<DaumPostcodeCtor> | null = null;

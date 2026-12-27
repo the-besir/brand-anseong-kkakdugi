@@ -22,6 +22,11 @@ export class StoreDto {
     'PREPARING' | 'OPEN' | 'CHECK' | 'CLOSED';
   @IsOptional() @IsString() closeNote?: string;
   @IsOptional() @IsString() address?: string;
+  /** 지도 · 주소 검색으로 고른 좌표. 빼고 주소만 바꾸면 서버가 주소로 좌표를 찾는다 */
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(-90) @Max(90) lat?:
+    number | null;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(-180) @Max(180) lng?:
+    number | null;
   @IsOptional() @IsString() phone?: string;
   @IsOptional() @IsString() hours?: string;
   @IsOptional()

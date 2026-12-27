@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
+import { DaumPostcode, postcodeHint, type PostcodeResult } from '@/components/daum-postcode';
+import { PinMap, type PinPick } from '@/components/pin-map';
 import { Ico, StLv } from './parts';
 import { StoreSheet, type Can } from './sheet-n';
 import {
@@ -287,7 +289,7 @@ function StoreForm({ f, set, ro }: { f: Draft; set: (p: Draft) => void; ro: bool
           {inp('name', partner ? '거래처 이름' : '매장 이름', { ph: partner ? '예: 바다수산 (쭈꾸미 납품)' : '예: 안성깍두기 판교역점', wide: true })}
           <Chips<StoreType> label="구분" value={f.type} ro={ro} items={(['DIRECT', 'FRANCHISE', 'PARTNER'] as StoreType[]).map((k) => [k, TYPE_LABEL[k]])} onChange={(v) => set({ type: v })} />
           <Chips<StoreStatus> label="상태" value={f.status} ro={ro} items={(['PREPARING', 'OPEN', 'CHECK', 'CLOSED'] as StoreStatus[]).map((k) => [k, STATUS_LABEL[k]])} onChange={(v) => set({ status: v })} />
-          {inp('address', '주소', { wide: true })}
+          <AddrField f={f} set={set} ro={ro} />
           {inp('phone', partner ? '회사 전화' : '매장 전화', { type: 'tel' })}
           {inp('hours', '영업시간', { ph: '예: 11:00 - 22:00' })}
           {inp('closeNote', '폐업 · 상태 메모', { wide: true, ph: '확인 필요 · 폐업일 때 이유를 적어 두면 목록에 보여요' })}
@@ -347,6 +349,89 @@ function StoreForm({ f, set, ro }: { f: Draft; set: (p: Draft) => void; ro: bool
         </label>
         {f.aliases?.length ? <p className="tb-stores-f is-note">다른 이름 (발주 · 제때 등): {f.aliases.join(', ')}</p> : null}
       </section>
+    </div>
+  );
+}
+
+/* ---------- 주소: 직접 입력 · 주소 검색 · 지도에서 고르기 ---------- */
+type Geo = { lat: number; lng: number };
+function AddrField({ f, set, ro }: { f: Draft; set: (p: Draft) => void; ro: boolean }) {
+  const [post, setPost] = useState(false);
+  const [pin, setPin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const closePost = useCallback(() => setPost(false), []);
+  const closePin = useCallback(() => setPin(false), []);
+  const has = f.lat != null && f.lng != null;
+
+  // 주소 검색에서 고른 주소 → 좌표 (도로명으로 못 찾으면 지번으로 한 번 더)
+  const fromPostcode = async (r: PostcodeResult) => {
+    setPost(false);
+    const address = r.buildingName ? `${r.address} (${r.buildingName})` : r.address;
+    setBusy(true);
+    try {
+      let h: Geo | undefined;
+      for (const a of [r.roadAddress, r.jibunAddress].filter(Boolean)) {
+        h = (await api<Geo[]>(`stores/geo/geocode?q=${encodeURIComponent(a)}`))[0];
+        if (h) break;
+      }
+      if (h) set({ address, lat: h.lat, lng: h.lng, geoPicked: true });
+      else {
+        set({ address, geoPicked: false });
+        toast('이 주소의 위치를 찾지 못했어요. 지도에서 골라 주세요');
+      }
+    } catch (e) {
+      set({ address, geoPicked: false });
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const fromPin = (p: PinPick) => {
+    setPin(false);
+    set({ address: p.address ?? f.address ?? '', lat: p.lat, lng: p.lng, geoPicked: true });
+    if (!p.address) toast('이 자리의 주소를 읽지 못했어요. 주소 칸에 직접 적어 주세요');
+  };
+
+  return (
+    <div className="tb-stores-f is-wide">
+      <span>
+        주소
+        <em>{busy ? '위치를 찾는 중' : has ? `지도 위치 있음 (${f.lat!.toFixed(5)}, ${f.lng!.toFixed(5)})` : '지도 위치 없음 · 주소를 넣고 저장하면 그 주소로 찾아요'}</em>
+      </span>
+      <input
+        className="tb-in tb-stores-in"
+        value={f.address ?? ''}
+        placeholder="주소 검색이나 지도에서 골라 주세요. 층 · 호수는 뒤에 적어도 돼요"
+        readOnly={ro}
+        onChange={(e) => set({ address: e.target.value })}
+      />
+      {ro ? null : (
+        <div className="tb-stores-geo">
+          <button type="button" className="tb-btn" onClick={() => setPost(true)} disabled={busy}>
+            주소 검색
+          </button>
+          <button type="button" className="tb-btn" onClick={() => setPin(true)} disabled={busy}>
+            지도에서 고르기
+          </button>
+          {has ? (
+            <a className="tb-link" href={`https://map.naver.com/p/search/${f.lat},${f.lng}`} target="_blank" rel="noreferrer">
+              지도로 확인
+            </a>
+          ) : null}
+        </div>
+      )}
+      {post ? (
+        <DaumPostcode
+          q={postcodeHint(f.address)}
+          onClose={closePost}
+          onPick={(r) => void fromPostcode(r)}
+          onError={(m) => {
+            setPost(false);
+            toast(m);
+          }}
+        />
+      ) : null}
+      {pin ? <PinMap geoBase="stores/geo" start={has ? { lat: f.lat!, lng: f.lng! } : null} address={f.address} onPick={fromPin} onClose={closePin} /> : null}
     </div>
   );
 }

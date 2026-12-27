@@ -1459,3 +1459,11 @@ html[data-mood] .tb .tb-stores-sns:hover {
     height: var(--tb-btn-h-l);
   }
 }
+
+/* 주소 칸 아래: 주소 검색 · 지도에서 고르기 */
+.tb-stores-geo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

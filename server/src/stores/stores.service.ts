@@ -11,6 +11,7 @@ import { decryptForView, encryptField, normalizePhone } from '../common/crypto';
 import { formatBizNo, normalizeBizNo, validBizNo } from '../common/biz';
 import { byStoreCode } from '../common/sort';
 import { PrismaService } from '../prisma/prisma.service';
+import { GeoSearch } from '../geo/geo-search';
 import { canSeeOwnerInfo, maskOwnerInfo } from './store-view';
 import type { StoreDto } from './stores.dto';
 
@@ -33,7 +34,33 @@ export class StoresService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly geo: GeoSearch,
   ) {}
+
+  geocode(q: string) {
+    return this.geo.search(q);
+  }
+  reverse(lat: number, lng: number) {
+    return this.geo.reverse(lat, lng);
+  }
+
+  /** 저장할 좌표. 고른 좌표가 오면 그대로, 주소만 바뀌면 새 주소로 찾고(못 찾으면 비움), 그 밖엔 손대지 않는다 */
+  private async coords(
+    d: StoreDto,
+    prevAddress: string | null,
+  ): Promise<{ lat?: number | null; lng?: number | null }> {
+    const plan = coordPlan(d, prevAddress);
+    if (plan.kind === 'given') return { lat: plan.lat, lng: plan.lng };
+    if (plan.kind === 'clear') return { lat: null, lng: null };
+    if (plan.kind === 'keep') return {};
+    try {
+      const h = (await this.geo.search(plan.address))[0];
+      return h ? { lat: h.lat, lng: h.lng } : { lat: null, lng: null };
+    } catch {
+      // 주소 검색이 막혀도 저장은 한다 (좌표는 비워 두고 다른 화면이 다시 찾게)
+      return { lat: null, lng: null };
+    }
+  }
 
   /** actor 가 매장 메뉴 수정 권한이 없으면 점주 연락처 · 사업자 정보를 비운다 */
   async list(actor: AuthUser) {
@@ -63,6 +90,7 @@ export class StoresService {
         type: d.type ?? 'FRANCHISE',
         status: d.status ?? 'PREPARING',
         ...this.fields(d),
+        ...(await this.coords(d, null)),
       },
     });
     await this.audit.log({
@@ -159,7 +187,13 @@ export class StoresService {
     if (!exists) throw new NotFoundException('매장을 찾을 수 없어요.');
     const s = await this.prisma.store.update({
       where: { id },
-      data: { name: d.name, type: d.type, status: d.status, ...this.fields(d) },
+      data: {
+        name: d.name,
+        type: d.type,
+        status: d.status,
+        ...this.fields(d),
+        ...(await this.coords(d, exists.address)),
+      },
     });
     const changed = Object.keys(d).filter((k) => k !== 'ownerPhone');
     await this.audit.log({
@@ -234,4 +268,25 @@ export class StoresService {
       taxEmail: this.taxEmail(d.taxEmail),
     };
   }
+}
+
+type CoordPlan =
+  | { kind: 'given'; lat: number | null; lng: number | null }
+  | { kind: 'geocode'; address: string }
+  | { kind: 'clear' }
+  | { kind: 'keep' };
+
+/** 매장 좌표를 어떻게 정할지 (저장 몸통 · 원래 주소로) */
+export function coordPlan(
+  d: Pick<StoreDto, 'address' | 'lat' | 'lng'>,
+  prevAddress: string | null,
+): CoordPlan {
+  if (d.lat !== undefined && d.lng !== undefined) {
+    const ok = d.lat != null && d.lng != null;
+    return { kind: 'given', lat: ok ? d.lat! : null, lng: ok ? d.lng! : null };
+  }
+  if (d.address === undefined) return { kind: 'keep' };
+  const a = d.address.trim();
+  if ((prevAddress ?? '').trim() === a) return { kind: 'keep' };
+  return a ? { kind: 'geocode', address: a } : { kind: 'clear' };
 }

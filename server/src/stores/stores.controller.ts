@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { CurrentUser, Menu } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { assertCanListStores } from './store-view';
@@ -17,6 +26,32 @@ export class StoresController {
   list(@CurrentUser() actor: AuthUser) {
     assertCanListStores(actor);
     return this.stores.list(actor);
+  }
+
+  /** 매장 주소 → 좌표 (매장 정보 창의 주소 검색) */
+  @Get('geo/geocode')
+  @Menu('stores', 'READ')
+  geocode(@Query('q') q?: string) {
+    const query = (q ?? '').trim();
+    if (!query || query.length > 100)
+      throw new BadRequestException('주소를 넣어 주세요.');
+    return this.stores.geocode(query);
+  }
+
+  /** 지도에서 고른 좌표 → 주소 (매장 정보 창의 지도 핀) */
+  @Get('geo/reverse')
+  @Menu('stores', 'READ')
+  reverse(@Query('lat') lat?: string, @Query('lng') lng?: string) {
+    const a = Number(lat),
+      o = Number(lng);
+    if (
+      !Number.isFinite(a) ||
+      !Number.isFinite(o) ||
+      Math.abs(a) > 90 ||
+      Math.abs(o) > 180
+    )
+      throw new BadRequestException('좌표가 올바르지 않아요.');
+    return this.stores.reverse(a, o);
   }
 
   @Get(':id')

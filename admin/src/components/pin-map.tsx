@@ -1,5 +1,6 @@
 'use client';
 
+import './geo-pick.css';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '@the-besir/web/client';
@@ -132,14 +133,17 @@ const addrOf = (r: Rev) => {
 
 /**
  * 지도에서 핀으로 자리 고르기. 내 위치(휴대폰 GPS)에서 시작하고, 지도를 움직여 가운데 핀을 매장 자리에 맞춘다.
- * 가운데 자리의 주소를 바로 읽어 보여 준다 (서버 attend/reverse · 네이버 역지오코딩). 모바일은 화면 전체, PC 는 가운데 카드
+ * 가운데 자리의 주소를 바로 읽어 보여 준다 (서버 {geoBase}/reverse · 네이버 역지오코딩). 모바일은 화면 전체, PC 는 가운데 카드
  */
 export function PinMap({
   start,
   address,
+  geoBase = 'attend',
   onPick,
   onClose,
 }: {
+  /** 주소 검색 · 좌표→주소 API 앞부분: 'attend'(출퇴근 메뉴 권한) · 'stores/geo'(매장 메뉴 권한) */
+  geoBase?: string;
   start?: Pt | null;
   /** 좌표가 없을 때 PC 에서 처음 띄울 주소 (매장 주소) */
   address?: string | null;
@@ -231,7 +235,7 @@ export function PinMap({
     const a = address?.trim();
     if (!a) return locate(true);
     api<{ lat: number; lng: number }[]>(
-      `attend/geocode?q=${encodeURIComponent(a)}`,
+      `${geoBase}/geocode?q=${encodeURIComponent(a)}`,
     )
       .then((L) => {
         if (!L[0]) return locate(true);
@@ -251,7 +255,7 @@ export function PinMap({
     if (!at) return;
     const t = setTimeout(() => {
       api<Rev>(
-        `attend/reverse?lat=${at.lat.toFixed(7)}&lng=${at.lng.toFixed(7)}`,
+        `${geoBase}/reverse?lat=${at.lat.toFixed(7)}&lng=${at.lng.toFixed(7)}`,
       )
         .then((r) => setRev({ at, addr: addrOf(r) }))
         .catch(() => setRev({ at, addr: null, fail: true }));

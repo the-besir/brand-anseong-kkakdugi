@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { TbPanel, TbSeg, TbSelect, TbTag, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { DateField } from '@/components/date-field';
-import { DaumPostcode, type PostcodeResult } from '@/components/daum-postcode';
+import { DaumPostcode, postcodeHint, type PostcodeResult } from '@/components/daum-postcode';
 import { PinMap, type PinPick } from '@/components/pin-map';
 import { PORTAL_URL, copyText } from '@/lib/urls';
 import { Ask, ContractDialog } from '../contract/v2/dialog-n';
@@ -503,7 +503,7 @@ function SiteDlg({ site, onClose, onSaved }: { site: Site; onClose: () => void; 
           </details>
           {post ? (
             <DaumPostcode
-              q={q}
+              q={postcodeHint(q)}
               onClose={closePost}
               onPick={(r) => void fromPostcode(r)}
               onError={(m) => {
