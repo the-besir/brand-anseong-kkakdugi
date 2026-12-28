@@ -16,7 +16,13 @@ import { JetteService, jetteViaServer } from '../jette/jette.service';
 import { PosService, posViaServer } from '../pos/pos.service';
 import { RoutinesService } from '../routines/routines.service';
 import { asksHq } from '../mkt/sns-rules';
-import { minutesSince, numbersOnly } from './collector-rules';
+import {
+  minutesSince,
+  nextStreak,
+  numbersOnly,
+  Streak,
+  STREAK_ALERT,
+} from './collector-rules';
 import { fromCollector, type OpenubJobParams } from '../geo/openub-rules';
 import { OpenubDirect, type OpenubCompParams } from '../geo/openub-direct';
 import {
@@ -48,6 +54,8 @@ const kindOfLoginJob = (job: string) =>
 const ALERTED = 'collector.alerted';
 /** 수집기가 작업 중 사람에게 묻는 것 (오픈업 인증번호) */
 const askKey = (jobId: string) => `collector.ask.${jobId}`;
+/** POS 매장별 연속 실패 (오케이포스 · 키움 로그인이 막혔을 때 알리려고) */
+const streakKey = (storeId: string) => `collector.streak.pos.${storeId}`;
 type AskState = { question: string; at: string; answer: string | null };
 /** 이만큼 연락이 없으면 본사에 알린다 */
 const DOWN_MIN = 60;
@@ -452,6 +460,7 @@ export class CollectorService {
       await this.jobs.complete(worker, id, {
         ...saved,
       });
+      await this.trackStreak(j, true).catch(() => undefined);
       return { ok: true, ...saved };
     } catch (e) {
       await this.jobs.fail(
@@ -577,6 +586,7 @@ export class CollectorService {
           link: '/mkt?tab=reply',
         });
     }
+    await this.trackStreak(j, false, error).catch(() => undefined);
     // 오픈업 로그인이 풀려도 알림은 보내지 않는다 (서버가 로그인 없이 이어서 찾고, 상태는 연동 화면에 남는다)
     if (needsLogin && !j.kind.startsWith('openub.'))
       await this.notifications.notifyHqAdmins({
@@ -586,6 +596,56 @@ export class CollectorService {
         link: '/mkt/acct',
       });
     return { ok: true };
+  }
+
+  /**
+   * POS 작업이 매장별로 연달아 실패하면 운영사에 한 번 알리고, 다시 되면 한 번 더 알린다.
+   * 사이트가 자동 접속을 막아 로그인 화면이 안 뜨는 일처럼 '다시 로그인'으로 잡히지 않는 실패도 놓치지 않게.
+   */
+  private async trackStreak(
+    j: { kind: string; params: unknown },
+    ok: boolean,
+    error?: string,
+  ) {
+    const storeId = (j.params as { storeId?: string } | null)?.storeId;
+    if (!j.kind.startsWith('pos.') || !storeId) return;
+    const key = streakKey(storeId);
+    const row = await this.prisma.setting.findUnique({ where: { key } });
+    if (ok && !row) return;
+    const { next, alert } = nextStreak(
+      row?.value as Streak | undefined,
+      ok,
+      error,
+    );
+    if (next)
+      await this.prisma.setting.upsert({
+        where: { key },
+        create: { key, value: next },
+        update: { value: next },
+      });
+    else await this.prisma.setting.deleteMany({ where: { key } });
+    if (!alert) return;
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      select: { name: true, posVendor: true },
+    });
+    const pos = store?.posVendor === 'kiwoom' ? '키움포스' : '오케이포스';
+    const name = store?.name ?? storeId;
+    await this.notifications.notifyOperators(
+      alert === 'fail'
+        ? {
+            kind: 'collector.pos.streak',
+            title: `${name} ${pos} 로그인이 계속 실패해요`,
+            body: `맥미니 수집기가 ${STREAK_ALERT}번 연달아 실패했어요. 그동안 이 매장 실시간 매출이 멈춰 있어요. 마지막 오류: ${(error ?? '').slice(0, 150)}`,
+            link: '/routines',
+          }
+        : {
+            kind: 'collector.pos.recovered',
+            title: `${name} ${pos} 수집이 다시 돼요`,
+            body: '맥미니 수집기가 다시 로그인해 실시간 매출을 받아 오고 있어요.',
+            link: '/routines',
+          },
+    );
   }
 
   async heartbeat(worker: string, version?: string, profiles?: string[]) {

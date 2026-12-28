@@ -17,3 +17,29 @@ export function minutesSince(at: string | null | undefined, now = Date.now()) {
   const t = Date.parse(at);
   return Number.isFinite(t) ? Math.floor((now - t) / 60_000) : null;
 }
+
+/** POS 로그인 연속 실패: 이만큼 연달아 실패하면 운영사에 알린다 (오늘 실시간이 20분마다 · 실패하면 1~2분 뒤 다시라 10분 안팎) */
+export const STREAK_ALERT = 3;
+export type Streak = { n: number; alerted?: boolean; error?: string };
+
+/**
+ * 작업 하나가 끝났을 때 연속 실패 수를 갱신한다.
+ * 처음으로 STREAK_ALERT 번째 실패면 'fail', 알린 뒤 다시 성공하면 'recover' 를 한 번만 돌려준다.
+ */
+export function nextStreak(
+  cur: Streak | undefined,
+  ok: boolean,
+  error?: string,
+): { next: Streak | null; alert: 'fail' | 'recover' | null } {
+  if (ok) return { next: null, alert: cur?.alerted ? 'recover' : null };
+  const n = (cur?.n ?? 0) + 1;
+  const alert = !cur?.alerted && n >= STREAK_ALERT ? 'fail' : null;
+  return {
+    next: {
+      n,
+      alerted: !!cur?.alerted || alert === 'fail',
+      error: error?.slice(0, 200),
+    },
+    alert,
+  };
+}
