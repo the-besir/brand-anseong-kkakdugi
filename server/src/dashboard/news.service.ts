@@ -21,6 +21,13 @@ export interface Part<T> {
 }
 
 const NEWS_TTL = 60 * 60_000;
+/**
+ * 네이버 검색 API 제한(2027-01-25~): display 최대 20, start 최대 181, sort=date 없음.
+ * 정확도순이라 한 쪽만 받으면 최근 기사가 모자랄 수 있어 세 쪽(60건)을 받아 날짜로 다시 거른다.
+ * 주제 2개 × 3쪽 × 하루 24번 = 144건/일 (한도 5,000건/일, 초당 20건)
+ */
+const NEWS_DISPLAY = 20;
+const NEWS_PAGES = 3;
 const FEST_TTL = 6 * 60 * 60_000;
 
 /**
@@ -74,33 +81,38 @@ export class NewsService {
       const now = Date.now();
       const lists = await Promise.all(
         NEWS_TOPICS.map(async (t) => {
-          const qs = `query=${encodeURIComponent(t.query)}&display=30&sort=date`;
-          const [url, headers]: [string, Record<string, string>] =
-            hubId && hubKey
-              ? [
-                  `https://naverapihub.apigw.ntruss.com/search/v1/news?${qs}`,
-                  {
-                    'X-NCP-APIGW-API-KEY-ID': hubId,
-                    'X-NCP-APIGW-API-KEY': hubKey,
-                  },
-                ]
-              : [
-                  `https://openapi.naver.com/v1/search/news.json?${qs}`,
-                  {
-                    'X-Naver-Client-Id': oldId!,
-                    'X-Naver-Client-Secret': oldKey!,
-                  },
-                ];
-          const r = await fetch(url, {
-            headers,
-            signal: AbortSignal.timeout(8000),
-          });
-          if (!r.ok) {
-            const body = (await r.text().catch(() => '')).slice(0, 200);
-            throw new Error(`네이버 뉴스 ${r.status} ${body}`.trim());
-          }
-          const j = (await r.json()) as { items?: NaverNewsItem[] };
-          return pickNews(t.label, j.items ?? [], now);
+          const pages = await Promise.all(
+            Array.from({ length: NEWS_PAGES }, async (_, p) => {
+              const qs = `query=${encodeURIComponent(t.query)}&display=${NEWS_DISPLAY}&start=${p * NEWS_DISPLAY + 1}`;
+              const [url, headers]: [string, Record<string, string>] =
+                hubId && hubKey
+                  ? [
+                      `https://naverapihub.apigw.ntruss.com/search/v1/news?${qs}`,
+                      {
+                        'X-NCP-APIGW-API-KEY-ID': hubId,
+                        'X-NCP-APIGW-API-KEY': hubKey,
+                      },
+                    ]
+                  : [
+                      `https://openapi.naver.com/v1/search/news.json?${qs}`,
+                      {
+                        'X-Naver-Client-Id': oldId!,
+                        'X-Naver-Client-Secret': oldKey!,
+                      },
+                    ];
+              const r = await fetch(url, {
+                headers,
+                signal: AbortSignal.timeout(8000),
+              });
+              if (!r.ok) {
+                const body = (await r.text().catch(() => '')).slice(0, 200);
+                throw new Error(`네이버 뉴스 ${r.status} ${body}`.trim());
+              }
+              const j = (await r.json()) as { items?: NaverNewsItem[] };
+              return j.items ?? [];
+            }),
+          );
+          return pickNews(t.label, pages.flat(), now);
         }),
       );
       const v = { ok: true, items: lists.flat() };

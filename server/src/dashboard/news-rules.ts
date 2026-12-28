@@ -60,7 +60,10 @@ export function stripTags(s: string) {
 const kstYmd = (t: number) =>
   new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
 
-/** 네이버 뉴스 결과 → 최근 days 일, 같은 제목 빼고 max 개 */
+/**
+ * 네이버 뉴스 결과 → 최근 days 일, 같은 제목 빼고 max 개.
+ * 네이버가 2027-01-25 부터 sort=date(최신순)를 막아 정확도순으로 받으므로 여기서 날짜 최신순으로 다시 늘어놓는다
+ */
 export function pickNews(
   topic: string,
   items: NaverNewsItem[],
@@ -70,8 +73,10 @@ export function pickNews(
 ): NewsItem[] {
   const seen = new Set<string>();
   const out: NewsItem[] = [];
-  for (const i of items) {
-    const t = Date.parse(i.pubDate);
+  const byDate = items
+    .map((i) => ({ i, t: Date.parse(i.pubDate) }))
+    .sort((a, b) => (b.t || 0) - (a.t || 0));
+  for (const { i, t } of byDate) {
     if (!Number.isFinite(t) || now - t > days * 86400_000) continue;
     const title = stripTags(i.title);
     const key = title.replace(/\s+/g, '').slice(0, 30);

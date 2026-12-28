@@ -9,6 +9,33 @@ import {
 const NOW = Date.parse('2026-12-16T03:00:00Z');
 
 describe('뉴스 고르기', () => {
+  it('정확도순으로 와도 날짜 최신순으로 고른다', () => {
+    const r = pickNews(
+      '외식 트렌드',
+      [
+        {
+          title: '사흘 전',
+          link: 'a',
+          pubDate: 'Sun, 13 Dec 2026 09:00:00 +0900',
+        },
+        {
+          title: '어제',
+          link: 'b',
+          pubDate: 'Tue, 15 Dec 2026 09:00:00 +0900',
+        },
+        {
+          title: '이틀 전',
+          link: 'c',
+          pubDate: 'Mon, 14 Dec 2026 09:00:00 +0900',
+        },
+      ],
+      NOW,
+      7,
+      2,
+    );
+    expect(r.map((n) => n.title)).toEqual(['어제', '이틀 전']);
+  });
+
   it('태그 · 엔티티를 지우고 최근 7일 · 같은 제목은 하나만', () => {
     const r = pickNews(
       '쭈꾸미 소식',
