@@ -1638,6 +1638,47 @@ function NvSwitch({
   );
 }
 
+interface NvLink {
+  storeId: string;
+  place: boolean;
+  account: 'store' | 'hq' | null;
+  login: boolean;
+  ok: boolean;
+  why: string | null;
+}
+
+/** 네이버 플레이스 연동 상태: 연동됨(어느 계정으로) · 안 됨(까닭과 고치러 가는 곳) */
+function NvLinkTag({
+  x,
+  loading,
+  storeId,
+}: {
+  x?: NvLink;
+  loading: boolean;
+  storeId: string;
+}) {
+  if (loading) return <small className="tb-mkt-rp-nv-st">연동 확인 중</small>;
+  if (!x) return <small className="tb-mkt-rp-nv-st">연동 정보 없음</small>;
+  if (x.ok)
+    return (
+      <small className="tb-mkt-rp-nv-st">
+        <Lvl t={['네이버 연동됨', 'ok']} />{' '}
+        {x.account === 'store' ? '매장 계정' : '본사 계정'}
+      </small>
+    );
+  return (
+    <small className="tb-mkt-rp-nv-st">
+      <Lvl t={['연동 안 됨', 'warn']} /> {x.why}{' '}
+      <a
+        className="tb-link"
+        href={x.place ? '/mkt/acct' : `/stores?store=${storeId}`}
+      >
+        {x.place ? '계정 · 로그인' : '매장 정보'}
+      </a>
+    </small>
+  );
+}
+
 function NvAutoDialog({
   S,
   on,
@@ -1650,6 +1691,13 @@ function NvAutoDialog({
   onChange: (id: string, on: boolean) => Promise<void>;
 }) {
   const [busy, setBusy] = useState('');
+  // 매장마다 답글을 달 수 있는지 (플레이스 주소 · 맥미니 스마트플레이스 로그인)
+  const [link, setLink] = useState<Record<string, NvLink> | null>(null);
+  useEffect(() => {
+    api<NvLink[]>('mkt/nv-auto/stores')
+      .then((L) => setLink(Object.fromEntries(L.map((x) => [x.storeId, x]))))
+      .catch(() => setLink({}));
+  }, []);
   const flip = (id: string, v: boolean) => {
     setBusy(id);
     void onChange(id, v).finally(() => setBusy(''));
@@ -1668,16 +1716,24 @@ function NvAutoDialog({
       <ul className="tb-mkt-rp-nv">
         {S.map((s) => (
           <li key={s.id}>
-            <span>
-              {storeShort(s.name)}
-              {s.type === 'DIRECT' ? <small>직영</small> : null}
+            <span className="tb-mkt-rp-nv-name">
+              <span>
+                {storeShort(s.name)}
+                {s.type === 'DIRECT' ? <small>직영</small> : null}
+              </span>
+              <NvLinkTag
+                x={link ? link[s.id] : undefined}
+                loading={!link}
+                storeId={s.id}
+              />
             </span>
             <span className="tb-mkt-rp-auto">
               <span>{on[s.id] ? '켜짐' : '꺼짐'}</span>
               <NvSwitch
                 on={!!on[s.id]}
                 name={storeShort(s.name)}
-                disabled={!!busy}
+                // 연동이 안 된 매장은 켤 수 없다 (켜 둔 것은 끌 수 있게)
+                disabled={!!busy || (!on[s.id] && !link?.[s.id]?.ok)}
                 onChange={(v) => flip(s.id, v)}
               />
             </span>

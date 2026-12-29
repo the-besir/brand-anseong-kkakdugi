@@ -139,6 +139,13 @@ export class MktController {
     return this.mkt.settings();
   }
 
+  /** 네이버 리뷰 자동 답글 매장별 설정 창: 매장마다 답글을 달 수 있는지 (플레이스 주소 · 스마트플레이스 로그인) */
+  @Get('nv-auto/stores')
+  @Menu('mkt', 'READ')
+  nvAutoStores() {
+    return this.mkt.nvAutoStores();
+  }
+
   @Put('settings')
   @Menu('mkt', 'WRITE')
   saveSettings(@CurrentUser() actor: AuthUser, @Body() d: MktSettingsDto) {

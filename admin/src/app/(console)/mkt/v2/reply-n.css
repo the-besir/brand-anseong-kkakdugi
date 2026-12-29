@@ -69,9 +69,25 @@
   min-height: 44px;
   border-top: 1px solid var(--tb-line);
 }
-.tb-mkt-rp-nv li small {
+.tb-mkt-rp-nv li {
+  padding: 8px 0;
+}
+.tb-mkt-rp-nv-name {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.tb-mkt-rp-nv-name > span > small {
   margin-left: 6px;
   color: var(--tb-text-3);
+}
+.tb-mkt-rp-nv-st {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--tb-text-2);
+  word-break: keep-all;
 }
 
 /* ===== 윗부분 오른쪽: 머리 · 단계는 한 줄 다 쓰고, 나눔 · 채널은 나란히 ===== */
@@ -573,10 +589,9 @@
 .tb-mkt-rp-st-h,
 .tb-mkt-rp-st-r {
   display: grid;
-  grid-template-columns: minmax(136px, 1.2fr) minmax(136px, 1fr) minmax(
-      136px,
-      1fr
-    ) minmax(176px, 1fr) 136px;
+  grid-template-columns:
+    minmax(136px, 1.2fr) minmax(136px, 1fr) minmax(136px, 1fr)
+    minmax(176px, 1fr) 136px;
   column-gap: 16px;
   align-items: center;
   margin: 0 -8px;
@@ -678,10 +693,9 @@
   }
   .tb-mkt-rp-st-h,
   .tb-mkt-rp-st-r {
-    grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(
-        112px,
-        1fr
-      ) 96px;
+    grid-template-columns:
+      minmax(120px, 1fr) minmax(120px, 1fr) minmax(112px, 1fr)
+      96px;
   }
   .tb-mkt-rp-st-h > :nth-child(4),
   .tb-mkt-rp-st-r > :nth-child(4) {

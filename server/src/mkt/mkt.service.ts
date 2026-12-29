@@ -12,6 +12,7 @@ import {
   type Review,
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
+import { placeIdOf } from '@the-besir/shared';
 import {
   ApprovalsService,
   type ApprovalHandler,
@@ -464,6 +465,57 @@ export class MktService implements OnModuleInit {
       diff: d as Prisma.InputJsonValue,
     });
     return value;
+  }
+
+  /**
+   * 매장마다 네이버 리뷰 답글을 달 수 있는지. 맥미니 수집기가 스마트플레이스에 다는 데 필요한 두 가지:
+   * 매장 정보의 네이버 플레이스 주소(placeIdOf) + 그 매장을 관리하는 스마트플레이스 계정의 맥미니 로그인
+   * (매장 계정을 넣어 뒀으면 그 계정, 아니면 본사 계정 하나. collector.smartplaceProfile 과 같은 규칙)
+   */
+  async nvAutoStores() {
+    const [stores, accts, st] = await Promise.all([
+      this.prisma.store.findMany({
+        where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
+        select: { id: true, name: true, links: true },
+      }),
+      this.prisma.externalAccount.findMany({
+        where: { kind: 'naver_place' },
+        select: { scope: true, username: true, status: true },
+      }),
+      this.settings(),
+    ]);
+    const by = new Map(accts.map((a) => [a.scope, a]));
+    const hq = by.get('hq');
+    return stores.map((s) => {
+      const place = !!placeIdOf({
+        name: s.name,
+        links: s.links as Record<string, string> | null,
+      });
+      const own = by.get(s.id);
+      const acc = own?.username ? own : hq?.username ? hq : null;
+      const account = own?.username ? 'store' : hq?.username ? 'hq' : null;
+      const login = acc?.status === 'connected';
+      const why = !place
+        ? '매장 정보에 네이버 플레이스 주소가 없어요'
+        : !acc
+          ? '스마트플레이스 계정이 없어요'
+          : !login
+            ? acc.status === 'login_failed'
+              ? '스마트플레이스 로그인에 실패했어요'
+              : acc.status === 'expired'
+                ? '맥미니 스마트플레이스 로그인이 풀렸어요'
+                : '맥미니에 스마트플레이스 로그인이 안 돼 있어요'
+            : null;
+      return {
+        storeId: s.id,
+        place,
+        account,
+        login,
+        ok: !why,
+        why,
+        on: !!st.nvAuto?.[s.id],
+      };
+    });
   }
 
   // ───────── 요약
