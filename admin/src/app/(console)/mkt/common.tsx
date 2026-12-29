@@ -200,7 +200,7 @@ export interface InboxItem {
   ai?: string | null;
   /** AI 가 뽑은 불만 요지 */
   aiNote?: string | null;
-  /** 인스타 · 스레드 자동 답글 예정 시각 (댓글 단 뒤 50 ~ 60분) */
+  /** 인스타 · 스레드 자동 답글 예정 시각 (새 댓글 · 리뷰는 1시간 ~ 1시간 10분 뒤) */
   autoAt?: string | null;
 }
 

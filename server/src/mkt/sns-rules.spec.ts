@@ -3,6 +3,7 @@ import {
   autoReplyAt,
   autoReplyDue,
   deltaSince,
+  backlogReady,
   isQuestion,
   reviewAutoAt,
 } from './sns-rules';
@@ -35,17 +36,17 @@ describe('deltaSince', () => {
 
 describe('autoReplyAt', () => {
   const w = new Date('2026-12-27T10:00:00Z');
-  it('댓글이 달린 뒤 50 ~ 60분 사이, 같은 댓글은 늘 같은 시각', () => {
+  it('댓글이 달린 뒤 60 ~ 70분 사이, 같은 댓글은 늘 같은 시각', () => {
     const offs = Array.from({ length: 200 }, (_, i) => {
       const at = autoReplyAt(`c-${i}`, w);
       expect(autoReplyAt(`c-${i}`, w)).toBe(at);
       return (at - w.getTime()) / 60_000;
     });
-    expect(Math.min(...offs)).toBeGreaterThanOrEqual(50);
-    expect(Math.max(...offs)).toBeLessThanOrEqual(60);
+    expect(Math.min(...offs)).toBeGreaterThanOrEqual(60);
+    expect(Math.max(...offs)).toBeLessThanOrEqual(70);
     // 고르게 퍼진다
-    expect(offs.filter((m) => m < 55).length).toBeGreaterThan(60);
-    expect(offs.filter((m) => m >= 55).length).toBeGreaterThan(60);
+    expect(offs.filter((m) => m < 65).length).toBeGreaterThan(60);
+    expect(offs.filter((m) => m >= 65).length).toBeGreaterThan(60);
   });
 });
 
@@ -101,10 +102,10 @@ describe('reviewAutoAt', () => {
     writtenAt: new Date('2026-12-29T00:00:00Z'),
   };
   const at = autoReplyAt('r1', seen);
-  it('켠 뒤에 잡힌 리뷰는 처음 본 뒤 50 ~ 60분', () => {
+  it('켠 뒤에 잡힌 리뷰는 처음 본 뒤 60 ~ 70분', () => {
     expect(reviewAutoAt(r, at, '2026-12-29T02:00:00Z')).toBe(at);
-    expect(at - seen.getTime()).toBeGreaterThanOrEqual(50 * 60_000);
-    expect(at - seen.getTime()).toBeLessThanOrEqual(60 * 60_000);
+    expect(at - seen.getTime()).toBeGreaterThanOrEqual(60 * 60_000);
+    expect(at - seen.getTime()).toBeLessThanOrEqual(70 * 60_000);
   });
   it('매장을 켜지 않았거나 켜기 전에 잡힌 리뷰는 대상이 아님', () => {
     expect(reviewAutoAt(r, at, null)).toBeNull();
@@ -116,5 +117,14 @@ describe('reviewAutoAt', () => {
     expect(
       reviewAutoAt(r, at + 3 * 3600_000 + 1, '2026-12-29T02:00:00Z'),
     ).toBeNull();
+  });
+});
+
+describe('backlogReady', () => {
+  const now = Date.parse('2026-12-29T12:00:00Z');
+  it('처음이거나 20분이 지났으면 차례', () => {
+    expect(backlogReady(null, now)).toBe(true);
+    expect(backlogReady('2026-12-29T11:40:00Z', now)).toBe(true);
+    expect(backlogReady('2026-12-29T11:41:00Z', now)).toBe(false);
   });
 });

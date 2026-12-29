@@ -21,8 +21,8 @@ export function deltaSince(snaps: Snap[], latest: number | null, from: string) {
   return prev ? latest - prev.v! : null;
 }
 
-/** 자동 답글: 댓글이 달린 뒤 50 ~ 60분 사이 (댓글마다 다르게, 같은 댓글은 늘 같은 시각) */
-export const AUTO_REPLY_MIN = 50 * 60_000;
+/** 새 댓글 · 리뷰 자동 답글: 달린(처음 본) 뒤 1시간 ~ 1시간 10분 사이 (건마다 다르게, 같은 건은 늘 같은 시각). 2026-12-29 1시간으로 */
+export const AUTO_REPLY_MIN = 60 * 60_000;
 export const AUTO_REPLY_SPAN = 10 * 60_000;
 /** 이보다 오래 지난 댓글은 자동으로 달지 않는다 (서버가 멈췄다 켜져도 몰아서 달지 않게) */
 export const AUTO_REPLY_LATE = 3 * 3600_000;
@@ -50,12 +50,21 @@ export function autoReplyDue(
   return at <= now && now - at <= AUTO_REPLY_LATE;
 }
 
+/** 밀린 답글(켜기 전에 들어왔거나 새 답글 차례를 놓친 것): 채널 · 매장마다 20분에 한 건씩, 최근 30일 것만 새것부터 */
+export const BACKLOG_GAP = 20 * 60_000;
+export const BACKLOG_DAYS = 30;
+
+/** 밀린 답글을 하나 더 달 차례인지 (last: 그 채널 · 매장에서 마지막으로 밀린 답글을 단 시각) */
+export function backlogReady(last: string | null | undefined, now: number) {
+  return !last || now - Date.parse(last) >= BACKLOG_GAP;
+}
+
 /** 네이버 리뷰 자동 답글: 리뷰 날짜(날짜만 있다)가 이보다 오래된 리뷰는 달지 않는다 (옮겨 온 옛 리뷰 · 늦게 잡힌 리뷰) */
 export const NV_AUTO_MAX_AGE = 3 * 86_400_000;
 
 /**
  * 네이버 리뷰 자동 답글 시각 (ms). 대상이 아니면 null.
- * 네이버 리뷰는 쓴 시각이 날짜까지만 있어서, 수집기가 처음 본 시각(firstSeenAt) 뒤 50 ~ 60분에 단다.
+ * 네이버 리뷰는 쓴 시각이 날짜까지만 있어서, 수집기가 처음 본 시각(firstSeenAt) 뒤 1시간 ~ 1시간 10분에 단다.
  * since 는 그 매장 자동 답글을 켠 시각: 그 전에 잡힌 리뷰는 달지 않는다
  */
 export function reviewAutoAt(

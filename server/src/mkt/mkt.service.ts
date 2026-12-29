@@ -33,6 +33,8 @@ import {
   AUTO_REPLY_SPAN,
   autoReplyAt,
   autoReplyDue,
+  BACKLOG_DAYS,
+  backlogReady,
   isQuestion,
   reviewAutoAt,
 } from './sns-rules';
@@ -136,7 +138,7 @@ export class MktService implements OnModuleInit {
     routines.define({
       key: 'mkt.autoreply',
       label: '자동 답글 (인스타 · 스레드 · 네이버)',
-      desc: '새 댓글 · 리뷰에 말투 설정대로 AI 답글을 써서 50 ~ 60분 뒤(건마다 다르게) 바로 단다. 인스타 · 스레드는 전체 스위치, 네이버 리뷰는 켠 매장만. 질문과 부정 · 아쉬움 리뷰는 빼고(사람이 직접), 이미 답한 건은 건너뛴다 (5분마다)',
+      desc: '새 댓글 · 리뷰는 말투 설정대로 AI 답글을 써서 1시간 ~ 1시간 10분 뒤(건마다 다르게) 바로 단다. 켜기 전부터 밀린 답글은 채널 · 매장마다 20분에 한 건씩(최근 30일, 새것부터). 인스타 · 스레드는 전체 스위치, 네이버 리뷰는 켠 매장만. 질문과 부정 · 아쉬움 리뷰는 빼고(사람이 직접), 이미 답한 건은 건너뛴다 (5분마다)',
       schedule: '*/5 * * * *',
       run: () => this.autoReply(),
     });
@@ -209,7 +211,75 @@ export class MktService implements OnModuleInit {
         if (failed >= 2 && !posted) break;
       }
     }
-    return { due: due.length, posted, skipped, failed };
+    // 밀린 리뷰: 켠 매장마다 20분에 한 건
+    let backlog = 0;
+    for (const storeId of Object.keys(on)) {
+      if (failed >= 2 && !posted) break;
+      const r = await this.backlogStep(`nv.${storeId}`, now, async () => {
+        const L = await this.prisma.review.findMany({
+          where: {
+            storeId,
+            replyStatus: { in: ['none', 'drafting'] },
+            firstSeenAt: {
+              lte: new Date(now - AUTO_REPLY_MIN - AUTO_REPLY_SPAN),
+            },
+            OR: [
+              { writtenAt: { gte: new Date(now - BACKLOG_DAYS * DAY) } },
+              {
+                writtenAt: null,
+                firstSeenAt: { gte: new Date(now - BACKLOG_DAYS * DAY) },
+              },
+            ],
+          },
+          orderBy: [{ writtenAt: 'desc' }, { firstSeenAt: 'desc' }],
+          take: 30,
+        });
+        return L.filter((x) => this.reviewAutoOk(x)).map(
+          (x) => () => this.autoReplyReview(x),
+        );
+      });
+      if (r === 'posted') backlog++;
+      if (r === 'failed') failed++;
+    }
+    return {
+      due: due.length,
+      posted: posted + backlog,
+      backlog,
+      skipped,
+      failed,
+    };
+  }
+
+  /**
+   * 밀린 답글 한 차례: 그 채널 · 매장에서 마지막으로 단 뒤 20분이 지났으면 새것부터 하나 단다
+   * (사람이 먼저 답한 건은 건너뛰고 다음 것, 한 번에 3건까지 살펴본다)
+   */
+  private async backlogStep(
+    scope: string,
+    now: number,
+    load: () => Promise<(() => Promise<'posted' | 'skipped'>)[]>,
+  ): Promise<'posted' | 'skipped' | 'failed' | 'wait'> {
+    const key = `mkt.backlog.${scope}`;
+    const s = await this.prisma.setting.findUnique({ where: { key } });
+    const last = (s?.value as { at?: string } | null)?.at;
+    if (!backlogReady(last, now)) return 'wait';
+    const L = (await load()).slice(0, 3);
+    for (const run of L) {
+      try {
+        if ((await run()) !== 'posted') continue;
+      } catch (e) {
+        this.logger.warn(`autoreply backlog ${scope}: ${(e as Error).message}`);
+        return 'failed';
+      }
+      const value = { at: new Date(now).toISOString() };
+      await this.prisma.setting.upsert({
+        where: { key },
+        create: { key, value },
+        update: { value },
+      });
+      return 'posted';
+    }
+    return 'skipped';
   }
 
   /** 자동으로 달아도 되는 리뷰인지: 질문 · 부정 · 아쉬움(AI 분류 또는 표현 사전) · 별점 3 이하는 사람이 직접 */
@@ -290,7 +360,38 @@ export class MktService implements OnModuleInit {
           if (failed >= 2 && !posted) break;
         }
       }
-      return { due: due.length, posted, skipped, failed };
+      // 밀린 댓글: 인스타 · 스레드 따로 20분에 한 건 (질문 · 본사 확인 필요는 빼고, 최근 30일 새것부터)
+      let backlog = 0;
+      for (const ch of ['ig', 'th'] as const) {
+        if (failed >= 2 && !posted) break;
+        const r = await this.backlogStep(ch, now, async () => {
+          const L = await this.prisma.comment.findMany({
+            where: {
+              channel: ch,
+              replyStatus: { in: ['none', 'drafting'] },
+              needsHq: false,
+              writtenAt: {
+                gte: new Date(now - BACKLOG_DAYS * DAY),
+                lte: new Date(now - AUTO_REPLY_MIN - AUTO_REPLY_SPAN),
+              },
+            },
+            orderBy: { writtenAt: 'desc' },
+            take: 30,
+          });
+          return L.filter((c) => !isQuestion(c.body)).map(
+            (c) => () => this.autoReplyOne(c),
+          );
+        });
+        if (r === 'posted') backlog++;
+        if (r === 'failed') failed++;
+      }
+      return {
+        due: due.length,
+        posted: posted + backlog,
+        backlog,
+        skipped,
+        failed,
+      };
     }
   }
 
