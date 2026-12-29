@@ -57,6 +57,19 @@ const askKey = (jobId: string) => `collector.ask.${jobId}`;
 /** POS 매장별 연속 실패 (오케이포스 · 키움 로그인이 막혔을 때 알리려고) */
 const streakKey = (storeId: string) => `collector.streak.pos.${storeId}`;
 type AskState = { question: string; at: string; answer: string | null };
+/** 로그인 중 만난 추가 인증 (네이버 자동입력 방지 문자 · 휴대폰 승인): 본사 화면에 띄우고 답을 받는다 */
+const challengeKey = (jobId: string) => `collector.challenge.${jobId}`;
+type ChallengeType = 'approve' | 'code' | 'captcha';
+type ChallengeState = {
+  type: ChallengeType;
+  image: string | null;
+  message: string | null;
+  at: string;
+  expiresAt: string;
+  answer: string | null;
+};
+/** 수집기가 답을 기다리는 시간 (the-besir-collector relayCaptcha 4분) */
+const CHALLENGE_MS = 4 * 60_000;
 /** 이만큼 연락이 없으면 본사에 알린다 */
 const DOWN_MIN = 60;
 
@@ -425,12 +438,104 @@ export class CollectorService {
     return { ok: true };
   }
 
-  /** 로그인 진행 상황 (계정 화면이 몇 초마다 묻는다) */
+  /** 로그인 진행 상황 (계정 화면이 몇 초마다 묻는다). 추가 인증을 기다리면 challenge 가 온다 */
   async loginStatus(jobId: string) {
     const j = await this.prisma.job.findUnique({ where: { id: jobId } });
     if (!j || !LOGIN_JOBS.includes(j.kind))
       throw new NotFoundException('로그인 요청을 찾지 못했어요.');
-    return { status: j.status, error: j.error, result: j.result };
+    const v = await this.challengeOf(jobId);
+    const live =
+      v && !v.answer && ['LEASED', 'RUNNING'].includes(j.status) ? v : null;
+    return {
+      status: j.status,
+      error: j.error,
+      result: j.result,
+      challenge: live
+        ? {
+            type: live.type,
+            image: live.image,
+            message: live.message,
+            expiresAt: live.expiresAt,
+          }
+        : null,
+      /** 답을 넣었고 맥미니가 받아 확인하는 중 */
+      answered: !!v?.answer,
+    };
+  }
+
+  // ───────── 추가 인증 중계 (라이트와 같은 규격: 수집기 CONTRACT.md 'jobs/:id/challenge')
+
+  private async challengeOf(jobId: string) {
+    const s = await this.prisma.setting.findUnique({
+      where: { key: challengeKey(jobId) },
+    });
+    return (s?.value ?? null) as ChallengeState | null;
+  }
+
+  /** 수집기: 로그인 중 만난 추가 인증을 본사 화면에 띄운다 */
+  async postChallenge(
+    worker: string,
+    id: string,
+    c: { type: ChallengeType; image?: string; message?: string },
+  ) {
+    const j = await this.prisma.job.findUnique({ where: { id } });
+    if (!j || j.worker !== worker)
+      throw new NotFoundException('맡은 작업이 아니에요.');
+    const now = Date.now();
+    const value: ChallengeState = {
+      type: c.type,
+      image: c.image?.startsWith('data:image/') ? c.image : null,
+      message: c.message ?? null,
+      at: new Date(now).toISOString(),
+      expiresAt: new Date(now + CHALLENGE_MS).toISOString(),
+      answer: null,
+    };
+    await this.prisma.setting.upsert({
+      where: { key: challengeKey(id) },
+      create: { key: challengeKey(id), value },
+      update: { value },
+    });
+    return { ok: true, expiresAt: value.expiresAt };
+  }
+
+  /** 수집기: 본사 화면에서 넣은 답 (아직이면 null, 작업이 끝났거나 시간이 지났으면 canceled) */
+  async challengeAnswer(id: string) {
+    const j = await this.prisma.job.findUnique({ where: { id } });
+    const v = await this.challengeOf(id);
+    const running = !!j && ['LEASED', 'RUNNING'].includes(j.status);
+    const expired = !!v && Date.parse(v.expiresAt) < Date.now();
+    if (!running || !v || expired) {
+      if (v && (expired || !running))
+        await this.prisma.setting.deleteMany({
+          where: { key: challengeKey(id) },
+        });
+      return { answer: null, canceled: !running || expired };
+    }
+    if (!v.answer) return { answer: null, canceled: false };
+    // 한 번 주면 지운다 (틀리면 수집기가 새 문제를 다시 올린다)
+    await this.prisma.setting.deleteMany({ where: { key: challengeKey(id) } });
+    return { answer: v.answer, canceled: false };
+  }
+
+  /** 본사 계정 화면: 보안 확인 답을 맥미니에 전한다 */
+  async answerChallenge(jobId: string, answer: string) {
+    const j = await this.prisma.job.findUnique({ where: { id: jobId } });
+    if (!j || !LOGIN_JOBS.includes(j.kind))
+      throw new NotFoundException('로그인 요청을 찾지 못했어요.');
+    const v = await this.challengeOf(jobId);
+    if (!v || v.type === 'approve' || !['LEASED', 'RUNNING'].includes(j.status))
+      throw new BadRequestException('지금은 보안 확인을 기다리고 있지 않아요.');
+    if (Date.parse(v.expiresAt) < Date.now())
+      throw new BadRequestException(
+        '보안 확인 시간이 지났어요. 맥미니에서 로그인을 다시 눌러 주세요.',
+      );
+    const a = answer.trim();
+    if (!a) throw new BadRequestException('답을 넣어 주세요.');
+    await this.prisma.setting.update({
+      where: { key: challengeKey(jobId) },
+      data: { value: { ...v, answer: a } },
+    });
+    return { ok: true };
   }
 
   /** 본사 계정 화면: 맥미니에 로그인돼 있는 프로필 (살아 있는 수집기 기준) */
@@ -450,7 +555,9 @@ export class CollectorService {
     const j = await this.prisma.job.findUnique({ where: { id } });
     if (!j || j.worker !== worker)
       throw new NotFoundException('맡은 작업이 아니에요.');
-    await this.prisma.setting.deleteMany({ where: { key: askKey(id) } });
+    await this.prisma.setting.deleteMany({
+      where: { key: { in: [askKey(id), challengeKey(id)] } },
+    });
     try {
       const saved = await this.apply(
         j.kind as CollectorKind,
@@ -536,7 +643,9 @@ export class CollectorService {
           checkedAt: new Date(),
         },
       });
-    await this.prisma.setting.deleteMany({ where: { key: askKey(id) } });
+    await this.prisma.setting.deleteMany({
+      where: { key: { in: [askKey(id), challengeKey(id)] } },
+    });
     const lk = kindOfLoginJob(j.kind);
     if (lk && (j.params as { scope?: string })?.scope)
       await this.prisma.externalAccount.updateMany({
@@ -661,7 +770,8 @@ export class CollectorService {
     });
     // 다시 살아나면 '끊김' 알림 상태를 푼다
     await this.prisma.setting.deleteMany({ where: { key: ALERTED } });
-    return { ok: true, kinds: COLLECTOR_KINDS };
+    // challenge: 추가 인증을 본사 화면으로 중계할 수 있다 (수집기가 맥미니 화면 대신 이 길을 쓴다)
+    return { ok: true, kinds: COLLECTOR_KINDS, challenge: true };
   }
 
   /** 본사 화면용: 수집기 상태 */

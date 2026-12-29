@@ -11,6 +11,8 @@ import { Menu, OperatorOnly, Public } from '../auth/auth.decorators';
 import {
   AnswerDto,
   AskDto,
+  ChallengeAnswerDto,
+  ChallengeDto,
   OpenubCodeDto,
   DoneDto,
   FailDto,
@@ -82,6 +84,23 @@ export class CollectorController {
     return this.svc.answer(d.worker, id);
   }
 
+  /** 수집기: 로그인 중 만난 추가 인증(자동입력 방지 문자 · 휴대폰 승인)을 본사 화면에 띄운다 */
+  @Post('jobs/:id/challenge')
+  @Public()
+  @UseGuards(CollectorGuard)
+  @HttpCode(200)
+  challenge(@Param('id') id: string, @Body() d: ChallengeDto) {
+    return this.svc.postChallenge(d.worker, id, d);
+  }
+
+  /** 수집기: 본사 화면에서 넣은 답 (없으면 answer null, 끝났으면 canceled) */
+  @Get('jobs/:id/challenge')
+  @Public()
+  @UseGuards(CollectorGuard)
+  challengeAnswer(@Param('id') id: string) {
+    return this.svc.challengeAnswer(id);
+  }
+
   /** 본사 화면: 맥미니에서 오픈업 로그인 시작 (휴대폰 인증번호) */
   @Post('openub/login')
   @OperatorOnly()
@@ -125,6 +144,14 @@ export class CollectorController {
   @Menu('mkt', 'READ')
   loginStatus(@Param('jobId') id: string) {
     return this.svc.loginStatus(id);
+  }
+
+  /** 본사 계정 화면: 네이버 보안 확인(자동입력 방지 문자) 답을 맥미니에 전한다 */
+  @Post('login/:jobId/challenge')
+  @Menu('mkt', 'WRITE')
+  @HttpCode(200)
+  loginChallenge(@Param('jobId') id: string, @Body() d: ChallengeAnswerDto) {
+    return this.svc.answerChallenge(id, d.answer);
   }
 
   /** 본사 계정 화면: 맥미니에 로그인된 계정 */

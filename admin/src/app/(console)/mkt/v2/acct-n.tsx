@@ -32,6 +32,7 @@ import {
   type SetLink,
 } from '../acct';
 import { MktAlert, MktDialog, MktEmpty, MktMore, MktSeg, MktSkN, MktSync, collectorAgo, collectorNote, useCollector, type Tone } from './mkt-ui';
+import { MacChallengeBox, useMacLogin, type MacKind } from '@/components/mac-login';
 import './acct-n.css';
 
 /**
@@ -678,39 +679,8 @@ function macState(scope: string, kind: 'naver_place' | 'instagram', own: boolean
 }
 
 /** '맥미니에서 로그인': 저장된 계정으로 맥미니 브라우저에 로그인시키고 끝날 때까지 지켜본다 (기존 MacLoginButton 과 같은 흐름) */
-function MacBtn({ scope, kind, onDone }: { scope: string; kind: 'naver_place' | 'instagram'; onDone: () => void }) {
-  const [msg, setMsg] = useState('');
-  const [run, setRun] = useState(false);
-  const start = async (manual = false) => {
-    setRun(true);
-    setMsg(manual ? '맥미니에 로그인 창을 열어요. 20초 안에 떠요. 화면 공유로 맥미니에 들어가 직접 로그인해 주세요 (로그인 상태 유지 체크)' : '맥미니에 요청했어요. 20초 안에 시작해요…');
-    try {
-      const { jobId } = await api<{ jobId: string }>('collector/login', { method: 'POST', body: { scope, kind, manual } });
-      for (let i = 0; i < 100; i++) {
-        await new Promise((res) => setTimeout(res, 3000));
-        const j = await api<{ status: string; error: string | null; result: { already?: boolean } | null }>(`collector/login/${jobId}`);
-        if (j.status === 'DONE') {
-          toast(j.result?.already ? '이미 로그인돼 있어요' : '맥미니 로그인 완료');
-          setMsg('');
-          break;
-        }
-        if (j.status === 'FAILED' || j.status === 'CANCELED') {
-          setMsg(j.error ?? '로그인하지 못했어요');
-          break;
-        }
-        if (j.status !== 'QUEUED' && !manual)
-          setMsg(
-            kind === 'instagram'
-              ? '로그인 중이에요 (4분 안에). 인스타가 보안 코드(문자 · 이메일)나 본인 확인을 요구하면, 맥미니 화면을 화면 공유로 열어 코드를 넣어 주세요'
-              : '로그인 중이에요 (4분 안에). 계정 주인 휴대폰에 네이버 승인 요청이 오면 승인하고, 맥미니 화면에 자동입력 방지 문자가 뜨면 화면 공유로 문자만 넣고 로그인을 눌러 주세요',
-          );
-      }
-    } catch (e) {
-      setMsg((e as Error).message);
-    }
-    setRun(false);
-    onDone();
-  };
+function MacBtn({ scope, kind, onDone }: { scope: string; kind: MacKind; onDone: () => void }) {
+  const { run, msg, challenge, start, answer } = useMacLogin(scope, kind, onDone);
   return (
     <>
       <div className="tb-mka-row">
@@ -721,6 +691,7 @@ function MacBtn({ scope, kind, onDone }: { scope: string; kind: 'naver_place' | 
           직접 로그인 (창만 열기)
         </button>
       </div>
+      {challenge ? <MacChallengeBox n c={challenge} onAnswer={answer} /> : null}
       {msg ? <p className="tb-mka-cap">{msg}</p> : null}
     </>
   );

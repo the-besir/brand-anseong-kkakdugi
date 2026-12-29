@@ -92,3 +92,17 @@ export class AnswerDto {
 export class OpenubCodeDto {
   @IsString() @Length(4, 8) code!: string;
 }
+
+/** 수집기: 로그인 중 만난 추가 인증(휴대폰 승인 · 인증번호 · 자동입력 방지 문자)을 본사 화면에 띄운다 */
+export class ChallengeDto {
+  @IsString() @Length(1, 60) worker!: string;
+  @IsIn(['approve', 'code', 'captcha']) type!: 'approve' | 'code' | 'captcha';
+  /** 보안 확인 그림 (data:image/...;base64) */
+  @IsOptional() @IsString() @MaxLength(3_000_000) image?: string;
+  @IsOptional() @IsString() @MaxLength(300) message?: string;
+}
+
+/** 본사 화면: 추가 인증 답 (자동입력 방지 문자 · 인증번호) */
+export class ChallengeAnswerDto {
+  @IsString() @Length(1, 40) answer!: string;
+}
