@@ -4,6 +4,7 @@ import {
   autoReplyDue,
   deltaSince,
   isQuestion,
+  reviewAutoAt,
 } from './sns-rules';
 
 describe('asksHq', () => {
@@ -89,5 +90,31 @@ describe('isQuestion', () => {
       '다음에 가족이랑 올게요',
     ])
       expect([s, isQuestion(s)]).toEqual([s, false]);
+  });
+});
+
+describe('reviewAutoAt', () => {
+  const seen = new Date('2026-12-29T03:00:00Z');
+  const r = {
+    id: 'r1',
+    firstSeenAt: seen,
+    writtenAt: new Date('2026-12-29T00:00:00Z'),
+  };
+  const at = autoReplyAt('r1', seen);
+  it('켠 뒤에 잡힌 리뷰는 처음 본 뒤 50 ~ 60분', () => {
+    expect(reviewAutoAt(r, at, '2026-12-29T02:00:00Z')).toBe(at);
+    expect(at - seen.getTime()).toBeGreaterThanOrEqual(50 * 60_000);
+    expect(at - seen.getTime()).toBeLessThanOrEqual(60 * 60_000);
+  });
+  it('매장을 켜지 않았거나 켜기 전에 잡힌 리뷰는 대상이 아님', () => {
+    expect(reviewAutoAt(r, at, null)).toBeNull();
+    expect(reviewAutoAt(r, at, '2026-12-29T04:00:00Z')).toBeNull();
+  });
+  it('3일 넘은 리뷰 · 3시간 넘게 밀린 리뷰는 달지 않음', () => {
+    const old = { ...r, writtenAt: new Date('2026-12-20T00:00:00Z') };
+    expect(reviewAutoAt(old, at, '2026-12-29T02:00:00Z')).toBeNull();
+    expect(
+      reviewAutoAt(r, at + 3 * 3600_000 + 1, '2026-12-29T02:00:00Z'),
+    ).toBeNull();
   });
 });

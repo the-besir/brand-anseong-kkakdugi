@@ -50,6 +50,25 @@ export function autoReplyDue(
   return at <= now && now - at <= AUTO_REPLY_LATE;
 }
 
+/** 네이버 리뷰 자동 답글: 리뷰 날짜(날짜만 있다)가 이보다 오래된 리뷰는 달지 않는다 (옮겨 온 옛 리뷰 · 늦게 잡힌 리뷰) */
+export const NV_AUTO_MAX_AGE = 3 * 86_400_000;
+
+/**
+ * 네이버 리뷰 자동 답글 시각 (ms). 대상이 아니면 null.
+ * 네이버 리뷰는 쓴 시각이 날짜까지만 있어서, 수집기가 처음 본 시각(firstSeenAt) 뒤 50 ~ 60분에 단다.
+ * since 는 그 매장 자동 답글을 켠 시각: 그 전에 잡힌 리뷰는 달지 않는다
+ */
+export function reviewAutoAt(
+  r: { id: string; firstSeenAt: Date; writtenAt: Date | null },
+  now: number,
+  since?: string | null,
+) {
+  if (!since || r.firstSeenAt.getTime() < Date.parse(since)) return null;
+  if (r.writtenAt && now - r.writtenAt.getTime() > NV_AUTO_MAX_AGE) return null;
+  const at = autoReplyAt(r.id, r.firstSeenAt);
+  return now - at <= AUTO_REPLY_LATE ? at : null;
+}
+
 /**
  * 질문 댓글인지: 자동 답글에서 빼고 사람이 직접 답한다 (2026-12-27 결정).
  * 물음표, 묻는 말끝(~나요 · ~까요 · ~가요 · ~습니까 · ~냐 …), 의문사(언제 · 어디 · 얼마 · 몇 · 어떻게 …)로 끝나는 말이면 질문으로 본다.

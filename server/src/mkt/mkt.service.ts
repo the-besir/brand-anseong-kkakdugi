@@ -33,6 +33,7 @@ import {
   autoReplyAt,
   autoReplyDue,
   isQuestion,
+  reviewAutoAt,
 } from './sns-rules';
 import type {
   ImportReviewsDto,
@@ -63,6 +64,11 @@ export interface MktSettings {
   autoReply: boolean;
   /** 자동 답글을 켠 시각 (ISO). 이보다 먼저 달린 댓글은 자동으로 달지 않는다 */
   autoReplySince?: string | null;
+  /**
+   * 네이버 리뷰 자동 답글을 켠 매장: 매장 id → 켠 시각 (ISO). 없는 매장은 꺼짐.
+   * 켠 뒤에 잡힌 리뷰에만 처음 본 뒤 50 ~ 60분에 AI 답글을 승인 없이 단다 (2026-12-29 매장별로)
+   */
+  nvAuto?: Record<string, string>;
 }
 const SETTINGS0: MktSettings = {
   tone: '따뜻하고 짧게, 매장 이름을 넣어서',
@@ -101,7 +107,7 @@ export interface InboxItem {
   ai: string | null;
   /** AI 가 뽑은 불만 요지 (neg · mix) */
   aiNote: string | null;
-  /** 자동 답글이 달릴 예정 시각 (인스타 · 스레드, 자동 답글 대상일 때만) */
+  /** 자동 답글이 달릴 예정 시각 (자동 답글 대상일 때만: 인스타 · 스레드는 전체 스위치, 네이버는 켠 매장) */
   autoAt?: string | null;
 }
 
@@ -127,8 +133,8 @@ export class MktService implements OnModuleInit {
     });
     routines.define({
       key: 'mkt.autoreply',
-      label: '인스타 · 스레드 자동 답글',
-      desc: '새 댓글에 말투 설정대로 AI 답글을 써서 댓글 단 뒤 50 ~ 60분 사이(댓글마다 다르게)에 바로 단다. 질문 댓글은 빼고(사람이 직접), 이미 앱에서 답한 댓글은 건너뛴다 (5분마다)',
+      label: '자동 답글 (인스타 · 스레드 · 네이버)',
+      desc: '새 댓글 · 리뷰에 말투 설정대로 AI 답글을 써서 50 ~ 60분 뒤(건마다 다르게) 바로 단다. 인스타 · 스레드는 전체 스위치, 네이버 리뷰는 켠 매장만. 질문과 부정 · 아쉬움 리뷰는 빼고(사람이 직접), 이미 답한 건은 건너뛴다 (5분마다)',
       schedule: '*/5 * * * *',
       run: () => this.autoReply(),
     });
@@ -136,13 +142,116 @@ export class MktService implements OnModuleInit {
 
   private autoReplying = false;
 
-  /** 자동 답글: 정한 시각(댓글 단 뒤 50 ~ 60분)이 된 인스타 · 스레드 댓글에 AI 답글을 바로 단다 */
+  /** 자동 답글: 정한 시각(50 ~ 60분 뒤)이 된 인스타 · 스레드 댓글(전체 스위치) · 네이버 리뷰(켠 매장)에 AI 답글을 바로 단다 */
   async autoReply() {
     const st = await this.settings();
-    if (!st.autoReply) return { status: 'skipped', reason: '자동 답글 꺼짐' };
+    const nvOn = Object.keys(st.nvAuto ?? {}).length > 0;
+    if (!st.autoReply && !nvOn)
+      return { status: 'skipped', reason: '자동 답글 꺼짐' };
     if (this.autoReplying) return { status: 'skipped', reason: '이미 도는 중' };
     this.autoReplying = true;
     try {
+      const sns = st.autoReply
+        ? await this.autoReplyComments(st)
+        : { due: 0, posted: 0, skipped: 0, failed: 0 };
+      const nv = nvOn
+        ? await this.autoReplyReviews(st)
+        : { due: 0, posted: 0, skipped: 0, failed: 0 };
+      const failed = sns.failed + nv.failed;
+      const posted = sns.posted + nv.posted;
+      return {
+        status: failed && !posted ? 'partial' : 'ok',
+        due: sns.due + nv.due,
+        posted,
+        skipped: sns.skipped + nv.skipped,
+        failed,
+        nv,
+      };
+    } finally {
+      this.autoReplying = false;
+    }
+  }
+
+  /** 네이버 리뷰 자동 답글: 켠 매장의 리뷰 중 정한 시각이 된 것. 질문 · 부정 · 아쉬움 리뷰는 사람이 직접 */
+  private async autoReplyReviews(st: MktSettings) {
+    const now = Date.now();
+    const on = st.nvAuto ?? {};
+    const L = await this.prisma.review.findMany({
+      where: {
+        storeId: { in: Object.keys(on) },
+        replyStatus: { in: ['none', 'drafting'] },
+        firstSeenAt: {
+          gte: new Date(
+            now - AUTO_REPLY_MIN - AUTO_REPLY_SPAN - AUTO_REPLY_LATE,
+          ),
+          lte: new Date(now - AUTO_REPLY_MIN),
+        },
+      },
+      orderBy: { firstSeenAt: 'asc' },
+      take: 50,
+    });
+    const due = L.filter((r) => {
+      const at = reviewAutoAt(r, now, on[r.storeId]);
+      return at != null && at <= now && this.reviewAutoOk(r);
+    }).slice(0, 10);
+    let posted = 0;
+    let skipped = 0;
+    let failed = 0;
+    for (const r of due) {
+      try {
+        if ((await this.autoReplyReview(r)) === 'posted') posted++;
+        else skipped++;
+      } catch (e) {
+        failed++;
+        this.logger.warn(`autoreply r:${r.id}: ${(e as Error).message}`);
+        if (failed >= 2 && !posted) break;
+      }
+    }
+    return { due: due.length, posted, skipped, failed };
+  }
+
+  /** 자동으로 달아도 되는 리뷰인지: 질문 · 부정 · 아쉬움(AI 분류 또는 표현 사전) · 별점 3 이하는 사람이 직접 */
+  private reviewAutoOk(r: Review) {
+    if (isQuestion(r.body)) return false;
+    if (r.aiSent === 'neg' || r.aiSent === 'mix') return false;
+    if (r.rating != null && r.rating <= 3) return false;
+    return reviewSentiment(r).s !== 'neg';
+  }
+
+  /** 리뷰 하나: 초안(없으면 AI) → 맥미니 수집기가 스마트플레이스에 등록. 그 사이 사람이 손댔으면 건너뛴다 */
+  private async autoReplyReview(r: Review): Promise<'posted' | 'skipped'> {
+    const body =
+      r.replyStatus === 'drafting' && r.replyBody?.trim()
+        ? r.replyBody.trim()
+        : (await this.draftReply(null, `r:${r.id}`)).body;
+    const claim = await this.prisma.review.updateMany({
+      where: { id: r.id, replyStatus: { in: ['none', 'drafting'] } },
+      data: { replyBody: body, replyStatus: 'approved' },
+    });
+    if (!claim.count) return 'skipped';
+    const j = await this.jobs.enqueue(
+      'naver.review-reply',
+      {
+        reviewId: r.id,
+        storeId: r.storeId,
+        externalId: r.externalId,
+        body,
+      },
+      { dedupeKey: `naver.review-reply:${r.id}:auto`, maxAttempts: 2 },
+    );
+    await this.audit.log({
+      actor: null,
+      action: 'review.reply.auto',
+      target: 'review',
+      targetId: r.id,
+      diff: { body, queued: j.id },
+    });
+    return 'posted';
+  }
+
+  /** 인스타 · 스레드 댓글 자동 답글 (전체 스위치) */
+  private async autoReplyComments(st: MktSettings) {
+    {
       const now = Date.now();
       const L = await this.prisma.comment.findMany({
         where: {
@@ -179,15 +288,7 @@ export class MktService implements OnModuleInit {
           if (failed >= 2 && !posted) break;
         }
       }
-      return {
-        status: failed && !posted ? 'partial' : 'ok',
-        due: due.length,
-        posted,
-        skipped,
-        failed,
-      };
-    } finally {
-      this.autoReplying = false;
+      return { due: due.length, posted, skipped, failed };
     }
   }
 
@@ -328,10 +429,23 @@ export class MktService implements OnModuleInit {
 
   async saveSettings(actor: AuthUser, d: MktSettingsDto) {
     const cur = await this.settings();
-    const value: MktSettings = { ...cur, ...d };
+    const { nvStoreId, nvAuto, ...rest } = d;
+    const value: MktSettings = { ...cur, ...rest };
     // 자동 답글을 새로 켜면 그 뒤 댓글부터 (밀린 댓글에 한꺼번에 달지 않게)
     if (d.autoReply && !cur.autoReply)
       value.autoReplySince = new Date().toISOString();
+    // 네이버 리뷰 자동 답글은 매장마다: 켠 시각을 남겨 그 뒤에 잡힌 리뷰만
+    if (nvStoreId && nvAuto != null) {
+      const s = await this.prisma.store.findUnique({
+        where: { id: nvStoreId },
+        select: { id: true },
+      });
+      if (!s) throw new NotFoundException('매장을 찾을 수 없어요.');
+      const m = { ...(cur.nvAuto ?? {}) };
+      if (nvAuto) m[nvStoreId] ??= new Date().toISOString();
+      else delete m[nvStoreId];
+      value.nvAuto = m;
+    }
     const json = value as unknown as Prisma.InputJsonValue;
     await this.prisma.setting.upsert({
       where: { key: 'mkt' },
@@ -558,8 +672,17 @@ export class MktService implements OnModuleInit {
     return m;
   }
 
-  private reviewItem(r: Review, note: string | null): InboxItem {
+  private reviewItem(
+    r: Review,
+    note: string | null,
+    auto?: MktSettings,
+  ): InboxItem {
     const s = reviewSentiment(r);
+    const at =
+      (r.replyStatus === 'none' || r.replyStatus === 'drafting') &&
+      this.reviewAutoOk(r)
+        ? reviewAutoAt(r, Date.now(), auto?.nvAuto?.[r.storeId])
+        : null;
     return {
       id: `r:${r.id}`,
       ch: 'nv',
@@ -579,6 +702,7 @@ export class MktService implements OnModuleInit {
       note,
       ai: r.aiSent,
       aiNote: r.aiNote,
+      autoAt: at != null ? new Date(at).toISOString() : null,
     };
   }
 
@@ -691,7 +815,7 @@ export class MktService implements OnModuleInit {
         : row;
     };
     let items = [
-      ...reviews.map((r) => this.reviewItem(st(r), note(r.id))),
+      ...reviews.map((r) => this.reviewItem(st(r), note(r.id), auto)),
       ...comments.map((c) =>
         this.commentItem(
           st(c),

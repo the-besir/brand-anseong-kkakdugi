@@ -379,6 +379,7 @@ export function ReplyN() {
   const [pick, setPick] = useState<string | null>(null);
   const idx = useRef(0);
   const [toneEdit, setToneEdit] = useState(false);
+  const [nvEdit, setNvEdit] = useState(false);
   const phone = usePhone();
   /** 폰: 조절 줄 '⋯' 메뉴 · 답글 달 것 '거르기' 펼침 */
   const [menu, setMenu] = useState(false);
@@ -455,11 +456,23 @@ export function ReplyN() {
     tone?: string;
     autoPost?: boolean;
     autoReply?: boolean;
+    nvStoreId?: string;
+    nvAuto?: boolean;
   }) => {
     try {
       await api('mkt/settings', { method: 'PUT', body: b });
       reload();
       changed();
+      if (b.nvStoreId && b.nvAuto != null) {
+        const nm = storeShort(
+          (rows ?? []).find((s) => s.id === b.nvStoreId)?.name ?? '',
+        );
+        toast(
+          b.nvAuto
+            ? `${nm} 네이버 리뷰: 이제부터 들어오는 리뷰에 50 ~ 60분 뒤 AI 답글을 자동으로 달아요`
+            : `${nm} 네이버 리뷰 자동 답글을 껐어요`,
+        );
+      }
       if (b.autoReply != null)
         toast(
           b.autoReply
@@ -566,6 +579,9 @@ export function ReplyN() {
   const st = d?.settings;
   const auto = st?.autoPost ?? true;
   const autoReply = st?.autoReply ?? false;
+  const nvAuto = st?.nvAuto ?? {};
+  const nvOn = S.filter((s) => nvAuto[s.id]).length;
+  const selStore = sel ? S.find((s) => s.id === sel) : undefined;
   const sync = d?.lastSync;
   const oldest = todoAll?.length ? Math.max(...todoAll.map(waitDays)) : null;
   const failed = k ? Math.max(0, k.todo - k.noDraft - k.drafts) : 0;
@@ -792,6 +808,40 @@ export function ReplyN() {
                 </button>
               </dd>
             </div>
+            <div>
+              <dt>
+                네이버 리뷰 자동 답글{' '}
+                {selStore ? `(${storeShort(selStore.name)})` : '(매장별)'}
+              </dt>
+              <dd className="tb-mkt-rp-auto">
+                {selStore ? (
+                  <>
+                    <span>{nvAuto[selStore.id] ? '켜짐' : '꺼짐'}</span>
+                    <NvSwitch
+                      on={!!nvAuto[selStore.id]}
+                      name={storeShort(selStore.name)}
+                      onChange={(on) =>
+                        void saveSettings({
+                          nvStoreId: selStore.id,
+                          nvAuto: on,
+                        })
+                      }
+                    />
+                  </>
+                ) : (
+                  <span>
+                    {n0(nvOn)} / {n0(S.length)}곳 켜짐
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="tb-link"
+                  onClick={() => setNvEdit(true)}
+                >
+                  매장별 설정
+                </button>
+              </dd>
+            </div>
           </dl>
         </div>
         <div className="tb-hero-c">
@@ -992,6 +1042,14 @@ export function ReplyN() {
             setToneEdit(false);
             toast('답글 말투를 저장했어요');
           }}
+        />
+      ) : null}
+      {nvEdit ? (
+        <NvAutoDialog
+          S={S}
+          on={nvAuto}
+          onClose={() => setNvEdit(false)}
+          onChange={(id, on) => saveSettings({ nvStoreId: id, nvAuto: on })}
         />
       ) : null}
       {xls && (
@@ -1546,6 +1604,87 @@ function StorePanel({
         </div>
       ) : null}
     </TbPanel>
+  );
+}
+
+/* ---------- 네이버 리뷰 자동 답글: 매장별 스위치 ---------- */
+const NV_AUTO_HELP =
+  '켜 둔 매장에 새 네이버 리뷰가 들어오면 말투 설정대로 AI 답글을 써서, 수집기가 리뷰를 처음 본 뒤 50 ~ 60분 사이에 승인 없이 스마트플레이스에 달아요. 질문 · 부정 · 아쉬움 · 별점 3점 이하 리뷰는 빼고(직접 답해 주세요), 켜기 전에 들어온 리뷰에는 달지 않아요';
+
+function NvSwitch({
+  on,
+  name,
+  disabled,
+  onChange,
+}: {
+  on: boolean;
+  name: string;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={disabled}
+      aria-label={`${name} 네이버 리뷰 자동 답글`}
+      title={NV_AUTO_HELP}
+      className={`tb-mkt-rp-sw ${on ? 'is-on' : ''}`}
+      onClick={() => onChange(!on)}
+    >
+      <i />
+    </button>
+  );
+}
+
+function NvAutoDialog({
+  S,
+  on,
+  onClose,
+  onChange,
+}: {
+  S: Store[];
+  on: Record<string, string>;
+  onClose: () => void;
+  onChange: (id: string, on: boolean) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState('');
+  const flip = (id: string, v: boolean) => {
+    setBusy(id);
+    void onChange(id, v).finally(() => setBusy(''));
+  };
+  return (
+    <MktDialog
+      title="네이버 리뷰 자동 답글"
+      onClose={onClose}
+      foot={
+        <button type="button" className="tb-btn" onClick={onClose} data-first>
+          닫기
+        </button>
+      }
+    >
+      <p className="tb-mkt-rp-nv-help">{NV_AUTO_HELP}</p>
+      <ul className="tb-mkt-rp-nv">
+        {S.map((s) => (
+          <li key={s.id}>
+            <span>
+              {storeShort(s.name)}
+              {s.type === 'DIRECT' ? <small>직영</small> : null}
+            </span>
+            <span className="tb-mkt-rp-auto">
+              <span>{on[s.id] ? '켜짐' : '꺼짐'}</span>
+              <NvSwitch
+                on={!!on[s.id]}
+                name={storeShort(s.name)}
+                disabled={!!busy}
+                onChange={(v) => flip(s.id, v)}
+              />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </MktDialog>
   );
 }
 

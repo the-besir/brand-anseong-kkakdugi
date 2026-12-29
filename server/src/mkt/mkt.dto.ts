@@ -72,6 +72,9 @@ export class MktSettingsDto {
   @IsOptional() @IsString() @MaxLength(200) tone?: string;
   @IsOptional() @IsBoolean() autoPost?: boolean;
   @IsOptional() @IsBoolean() autoReply?: boolean;
+  /** 네이버 리뷰 자동 답글을 켜고 끌 매장 (nvAuto 와 같이) */
+  @IsOptional() @IsString() @MaxLength(60) nvStoreId?: string;
+  @IsOptional() @IsBoolean() nvAuto?: boolean;
 }
 
 export class SocialAccountDto {

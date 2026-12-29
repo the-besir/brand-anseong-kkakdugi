@@ -48,6 +48,32 @@
   outline-offset: 2px;
 }
 
+/* ===== 네이버 리뷰 자동 답글: 매장별 스위치 창 ===== */
+.tb-mkt-rp-nv-help {
+  margin: 0 0 12px;
+  color: var(--tb-text-2);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.tb-mkt-rp-nv {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mkt-rp-nv li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--tb-line);
+}
+.tb-mkt-rp-nv li small {
+  margin-left: 6px;
+  color: var(--tb-text-3);
+}
+
 /* ===== 윗부분 오른쪽: 머리 · 단계는 한 줄 다 쓰고, 나눔 · 채널은 나란히 ===== */
 .tb-mkt-rp-hero .tb-hero-c {
   display: grid;
@@ -547,7 +573,10 @@
 .tb-mkt-rp-st-h,
 .tb-mkt-rp-st-r {
   display: grid;
-  grid-template-columns: minmax(136px, 1.2fr) minmax(136px, 1fr) minmax(136px, 1fr) minmax(176px, 1fr) 136px;
+  grid-template-columns: minmax(136px, 1.2fr) minmax(136px, 1fr) minmax(
+      136px,
+      1fr
+    ) minmax(176px, 1fr) 136px;
   column-gap: 16px;
   align-items: center;
   margin: 0 -8px;
@@ -649,7 +678,10 @@
   }
   .tb-mkt-rp-st-h,
   .tb-mkt-rp-st-r {
-    grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(112px, 1fr) 96px;
+    grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(
+        112px,
+        1fr
+      ) 96px;
   }
   .tb-mkt-rp-st-h > :nth-child(4),
   .tb-mkt-rp-st-r > :nth-child(4) {
@@ -778,7 +810,9 @@
   html[data-tb='n'] .tb-mkt-rp-act > .tb-btn-text {
     order: 9;
   }
-  html[data-tb='n'] .tb-mkt-rp-act > .tb-btn-text:not(.tb-btn-text ~ .tb-btn-text) {
+  html[data-tb='n']
+    .tb-mkt-rp-act
+    > .tb-btn-text:not(.tb-btn-text ~ .tb-btn-text) {
     margin-left: -8px;
   }
 }
