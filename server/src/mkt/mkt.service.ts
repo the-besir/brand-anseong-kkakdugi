@@ -430,7 +430,11 @@ export class MktService implements OnModuleInit {
   async saveSettings(actor: AuthUser, d: MktSettingsDto) {
     const cur = await this.settings();
     const { nvStoreId, nvAuto, ...rest } = d;
-    const value: MktSettings = { ...cur, ...rest };
+    // 보낸 항목만 바꾼다: DTO 클래스는 안 보낸 칸도 undefined 로 들고 와서, 그대로 펼치면 다른 스위치가 꺼진다
+    const sent = Object.fromEntries(
+      Object.entries(rest).filter(([, v]) => v !== undefined),
+    ) as Partial<MktSettings>;
+    const value: MktSettings = { ...cur, ...sent };
     // 자동 답글을 새로 켜면 그 뒤 댓글부터 (밀린 댓글에 한꺼번에 달지 않게)
     if (d.autoReply && !cur.autoReply)
       value.autoReplySince = new Date().toISOString();
