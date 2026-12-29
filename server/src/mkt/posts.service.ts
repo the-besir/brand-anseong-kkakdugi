@@ -20,7 +20,7 @@ import {
   publishError,
   type PostChannel,
 } from './post-rules';
-import type { CaptionsDto, PostDto } from './posts.dto';
+import type { CaptionsDto, PostDraftDto, PostDto } from './posts.dto';
 
 type Full = Post & { media: PostMedia[]; targets: PostTarget[] };
 const FULL = {
@@ -370,6 +370,70 @@ export class PostsService {
   }
 
   // ───────── AI 글쓰기
+
+  /**
+   * AI 초안: 넣은 사진(최대 4장, 영상은 뺀다)을 보고 게시물 이름과 기본 글을 쓴다.
+   * 기본 글은 매장마다 바뀌는 {지역} · {동네} · {매장} · {영업시간} 을 그대로 써서 모든 매장 계정에 쓸 수 있게
+   */
+  async draft(d: PostDraftDto, userId?: string) {
+    const files = d.fileIds.length
+      ? await this.prisma.fileObject.findMany({
+          where: { id: { in: d.fileIds } },
+          select: { id: true, key: true, mime: true, name: true },
+        })
+      : [];
+    const images = d.fileIds
+      .map((id) => files.find((f) => f.id === id))
+      .filter((f): f is NonNullable<typeof f> => !!f?.mime.startsWith('image/'))
+      .slice(0, 4)
+      .map((f) => ({ key: f.key, mime: f.mime, name: f.name }));
+    const hint = d.hint?.trim() ?? '';
+    if (!images.length && !hint)
+      throw new BadRequestException(
+        '사진을 넣거나 쓰고 싶은 내용을 기본 글에 적어 주세요.',
+      );
+    const r = await this.ai.run({
+      task: 'post.draft',
+      userId,
+      images,
+      instructions: [
+        '너는 철판 쭈꾸미 프랜차이즈 "안성깍두기"의 인스타그램 · 스레드 담당자다.',
+        '첨부한 사진(있으면)을 보고 무엇이 보이는지(메뉴 · 상황 · 분위기 · 계절)를 바탕으로 게시물 초안을 쓴다. 사진에 없는 메뉴 · 가격 · 이벤트 · 할인은 지어내지 않는다.',
+        '"메모"가 있으면 그 내용과 방향을 우선 따른다.',
+        'title: 앱 안에서만 보는 게시물 이름. 25자 이내, 무엇을 올리는지 알 수 있게.',
+        'body: 모든 매장 계정에 같이 쓰는 기본 글. 매장마다 바뀌는 자리는 {지역} {동네} {매장} {영업시간} 을 그대로 쓴다.',
+        ' - 3~5줄, 동네 사람에게 말하듯 따뜻하고 짧게, 이모지는 1~2개',
+        ' - 첫 줄에 {지역} 이나 {동네} 를 한 번 넣는다',
+        ' - 빈 줄 뒤 마지막 두 줄은 "📍 {매장}" 과 "⏰ {영업시간}"',
+        ' - 해시태그는 넣지 않는다(따로 붙인다)',
+        '응답은 JSON 객체 하나만: {"title": "...", "body": "..."}',
+      ].join('\n'),
+      input: JSON.stringify({
+        photos: images.length,
+        memo: hint || null,
+      }),
+      maxOutputTokens: 1500,
+      refType: 'Post',
+    });
+    const m = /\{[\s\S]*\}/.exec(r.text);
+    let out: { title?: unknown; body?: unknown } = {};
+    try {
+      out = m ? (JSON.parse(m[0]) as typeof out) : {};
+    } catch {
+      throw new BadRequestException(
+        'AI 응답을 읽지 못했어요. 다시 눌러 주세요.',
+      );
+    }
+    const title =
+      typeof out.title === 'string' ? out.title.trim().slice(0, 80) : '';
+    const body =
+      typeof out.body === 'string' ? out.body.trim().slice(0, 5000) : '';
+    if (!body)
+      throw new BadRequestException(
+        'AI 가 글을 쓰지 못했어요. 다시 눌러 주세요.',
+      );
+    return { title, body, photos: images.length };
+  }
 
   /** 매장(계정)마다 동네에 맞춰 새로 쓴 글. 응답: { [key]: 글 } */
   async captions(

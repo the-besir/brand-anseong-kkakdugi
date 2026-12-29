@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { CurrentUser, Menu } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
-import { CaptionsDto, PostDto, ScheduleDto } from './posts.dto';
+import { CaptionsDto, PostDraftDto, PostDto, ScheduleDto } from './posts.dto';
 import { PostsService } from './posts.service';
 
 /** 본사: 마케팅 › 전 매장 게시물 */
@@ -23,6 +23,12 @@ export class PostsController {
   @Menu('mkt', 'READ')
   list(@Query('limit') limit?: string) {
     return this.posts.list(Number(limit) || 50);
+  }
+
+  @Post('draft')
+  @Menu('mkt', 'WRITE')
+  draft(@CurrentUser() actor: AuthUser, @Body() d: PostDraftDto) {
+    return this.posts.draft(d, actor.id);
   }
 
   @Post('captions')

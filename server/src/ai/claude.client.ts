@@ -56,7 +56,11 @@ export class ClaudeClient {
     return this.config.get<string>('AI_MODEL') ?? 'claude-opus-5-5';
   }
 
-  async run(req: AiRequest): Promise<AiResult> {
+  /** images: 같이 볼 사진 (base64). 있으면 글 앞에 그림 블록으로 넣는다 */
+  async run(
+    req: AiRequest,
+    images: { mime: string; data: string }[] = [],
+  ): Promise<AiResult> {
     let res: Anthropic.Message;
     try {
       // 인증 정보가 없으면 생성자에서 바로 실패하므로 여기서 같이 잡는다.
@@ -65,7 +69,25 @@ export class ClaudeClient {
         model: this.model(),
         max_tokens: req.maxOutputTokens ?? 2048,
         ...(req.instructions ? { system: req.instructions } : {}),
-        messages: [{ role: 'user', content: req.input }],
+        messages: [
+          {
+            role: 'user',
+            content: images.length
+              ? [
+                  ...images.map((im) => ({
+                    type: 'image' as const,
+                    source: {
+                      type: 'base64' as const,
+                      media_type: im.mime as
+                        'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp',
+                      data: im.data,
+                    },
+                  })),
+                  { type: 'text' as const, text: req.input },
+                ]
+              : req.input,
+          },
+        ],
       });
     } catch (e) {
       throw new ServiceUnavailableException(

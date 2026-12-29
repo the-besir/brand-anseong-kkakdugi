@@ -56,6 +56,16 @@ export class ScheduleDto {
   @IsOptional() @IsBoolean() now?: boolean;
 }
 
+/** AI 초안: 넣은 사진을 보고 게시물 이름 · 기본 글을 쓴다 */
+export class PostDraftDto {
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  fileIds!: string[];
+  /** 지금 써 둔 글 · 하고 싶은 말 (있으면 그 방향으로) */
+  @IsOptional() @IsString() @MaxLength(5000) hint?: string;
+}
+
 export class CaptionTargetDto {
   @IsString() @Length(1, 60) key!: string;
   /** {매장, 지역, 동네, 동네2, 영업시간} */

@@ -6,8 +6,14 @@ import {
 import type { AiRequest, AiResult } from '@the-besir/shared';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../files/storage.service';
 import { ClaudeClient } from './claude.client';
-import { aiViaLocal, LocalAiService, LOCAL_NOTE } from './local-ai.service';
+import {
+  aiViaLocal,
+  LocalAiService,
+  LOCAL_NOTE,
+  type LocalFile,
+} from './local-ai.service';
 
 /** 맥미니 AI 가 답을 보낼 때까지 기다리는 시간. 콘솔 /api 중계가 60초에 끊으므로 그보다 짧게 */
 const WAIT_MS = 55_000;
@@ -25,6 +31,7 @@ export class AiService {
     private readonly claude: ClaudeClient,
     private readonly local: LocalAiService,
     private readonly jobs: JobsService,
+    private readonly storage: StorageService,
   ) {
     const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
     local.register('ai.text', {
@@ -33,7 +40,12 @@ export class AiService {
           system: str(p.instructions) + LOCAL_NOTE,
           prompt: str(p.input),
           effort: 'medium' as const,
+          // 같이 볼 사진 (게시물 초안 등)
+          ...(Array.isArray(p.files) && p.files.length
+            ? { files: p.files as LocalFile[] }
+            : {}),
         }),
+      file: (_p, f) => this.storage.download(f.key, this.storage.bucket),
       finish: () => Promise.resolve(),
       usage: (p) => ({
         task: str(p.task, 'text'),
@@ -46,7 +58,7 @@ export class AiService {
 
   async run(req: AiRequest): Promise<AiResult> {
     if (aiViaLocal()) return this.runLocal(req);
-    const result = await this.claude.run(req);
+    const result = await this.claude.run(req, await this.imageBlocks(req));
     await this.prisma.aiUsage
       .create({
         data: {
@@ -66,9 +78,28 @@ export class AiService {
     return result;
   }
 
+  /** API 로 부를 때 넘길 사진 (5MB 넘는 것 · 그림이 아닌 것은 뺀다) */
+  private async imageBlocks(req: AiRequest) {
+    const out: { mime: string; data: string }[] = [];
+    for (const f of req.images ?? []) {
+      if (!/^image\/(jpeg|png|gif|webp)$/.test(f.mime)) continue;
+      const b = await this.storage
+        .download(f.key, this.storage.bucket)
+        .catch(() => null);
+      if (b && b.length <= 5 * 1024 * 1024)
+        out.push({ mime: f.mime, data: b.toString('base64') });
+    }
+    return out;
+  }
+
   private async runLocal(req: AiRequest): Promise<AiResult> {
     const job = await this.local.enqueue('ai.text', {
       task: req.task,
+      files: (req.images ?? []).map((f, i) => ({
+        name: f.name ?? `photo-${i + 1}.${f.mime.split('/')[1] ?? 'jpg'}`,
+        mime: f.mime,
+        key: f.key,
+      })),
       instructions: req.instructions ?? '',
       input: req.input,
       refType: req.refType ?? null,
