@@ -28,8 +28,10 @@ const FULL = {
   targets: { orderBy: { id: 'asc' } },
 } satisfies Prisma.PostInclude;
 const PLATFORM = (ch: string) => (ch === 'th' ? 'threads' : 'instagram');
-/** 한 번 돌 때 올리는 곳 수. 같은 시각에 몰리지 않게 나눠 올린다(루틴이 5분마다) */
-const PER_RUN = 4;
+/** 한 번 돌 때 올리는 곳 수 (루틴이 1분마다). 인스타 · 스레드 한도는 계정마다라 매장끼리 같은 시각에 올려도 된다 */
+const PER_RUN = 200;
+/** 동시에 올리는 곳 수 (서버 · Meta 에 한꺼번에 몰리지 않게) */
+const PARALLEL = 5;
 
 /** 그 채널이 연결 안 된 계정: 실패로 치지 않고 건너뛴다 */
 class Skip extends Error {}
@@ -52,8 +54,8 @@ export class PostsService {
     routines.define({
       key: 'posts.publish',
       label: '게시물 올리기',
-      desc: `승인된 게시물을 예약 시각이 되면 인스타 · 스레드에 올린다. 5분마다 계정 ${PER_RUN}곳씩 나눠 올린다`,
-      schedule: '*/5 7-23 * * *',
+      desc: `승인된 게시물을 예약 시각이 되면 인스타 · 스레드에 올린다. 1분마다 돌고, 모든 매장 계정을 ${PARALLEL}곳씩 동시에 바로 올린다`,
+      schedule: '* * * * *',
       run: () => this.publishDue(),
     });
   }
@@ -493,7 +495,9 @@ export class PostsService {
           where: { id: p.id },
           data: { status: 'PUBLISHING' },
         });
-      for (const t of p.targets.filter((x) => x.status === 'pending')) {
+      const pending = p.targets.filter((x) => x.status === 'pending');
+      const claimed: PostTarget[] = [];
+      for (const t of pending) {
         if (tried >= max) break;
         const claim = await this.prisma.postTarget.updateMany({
           where: { id: t.id, status: 'pending' },
@@ -501,6 +505,10 @@ export class PostsService {
         });
         if (!claim.count) continue;
         tried++;
+        claimed.push(t);
+      }
+      // 매장 계정마다 따로라 같은 시각에 올린다 (PARALLEL 곳씩)
+      await pool(claimed, PARALLEL, async (t) => {
         try {
           const r = await this.publishOne(p, t);
           await this.prisma.postTarget.update({
@@ -521,7 +529,7 @@ export class PostsService {
               where: { id: t.id },
               data: { status: 'skipped', error: e.message },
             });
-            continue;
+            return;
           }
           const msg = publishError((e as Error).message).slice(0, 500);
           this.logger.warn(`게시물 ${p.id} · ${t.channel} 실패: ${msg}`);
@@ -531,7 +539,7 @@ export class PostsService {
           });
           failed++;
         }
-      }
+      });
       await this.settle(p.id);
     }
     return { posts: posts.length, posted, failed };
@@ -586,4 +594,13 @@ export class PostsService {
       place?.id,
     );
   }
+}
+
+/** 할 일을 n개씩 동시에 (하나가 끝나면 다음 것) */
+async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
+  let i = 0;
+  const worker = async () => {
+    while (i < items.length) await fn(items[i++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
 }
