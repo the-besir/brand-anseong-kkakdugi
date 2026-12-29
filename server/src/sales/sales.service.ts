@@ -6,6 +6,7 @@ import { dbDate, ymdOf } from '../common/kst';
 import { PrismaService } from '../prisma/prisma.service';
 import type { DailyInputDto } from './sales.dto';
 import { custRow, type CustRow } from './customer-rules';
+import { notClosedStoreId } from '../common/closed-stores';
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const YM = /^\d{4}-\d{2}$/;
@@ -22,7 +23,8 @@ export class SalesService {
   private brandStores() {
     return this.prisma.store
       .findMany({
-        where: { type: { not: 'PARTNER' } },
+        // 폐업 매장은 매장 메뉴에서만 보인다
+        where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
         select: { id: true, code: true, name: true, type: true, status: true },
       })
       .then((s) => s.sort(byStoreCode));
@@ -169,7 +171,10 @@ export class SalesService {
 
   async days(from: string, to: string) {
     const rows = await this.prisma.dailySales.findMany({
-      where: { date: this.range(from, to) },
+      where: {
+        date: this.range(from, to),
+        ...(await notClosedStoreId(this.prisma)),
+      },
       orderBy: [{ date: 'asc' }],
     });
     return rows.map((r) => ({
@@ -190,7 +195,10 @@ export class SalesService {
 
   async hourly(from: string, to: string) {
     const rows = await this.prisma.hourlySales.findMany({
-      where: { date: this.range(from, to) },
+      where: {
+        date: this.range(from, to),
+        ...(await notClosedStoreId(this.prisma)),
+      },
       orderBy: [{ date: 'asc' }, { hour: 'asc' }],
     });
     return rows.map((r) => ({
@@ -214,6 +222,7 @@ export class SalesService {
       this.prisma.menuSales.findMany({
         where: {
           date: { gte: dbDate(`${from}-01`), lt: new Date(Date.UTC(y, m, 1)) },
+          ...(await notClosedStoreId(this.prisma)),
         },
       }),
     ]);

@@ -30,14 +30,13 @@ export class DashboardService {
       `${pym + '-01' < d30 ? pym + '-01' : d30}T00:00:00+09:00`,
     );
 
+    // 폐업 매장은 매장 메뉴에서만 보인다: 리뷰 · 실시간 · 챙길 일 모두 이 목록에 있는 매장만
     const stores = await this.prisma.store.findMany({
-      where: { type: { not: 'PARTNER' } },
-      select: { id: true, name: true, status: true },
+      where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
+      select: { id: true, name: true },
     });
     const name = new Map(stores.map((s) => [s.id, s.name]));
-    const open = new Set(
-      stores.filter((s) => s.status !== 'CLOSED').map((s) => s.id),
-    );
+    const open = new Set(name.keys());
 
     const [
       reviews,
@@ -168,7 +167,8 @@ export class DashboardService {
     // ── 챙길 일 (매장별은 store 를 채운다)
     const overdue = new Map<string, number>();
     for (const a of actions)
-      overdue.set(a.storeId, (overdue.get(a.storeId) ?? 0) + 1);
+      if (name.has(a.storeId))
+        overdue.set(a.storeId, (overdue.get(a.storeId) ?? 0) + 1);
 
     return {
       today,
@@ -336,7 +336,9 @@ function liveSummary(
 ) {
   const menus = new Map<string, [string, number, number]>();
   for (const r of L)
-    for (const m of Array.isArray(r.topMenus) ? (r.topMenus as unknown[][]) : []) {
+    for (const m of Array.isArray(r.topMenus)
+      ? (r.topMenus as unknown[][])
+      : []) {
       const n = String(m[0] ?? '');
       if (!n) continue;
       const cur = menus.get(n) ?? [n, 0, 0];

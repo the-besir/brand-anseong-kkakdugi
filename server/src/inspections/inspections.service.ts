@@ -55,7 +55,7 @@ export class InspectionsService {
   /** 점검 첫 화면: 요약 숫자, 매장별 최근 점검 · 점수 흐름, 진행 중인 개선 요청 */
   async overview() {
     const today = kstDate();
-    const [stores, all, open] = await Promise.all([
+    const [stores, allRows, openRows] = await Promise.all([
       this.prisma.store.findMany({
         where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
         select: { id: true, code: true, name: true, type: true },
@@ -77,6 +77,9 @@ export class InspectionsService {
       }),
     ]);
     const names = new Map(stores.map((s) => [s.id, s.name]));
+    // 폐업 매장의 점검 · 개선 요청은 매장 메뉴에서만 (요약 숫자에도 넣지 않는다)
+    const all = allRows.filter((r) => names.has(r.storeId));
+    const open = openRows.filter((r) => names.has(r.storeId));
     const rows = stores.sort(byStoreCode).map((s) => {
       const mine = all.filter((r) => r.storeId === s.id);
       const last = mine[0];

@@ -89,7 +89,12 @@ describe('StoresController 목록 · 상세', () => {
 
   it('보기 권한이 있으면 목록을 부르고, 부른 사람을 같이 넘긴다', async () => {
     await ctrl.list(reviewer);
-    expect(service.list).toHaveBeenCalledWith(reviewer);
+    expect(service.list).toHaveBeenCalledWith(reviewer, false);
+  });
+
+  it('폐업 매장은 매장 메뉴(?closed=1)에서만 같이 부른다', async () => {
+    await ctrl.list(reviewer, '1');
+    expect(service.list).toHaveBeenLastCalledWith(reviewer, true);
   });
 
   it('상세도 부른 사람을 같이 넘긴다', async () => {

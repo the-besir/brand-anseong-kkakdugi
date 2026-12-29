@@ -99,7 +99,10 @@ export class OrdersService {
           gte: dbDate(q.from ?? addDays(today, -190)),
           lte: dbDate(q.to ?? today),
         },
-        ...(q.storeId ? { storeId: q.storeId } : {}),
+        // 폐업 매장 발주는 매장 메뉴에서만 (매장을 콕 집어 물으면 보여 준다)
+        ...(q.storeId
+          ? { storeId: q.storeId }
+          : { store: { status: { not: 'CLOSED' } } }),
       },
       include: { items: true, store: { select: { name: true } } },
       orderBy: [{ orderDate: 'desc' }, { createdAt: 'desc' }],

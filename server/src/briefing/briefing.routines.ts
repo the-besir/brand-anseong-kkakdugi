@@ -195,7 +195,7 @@ export class BriefingRoutines {
   /** 거래처를 뺀 매장 이름 */
   private async storeNames() {
     const L = await this.prisma.store.findMany({
-      where: { type: { not: 'PARTNER' } },
+      where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
       select: { id: true, name: true },
     });
     return new Map(L.map((s) => [s.id, s.name]));

@@ -42,6 +42,7 @@ import {
   templateList,
   templateOf,
 } from './templates';
+import { closedStoreIds } from '../common/closed-stores';
 
 type Full = Contract & { signers: ContractSigner[] };
 /** 종이 · PDF 로 받아 둔 계약서 (서명 절차 없음) */
@@ -93,8 +94,15 @@ export class ContractsService {
   // ───────── 본사
 
   async list(kind?: string) {
+    // 폐업 매장 계약서는 매장 메뉴에서만 (매장 없는 계약서는 그대로)
+    const closed = await closedStoreIds(this.prisma);
     const rows = await this.prisma.contract.findMany({
-      where: kind ? { kind } : {},
+      where: {
+        ...(kind ? { kind } : {}),
+        ...(closed.length
+          ? { OR: [{ storeId: null }, { storeId: { notIn: closed } }] }
+          : {}),
+      },
       include: { signers: { orderBy: { sortOrder: 'asc' } } },
       orderBy: { updatedAt: 'desc' },
       take: 300,

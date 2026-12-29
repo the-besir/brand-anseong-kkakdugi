@@ -46,7 +46,7 @@ export function StoresN() {
   const [err, setErr] = useState('');
   const reload = useCallback(() => {
     setErr('');
-    api<Store[]>('stores')
+    api<Store[]>('stores?closed=1')
       .then(setRows)
       .catch((e: Error) => {
         toast(e.message);

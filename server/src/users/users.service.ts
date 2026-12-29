@@ -29,7 +29,9 @@ import type {
 const userInclude = {
   permissions: true,
   stores: {
-    include: { store: { select: { id: true, code: true, name: true } } },
+    include: {
+      store: { select: { id: true, code: true, name: true, status: true } },
+    },
   },
 } satisfies Prisma.UserInclude;
 
@@ -52,9 +54,15 @@ function view(u: UserRow) {
     permissions: Object.fromEntries(
       u.permissions.map((p) => [p.menu, p.access]),
     ),
-    stores: u.stores.map((s) => s.store),
+    stores: u.stores.map(({ store: { status: _status, ...s } }) => s),
   };
 }
+
+/** 폐업 매장만 가진 점주 (계정 목록에서 뺀다. 매장 메뉴에서 다룬다) */
+const onlyClosed = (u: UserRow) =>
+  u.kind === 'OWNER' &&
+  u.stores.length > 0 &&
+  u.stores.every((s) => s.store.status === 'CLOSED');
 
 @Injectable()
 export class UsersService {
@@ -69,7 +77,7 @@ export class UsersService {
       include: userInclude,
       orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
     });
-    return rows.map(view);
+    return rows.filter((u) => !onlyClosed(u)).map(view);
   }
 
   async createHq(actor: AuthUser, d: CreateHqUserDto) {
@@ -256,17 +264,23 @@ export class UsersService {
     });
     const stores = await this.prisma.store.findMany({
       where: { id: { in: rows.map((r) => r.storeId) } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, status: true },
     });
-    return rows.map((r) => ({
-      id: r.id,
-      store: stores.find((s) => s.id === r.storeId) ?? null,
-      name: r.name,
-      phone: decryptForView(r.phone),
-      status: r.status,
-      handledAt: r.handledAt,
-      createdAt: r.createdAt,
-    }));
+    // 폐업 매장에서 온 계정 요청은 뺀다
+    const closed = new Set(
+      stores.filter((s) => s.status === 'CLOSED').map((s) => s.id),
+    );
+    return rows
+      .filter((r) => !closed.has(r.storeId))
+      .map((r) => ({
+        id: r.id,
+        store: stores.find((s) => s.id === r.storeId) ?? null,
+        name: r.name,
+        phone: decryptForView(r.phone),
+        status: r.status,
+        handledAt: r.handledAt,
+        createdAt: r.createdAt,
+      }));
   }
 
   async setAccountRequestStatus(actor: AuthUser, id: string, status: string) {

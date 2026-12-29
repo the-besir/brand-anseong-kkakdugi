@@ -62,9 +62,11 @@ export class StoresService {
     }
   }
 
-  /** actor 가 매장 메뉴 수정 권한이 없으면 점주 연락처 · 사업자 정보를 비운다 */
-  async list(actor: AuthUser) {
-    const rows = await this.prisma.store.findMany();
+  /** actor 가 매장 메뉴 수정 권한이 없으면 점주 연락처 · 사업자 정보를 비운다. 폐업 매장은 withClosed(매장 메뉴)일 때만 */
+  async list(actor: AuthUser, withClosed = false) {
+    const rows = await this.prisma.store.findMany({
+      where: withClosed ? undefined : { status: { not: 'CLOSED' } },
+    });
     const full = canSeeOwnerInfo(actor);
     return rows
       .sort(byStoreCode)

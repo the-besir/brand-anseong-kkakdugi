@@ -669,8 +669,9 @@ export class ChatService {
 
   /** 바뀌는 안내: 지금 시각, 말하는 사람, 매장 목록 */
   private async context(user: AuthUser) {
+    // 폐업 매장은 매장 메뉴에서만 다룬다
     const stores = await this.prisma.store.findMany({
-      where: { type: { not: 'PARTNER' } },
+      where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
       select: { id: true, name: true, type: true, status: true },
       orderBy: { code: 'asc' },
     });

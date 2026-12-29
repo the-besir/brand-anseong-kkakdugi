@@ -131,8 +131,11 @@ export class BillingService {
       this.liveBills('ROYALTY', period),
       this.settings(),
     ]);
+    // 폐업 매장은 그 달 받을 로열티가 있을 때만 (매출이 있거나 이미 청구서를 만들었으면)
     const rows = stores
-      .filter((st) => st.status !== 'CLOSED' || sales.has(st.id))
+      .filter(
+        (st) => st.status !== 'CLOSED' || sales.has(st.id) || bills.has(st.id),
+      )
       .sort(byStoreCode)
       .map((st) => {
         const sale = sales.get(st.id) ?? null;
@@ -300,7 +303,15 @@ export class BillingService {
 
   async list(q: BillQueryDto) {
     const where: Prisma.BillingWhereInput = {
-      ...(q.storeId ? { storeId: q.storeId } : {}),
+      // 폐업 매장 청구서는 받을 돈이 남았을 때만 (매장을 콕 집어 물으면 다 보여 준다)
+      ...(q.storeId
+        ? { storeId: q.storeId }
+        : {
+            OR: [
+              { store: { status: { not: 'CLOSED' } } },
+              { status: { in: ['ISSUED', 'PARTIAL'] } },
+            ],
+          }),
       ...(q.issued
         ? {
             issuedAt: {

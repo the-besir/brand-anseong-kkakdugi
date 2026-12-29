@@ -22,10 +22,11 @@ import { StoresService } from './stores.service';
 export class StoresController {
   constructor(private readonly stores: StoresService) {}
 
+  /** 폐업 매장은 매장 메뉴(?closed=1)에서만 보인다. 다른 메뉴는 기본 목록이라 빠진다 */
   @Get()
-  list(@CurrentUser() actor: AuthUser) {
+  list(@CurrentUser() actor: AuthUser, @Query('closed') closed?: string) {
     assertCanListStores(actor);
-    return this.stores.list(actor);
+    return this.stores.list(actor, closed === '1');
   }
 
   /** 매장 주소 → 좌표 (매장 정보 창의 주소 검색) */

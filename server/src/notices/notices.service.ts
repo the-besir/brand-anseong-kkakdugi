@@ -95,6 +95,7 @@ export class NoticesService {
     const all = await this.prisma.store.findMany({
       where: {
         id: { in: [...new Set([...ids, ...n.acks.map((a) => a.storeId)])] },
+        status: { not: 'CLOSED' },
       },
       select: { id: true, code: true, name: true, type: true, status: true },
     });
@@ -602,9 +603,11 @@ export class NoticesService {
     n: Notice & { targets: NoticeTarget[] },
     stores: StoreLite[],
   ) {
+    // 폐업 매장은 받는 매장 수 · 응답 · 다시 알림에서 뺀다 (stores 는 운영 매장만)
+    const live = new Set(stores.map((s) => s.id));
     return n.allStores
       ? stores.map((s) => s.id)
-      : n.targets.map((t) => t.storeId);
+      : n.targets.map((t) => t.storeId).filter((id) => live.has(id));
   }
 
   private async checkTargets(d: NoticeDto) {

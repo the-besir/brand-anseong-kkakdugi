@@ -67,7 +67,7 @@ function StoresLegacy() {
   const [edit, setEdit] = useState<Partial<Store> | null>(null);
 
   const reload = useCallback(() => {
-    api<Store[]>('stores')
+    api<Store[]>('stores?closed=1')
       .then(setRows)
       .catch((e: Error) => toast(e.message));
   }, []);

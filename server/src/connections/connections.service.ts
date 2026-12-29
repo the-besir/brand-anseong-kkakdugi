@@ -12,6 +12,7 @@ import { decryptField, encryptField } from '../common/crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { igTokenKind } from '../mkt/meta-rules';
 import type { ConnectionDto, RecheckDto, TokenDto } from './connections.dto';
+import { closedStoreIds } from '../common/closed-stores';
 
 /** 운영사(더비서) 계정: 브랜드 직원에게 보이지 않고 운영사만 바꾼다 (오픈업: 대표 개인 휴대폰 번호) */
 const OPERATOR_KINDS: readonly string[] = ['openub'];
@@ -135,7 +136,9 @@ export class ConnectionsService {
       }),
       this.storeNames(),
     ]);
-    return rows.map((a) => view(a, stores));
+    // 폐업 매장 계정은 매장 메뉴에서만 보인다
+    const closed = new Set(await closedStoreIds(this.prisma));
+    return rows.filter((a) => !closed.has(a.scope)).map((a) => view(a, stores));
   }
 
   async save(actor: AuthUser, d: ConnectionDto) {

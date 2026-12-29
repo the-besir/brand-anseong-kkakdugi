@@ -466,7 +466,7 @@ export class AttendService {
     const { from, to } = payRange(month);
     const [stores, punches, payrolls, config] = await Promise.all([
       this.prisma.store.findMany({
-        where: { type: { not: 'PARTNER' } },
+        where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
         include: { attendSite: true },
         orderBy: { code: 'asc' },
       }),

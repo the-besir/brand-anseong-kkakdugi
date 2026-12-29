@@ -49,6 +49,7 @@ import {
   type DraftChannel,
 } from './reply-draft';
 import { reviewSentiment, sentiment } from './sentiment';
+import { notClosedStoreId } from '../common/closed-stores';
 
 const DAY = 86_400_000;
 const TODO = ['none', 'drafting', 'failed'];
@@ -347,6 +348,7 @@ export class MktService implements OnModuleInit {
       this.prisma.review.findMany({
         where: {
           replyStatus: 'none',
+          ...(await notClosedStoreId(this.prisma)),
           OR: [
             { writtenAt: { gte: since } },
             { writtenAt: null, firstSeenAt: { gte: since } },
@@ -771,7 +773,9 @@ export class MktService implements OnModuleInit {
       ch === 'all' || ch === 'nv'
         ? this.prisma.review.findMany({
             where: {
-              ...(q.storeId ? { storeId: q.storeId } : {}),
+              ...(q.storeId
+                ? { storeId: q.storeId }
+                : await notClosedStoreId(this.prisma)),
               ...(statusIn ? { replyStatus: { in: statusIn } } : {}),
             },
             orderBy: [{ writtenAt: 'desc' }, { firstSeenAt: 'desc' }],

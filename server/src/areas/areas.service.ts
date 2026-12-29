@@ -5,6 +5,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { centerOf, parseShape } from './area-rules';
 import type { AreaDto } from './areas.dto';
+import { closedStoreIds } from '../common/closed-stores';
 
 const view = (a: Area) => ({
   id: a.id,
@@ -37,7 +38,11 @@ export class AreasService {
     const rows = await this.prisma.area.findMany({
       orderBy: { updatedAt: 'desc' },
     });
-    return rows.map(view);
+    // 폐업 매장은 매장 메뉴에서만 보인다: 그 매장 영업지역이던 상권은 매장 없는 상권으로 보인다
+    const closed = new Set(await closedStoreIds(this.prisma));
+    return rows.map((a) =>
+      view(a.storeId && closed.has(a.storeId) ? { ...a, storeId: null } : a),
+    );
   }
 
   async create(actor: AuthUser, d: AreaDto) {
