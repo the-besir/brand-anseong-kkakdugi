@@ -18,7 +18,6 @@ import { MKT_PAGES, igHandle, openStores, today, type Store } from '../common';
 import {
   CH_KO,
   PST_BASE,
-  PST_SLOT,
   PST_TAGS,
   T_ST,
   dtKo,
@@ -53,7 +52,8 @@ import { DateTimeField } from '@/components/date-field';
 
 /**
  * 마케팅 > 전 매장 게시물 (/mkt/post) 2차.
- * 먼저 답하는 것: 무엇을(사진 · 영상) → 어떤 글로 → 어느 매장에 → 언제 올리나, 그리고 올린 게시물이 어디까지 갔나.
+ * 더비서 라이트 '게시글 만들기'와 같은 순서(2026-12-30): 사진 · 영상을 한 번 넣고 → 어느 매장에 → 어떻게(게시물 · 릴스 · 스토리 · 스레드) → 글 → 매장별 글 → 언제.
+ * 서버는 칸(post · reel · story · th)마다 미디어를 받으므로, 올릴 때 화면이 넣은 것을 칸마다 나눠 보낸다 (toSlots).
  * 모양은 Krea 업로드 화면에서 가져온 원리:
  *  - 빈 올리기 칸은 회색 덩어리 하나(그림 · 한 줄 · 규칙 · 올리기). 넣으면 칸이 줄고 사진은 흰 위에 크게
  *  - 지난 사진 고르기 창은 고른 순서를 번호로
@@ -62,13 +62,6 @@ import { DateTimeField } from '@/components/date-field';
  * 데이터 · 처리는 옛 화면(post.tsx)과 같다: files/upload · mkt/posts · mkt/posts/captions · mkt/posts/:id/(schedule|now|cancel|retry)
  */
 
-const SLOTS: Slot[] = ['post', 'reel', 'story', 'th'];
-const SLOT_SHORT: Record<Slot, string> = {
-  post: '인스타 게시물',
-  reel: '릴스',
-  story: '스토리',
-  th: '스레드',
-};
 const SLOT_TAG: Record<Slot, string> = {
   post: '게시물',
   reel: '릴스',
@@ -80,8 +73,48 @@ const ACCEPT = {
   video: 'video/mp4,video/quicktime',
   any: 'image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime',
 } as const;
-const kindWord = (k: 'image' | 'video' | 'any') =>
-  k === 'video' ? '영상' : k === 'image' ? '사진' : '사진 · 영상';
+/** 한 게시물에 넣을 수 있는 사진 · 영상 수 (인스타 · 스레드 묶음 최대) */
+const MAX_MD = 10;
+
+/** 넣은 사진 · 영상 한 개. 인스타 게시물 비율(4:5 ~ 1.91:1)에 맞춰 자른 사진이 따로 있으면 feed */
+type Mx = Md & { feed?: Md };
+
+/** 어떻게 올릴까요 (라이트와 같은 네 가지) */
+type Ch = 'ig' | 'reel' | 'story' | 'th';
+const CHS: Ch[] = ['ig', 'reel', 'story', 'th'];
+const CH_LABEL: Record<Ch, string> = {
+  ig: '인스타 게시물',
+  reel: '릴스',
+  story: '스토리',
+  th: '스레드',
+};
+
+/** 넣은 것을 칸마다 나눈다: 게시물은 사진(잘린 것), 릴스는 첫 영상, 스토리는 첫 번째 1개, 스레드는 사진(없으면 영상 1개) */
+function toSlots(md: Mx[]): Record<Slot, Md[]> {
+  const img = md.filter((m) => m.type === 'image');
+  const vid = md.filter((m) => m.type === 'video');
+  return {
+    post: img.slice(0, MAX_MD).map((m) => m.feed ?? m),
+    reel: vid.slice(0, 1),
+    story: md.slice(0, 1),
+    th: img.length ? img.slice(0, MAX_MD) : vid.slice(0, 1),
+  };
+}
+
+/** 그 방식으로 올릴 수 있는지, 아래 작은 글 */
+function chState(c: Ch, md: Mx[]): [boolean, string] {
+  const img = md.some((m) => m.type === 'image');
+  const vid = md.some((m) => m.type === 'video');
+  if (c === 'ig')
+    return img ? [true, '사진 · 4:5로 맞춰요'] : [false, '사진을 넣으면'];
+  if (c === 'reel')
+    return vid ? [true, '첫 번째 영상'] : [false, '영상을 넣으면'];
+  if (c === 'story')
+    return md.length
+      ? [true, '첫 번째 1개 · 24시간']
+      : [false, '사진 · 영상을 넣으면'];
+  return [true, md.length ? '글 + 사진' : '글만'];
+}
 
 /** 게시물 상태 → 점 색 · 말 */
 const P_TONE: Record<PStatus, [Tone, string]> = {
@@ -190,14 +223,10 @@ function useDrop(onFiles: (f: File[]) => void) {
 
 /** 파일 고르기 버튼 (label 안에 숨은 input) */
 function PickBtn({
-  k,
-  multi,
   cls,
   children,
   onFiles,
 }: {
-  k: Slot;
-  multi: boolean;
   cls: string;
   children: ReactNode;
   onFiles: (f: File[]) => void;
@@ -207,8 +236,8 @@ function PickBtn({
       <input
         type="file"
         hidden
-        multiple={multi}
-        accept={ACCEPT[PST_SLOT[k][2]]}
+        multiple
+        accept={ACCEPT.any}
         onChange={(e) => {
           const f = e.target.files ? Array.from(e.target.files) : [];
           e.target.value = '';
@@ -220,143 +249,30 @@ function PickBtn({
   );
 }
 
-/* ---------- 올리기 칸 B(네 칸 받침) · C(줄 목록)의 한 칸 ---------- */
-interface SlotProps {
-  k: Slot;
-  M: Md[];
-  left: number;
-  thOn: boolean;
-  thumbs: ReactNode;
-  thTools: ReactNode;
-  onFiles: (f: File[]) => void;
-  onPast: () => void;
-}
-function CellB({
-  k,
-  M,
-  left,
-  thOn,
-  thumbs,
-  thTools,
-  onFiles,
-  onPast,
-}: SlotProps) {
-  const [nm, hint, kind, max] = PST_SLOT[k];
-  const d = useDrop(onFiles);
-  const on = k === 'th' ? thOn : M.length > 0;
-  return (
-    <div
-      className={`tb-pst-cell${d.over ? ' is-over' : ''}${on ? ' is-on' : ''}`}
-      {...d.bind}
-    >
-      <header>
-        <b>{nm}</b>
-        <span>
-          {M.length
-            ? `${M.length}${M[0].type === 'video' ? '개 영상' : '장'}`
-            : k === 'th' && thOn
-              ? '글만'
-              : '비어 있음'}
-        </span>
-      </header>
-      {M.length ? (
-        <div className="tb-pst-ths is-s">
-          {thumbs}
-          {left > 0 ? (
-            <PickBtn k={k} multi={max > 1} cls="tb-pst-plus" onFiles={onFiles}>
-              <Icon name="up" size={16} />
-              <span className="tb-sr">더 넣기</span>
-            </PickBtn>
-          ) : null}
-        </div>
-      ) : (
-        <PickBtn k={k} multi={max > 1} cls="tb-pst-cell-in" onFiles={onFiles}>
-          <Icon name="image" size={24} />
-          <b>{kindWord(kind)} 넣기</b>
-          <span>끌어다 놓아도 돼요</span>
-        </PickBtn>
-      )}
-      <footer>
-        <span>{hint}</span>
-        {left > 0 ? (
-          <button type="button" className="tb-btn tb-btn-text" onClick={onPast}>
-            지난 게시물에서
-          </button>
-        ) : null}
-      </footer>
-      {thTools}
-    </div>
-  );
-}
-function RowC({ k, M, left, thumbs, thTools, onFiles, onPast }: SlotProps) {
-  const [nm, hint, kind, max] = PST_SLOT[k];
-  const d = useDrop(onFiles);
-  return (
-    <li className={`tb-pst-line${d.over ? ' is-over' : ''}`} {...d.bind}>
-      <div className="tb-pst-line-h">
-        <b>{nm}</b>
-        <span>{hint}</span>
-        {thTools}
-      </div>
-      <div className="tb-pst-ths is-s">
-        {M.length ? (
-          thumbs
-        ) : (
-          <span className="tb-pst-none">비어 있어요 · 끌어다 놓아도 돼요</span>
-        )}
-      </div>
-      <div className="tb-pst-line-a">
-        {left > 0 ? (
-          <>
-            <button type="button" className="tb-btn is-s" onClick={onPast}>
-              지난 게시물에서
-            </button>
-            <PickBtn
-              k={k}
-              multi={max > 1}
-              cls="tb-btn is-s tb-btn-dark"
-              onFiles={onFiles}
-            >
-              <Icon name="up" size={16} />
-              {kindWord(kind)} 넣기
-            </PickBtn>
-          </>
-        ) : (
-          <span className="tb-pst-none">다 찼어요</span>
-        )}
-      </div>
-    </li>
-  );
-}
-
 /* ---------- 지난 게시물 사진에서 고르기 (고른 순서를 번호로) ---------- */
 function PastPicker({
   posts,
-  k,
   room,
   onPick,
   onClose,
 }: {
   posts: PostRow[];
-  k: Slot;
   room: number;
   onPick: (m: Md[]) => void;
   onClose: () => void;
 }) {
-  const kind = PST_SLOT[k][2];
   const pool = useMemo(() => {
     const seen = new Set<string>();
     const L: (Md & { from: string })[] = [];
     posts.forEach((p) =>
       p.media.forEach((m) => {
         if (!m.url || !m.fileId || seen.has(m.fileId)) return;
-        if (kind !== 'any' && m.type !== kind) return;
         seen.add(m.fileId);
         L.push({ url: m.url, type: m.type, fileId: m.fileId, from: p.title });
       }),
     );
     return L;
-  }, [posts, kind]);
+  }, [posts]);
   const [sel, setSel] = useState<string[]>([]);
   const max = Math.max(0, room);
   const tap = (id: string) =>
@@ -370,14 +286,14 @@ function PastPicker({
   return (
     <MktDialog
       wide
-      title={`지난 게시물 ${kindWord(kind)}에서 고르기`}
+      title="지난 게시물 사진 · 영상에서 고르기"
       onClose={onClose}
       foot={
         <>
           <span className="tb-pst-pick-n">
             {sel.length
               ? `${sel.length}개 골랐어요 · 누른 순서대로 넣어요`
-              : `${SLOT_SHORT[k]} 칸에 ${max}개까지 넣을 수 있어요`}
+              : `${max}개까지 더 넣을 수 있어요`}
           </span>
           <button type="button" className="tb-btn" onClick={onClose}>
             닫기
@@ -426,7 +342,7 @@ function PastPicker({
           })}
         </ul>
       ) : (
-        <MktEmpty head={`쓸 수 있는 지난 ${kindWord(kind)}이 없어요`}>
+        <MktEmpty head="쓸 수 있는 지난 사진 · 영상이 없어요">
           새로 올리면 다음부터 여기서 고를 수 있어요.
         </MktEmpty>
       )}
@@ -717,21 +633,20 @@ function Cover({ p, size }: { p: PostRow; size: 's' | 'l' }) {
 
 export function PostN({ rows }: { rows: Store[] | null }) {
   const router = useRouter();
-  const upv = useOption('mkt_pst_up');
   const lv = useOption('mkt_pst_list');
   const open = openStores(rows);
   const T = useMemo(() => pstTargets(open), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const no = open.filter((s) => !igHandle(s.links?.insta));
 
-  const [md, setMd] = useState<Record<Slot, Md[]>>({
-    post: [],
-    reel: [],
-    story: [],
-    th: [],
+  const [md, setMd] = useState<Mx[]>([]);
+  /** 어떻게 올릴까요. 사람이 한 번 고치면(touched) 넣은 것에 따라 바꾸지 않는다 */
+  const [kinds, setKinds] = useState<Record<Ch, boolean>>({
+    ig: true,
+    reel: true,
+    story: false,
+    th: true,
   });
-  const [cur, setCur] = useState<Slot>('post');
-  const [thOn, setThOn] = useState(true);
-  const [thUseIg, setThUseIg] = useState(true);
+  const touched = useRef(false);
   const [title, setTitle] = useState('');
   const [base, setBase] = useState(PST_BASE);
   const [tags, setTags] = useState(PST_TAGS);
@@ -746,7 +661,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   const [up, setUp] = useState(0);
   const [posts, setPosts] = useState<PostRow[] | null>(null);
   const [storage, setStorage] = useState<boolean | null>(null);
-  const [past, setPast] = useState<Slot | null>(null);
+  const [past, setPast] = useState(false);
   const [ask, setAsk] = useState(false);
   const [lf, setLf] = useState<LF>('all');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -786,85 +701,96 @@ export function PostN({ rows }: { rows: Store[] | null }) {
 
   const selT = T.filter((t) => sel[t.key]);
   const selN = selT.length;
-  const chs = {
-    ig: md.post.length > 0,
-    reel: md.reel.length > 0,
-    story: md.story.length > 0,
-    th: thOn,
+  /** 실제로 올릴 방식 = 고른 것 중 넣은 것으로 올릴 수 있는 것 */
+  const chs = Object.fromEntries(
+    CHS.map((c) => [c, kinds[c] && chState(c, md)[0]]),
+  ) as Record<Ch, boolean>;
+  const chList = CHS.filter((c) => chs[c]);
+  const firstImg = md[0] ?? null;
+  const nMd = md.length;
+  const nFeed = md.filter((m) => m.type === 'image').length;
+  // 처음엔 넣은 것에 맞춰 고른다: 사진이 있으면 게시물, 영상이 있으면 릴스
+  const hasImg = nFeed > 0;
+  const hasVid = md.some((m) => m.type === 'video');
+  useEffect(() => {
+    if (touched.current) return;
+    setKinds((k) => ({ ...k, ig: hasImg, reel: hasVid }));
+  }, [hasImg, hasVid]);
+  const toggleCh = (c: Ch) => {
+    touched.current = true;
+    setKinds((k) => ({ ...k, [c]: !k[c] }));
   };
-  const firstImg = md.post[0] || md.reel[0] || md.story[0] || md.th[0] || null;
-  const nMd = md.post.length + md.reel.length + md.story.length + md.th.length;
   const nx = pstNextSlot();
   const nxText = `${ymd(nx) === today() ? '오늘' : '내일'} ${hm(nx)}`;
 
-  /* ----- 사진 · 영상 넣기 (옛 화면과 같은 처리) ----- */
-  const pick = async (k: Slot, files: File[]) => {
-    const [, , kind, max] = PST_SLOT[k];
-    const ok = files.filter((f) =>
-      kind === 'image'
-        ? f.type.startsWith('image/')
-        : kind === 'video'
-          ? f.type.startsWith('video/')
-          : /^(image|video)\//.test(f.type),
-    );
-    if (ok.length < files.length)
-      toast(`${SLOT_SHORT[k]} 칸에는 ${kindWord(kind)}만 넣을 수 있어요`);
-    if (!ok.length) return;
-    const list = k === 'post' ? await Promise.all(ok.map(fitFeed)) : ok;
-    if (list.some((f, i) => f !== ok[i]))
-      toast(
-        '인스타 게시물 비율(세로 4:5 ~ 가로 1.91:1)에 맞게 가운데를 잘랐어요',
-      );
-    const add = list.map((f) => ({
+  /* ----- 사진 · 영상 넣기: 한 번 넣으면 게시물 · 릴스 · 스토리 · 스레드가 같이 쓴다 ----- */
+  /** 파일 하나 올리고 끝나면 id 를 채운다. 실패하면 그 칸을 뺀다 */
+  const send = (f: File, local: string, feed: boolean) => {
+    setUp((n) => n + 1);
+    uploadFile(f)
+      .then((r) =>
+        setMd((L) =>
+          L.map((x) =>
+            feed
+              ? x.feed?.url === local
+                ? { ...x, feed: { ...x.feed, fileId: r.id } }
+                : x
+              : x.url === local
+                ? { ...x, fileId: r.id }
+                : x,
+          ),
+        ),
+      )
+      .catch((e: Error) => {
+        toast(`${f.name}: ${e.message}`);
+        setMd((L) =>
+          L.filter((x) => (feed ? x.feed?.url !== local : x.url !== local)),
+        );
+      })
+      .finally(() => setUp((n) => n - 1));
+  };
+  const pick = async (files: File[]) => {
+    const ok = files.filter((f) => /^(image|video)\//.test(f.type));
+    if (ok.length < files.length) toast('사진이나 영상만 넣을 수 있어요');
+    const list = ok.slice(0, Math.max(0, MAX_MD - md.length));
+    if (list.length < ok.length)
+      toast(`사진 · 영상은 ${MAX_MD}개까지 넣을 수 있어요`);
+    if (!list.length) return;
+    // 인스타 게시물 비율에 안 맞는 사진은 잘린 것을 따로 만들어 게시물에만 쓴다 (스레드 · 스토리는 원본)
+    const fit = await Promise.all(list.map(fitFeed));
+    const add: Mx[] = list.map((f, i) => ({
       url: URL.createObjectURL(f),
-      type: f.type.startsWith('video')
-        ? ('video' as const)
-        : ('image' as const),
+      type: f.type.startsWith('video') ? 'video' : 'image',
+      ...(fit[i] !== f
+        ? { feed: { url: URL.createObjectURL(fit[i]), type: 'image' as const } }
+        : {}),
     }));
-    setMd((m) => {
-      const c = m[k].concat(add);
-      const v = c.find((x) => x.type === 'video');
-      return { ...m, [k]: v ? [v] : c.slice(0, max) };
-    });
+    if (add.some((m) => m.feed))
+      toast(
+        '인스타 게시물에는 비율(세로 4:5 ~ 가로 1.91:1)에 맞게 가운데를 잘라 올려요',
+      );
+    setMd((L) => [...L, ...add].slice(0, MAX_MD));
     list.forEach((f, i) => {
-      const local = add[i].url;
-      setUp((n) => n + 1);
-      uploadFile(f)
-        .then((r) =>
-          setMd((m) => ({
-            ...m,
-            [k]: m[k].map((x) =>
-              x.url === local ? { ...x, fileId: r.id } : x,
-            ),
-          })),
-        )
-        .catch((e: Error) => {
-          toast(`${f.name}: ${e.message}`);
-          setMd((m) => ({ ...m, [k]: m[k].filter((x) => x.url !== local) }));
-        })
-        .finally(() => setUp((n) => n - 1));
+      send(f, add[i].url, false);
+      if (add[i].feed) send(fit[i], add[i].feed!.url, true);
     });
   };
-  const addPast = (k: Slot, L: Md[]) =>
+  const addPast = (L: Md[]) =>
+    setMd((m) =>
+      m
+        .concat(L.filter((x) => !m.some((y) => y.fileId === x.fileId)))
+        .slice(0, MAX_MD),
+    );
+  const mv = (i: number, d: number) =>
     setMd((m) => {
-      const c = m[k].concat(
-        L.filter((x) => !m[k].some((y) => y.fileId === x.fileId)),
-      );
-      const v = c.find((x) => x.type === 'video');
-      return { ...m, [k]: v ? [v] : c.slice(0, PST_SLOT[k][3]) };
-    });
-  const mv = (k: Slot, i: number, d: number) =>
-    setMd((m) => {
-      const a = m[k].slice();
+      const a = m.slice();
       const j = i + d;
       if (j < 0 || j >= a.length) return m;
       [a[i], a[j]] = [a[j], a[i]];
-      return { ...m, [k]: a };
+      return a;
     });
-  const rm = (k: Slot, i: number) =>
-    setMd((m) => ({ ...m, [k]: m[k].filter((_, x) => x !== i) }));
-  const room = (k: Slot) =>
-    md[k].some((m) => m.type === 'video') ? 0 : PST_SLOT[k][3] - md[k].length;
+  const rm = (i: number) => setMd((m) => m.filter((_, x) => x !== i));
+  const room = MAX_MD - md.length;
 
   const ins = (t: string) => {
     const el = baseRef.current;
@@ -892,15 +818,9 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   /** AI 초안: 넣은 사진을 보고 게시물 이름 · 기본 글을 쓴다. 기본 글을 고쳐 뒀으면 그 내용을 메모로 같이 넘긴다 */
   const [drafting, setDrafting] = useState(false);
   const aiDraft = async () => {
-    const ids = [
-      ...new Set(
-        (['post', 'reel', 'story', 'th'] as Slot[]).flatMap((k) =>
-          md[k]
-            .filter((m) => m.type !== 'video' && m.fileId)
-            .map((m) => m.fileId!),
-        ),
-      ),
-    ];
+    const ids = md
+      .filter((m) => m.type !== 'video' && m.fileId)
+      .map((m) => m.fileId!);
     const hint = base.trim() && base !== PST_BASE ? base : '';
     if (!ids.length && !hint)
       return toast(
@@ -960,7 +880,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
       n === 4 &&
       fs < 4 &&
       selN &&
-      (md.post.length || md.reel.length) &&
+      (chs.ig || chs.reel) &&
       selT.some((t) => !(caps[t.key] ?? '').trim())
     )
       make();
@@ -970,7 +890,9 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   };
   const reset = () => {
     setPid(null);
-    setMd({ post: [], reel: [], story: [], th: [] });
+    setMd([]);
+    touched.current = false;
+    setKinds({ ig: true, reel: true, story: false, th: true });
     setTitle('');
     setBase(PST_BASE);
     setTags(PST_TAGS);
@@ -982,16 +904,12 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     setAsk(false);
   };
   const dto = () => {
-    const thMd = thOn && !md.th.length && thUseIg ? md.post : md.th;
-    const slots: [Slot, Md[]][] = [
-      ['post', md.post],
-      ['reel', md.reel],
-      ['story', md.story],
-      ['th', thOn ? thMd : []],
-    ];
-    const media = slots.flatMap(([slot, M]) =>
-      M.map((m, sort) => ({ fileId: m.fileId!, slot, sort })),
-    );
+    const S = toSlots(md);
+    const media = (Object.keys(S) as Slot[])
+      .filter((slot) => chs[slot === 'post' ? 'ig' : slot])
+      .flatMap((slot) =>
+        S[slot].map((m, sort) => ({ fileId: m.fileId!, slot, sort })),
+      );
     const targets = selT.flatMap((t) => {
       const b = {
         handle: t.handle,
@@ -1026,8 +944,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   /** 올리기 전에 막히는 것 (없으면 null) */
   const block = (): string | null => {
     if (up > 0) return '사진 · 영상을 아직 올리는 중이에요';
-    if (!chs.ig && !chs.reel && !chs.story && !chs.th)
-      return '올릴 것을 하나 이상 넣어 주세요';
+    if (!chList.length) return "'어떻게 올릴까요'에서 하나 이상 골라 주세요";
     if (!selN) return '올릴 매장 계정을 골라 주세요';
     if ((chs.ig || chs.reel) && selT.some((t) => !(caps[t.key] ?? '').trim()))
       return "'매장별 글 만들기'를 먼저 눌러 주세요";
@@ -1073,10 +990,24 @@ export function PostN({ rows }: { rows: Store[] | null }) {
       p.media
         .filter((m) => m.slot === slot && m.url)
         .map((m) => ({ url: m.url!, type: m.type, fileId: m.fileId }));
+    // 칸마다 나뉘어 저장된 것을 한 줄로 모은다. 게시물 사진(잘린 것)이 있으면 스레드 사진은 같은 사진으로 본다
+    const post = M('post');
+    const rest = [...M('reel'), ...M('story'), ...M('th')].filter(
+      (m) => !(post.length && m.type === 'image'),
+    );
+    const all: Mx[] = [];
+    for (const m of [...post, ...rest])
+      if (!all.some((x) => x.fileId === m.fileId)) all.push(m);
     setPid(p.id);
-    setMd({ post: M('post'), reel: M('reel'), story: M('story'), th: M('th') });
-    setThOn(p.targets.some((t) => t.channel === 'th'));
-    setThUseIg(false);
+    setMd(all.slice(0, MAX_MD));
+    touched.current = true;
+    const on = new Set(p.targets.map((t) => t.channel));
+    setKinds({
+      ig: on.has('ig'),
+      reel: on.has('reel'),
+      story: on.has('story'),
+      th: on.has('th'),
+    });
     setTitle(p.title);
     setBase(p.body);
     setTags(p.tags ?? '');
@@ -1143,164 +1074,19 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     }
   };
 
-  /* ----- 1. 올릴 것: 세 가지 모양 ----- */
-  const thTools = (
-    <div className="tb-pst-thopt">
-      <button
-        type="button"
-        className="tb-pst-tog"
-        aria-pressed={thOn}
-        onClick={() => setThOn(!thOn)}
-      >
-        <span className="tb-pst-box">
-          {thOn ? <Icon name="check" size={16} /> : null}
-        </span>
-        스레드에도 올리기
-      </button>
-      {thOn && !md.th.length ? (
-        <button
-          type="button"
-          className="tb-pst-tog"
-          aria-pressed={thUseIg}
-          onClick={() => setThUseIg(!thUseIg)}
-        >
-          <span className="tb-pst-box">
-            {thUseIg ? <Icon name="check" size={16} /> : null}
-          </span>
-          인스타 게시물 사진 같이 쓰기
-        </button>
-      ) : null}
-    </div>
-  );
-  const thumbs = (k: Slot, size: 'l' | 's') =>
-    md[k].map((m, i) => (
-      <Thumb
-        key={m.url}
-        m={m}
-        i={i}
-        n={md[k].length}
-        size={size}
-        onMove={(d) => mv(k, i, d)}
-        onRm={() => rm(k, i)}
-      />
-    ));
-
-  const dropA = useDrop((f) => void pick(cur, f));
-  const upA = () => {
-    const [nm, hint, kind, max] = PST_SLOT[cur];
-    const M = md[cur];
-    const left = room(cur);
-    return (
-      <div className="tb-pst-up is-a">
-        <div className="tb-pst-up-bar">
-          <MktSeg
-            label="올릴 칸"
-            value={cur}
-            onChange={setCur}
-            items={SLOTS.map(
-              (k) =>
-                [
-                  k,
-                  <>
-                    {SLOT_SHORT[k]}
-                    {md[k].length ? (
-                      <span className="tb-pst-cnt">{md[k].length}</span>
-                    ) : null}
-                  </>,
-                ] as const,
-            )}
-          />
-          <span className="tb-pst-rule">{hint}</span>
-        </div>
-        {M.length === 0 ? (
-          <div
-            className={`tb-pst-drop${dropA.over ? ' is-over' : ''}`}
-            {...dropA.bind}
-          >
-            <span className="tb-pst-art" aria-hidden="true">
-              <i />
-              <i />
-              <i>
-                <Icon name="image" size={24} />
-              </i>
-            </span>
-            <b>
-              {nm} {kindWord(kind)}을 여기로 끌어다 놓거나 올려 주세요
-            </b>
-            <span>{hint}</span>
-            <span className="tb-pst-drop-a">
-              <PickBtn
-                k={cur}
-                multi={max > 1}
-                cls="tb-btn tb-btn-pri"
-                onFiles={(f) => void pick(cur, f)}
-              >
-                <Icon name="up" size={16} />
-                {kindWord(kind)} 올리기
-              </PickBtn>
-              <button
-                type="button"
-                className="tb-btn"
-                onClick={() => setPast(cur)}
-              >
-                지난 게시물에서 고르기
-              </button>
-            </span>
-            {cur === 'th' ? thTools : null}
-          </div>
-        ) : (
-          <>
-            <div
-              className={`tb-pst-drop is-bar${dropA.over ? ' is-over' : ''}`}
-              {...dropA.bind}
-            >
-              <span>
-                <b>
-                  {M.length}
-                  {M[0].type === 'video' ? '개 영상' : '장'}
-                </b>{' '}
-                ·{' '}
-                {left > 0
-                  ? `${left}개 더 넣을 수 있어요. 끌어다 놓아도 돼요`
-                  : '더 넣을 수 없어요'}
-              </span>
-              {left > 0 ? (
-                <>
-                  <button
-                    type="button"
-                    className="tb-btn"
-                    onClick={() => setPast(cur)}
-                  >
-                    지난 게시물에서
-                  </button>
-                  <PickBtn
-                    k={cur}
-                    multi={max > 1}
-                    cls="tb-btn tb-btn-dark"
-                    onFiles={(f) => void pick(cur, f)}
-                  >
-                    <Icon name="up" size={16} />더 넣기
-                  </PickBtn>
-                </>
-              ) : null}
-            </div>
-            <div className="tb-pst-ths">{thumbs(cur, 'l')}</div>
-            {cur === 'th' ? thTools : null}
-          </>
-        )}
-      </div>
-    );
-  };
-  const slotProps = (k: Slot): SlotProps => ({
-    k,
-    M: md[k],
-    left: room(k),
-    thOn,
-    thumbs: thumbs(k, 's'),
-    thTools: k === 'th' ? thTools : null,
-    onFiles: (f) => void pick(k, f),
-    onPast: () => setPast(k),
-  });
+  /* ----- 1. 사진 · 영상: 큰 올리기 칸 하나 ----- */
+  const thumbs = md.map((m, i) => (
+    <Thumb
+      key={m.url}
+      m={m}
+      i={i}
+      n={md.length}
+      size="l"
+      onMove={(d) => mv(i, d)}
+      onRm={() => rm(i)}
+    />
+  ));
+  const dropA = useDrop((f) => void pick(f));
 
   /* ----- 맨 아래 받침: 준비 상태 ----- */
   const b = block();
@@ -1317,8 +1103,14 @@ export function PostN({ rows }: { rows: Store[] | null }) {
         : `${nxText} 예약`;
   const checks: [Tone, string][] = [
     [
-      nMd || thOn ? 'ok' : 'off',
-      nMd ? `사진 · 영상 ${nMd}개` : thOn ? '스레드 글만' : '올릴 것 없음',
+      nMd || chs.th ? 'ok' : 'off',
+      nMd ? `사진 · 영상 ${nMd}개` : chs.th ? '스레드 글만' : '올릴 것 없음',
+    ],
+    [
+      chList.length ? 'ok' : 'off',
+      chList.length
+        ? chList.map((c) => SLOT_TAG[c === 'ig' ? 'post' : c]).join(' · ')
+        : '올릴 방식 안 고름',
     ],
     [selN ? 'ok' : 'off', selN ? `매장 계정 ${selN}곳` : '매장 안 고름'],
     [
@@ -1340,9 +1132,18 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   const cur2 = dlg ? (L.find((p) => p.id === dlg) ?? null) : null;
   const fixP = fixId ? (L.find((p) => p.id === fixId) ?? null) : null;
 
-  const step = (n: number, t: string, d?: ReactNode, a?: ReactNode) => (
+  /** 단계 머리. 다 채우면 번호 자리가 체크로 바뀐다 (라이트와 같이) */
+  const step = (
+    n: number,
+    t: string,
+    d?: ReactNode,
+    a?: ReactNode,
+    done?: boolean,
+  ) => (
     <header className="tb-pst-h">
-      <span className="tb-pst-n">{n}</span>
+      <span className={`tb-pst-n${done ? ' is-done' : ''}`}>
+        {done ? <Icon name="check" size={16} /> : n}
+      </span>
       <h2>{t}</h2>
       {d ? <p>{d}</p> : null}
       {a ? <div className="tb-pst-ha">{a}</div> : null}
@@ -1370,28 +1171,144 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     ) : null;
   const sec1 = (
     <section className="tb-pst-sec">
-      {step(1, '올릴 사진 · 영상', '칸마다 따로 넣어요. 넣은 칸만 올라가요')}
-      {upv === 'b' ? (
-        <div className="tb-pst-up is-b">
-          {SLOTS.map((k) => (
-            <CellB key={k} {...slotProps(k)} />
-          ))}
-        </div>
-      ) : upv === 'c' ? (
-        <ul className="tb-pst-up is-c">
-          {SLOTS.map((k) => (
-            <RowC key={k} {...slotProps(k)} />
-          ))}
-        </ul>
-      ) : (
-        upA()
+      {step(
+        1,
+        '사진 · 영상',
+        `한 번 넣으면 게시물 · 릴스 · 스토리 · 스레드에 같이 써요 · ${MAX_MD}개까지`,
+        undefined,
+        nMd > 0,
       )}
+      <div className="tb-pst-up is-a">
+        {md.length === 0 ? (
+          <div
+            className={`tb-pst-drop${dropA.over ? ' is-over' : ''}`}
+            {...dropA.bind}
+          >
+            <span className="tb-pst-art" aria-hidden="true">
+              <i />
+              <i />
+              <i>
+                <Icon name="image" size={24} />
+              </i>
+            </span>
+            <b>사진 · 영상을 여기로 끌어다 놓거나 올려 주세요</b>
+            <span>
+              첫 번째가 대표예요. 릴스는 영상, 스토리는 첫 번째 1개가 올라가요
+            </span>
+            <span className="tb-pst-drop-a">
+              <PickBtn cls="tb-btn tb-btn-pri" onFiles={(f) => void pick(f)}>
+                <Icon name="up" size={16} />
+                사진 · 영상 올리기
+              </PickBtn>
+              <button
+                type="button"
+                className="tb-btn"
+                onClick={() => setPast(true)}
+              >
+                지난 게시물에서 고르기
+              </button>
+            </span>
+          </div>
+        ) : (
+          <>
+            <div
+              className={`tb-pst-drop is-bar${dropA.over ? ' is-over' : ''}`}
+              {...dropA.bind}
+            >
+              <span>
+                <b>{md.length}개</b> ·{' '}
+                {room > 0
+                  ? `${room}개 더 넣을 수 있어요. 끌어다 놓아도 돼요`
+                  : '더 넣을 수 없어요'}
+              </span>
+              {room > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    className="tb-btn"
+                    onClick={() => setPast(true)}
+                  >
+                    지난 게시물에서
+                  </button>
+                  <PickBtn
+                    cls="tb-btn tb-btn-dark"
+                    onFiles={(f) => void pick(f)}
+                  >
+                    <Icon name="up" size={16} />더 넣기
+                  </PickBtn>
+                </>
+              ) : null}
+            </div>
+            <div className="tb-pst-ths">{thumbs}</div>
+            {base === PST_BASE && !title ? (
+              <div className="tb-pst-ai">
+                <button
+                  type="button"
+                  className="tb-btn tb-btn-dark"
+                  disabled={drafting || up > 0}
+                  onClick={() =>
+                    void aiDraft().then(() =>
+                      document
+                        .getElementById('pst-text')
+                        ?.scrollIntoView({
+                          behavior: 'smooth',
+                          block: 'start',
+                        }),
+                    )
+                  }
+                >
+                  <Icon name="ai" size={16} />
+                  {drafting ? 'AI 가 쓰는 중' : 'AI 초안 쓰기'}
+                </button>
+                <span>사진을 보고 게시물 이름과 기본 글을 써요</span>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
+    </section>
+  );
+  /* ----- 3. 어떻게 올릴까요 ----- */
+  const secHow = (
+    <section className="tb-pst-sec">
+      {step(
+        3,
+        '어떻게 올릴까요',
+        '넣은 사진 · 영상에 맞춰 골라 뒀어요. 눌러서 바꿀 수 있어요',
+        undefined,
+        chList.length > 0,
+      )}
+      <ul className="tb-pst-accs is-ch">
+        {CHS.map((c) => {
+          const [ok, hint] = chState(c, md);
+          const on = ok && kinds[c];
+          return (
+            <li key={c}>
+              <button
+                type="button"
+                className="tb-pst-acc"
+                aria-pressed={on}
+                disabled={!ok}
+                onClick={() => toggleCh(c)}
+              >
+                <span className="tb-pst-box">
+                  {on ? <Icon name="check" size={16} /> : null}
+                </span>
+                <span className="tb-pst-acc-t">
+                  <b>{CH_LABEL[c]}</b>
+                  <span>{hint}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
   const sec2 = (
-    <section className="tb-pst-sec">
+    <section className="tb-pst-sec" id="pst-text">
       {step(
-        2,
+        4,
         '글 쓰기',
         '{지역} 같은 단어는 매장마다 자동으로 바뀌어요',
         <button
@@ -1404,6 +1321,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
           <Icon name="ai" size={16} />
           {drafting ? 'AI 가 쓰는 중' : 'AI 초안'}
         </button>,
+        base.trim() !== '' && base !== PST_BASE,
       )}
       <div className="tb-pst-form">
         <label className="tb-pst-f">
@@ -1453,7 +1371,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   const sec3 = (
     <section className="tb-pst-sec">
       {step(
-        3,
+        2,
         '어느 매장에 올릴까요',
         `매장 계정 ${T.length}곳 중 ${selN}곳`,
         <button
@@ -1465,6 +1383,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
         >
           {selN < T.length ? '모두 고르기' : '모두 빼기'}
         </button>,
+        selN > 0,
       )}
       <ul className="tb-pst-accs">
         {T.map((t) => (
@@ -1508,9 +1427,11 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   const sec4 = (
     <section className="tb-pst-sec">
       {step(
-        4,
+        6,
         '언제 올릴까요',
         '기본은 점심 전 10:30, 저녁 전 16:50 중 다가오는 시각이에요',
+        undefined,
+        when !== 'at' || !!whenAt,
       )}
       <div className="tb-pst-when">
         <MktSeg
@@ -1557,6 +1478,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
             매장별 글 만들기
           </button>
         </>,
+        !!selN && (!needCap || capN === selN),
       )}
       {selT.length ? (
         <ul className="tb-pst-pv">
@@ -1586,8 +1508,8 @@ export function PostN({ rows }: { rows: Store[] | null }) {
                       사진을 넣으면 보여요
                     </span>
                   )}
-                  {md.post.length > 1 ? (
-                    <span className="tb-pst-kind">1/{md.post.length}</span>
+                  {chs.ig && nFeed > 1 ? (
+                    <span className="tb-pst-kind">1/{nFeed}</span>
                   ) : null}
                 </div>
                 <textarea
@@ -1627,7 +1549,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
         </ul>
       ) : (
         <MktEmpty head="매장을 고르면 매장마다 글이 여기 나와요">
-          위 3번에서 매장 계정을 골라 주세요.
+          위 2번에서 매장 계정을 골라 주세요.
         </MktEmpty>
       )}
     </section>
@@ -1820,10 +1742,9 @@ export function PostN({ rows }: { rows: Store[] | null }) {
       {past ? (
         <PastPicker
           posts={L}
-          k={past}
-          room={room(past)}
-          onPick={(m) => addPast(past, m)}
-          onClose={() => setPast(null)}
+          room={room}
+          onPick={addPast}
+          onClose={() => setPast(false)}
         />
       ) : null}
       {fixP ? (
@@ -1895,10 +1816,11 @@ export function PostN({ rows }: { rows: Store[] | null }) {
         {alertPid}
         {alertStorage}
         {sec1}
-        {sec2}
         {sec3}
-        {sec4}
+        {secHow}
+        {sec2}
         {sec5}
+        {sec4}
         {tray}
         {list}
         {rest}
@@ -1908,15 +1830,16 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   /* ----- 폰(~860px): 목록이 먼저, 올리기는 한 화면에 한 단계씩 ----- */
   const FL: [string, ReactNode][] = [
     ['사진 · 영상', sec1],
-    ['글 쓰기', sec2],
     ['어느 매장에', sec3],
-    ['언제', sec4],
+    ['어떻게', secHow],
+    ['글 쓰기', sec2],
     ['매장별 글', sec5],
+    ['언제', sec4],
     [
       '확인하고 올리기',
       <section key="done" className="tb-pst-sec">
         {step(
-          6,
+          7,
           '확인하고 올리기',
           b ??
             (when === 'now'
@@ -1926,7 +1849,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
         <ul className="tb-pst-sum" aria-label="준비 상태">
           {checks.map(([tone, t], i) => (
             <li key={t}>
-              <button type="button" onClick={() => goStep([0, 2, 4, 3][i])}>
+              <button type="button" onClick={() => goStep([0, 2, 1, 4, 5][i])}>
                 <Dot tone={tone} />
                 <span>{t}</span>
                 <em>고치기</em>

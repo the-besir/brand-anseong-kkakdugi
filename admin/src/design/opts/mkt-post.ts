@@ -5,15 +5,6 @@ import type { OptDef } from '../options';
  *  - 키는 'mkt_pst_' 로 시작한다. pick 의 첫 번째가 골라 둔 시안(기본값)이다
  */
 export const OPTS: Record<string, OptDef> = {
-  mkt_pst_up: {
-    label: '올리기 칸',
-    at: '/mkt/post',
-    pick: [
-      ['a', 'A 큰 올리기 칸', '위에서 게시물 · 릴스 · 스토리 · 스레드를 고르고, 큰 회색 칸 하나에 끌어다 놓기. 넣으면 칸이 줄고 사진이 크게 보여요'],
-      ['b', 'B 네 칸 받침', '회색 받침 하나에 네 칸을 나란히. 칸마다 바로 넣고, 무엇이 찼는지 한눈에 보여요'],
-      ['c', 'C 줄 목록', '칸마다 한 줄씩. 왼쪽 이름 · 규칙, 가운데 사진 줄, 오른쪽 올리기 버튼'],
-    ],
-  },
   mkt_pst_list: {
     label: '게시물 목록',
     at: '/mkt/post',
