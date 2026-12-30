@@ -586,8 +586,8 @@ export class MetaClient {
       if (!token) continue;
       const tk = tokenKindOf(a.kind as 'instagram' | 'threads', token);
       // 구성 ID 로그인으로 받은 페이스북 사용자 토큰(60일)은 앱 키로 다시 받는다. 만료 없는 토큰(시스템 사용자)은 건너뛴다
-      const appId = process.env.INSTAGRAM_APP_ID?.trim();
-      const appSecret = process.env.INSTAGRAM_APP_SECRET?.trim();
+      const appId = process.env.META_IG_APP_ID?.trim();
+      const appSecret = process.env.META_IG_APP_SECRET?.trim();
       const url =
         tk === 'facebook' &&
         o.via === 'oauth' &&

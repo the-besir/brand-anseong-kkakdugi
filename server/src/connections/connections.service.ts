@@ -324,7 +324,8 @@ export class ConnectionsService {
   // 인스타 토큰은 본점 매장 토큰으로(본사 칸에는 페이스북 토큰이 있다), 스레드 토큰은 본사 칸에 저장한다.
 
   private oauthApp(kind: OauthKind) {
-    const p = kind === 'threads' ? 'THREADS' : 'INSTAGRAM';
+    // 라이트 · 엘케이빌더와 같은 이름: META_IG_* · META_TH_*
+    const p = kind === 'threads' ? 'META_TH' : 'META_IG';
     const id = process.env[`${p}_APP_ID`]?.trim();
     const secret = process.env[`${p}_APP_SECRET`]?.trim();
     if (!id || !secret)
@@ -334,7 +335,7 @@ export class ConnectionsService {
     // 인스타 새 앱(2026~)은 통합 로그인: 구성 ID 가 있으면 비즈니스용 페이스북 로그인 창을 쓴다
     const configId =
       kind === 'instagram'
-        ? process.env.INSTAGRAM_CONFIG_ID?.trim() || null
+        ? process.env.META_IG_CONFIG_ID?.trim() || null
         : null;
     return { id, secret, configId };
   }

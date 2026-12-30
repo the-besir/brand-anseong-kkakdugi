@@ -5,7 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
  * 계정 · 로그인 › 본사 › 인스타그램 · 스레드 › [로그인] → Meta 로그인 · 허용 → Meta 가 이 서버
  * API_URL(없으면 요청 주소)/api/v1/meta-oauth/{ig|th}/callback 으로 code 를 돌려준다 → 60일 토큰으로 바꿔 저장 →
  * ADMIN_URL/mkt/acct 로 돌아간다. Meta 앱 설정의 리디렉션 URL 에 그 callback 주소를 넣어 둬야 한다.
- * 환경변수: INSTAGRAM_APP_ID · INSTAGRAM_APP_SECRET (· INSTAGRAM_CONFIG_ID 구성 ID 로그인), THREADS_APP_ID · THREADS_APP_SECRET.
+ * 환경변수(라이트 · 엘케이빌더와 같은 이름): META_IG_APP_ID · META_IG_APP_SECRET (· META_IG_CONFIG_ID 구성 ID 로그인), META_TH_APP_ID · META_TH_APP_SECRET.
  */
 export type OauthKind = 'instagram' | 'threads';
 export const IG_SCOPES = [
