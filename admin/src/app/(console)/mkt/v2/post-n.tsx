@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { useChipSort } from '@/components/use-chip-sort';
 import { Icon, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { useOption } from '@/design/options';
@@ -413,7 +414,7 @@ function TargetList({ p }: { p: PostRow }) {
 /* ---------- 실패한 곳 다시 올리기: 글 · 해시태그를 고쳐서 ---------- */
 const FIX_ST = ['failed', 'publishing', 'canceled'];
 /** 글 끝의 해시태그 줄을 뗀 본문 */
-/** 해시태그: 라벨로 하나씩 넣고 빼기 (인스타 제한에 맞춰 5개까지) */
+/** 해시태그: 위 칸에서 넣고, 아래 라벨을 끌어서 순서를 바꾸거나 빼기 (인스타 제한에 맞춰 5개까지) */
 function TagChips({
   value,
   onChange,
@@ -424,6 +425,7 @@ function TagChips({
   label?: string;
 }) {
   const [inp, setInp] = useState('');
+  const { bind, dragging } = useChipSort(value, onChange);
   const full = value.length >= PST_TAG_MAX;
   const add = () => {
     const L = pstTagList(inp).filter((t) => !value.includes(t));
@@ -441,42 +443,62 @@ function TagChips({
       <span>
         {label} · {value.length}/{PST_TAG_MAX}
       </span>
-      <div className="tb-pst-tags">
-        {value.map((t) => (
-          <button
-            key={t}
-            type="button"
-            className="tb-pst-tag"
-            aria-label={`#${t} 빼기`}
-            onClick={() => onChange(value.filter((x) => x !== t))}
-          >
-            #{t}
-            <Icon name="x" size={12} />
-          </button>
-        ))}
-        {full ? null : (
-          <input
-            className="tb-pst-tag-in"
-            value={inp}
-            placeholder={value.length ? '+ 해시태그' : '해시태그를 적고 엔터'}
-            aria-label="해시태그 넣기"
-            onChange={(e) => setInp(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === 'Enter' || e.key === ' ' || e.key === ',') {
-                e.preventDefault();
-                add();
-              } else if (e.key === 'Backspace' && !inp && value.length)
-                onChange(value.slice(0, -1));
-            }}
-            onBlur={add}
-          />
-        )}
+      <div className="tb-pst-tag-add">
+        <input
+          className="tb-in"
+          value={inp}
+          disabled={full}
+          placeholder={
+            full
+              ? `${PST_TAG_MAX}개를 다 넣었어요`
+              : '해시태그를 적고 엔터 · 예: {지역}맛집'
+          }
+          aria-label="해시태그 넣기"
+          onChange={(e) => setInp(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault();
+              add();
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="tb-btn"
+          disabled={full || !inp.trim()}
+          onClick={add}
+        >
+          넣기
+        </button>
       </div>
+      {value.length ? (
+        <ul className="tb-pst-tags" aria-label="넣은 해시태그">
+          {value.map((t, i) => (
+            <li
+              key={t}
+              className={`tb-pst-tag${dragging === i ? ' is-drag' : ''}`}
+              tabIndex={0}
+              aria-label={`#${t}, ${i + 1}번째. 끌거나 좌우 화살표로 옮겨요`}
+              {...bind(i)}
+            >
+              <Icon name="grip" size={14} />#{t}
+              <button
+                type="button"
+                data-chip-x
+                aria-label={`#${t} 빼기`}
+                onClick={() => onChange(value.filter((x) => x !== t))}
+              >
+                <Icon name="x" size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <small className="tb-pst-meta">
-        {full
-          ? `${PST_TAG_MAX}개를 다 넣었어요. 인스타는 ${PST_TAG_MAX}개까지만 받아요`
-          : '{지역} · {동네} 같은 단어는 매장마다 바뀌어요'}
+        {full ? `인스타는 해시태그를 ${PST_TAG_MAX}개까지만 받아요. ` : ''}
+        {value.length > 1 ? '끌어서 순서를 바꿀 수 있어요 · ' : ''}
+        {'{지역} · {동네} 같은 단어는 매장마다 바뀌어요'}
       </small>
     </div>
   );

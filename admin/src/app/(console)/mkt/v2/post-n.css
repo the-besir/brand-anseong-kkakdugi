@@ -1479,45 +1479,77 @@
   }
 }
 
-/* ----- 해시태그 라벨 (5개까지) ----- */
+/* ----- 해시태그: 넣는 칸 + 끌어서 순서를 바꾸는 라벨 (5개까지) ----- */
+.tb .tb-pst-tag-add {
+  display: flex;
+  gap: 8px;
+}
+.tb .tb-pst-tag-add > .tb-in {
+  flex: 1;
+  min-width: 0;
+}
 .tb .tb-pst-tags {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 6px 8px;
-  border-radius: var(--tb-r-m);
-  background: var(--tb-ctl-bg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .tb .tb-pst-tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 28px;
-  padding: 0 8px 0 10px;
-  border: 0;
+  height: 32px;
+  padding: 0 4px 0 8px;
   border-radius: 999px;
-  background: var(--tb-surface);
+  background: var(--tb-ctl-bg);
   color: var(--tb-text);
   font: 500 13px/18px var(--tb-font);
-  cursor: pointer;
-}
-.tb .tb-pst-tag:hover {
-  background: var(--tb-ctl-bg-hover);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
 }
 .tb .tb-pst-tag > svg {
-  color: var(--tb-text-2);
+  color: var(--tb-text-3);
 }
-.tb .tb-pst-tag-in {
-  flex: 1;
-  min-width: 120px;
-  height: 28px;
+.tb .tb-pst-tag:focus-visible {
+  outline: 2px solid var(--tb-mark);
+  outline-offset: 2px;
+}
+.tb .tb-pst-tag.is-drag {
+  cursor: grabbing;
+  background: var(--tb-surface);
+  box-shadow: var(--tb-shadow-lift);
+  transform: scale(1.04);
+}
+.tb .tb-pst-tag > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
-  outline: 0;
+  border-radius: 999px;
   background: transparent;
+  color: var(--tb-text-2);
+  cursor: pointer;
+}
+.tb .tb-pst-tag > button:hover {
+  background: var(--tb-ctl-bg-hover);
   color: var(--tb-text);
-  font: 400 14px/20px var(--tb-font);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb .tb-pst-tag {
+    transition: none;
+  }
+  .tb .tb-pst-tag.is-drag {
+    transform: none;
+  }
 }
 .tb .tb-pst-tagline {
   margin: 0;
