@@ -3,11 +3,14 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Card } from '@the-besir/ui';
+import { useMe } from '@the-besir/web/client';
+import { canSeeMenu } from '@/lib/menus';
 import { useWake, wakeAvailable, wakeOn, wakeToggle } from '@/components/wake';
 
-/** 설정(/me) › 깍두기: “깍두기야” 호출 켜기 · 음성 설정 · AI 사용량 (AI 비서 화면은 대화만) */
+/** 설정(/me) › 깍두기: “깍두기야” 호출 켜기 · 음성 설정 · AI 사용량(관리자만) (AI 비서 화면은 대화만) */
 export function AiSettingsCard() {
   useWake();
+  const { me } = useMe();
   const [can, setCan] = useState(false);
   useEffect(() => setCan(wakeAvailable()), []);
   const on = can && wakeOn();
@@ -30,6 +33,7 @@ export function AiSettingsCard() {
           </span>
           <span className="mut">›</span>
         </Link>
+{canSeeMenu(me?.access, 'aiuse') && (
         <Link className="setrow" href="/me/usage">
           <span className="grow col" style={{ gap: 2 }}>
             <span className="sm">AI 사용량</span>
@@ -37,6 +41,7 @@ export function AiSettingsCard() {
           </span>
           <span className="mut">›</span>
         </Link>
+        )}
       </div>
     </Card>
   );

@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   HQ_MENU_GROUPS,
+  isOperatorMenu,
   HQ_MENUS,
   HQ_ROLE_SPLIT,
   type HqMenuKey,
@@ -406,7 +407,7 @@ function HqUserEditor({
           <table>
             <tbody>
               {HQ_MENU_GROUPS.flatMap((g) => g.keys)
-                .filter(menuOn)
+                .filter((k) => menuOn(k) && !isOperatorMenu(k))
                 .map((k: HqMenuKey) => (
                   <tr key={k}>
                     <td>{HQ_MENUS[k].label}</td>

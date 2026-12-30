@@ -47,7 +47,7 @@ export default function MyPage() {
 
       {(canSeeMenu(me.access, 'ai') || AI_CONNECT) && (
         <div className="card my-list">
-          {canSeeMenu(me.access, 'ai') && <MeRow href="/me/ai" icon="ai" label="깍두기 (AI 비서)" desc="“깍두기야” 호출 · 음성 설정 · AI 사용량" />}
+          {canSeeMenu(me.access, 'ai') && <MeRow href="/me/ai" icon="ai" label="깍두기 (AI 비서)" desc={me.user.kind === 'OPERATOR' ? '“깍두기야” 호출 · 음성 설정 · AI 사용량' : '“깍두기야” 호출 · 음성 설정'} />}
           {AI_CONNECT && <MeRow href="/me/connect" icon="conn" label="AI 연결" desc="Claude · ChatGPT 에 본사 커넥터 붙이기" />}
         </div>
       )}

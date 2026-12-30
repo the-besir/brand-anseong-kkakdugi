@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Access } from '@prisma/client';
-import { HQ_MENUS, type ChatAction, type HqMenuKey } from '@the-besir/shared';
+import {
+  HQ_MENUS,
+  isOperatorMenu,
+  type ChatAction,
+  type HqMenuKey,
+} from '@the-besir/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { ACCESS_RANK } from '../auth/load-user';
 import { ApprovalsService } from '../approvals/approvals.service';
@@ -469,7 +474,9 @@ export class ChatTools {
             {
               menu: {
                 type: 'string',
-                enum: Object.keys(HQ_MENUS).filter((k) => k !== 'ai'),
+                enum: Object.keys(HQ_MENUS).filter(
+                  (k) => k !== 'ai' && !isOperatorMenu(k),
+                ),
               },
               tab: {
                 type: 'string',

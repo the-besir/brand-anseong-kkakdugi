@@ -34,9 +34,18 @@ export const HQ_MENUS = {
   routines: { label: '루틴', title: '루틴', sub: '자동 수집 · 발행 · 리포트 실행 현황' },
   // 키는 저장된 메뉴 권한 · 주소(/settings)와 맞물려 그대로 둔다. 화면 이름만 '계정'. 개인 설정은 프로필 > 설정(/me)
   settings: { label: '계정', title: '계정 관리', sub: '본사 · 점주 계정 · 메뉴 권한 · 점주 계정 요청' },
+  aiuse: { label: 'AI 사용량', title: 'AI 사용량', sub: '맥미니 AI · 읽어주기 목소리 사용량과 API 로 치면 예상 비용 · 관리자(더비서)만' },
 } as const;
 
 export type HqMenuKey = keyof typeof HQ_MENUS;
+
+/**
+ * 관리자(더비서 운영자, OPERATOR) 계정만 보는 메뉴. 대표 · 본사 직원에게는 메뉴 권한과 상관없이 안 보이고
+ * 계정 관리의 메뉴 권한 표에도 나오지 않는다 (서버 load-user 가 OPERATOR 외에는 NONE 으로 둔다).
+ * 2026-12-30 AI 사용량을 여기로 옮겼다 (엘케이빌더 aiuse 와 같은 방식).
+ */
+export const HQ_OPERATOR_ONLY: readonly HqMenuKey[] = ['aiuse'];
+export const isOperatorMenu = (k: string) => (HQ_OPERATOR_ONLY as readonly string[]).includes(k);
 
 /**
  * 2차 기능: 만들어 두었지만 아직 쓰지 않는 본사 메뉴. 비어 있으면 모두 보인다.
@@ -50,7 +59,7 @@ export const HQ_MENU_GROUPS: { label: string; keys: HqMenuKey[] }[] = [
   { label: '', keys: ['dash', 'brief', 'ai', 'cal'] },
   { label: '운영', keys: ['stores', 'sales', 'logi', 'mkt', 'sv', 'notice'] },
   { label: '성장', keys: ['open', 'contract', 'area', 'comp'] },
-  { label: '관리', keys: ['acct', 'attend', 'approvals', 'routines', 'conn', 'settings'] },
+  { label: '관리', keys: ['acct', 'attend', 'approvals', 'routines', 'conn', 'settings', 'aiuse'] },
 ];
 
 /** 점주 포털 탭. 기존 점주앱(owner.anseongkkakdugi.com)의 상단 탭 순서를 따른다. */

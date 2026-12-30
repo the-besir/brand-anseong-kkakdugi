@@ -1,4 +1,4 @@
-import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
+import { HQ_MENU_GROUPS, HQ_MENUS, isOperatorMenu, type HqMenuKey } from '@the-besir/shared';
 import { menuOn } from '@/lib/phase';
 
 /* =====================================================================
@@ -90,7 +90,7 @@ export const ACCESS_DESC: Record<Access, string> = {
 export const LEVELS: Access[] = ['WRITE', 'READ', 'NONE'];
 
 /** 사이드 메뉴 묶음 (첫 묶음은 이름이 없어 '기본') */
-export const MENU_GROUPS = HQ_MENU_GROUPS.map((g) => ({ label: g.label || '기본', keys: g.keys.filter(menuOn) })).filter((g) => g.keys.length);
+export const MENU_GROUPS = HQ_MENU_GROUPS.map((g) => ({ label: g.label || '기본', keys: g.keys.filter((k) => menuOn(k) && !isOperatorMenu(k)) })).filter((g) => g.keys.length);
 export const MENU_KEYS: HqMenuKey[] = MENU_GROUPS.flatMap((g) => g.keys);
 export const menuName = (k: HqMenuKey) => HQ_MENUS[k].label;
 
