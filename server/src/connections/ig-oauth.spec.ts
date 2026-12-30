@@ -4,13 +4,19 @@ import {
   igRedirectUri,
   makeState,
   readState,
+  thAuthUrl,
 } from './ig-oauth';
 
 describe('인스타 로그인 OAuth', () => {
   const sec = 'test-secret';
   it('state 에 담은 매장을 돌려준다', () => {
     const st = makeState(sec, 'u1', 'store-1');
-    expect(readState(sec, st, 'u1')).toBe('store-1');
+    expect(readState(sec, st, 'u1')).toEqual({
+      scope: 'store-1',
+      kind: 'instagram',
+    });
+    const th = makeState(sec, 'u1', 'hq', Date.now(), 'threads');
+    expect(readState(sec, th, 'u1')).toEqual({ scope: 'hq', kind: 'threads' });
   });
   it('다른 사람 · 위조 · 만료 state 는 거절', () => {
     const st = makeState(sec, 'u1', 'store-1');
@@ -30,5 +36,11 @@ describe('인스타 로그인 OAuth', () => {
       'instagram_business_content_publish',
     );
     expect(cleanCode('abc#_')).toBe('abc');
+    expect(igRedirectUri('https://a', 'threads')).toBe(
+      'https://a/mkt/th-oauth',
+    );
+    const t = new URL(thAuthUrl('9', 'https://a/mkt/th-oauth', 'st'));
+    expect(t.host).toBe('threads.net');
+    expect(t.searchParams.get('scope')).toContain('threads_content_publish');
   });
 });

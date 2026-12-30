@@ -47,17 +47,26 @@ export class ConnectionsController {
     return this.connections.recheckToken(actor, d);
   }
 
-  /** 인스타 로그인(OAuth) 주소: 그 매장 토큰으로 저장된다 */
+  /** 인스타 · 스레드 로그인(OAuth) 주소: 인스타는 그 매장 토큰, 스레드는 그 칸(본사) 토큰으로 저장된다 */
   @Get('ig-oauth/url')
   @Menu('conn', 'WRITE')
-  igOauthUrl(@CurrentUser() actor: AuthUser, @Query('scope') scope: string) {
-    return this.connections.igOauthUrl(actor, scope);
+  oauthUrl(
+    @CurrentUser() actor: AuthUser,
+    @Query('scope') scope: string,
+    @Query('kind') kind?: string,
+  ) {
+    return this.connections.oauthUrl(
+      actor,
+      scope,
+      kind === 'threads' ? 'threads' : 'instagram',
+    );
   }
 
+  /** 돌아온 code 저장 (인스타 · 스레드는 state 에 담겨 있다) */
   @Post('ig-oauth/connect')
   @Menu('conn', 'WRITE')
-  igOauthConnect(@CurrentUser() actor: AuthUser, @Body() d: IgOauthDto) {
-    return this.connections.igOauthConnect(actor, d.code, d.state);
+  oauthConnect(@CurrentUser() actor: AuthUser, @Body() d: IgOauthDto) {
+    return this.connections.oauthConnect(actor, d.code, d.state);
   }
 
   @Delete(':id')

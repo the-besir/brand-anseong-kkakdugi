@@ -19,6 +19,8 @@ import {
   igRedirectUri,
   makeState,
   readState,
+  thAuthUrl,
+  type OauthKind,
 } from './ig-oauth';
 
 /** 운영사(더비서) 계정: 브랜드 직원에게 보이지 않고 운영사만 바꾼다 (오픈업: 대표 개인 휴대폰 번호) */
@@ -313,53 +315,74 @@ export class ConnectionsService {
     return view(a, await this.storeNames(), linked);
   }
 
-  // ───────── 인스타 로그인 (OAuth): 본사 공식 계정을 매장(본점) 토큰으로 연결
+  // ───────── 인스타 · 스레드 로그인 (OAuth): 본사 공식 계정만 쓴다
+  // 인스타 토큰은 본점 매장 토큰으로(본사 칸에는 페이스북 토큰이 있다), 스레드 토큰은 본사 칸에 저장한다.
 
-  private igApp() {
-    const id = process.env.INSTAGRAM_APP_ID?.trim();
-    const secret = process.env.INSTAGRAM_APP_SECRET?.trim();
-    return id && secret ? { id, secret } : null;
+  private oauthApp(kind: OauthKind) {
+    const p = kind === 'threads' ? 'THREADS' : 'INSTAGRAM';
+    const id = process.env[`${p}_APP_ID`]?.trim();
+    const secret = process.env[`${p}_APP_SECRET`]?.trim();
+    if (!id || !secret)
+      throw new BadRequestException(
+        `서버에 ${kind === 'threads' ? '스레드' : '인스타'} 앱 정보(${p}_APP_ID · ${p}_APP_SECRET)가 없어요.`,
+      );
+    return { id, secret };
   }
   private get stateSecret() {
     return process.env.JWT_SECRET ?? '';
   }
 
-  /** 인스타 로그인 주소 */
-  async igOauthUrl(actor: AuthUser, scope: string) {
-    const app = this.igApp();
-    if (!app)
-      throw new BadRequestException(
-        '서버에 인스타 앱 정보(INSTAGRAM_APP_ID · INSTAGRAM_APP_SECRET)가 없어요.',
-      );
-    const s = await this.prisma.store.findUnique({ where: { id: scope } });
-    if (!s) throw new BadRequestException('매장을 골라 주세요.');
-    const state = makeState(this.stateSecret, actor.id, scope);
+  /** 인스타 · 스레드 로그인 주소 */
+  async oauthUrl(actor: AuthUser, scope: string, kind: OauthKind) {
+    const app = this.oauthApp(kind);
+    if (scope !== 'hq') {
+      const s = await this.prisma.store.findUnique({ where: { id: scope } });
+      if (!s) throw new BadRequestException('매장을 골라 주세요.');
+    }
+    const state = makeState(
+      this.stateSecret,
+      actor.id,
+      scope,
+      Date.now(),
+      kind,
+    );
+    const back = igRedirectUri(process.env.ADMIN_URL, kind);
     return {
-      url: igAuthUrl(app.id, igRedirectUri(process.env.ADMIN_URL), state),
+      url:
+        kind === 'threads'
+          ? thAuthUrl(app.id, back, state)
+          : igAuthUrl(app.id, back, state),
     };
   }
 
-  /** 인스타가 돌려준 code → 짧은 토큰 → 60일 토큰으로 바꿔 저장 */
-  async igOauthConnect(actor: AuthUser, code: string, state: string) {
-    const app = this.igApp();
-    if (!app) throw new BadRequestException('서버에 인스타 앱 정보가 없어요.');
-    let scope: string;
+  /** 돌려받은 code → 짧은 토큰 → 60일 토큰으로 바꿔 저장 */
+  async oauthConnect(actor: AuthUser, code: string, state: string) {
+    let st: { scope: string; kind: OauthKind };
     try {
-      scope = readState(this.stateSecret, state, actor.id);
+      st = readState(this.stateSecret, state, actor.id);
     } catch (e) {
       throw new BadRequestException((e as Error).message);
     }
-    const r = await fetch('https://api.instagram.com/oauth/access_token', {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: app.id,
-        client_secret: app.secret,
-        grant_type: 'authorization_code',
-        redirect_uri: igRedirectUri(process.env.ADMIN_URL),
-        code: cleanCode(code),
-      }),
-    });
+    const { scope, kind } = st;
+    const app = this.oauthApp(kind);
+    const th = kind === 'threads';
+    const name = th ? '스레드' : '인스타';
+    const r = await fetch(
+      th
+        ? 'https://graph.threads.net/oauth/access_token'
+        : 'https://api.instagram.com/oauth/access_token',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: app.id,
+          client_secret: app.secret,
+          grant_type: 'authorization_code',
+          redirect_uri: igRedirectUri(process.env.ADMIN_URL, kind),
+          code: cleanCode(code),
+        }),
+      },
+    );
     const j = (await r.json().catch(() => ({}))) as {
       access_token?: string;
       data?: { access_token?: string }[];
@@ -369,14 +392,16 @@ export class ConnectionsService {
     const short = j.access_token ?? j.data?.[0]?.access_token;
     if (!r.ok || !short)
       throw new BadRequestException(
-        `인스타 연결 실패: ${j.error_message ?? j.error?.message ?? r.status}`,
+        `${name} 연결 실패: ${j.error_message ?? j.error?.message ?? r.status}`,
       );
     const q = new URLSearchParams({
-      grant_type: 'ig_exchange_token',
+      grant_type: th ? 'th_exchange_token' : 'ig_exchange_token',
       client_secret: app.secret,
       access_token: short,
     });
-    const r2 = await fetch(`https://graph.instagram.com/access_token?${q}`);
+    const r2 = await fetch(
+      `https://graph.${th ? 'threads.net' : 'instagram.com'}/access_token?${q}`,
+    );
     const l = (await r2.json().catch(() => ({}))) as {
       access_token?: string;
       expires_in?: number;
@@ -384,9 +409,9 @@ export class ConnectionsService {
     };
     if (!r2.ok || !l.access_token)
       throw new BadRequestException(
-        `인스타 장기 토큰 받기 실패: ${l.error?.message ?? r2.status}`,
+        `${name} 장기 토큰 받기 실패: ${l.error?.message ?? r2.status}`,
       );
-    return this.putToken(actor, 'instagram', scope, l.access_token, {
+    return this.putToken(actor, kind, scope, l.access_token, {
       via: 'oauth',
       expiresAt: l.expires_in
         ? new Date(Date.now() + l.expires_in * 1000).toISOString()

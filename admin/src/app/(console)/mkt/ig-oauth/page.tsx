@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 
-/** 인스타 로그인에서 돌아오는 곳 (Meta 앱 OAuth 리디렉션 URI = ADMIN_URL/mkt/ig-oauth) */
+/** 인스타 · 스레드 로그인에서 돌아오는 곳 (리디렉션 URI = ADMIN_URL/mkt/ig-oauth, 스레드는 /mkt/th-oauth 가 이 화면을 쓴다) */
 export default function IgOauthPage() {
   return (
     <Suspense>
@@ -29,11 +29,11 @@ function IgReturn() {
     if (e)
       return setErr(
         e === 'access_denied'
-          ? '인스타 연결을 취소했어요.'
-          : `인스타가 연결을 거절했어요 (${q.get('error_description') ?? e}).`,
+          ? '연결을 취소했어요.'
+          : `연결이 거절됐어요 (${q.get('error_description') ?? e}).`,
       );
     if (!code || !state)
-      return setErr('인스타에서 받은 값이 없어요. 다시 연결해 주세요.');
+      return setErr('로그인에서 받은 값이 없어요. 다시 연결해 주세요.');
     api<{ username: string | null; message: string | null }>(
       'connections/ig-oauth/connect',
       { method: 'POST', body: { code, state } },
@@ -52,7 +52,7 @@ function IgReturn() {
     >
       {err ? (
         <>
-          <h3>인스타 연결</h3>
+          <h3>계정 연결</h3>
           <div className="sm" style={{ margin: '10px 0 16px' }}>
             {err}
           </div>
@@ -64,7 +64,7 @@ function IgReturn() {
           </button>
         </>
       ) : (
-        <div className="sm mut">인스타 계정을 연결하고 있어요</div>
+        <div className="sm mut">계정을 연결하고 있어요</div>
       )}
     </div>
   );
