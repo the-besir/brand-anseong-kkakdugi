@@ -18,7 +18,25 @@ export default function MktAcctPage() {
 
   // ?bulk=1 이면 매장 계정 로그인 창을 연다 (기존 acctBulkGo)
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('bulk') === '1') setBulk(true);
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('bulk') === '1') setBulk(true);
+    // 인스타 · 스레드 로그인(OAuth)에서 돌아옴: 결과를 알리고 주소에서 지운다
+    const ok = q.get('meta_ok');
+    const err = q.get('meta_error');
+    if (ok || err) {
+      const name = (ok ?? q.get('ch')) === 'th' ? '스레드' : '인스타';
+      toast(
+        ok
+          ? (q.get('msg') ?? `${name}를 연결했어요`)
+          : err === 'access_denied' || err === 'denied'
+            ? `${name} 연결을 취소했어요`
+            : `${name} 연결 실패: ${err}`,
+        5000,
+      );
+      const u = new URL(window.location.href);
+      ['meta_ok', 'meta_error', 'ch', 'msg'].forEach((k) => u.searchParams.delete(k));
+      window.history.replaceState(null, '', u);
+    }
     api<Store[]>('stores')
       .then(setRows)
       .catch((e: Error) => {

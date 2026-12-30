@@ -16,12 +16,16 @@ import { closedStoreIds } from '../common/closed-stores';
 import {
   cleanCode,
   igAuthUrl,
-  igRedirectUri,
   makeState,
+  oauthCallback,
   readState,
   thAuthUrl,
   type OauthKind,
+  type OauthState,
 } from './ig-oauth';
+
+/** 기록에 남길 사람 (Meta 가 돌아올 때는 로그인 없이 state 에서 꺼낸다) */
+type Actor = Pick<AuthUser, 'id' | 'kind'>;
 
 /** 운영사(더비서) 계정: 브랜드 직원에게 보이지 않고 운영사만 바꾼다 (오픈업: 대표 개인 휴대폰 번호) */
 const OPERATOR_KINDS: readonly string[] = ['openub'];
@@ -261,7 +265,7 @@ export class ConnectionsService {
   }
 
   private async putToken(
-    actor: AuthUser,
+    actor: Actor,
     kind: 'instagram' | 'threads',
     scope: string,
     token: string,
@@ -338,21 +342,26 @@ export class ConnectionsService {
     return process.env.JWT_SECRET ?? '';
   }
 
-  /** 인스타 · 스레드 로그인 주소 */
-  async oauthUrl(actor: AuthUser, scope: string, kind: OauthKind) {
+  /** 인스타 · 스레드 로그인 주소. serverUrl 은 API_URL 이 없을 때 요청에서 읽은 이 서버 주소 */
+  async oauthUrl(
+    actor: AuthUser,
+    scope: string,
+    kind: OauthKind,
+    serverUrl: string,
+  ) {
     const app = this.oauthApp(kind);
     if (scope !== 'hq') {
       const s = await this.prisma.store.findUnique({ where: { id: scope } });
       if (!s) throw new BadRequestException('매장을 골라 주세요.');
     }
-    const state = makeState(
-      this.stateSecret,
-      actor.id,
+    const back = oauthCallback(process.env.API_URL || serverUrl, kind);
+    const state = makeState(this.stateSecret, {
+      uid: actor.id,
+      ukind: actor.kind,
       scope,
-      Date.now(),
       kind,
-    );
-    const back = igRedirectUri(process.env.ADMIN_URL, kind);
+      redirect: back,
+    });
     if (app.configId)
       return {
         url: `https://www.facebook.com/dialog/oauth?${new URLSearchParams({
@@ -374,17 +383,52 @@ export class ConnectionsService {
     };
   }
 
-  /** 돌려받은 code → 짧은 토큰 → 60일 토큰으로 바꿔 저장 */
-  async oauthConnect(actor: AuthUser, code: string, state: string) {
-    let st: { scope: string; kind: OauthKind };
+  /**
+   * Meta 가 돌아온 곳(로그인 없이 불림): code → 토큰 → 저장. 돌아갈 관리자 화면 주소를 돌려준다
+   */
+  async oauthReturn(
+    chRaw: string,
+    code: string | undefined,
+    state: string | undefined,
+    error?: string,
+  ) {
+    const back = (q: string) =>
+      `${(process.env.ADMIN_URL ?? '').replace(/\/$/, '')}/mkt/acct?${q}`;
+    const ch = chRaw === 'th' ? 'th' : chRaw === 'ig' ? 'ig' : null;
+    if (!ch) return back('meta_error=channel');
+    if (error || !code || !state)
+      return back(
+        `meta_error=${encodeURIComponent(error ?? 'denied')}&ch=${ch}`,
+      );
+    let st: OauthState;
     try {
-      st = readState(this.stateSecret, state, actor.id);
+      st = readState(this.stateSecret, state);
     } catch (e) {
-      throw new BadRequestException((e as Error).message);
+      return back(
+        `meta_error=${encodeURIComponent((e as Error).message)}&ch=${ch}`,
+      );
     }
+    if ((st.kind === 'threads' ? 'th' : 'ig') !== ch)
+      return back(`meta_error=state&ch=${ch}`);
+    try {
+      const a = await this.oauthExchange(st, code);
+      return back(
+        `meta_ok=${ch}&msg=${encodeURIComponent(a.message ?? '연결했어요')}`,
+      );
+    } catch (e) {
+      return back(
+        `meta_error=${encodeURIComponent((e as Error).message.slice(0, 160))}&ch=${ch}`,
+      );
+    }
+  }
+
+  /** 돌려받은 code → 짧은 토큰 → 60일 토큰으로 바꿔 저장 */
+  private async oauthExchange(st: OauthState, code: string) {
     const { scope, kind } = st;
+    const actor: Actor = { id: st.uid, kind: st.ukind as Actor['kind'] };
     const app = this.oauthApp(kind);
-    if (app.configId) return this.igUnified(actor, scope, app, code);
+    if (app.configId)
+      return this.igUnified(actor, scope, app, code, st.redirect);
     const th = kind === 'threads';
     const name = th ? '스레드' : '인스타';
     const r = await fetch(
@@ -398,7 +442,7 @@ export class ConnectionsService {
           client_id: app.id,
           client_secret: app.secret,
           grant_type: 'authorization_code',
-          redirect_uri: igRedirectUri(process.env.ADMIN_URL, kind),
+          redirect_uri: st.redirect,
           code: cleanCode(code),
         }),
       },
@@ -444,10 +488,11 @@ export class ConnectionsService {
    * 허용한 인스타 계정 번호(assigned_instagram_accounts · debug_token granular_scopes · 페이지) → 저장
    */
   private async igUnified(
-    actor: AuthUser,
+    actor: Actor,
     scope: string,
     a: { id: string; secret: string },
     code: string,
+    redirect: string,
   ) {
     const q = (o: Record<string, string>) => new URLSearchParams(o).toString();
     const fail = (e: unknown) =>
@@ -457,7 +502,7 @@ export class ConnectionsService {
         `${FBV}/oauth/access_token?${q({
           client_id: a.id,
           client_secret: a.secret,
-          redirect_uri: igRedirectUri(process.env.ADMIN_URL, 'instagram'),
+          redirect_uri: redirect,
           code: cleanCode(code),
         })}`,
       );
@@ -551,7 +596,7 @@ export class ConnectionsService {
    * - 매장 줄 토큰(스레드 · 인스타 로그인): 그 계정을 그 매장 링크로
    */
   private async autoLink(
-    actor: AuthUser,
+    actor: Actor,
     kind: 'instagram' | 'threads',
     scope: string,
     check: VerifyResult,

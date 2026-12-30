@@ -4,18 +4,15 @@ import {
   Delete,
   Get,
   Param,
-  Post,
   Put,
   Query,
+  Req,
+  Res,
 } from '@nestjs/common';
-import { CurrentUser, Menu } from '../auth/auth.decorators';
+import type { Request, Response } from 'express';
+import { CurrentUser, Menu, Public } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
-import {
-  ConnectionDto,
-  IgOauthDto,
-  RecheckDto,
-  TokenDto,
-} from './connections.dto';
+import { ConnectionDto, RecheckDto, TokenDto } from './connections.dto';
 import { ConnectionsService } from './connections.service';
 
 /** 연동 메뉴: POS · 물류 등 외부 계정. 비밀번호는 저장만 되고 응답에는 나가지 않는다 */
@@ -53,25 +50,49 @@ export class ConnectionsController {
   oauthUrl(
     @CurrentUser() actor: AuthUser,
     @Query('scope') scope: string,
-    @Query('kind') kind?: string,
+    @Query('kind') kind: string | undefined,
+    @Req() req: Request,
   ) {
+    const proto =
+      String(req.headers['x-forwarded-proto'] ?? '').split(',')[0] ||
+      req.protocol;
     return this.connections.oauthUrl(
       actor,
       scope,
       kind === 'threads' ? 'threads' : 'instagram',
+      `${proto}://${req.get('host')}`,
     );
-  }
-
-  /** 돌아온 code 저장 (인스타 · 스레드는 state 에 담겨 있다) */
-  @Post('ig-oauth/connect')
-  @Menu('conn', 'WRITE')
-  oauthConnect(@CurrentUser() actor: AuthUser, @Body() d: IgOauthDto) {
-    return this.connections.oauthConnect(actor, d.code, d.state);
   }
 
   @Delete(':id')
   @Menu('conn', 'WRITE')
   remove(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
     return this.connections.remove(actor, id);
+  }
+}
+
+/** Meta 가 로그인 뒤 브라우저로 부르는 곳 (로그인 없이). 처리한 뒤 관리자 계정 · 로그인 화면으로 보낸다 */
+@Controller('api/v1/meta-oauth')
+export class MetaOauthController {
+  constructor(private readonly connections: ConnectionsService) {}
+
+  @Public()
+  @Get(':ch/callback')
+  async callback(
+    @Param('ch') ch: string,
+    @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined,
+    @Query('error') error: string | undefined,
+    @Query('error_description') desc: string | undefined,
+    @Res() res: Response,
+  ) {
+    res.redirect(
+      await this.connections.oauthReturn(
+        ch,
+        code,
+        state,
+        error ? (error === 'access_denied' ? error : desc || error) : undefined,
+      ),
+    );
   }
 }
