@@ -1,18 +1,18 @@
 'use client';
 
 import { useEffect, useId, useState, type CSSProperties } from 'react';
-import { Icon, TbPanel, toast } from '@the-besir/ui';
+import { Icon, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { useOption } from '@/design/options';
 import { storeShort } from '@/design/brand';
 import { igHandle, openStores, type Store } from '../common';
-import { ExtIcon, MktDialog, MktEmpty, MktSeg } from './mkt-ui';
+import { ExtIcon, MktDialog, MktEmpty } from './mkt-ui';
 import './links-n.css';
 
 /**
  * 마케팅 > 매장 링크 (2차).
  * 먼저 답하는 것: 어느 매장에 어떤 링크가 비었나 · 하나를 바로 고치기.
- * 순서: 채널별 채움(회색 덩어리, 누르면 그 채널이 빈 매장만) → 매장별 링크(시안 A 매장 줄 · B 채널 칸 · C 매장 카드) → 본사 채널 → 설명
+ * 순서: 매장별 링크(맨 위 채널별 채운 수 한 줄, 누르면 그 채널이 빈 매장만 · 시안 A 매장 줄 · B 채널 칸 · C 매장 카드) → 본사 채널 → 설명
  * 저장은 기존 화면(links.tsx LinksTab)과 같다: 매장 링크는 PATCH stores/:id (links), 본사 카카오톡 채널은 mkt/accounts (kakao_channel)
  */
 
@@ -75,7 +75,6 @@ export function LinksN({ rows }: { rows: Store[] | null }) {
   const [edits, setEdits] = useState<Record<string, Record<string, string>>>({});
   const S = openStores(rows).map((s) => (edits[s.id] ? { ...s, links: edits[s.id] } : s));
   const [hqKakao, setHqKakao] = useState<SAcc | null>(null);
-  const [only, setOnly] = useState<'all' | 'gap'>('all');
   const [ch, setCh] = useState<Key | null>(null);
   const [ed, setEd] = useState<Edit>(null);
   useEffect(() => {
@@ -125,80 +124,46 @@ export function LinksN({ rows }: { rows: Store[] | null }) {
     }
   };
 
-  const gapStores = S.filter((s) => gapsOf(s).length);
-  const full = S.length - gapStores.length;
-  const shown = ch ? S.filter((s) => !linkOf(s, ch)) : only === 'gap' ? gapStores : S;
+  const shown = ch ? S.filter((s) => !linkOf(s, ch)) : S;
   const chName = CH.find((c) => c.k === ch)?.name;
   const edit = (s: Store, c: Ch) => setEd({ s, c });
   const hqUrl = hqKakao ? `https://pf.kakao.com/${hqKakao.handle}` : '';
 
   return (
     <div className="tb-stack tb-mkt-ln">
-      {/* 채널별 채움: 한 칸을 누르면 그 채널이 빈 매장만 */}
-      <TbPanel className="tb-hero tb-mkt-ln-sum" title="채널별로 채운 매장" note={`매장 ${S.length}곳 · 다섯 칸이 다 찬 곳 ${full}곳`}>
-        <div className="tb-mkt-ln-sg" role="group" aria-label="채널별 채운 매장 수">
-          {CH.map((c) => {
-            const miss = S.filter((s) => !linkOf(s, c.k));
-            const n = S.length - miss.length;
-            return (
-              <button
-                key={c.k}
-                type="button"
-                className={`tb-mkt-ln-sc ${miss.length ? 'is-gap' : ''}`}
-                aria-pressed={ch === c.k}
-                disabled={!miss.length}
-                title={miss.length ? `${c.name} 빈 매장만 보기` : undefined}
-                onClick={() => setCh(ch === c.k ? null : c.k)}
-              >
-                <span className="l">{c.name}</span>
-                <span className="v">
-                  {n}
-                  <small> / {S.length}곳</small>
-                </span>
-                <span className="b" aria-hidden="true">
-                  <i style={{ width: `${S.length ? ((n / S.length) * 100).toFixed(1) : 0}%` }} />
-                </span>
-                <span className="s">
-                  {miss.length ? (
-                    <>
-                      빈 곳 {miss.length} · {miss.slice(0, 2).map((s) => storeShort(s.name)).join(', ')}
-                      {miss.length > 2 ? ` 외 ${miss.length - 2}` : ''}
-                    </>
-                  ) : (
-                    '모두 채웠어요'
-                  )}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </TbPanel>
-
       <section className="tb-mkt-ln-sec">
         <header className="tb-sec-h">
           <h2>매장별 링크</h2>
           <p>버튼을 눌러 넣거나 고쳐요 · 저장하면 바로 반영</p>
-          <div className="tb-sec-a">
-            {ch ? (
-              <span className="tb-mkt-ln-f">
-                {chName} 빈 매장만
-                <button type="button" className="tb-btn" onClick={() => setCh(null)}>
-                  전체 보기
-                </button>
-              </span>
-            ) : (
-              <MktSeg
-                label="보기"
-                items={[
-                  ['all', `전체 ${S.length}`],
-                  ['gap', `빈 칸 있는 곳 ${gapStores.length}`],
-                ]}
-                value={only}
-                onChange={setOnly}
-              />
-            )}
-          </div>
         </header>
+        {/* 채널별 채운 수 한 줄: 누르면 그 채널이 빈 매장만 */}
+        <div className="tb-mkt-ln-top" role="group" aria-label="채널별 채운 매장 수 · 누르면 빈 매장만">
+          {CH.map((c) => {
+            const miss = S.filter((s) => !linkOf(s, c.k)).length;
+            return (
+              <button
+                key={c.k}
+                type="button"
+                className={`tb-mkt-ln-cnt${miss ? ' is-gap' : ''}`}
+                aria-pressed={ch === c.k}
+                disabled={!miss}
+                title={miss ? `${c.name} 빈 매장 ${miss}곳만 보기` : `${c.name} 모두 채웠어요`}
+                onClick={() => setCh(ch === c.k ? null : c.k)}
+              >
+                {c.short}
+                <b>
+                  {S.length - miss}
+                  <small>/{S.length}</small>
+                </b>
+              </button>
+            );
+          })}
+          {ch ? (
+            <button type="button" className="tb-btn is-s" onClick={() => setCh(null)}>
+              {chName} 빈 매장만 보는 중 · 전체 보기
+            </button>
+          ) : null}
+        </div>
 
         {!shown.length ? (
           <MktEmpty head={S.length ? '빈 칸이 없어요' : '매장이 없어요'}>

@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CONN_STATUS_LABEL } from '@the-besir/shared';
-import { Icon, TbPanel, TbSection, toast } from '@the-besir/ui';
+import { Icon, TbSection, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
 import { useOption } from '@/design/options';
 import { storeShort } from '@/design/brand';
@@ -31,14 +31,14 @@ import {
   type Row,
   type SetLink,
 } from '../acct';
-import { MktAlert, MktDialog, MktEmpty, MktMore, MktSeg, MktSkN, MktSync, collectorAgo, collectorNote, useCollector, type Tone } from './mkt-ui';
+import { MktAlert, MktDialog, MktEmpty, MktMore, MktSkN, MktSync, collectorAgo, collectorNote, useCollector, type Tone } from './mkt-ui';
 import { MacChallengeBox, useMacLogin, type MacKind } from '@/components/mac-login';
 import './acct-n.css';
 
 /**
  * 마케팅 > 계정 관리 (/mkt/acct) 2차.
  * 먼저 답하는 것: 채널마다 몇 곳이 연결됐나 · 어디를 손봐야 하나(만료 · 해제 · 아직 안 넣음) · 한 번 눌러 고치기.
- * 순서: 조절 줄(수집기 · 새로고침) → 알림 줄(다시 넣어야 할 곳이 있을 때만) → 요약 덩어리 → 목록(시안 A · B · C) → 설명
+ * 순서: 맨 위 한 줄(채널별 연결 수 · 수집기 · 새로고침) → 목록(시안 A · B · C) → 설명. 빈 곳은 표에서 바로 보여 손볼 곳 요약 · 필터는 두지 않는다 (2026-12-30 컴팩트하게)
  * 데이터 · API 는 기존 화면(acct.tsx)과 같다: connections · connections/token · connections/token/recheck · stores/:id · collector/* · mkt/ig-location
  */
 
@@ -108,7 +108,6 @@ export function AcctN({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bool
   const col = useCollector();
   const M = useAcctModel(S, C);
   const [open, setOpen] = useState<{ id: string; k: Ch } | null>(null);
-  const [flt, setFlt] = useState<'all' | 'todo'>('all');
   const [acts, setActs] = useState<HTMLElement | null>(null);
   useEffect(() => setActs(document.getElementById('top-acts')), []);
 
@@ -134,11 +133,6 @@ export function AcctN({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bool
   const errs = risk.filter((x) => bad(x.c));
   const miss = risk.filter((x) => !bad(x.c));
   const warn = items.filter((x) => x.v.cls === 'yel');
-  // 채널별 줄과 같은 셈 (기존 count): 해당 없음은 빼고 센다
-  const cnt = CH.map((x) => M.count(x.k));
-  const okN = cnt.reduce((a, b) => a + b.ok, 0);
-  const allN = cnt.reduce((a, b) => a + b.all, 0);
-  const naN = items.length - allN;
   const fix = (r: Row, k: Ch) => setOpen({ id: r.id, k });
   const kindOf: KindOf = (r, k) => {
     const t = toneOf(M.cell(r, k));
@@ -156,23 +150,27 @@ export function AcctN({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bool
   ) : (
     <MktSync tone="ok" label="맥미니 수집기 연결됨" sub={`${m < 1 ? '방금' : m + '분 전'} 연락`} title={collectorNote(col)} />
   );
-  const todoRows = M.rows.filter((r) => CH.some((x) => ['red', 'yel'].includes(M.cell(r, x.k).cls)));
 
   return (
     <div className="tb-stack tb-mka">
       {portal}
-      <div className="tb-ctl">
-        {view === 'a' ? (
-          <MktSeg
-            label="보기"
-            items={[
-              ['all', `전체 ${M.rows.length}`],
-              ['todo', `손볼 매장 ${todoRows.length}`],
-            ]}
-            value={flt}
-            onChange={setFlt}
-          />
-        ) : null}
+      {/* 맨 위 한 줄: 채널별 연결 수(해당 없음 빼고) · 수집기 · 새로고침. 어디가 비었는지는 아래 표에서 바로 보인다 */}
+      <div className="tb-ctl tb-mka-top">
+        <ul className="tb-mka-sum" aria-label="채널별 연결">
+          {CH.map((x) => {
+            const n = M.count(x.k);
+            return (
+              <li key={x.k} title={`${x.name}: 해당 매장 ${n.all}곳 중 ${n.ok}곳 연결${n.bad ? ` · 손볼 곳 ${n.bad}` : ''}`}>
+                <Mark k={x.k} />
+                <span className="n">{SHORT[x.k]}</span>
+                <b>
+                  {n.ok}
+                  <small>/{n.all}</small>
+                </b>
+              </li>
+            );
+          })}
+        </ul>
         <div className="tb-mkt-ctl-r">
           {sync}
           <button
@@ -189,95 +187,12 @@ export function AcctN({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bool
         </div>
       </div>
 
-      {errs.length ? (
-        <MktAlert
-          tone="risk"
-          head={`다시 넣어야 하는 곳 ${errs.length}`}
-          action={
-            <button type="button" className="tb-btn" onClick={() => fix(errs[0].r, errs[0].k)}>
-              바로 고치기
-            </button>
-          }
-        >
-          {errs
-            .slice(0, 3)
-            .map((x) => `${nm(x.r)} ${SHORT[x.k]} ${x.v.label}`)
-            .join(' · ')}
-          {errs.length > 3 ? ` 외 ${errs.length - 3}곳` : ''} · 토큰이나 비밀번호가 더는 통하지 않아요
-        </MktAlert>
-      ) : null}
-
-      <TbPanel className="tb-hero tb-mka-hero">
-        <div className="tb-hero-k">
-          <p className="tb-hero-l">손볼 곳 · 본사와 매장 {S.length}곳</p>
-          <p className="tb-hero-v">
-            {risk.length}
-            <span className="tb-u">곳</span>
-          </p>
-          <p className="tb-hero-d">
-            다시 넣기 {errs.length} · 아직 안 넣음 {miss.length}
-          </p>
-          <dl className="tb-kv">
-            <div>
-              <dt>연결된 칸</dt>
-              <dd>
-                {okN} / {allN}
-              </dd>
-            </div>
-            <div>
-              <dt>저장했지만 확인 전</dt>
-              <dd className={warn.length ? 'tb-mkt-warn' : undefined}>{warn.length}곳</dd>
-            </div>
-            <div>
-              <dt>해당 없음</dt>
-              <dd>
-                <span>본사 계정 · 채널 없음</span>
-                {naN}칸
-              </dd>
-            </div>
-          </dl>
-        </div>
-        <div className="tb-hero-c">
-          <header className="tb-sec-h">
-            <h2>채널별 연결</h2>
-            <p>연결 / 해당 매장 · 회색은 본사 계정으로 쓰거나 채널이 없는 곳</p>
-          </header>
-          <ul className="tb-mka-chs">
-            {CH.map((x) => {
-              const n = M.count(x.k);
-              const first = risk.find((y) => y.k === x.k);
-              return (
-                <li key={x.k}>
-                  <span className="tb-mka-chn">
-                    <Mark k={x.k} />
-                    <b>{x.name}</b>
-                  </span>
-                  <span className="tb-mka-bar" aria-hidden="true">
-                    <i style={{ width: `${n.all ? ((n.ok / n.all) * 100).toFixed(1) : 0}%` }} />
-                  </span>
-                  <span className="tb-mka-cnt">
-                    <b>{n.ok}</b> / {n.all} 연결
-                  </span>
-                  {n.bad && first ? (
-                    <button type="button" className="tb-mka-due" onClick={() => fix(first.r, first.k)} title={`${nm(first.r)} ${x.name}부터 고치기`}>
-                      손볼 곳 {n.bad}
-                    </button>
-                  ) : (
-                    <span className="tb-mka-done">손볼 곳 없음</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </TbPanel>
-
       {view === 'b' ? (
         <TodoView errs={errs} miss={miss} warn={warn} rest={items.filter((x) => x.v.cls !== 'red' && x.v.cls !== 'yel')} fix={fix} kindOf={kindOf} />
       ) : view === 'c' ? (
         <ColView M={M} fix={fix} kindOf={kindOf} />
       ) : (
-        <GridView rows={flt === 'todo' ? todoRows : M.rows} M={M} C={C} fix={fix} kindOf={kindOf} />
+        <GridView rows={M.rows} M={M} C={C} fix={fix} kindOf={kindOf} />
       )}
 
       <p className="tb-foot">
@@ -294,9 +209,9 @@ export function AcctN({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bool
 /* ---------- 시안 A: 매장 × 채널, 칸마다 점 + 글자 ---------- */
 function GridView({ rows, M, C, fix, kindOf }: { rows: Row[]; M: AcctModel; C: Conns; fix: (r: Row, k: Ch) => void; kindOf: KindOf }) {
   return (
-    <TbSection title="매장별 연결" note="칸을 누르면 아이디 · 토큰을 넣는 창이 열려요 · 네이버 옆 새로고침은 맥미니 로그인이 살아 있는지 확인해요">
+    <TbSection title="매장별 연결" note="칸을 누르면 넣거나 고쳐요 · 네이버 옆 ↻ 는 맥미니 로그인 확인">
       {!rows.length ? (
-        <MktEmpty head="손볼 매장이 없어요">모든 칸이 연결됐거나 해당 없음이에요.</MktEmpty>
+        <MktEmpty head="매장이 없어요">매장을 등록하면 여기서 계정을 넣을 수 있어요.</MktEmpty>
       ) : (
         <div className="tb-mka-gr" role="table" aria-label="매장별 채널 연결">
           <div className="tb-mka-gr-h" role="row">

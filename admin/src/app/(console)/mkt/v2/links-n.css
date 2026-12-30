@@ -6,7 +6,54 @@
  */
 
 .tb-mkt-ln {
-  gap: 32px;
+  gap: 24px;
+}
+
+/* ===== 채널별 채운 수 한 줄 (큰 요약 덩어리 대신). 누르면 그 채널이 빈 매장만 ===== */
+.tb-mkt-ln-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.tb .tb-mkt-ln-cnt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tb-ctl-bg);
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tb .tb-mkt-ln-cnt:hover:not(:disabled) {
+  background: var(--tb-ctl-bg-hover);
+}
+.tb .tb-mkt-ln-cnt:disabled {
+  cursor: default;
+}
+.tb .tb-mkt-ln-cnt b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb .tb-mkt-ln-cnt small {
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--tb-text-3);
+}
+.tb .tb-mkt-ln-cnt.is-gap b {
+  color: var(--tb-danger-text);
+}
+.tb .tb-mkt-ln-cnt[aria-pressed='true'] {
+  background: var(--tb-surface);
+  box-shadow: inset 0 0 0 2px var(--tb-text);
+  color: var(--tb-text);
 }
 
 /* ===== 채널별로 채운 매장 (회색 덩어리) ===== */
@@ -85,7 +132,7 @@
 
 /* ===== 목록 머리 ===== */
 .tb-mkt-ln-sec > .tb-sec-h {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .tb-mkt-ln-f {
   display: inline-flex;
@@ -100,7 +147,7 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  height: 40px;
+  height: 32px;
   border-radius: var(--tb-r-m);
   background: var(--tb-ctl-bg);
 }
@@ -167,7 +214,9 @@
   color: var(--tb-text-2);
 }
 .tb .tb-mkt-ln-chip .o {
-  margin-right: 4px;
+  width: 28px;
+  height: 28px;
+  margin-right: 2px;
 }
 .tb .tb-mkt-ln-chip .o:hover {
   background: var(--white);
@@ -216,8 +265,8 @@
   grid-template-columns: 160px minmax(0, 1fr);
   column-gap: 24px;
   align-items: center;
-  min-height: 64px;
-  padding: 12px 0;
+  min-height: 44px;
+  padding: 6px 0;
   border-top: 1px solid var(--tb-line);
 }
 .tb-mkt-ln-rows > li:last-child {

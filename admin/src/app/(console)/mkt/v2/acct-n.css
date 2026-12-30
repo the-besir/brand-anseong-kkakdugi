@@ -5,7 +5,40 @@
  */
 
 .tb-mka > .tb-sec {
-  margin-top: 16px;
+  margin-top: 12px;
+}
+
+/* ===== 맨 위 한 줄: 채널별 연결 수 + 수집기 · 새로고침 (큰 요약 덩어리 대신) ===== */
+.tb-mka-top {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.tb-mka-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-mka-sum > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--tb-body-xs);
+  color: var(--tb-text-2);
+  white-space: nowrap;
+}
+.tb-mka-sum b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+.tb-mka-sum small {
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--tb-text-3);
 }
 
 /* ===== 채널 표시: 작은 회색 네모 + 글자 (브랜드 색 없이 알아보기만) ===== */
@@ -145,8 +178,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: var(--tb-r-m);
@@ -182,7 +215,7 @@
   align-items: center;
 }
 .tb-mka-gr-h {
-  height: 36px;
+  height: 32px;
   font: var(--tb-label);
   color: var(--tb-text-2);
   white-space: nowrap;
@@ -196,7 +229,7 @@
   text-overflow: ellipsis;
 }
 .tb-mka-gr-r {
-  min-height: 48px;
+  min-height: 40px;
   border-top: 1px solid var(--tb-line);
 }
 .tb-mka-nm {
@@ -223,7 +256,7 @@
   align-items: center;
   gap: 8px;
   max-width: calc(100% + 8px);
-  height: 32px;
+  height: 28px;
   margin-left: -8px;
   padding: 0 8px;
   border: 0;
