@@ -21,6 +21,7 @@ export const COLLECTOR_KINDS = [
   'naver.review-reply',
   'naver.login',
   'naver.session-check',
+  'profile.delete',
   'instagram.login',
   'instagram.comments',
   'instagram.comment-reply',
@@ -39,7 +40,7 @@ export class LeaseDto {
   @IsString() @Length(1, 60) worker!: string;
   /** 서버가 모르는 종류(수집기가 더 새 버전)는 거절하지 않고 서비스에서 뺀다 */
   @IsArray()
-  @ArrayMaxSize(20)
+  @ArrayMaxSize(60)
   @IsString({ each: true })
   kinds!: string[];
   @IsOptional() @IsInt() @Min(1) @Max(10) max?: number;

@@ -13,6 +13,7 @@ export const JOB_KINDS = [
   'naver.review-reply',
   'naver.login',
   'naver.session-check',
+  'profile.delete',
   'instagram.login',
   'instagram.comments',
   'instagram.comment-reply',

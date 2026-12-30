@@ -75,6 +75,7 @@ const JOB_TITLE: Record<string, string> = {
   'naver.review-reply': '스마트플레이스 리뷰 답글 등록',
   'naver.login': '맥미니 네이버 로그인',
   'naver.session-check': '맥미니 네이버 로그인 확인',
+  'profile.delete': '맥미니 계정 로그인 지우기',
   'instagram.comment-reply': '인스타 댓글 답글 달기',
   'instagram.login': '맥미니 인스타 로그인',
 };

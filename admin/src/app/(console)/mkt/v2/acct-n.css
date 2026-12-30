@@ -837,3 +837,9 @@
     margin-left: 0;
   }
 }
+
+/* 상세 창 '연결 해제': 왼쪽 끝, 위험 색 */
+.tb .tb-mka-off {
+  margin-right: auto;
+  color: var(--tb-danger-text);
+}

@@ -1260,6 +1260,8 @@ export class CollectorService {
       });
       return { posted: p.commentId };
     }
+    // 계정 연결 해제: 맥미니가 그 계정 브라우저 프로필을 지웠다
+    if (kind === 'profile.delete') return { deleted: p.profile ?? null };
     if (kind === CHECK_JOB) {
       const ok = r.loggedIn === true;
       const kept = r.session === 'kept';

@@ -7,6 +7,7 @@ import {
 import type { ExternalAccount, Prisma } from '@prisma/client';
 import { CONN_KINDS, type ConnField } from '@the-besir/shared';
 import { AuditService } from '../audit/audit.service';
+import { JobsService } from '../jobs/jobs.service';
 import type { AuthUser } from '../auth/auth.types';
 import { decryptField, encryptField } from '../common/crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -128,6 +129,7 @@ export class ConnectionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly jobs: JobsService,
   ) {}
 
   private async storeNames() {
@@ -245,6 +247,21 @@ export class ConnectionsService {
     if (OPERATOR_KINDS.includes(a.kind) && actor.kind !== 'OPERATOR')
       throw new ForbiddenException('운영사 계정만 지울 수 있어요.');
     await this.prisma.externalAccount.delete({ where: { id } });
+    // 맥미니 브라우저에 남은 그 계정 로그인(프로필)도 지운다
+    const prefix =
+      a.kind === 'naver_place'
+        ? 'naver'
+        : a.kind === 'instagram'
+          ? 'instagram'
+          : null;
+    if (prefix)
+      await this.jobs
+        .enqueue(
+          'profile.delete',
+          { scope: a.scope, profile: `${prefix}/${a.scope}` },
+          { maxAttempts: 3, priority: 0 },
+        )
+        .catch(() => undefined);
     await this.audit.log({
       actor,
       action: 'connection.delete',
