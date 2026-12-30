@@ -807,43 +807,40 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
               ))}
             </div>
           ) : null}
-          {tab === 'ig' || a.thTags ? (
-            <>
-              <div className="pc-lab">
-                해시태그 {s.tags.length} / {MAX_TAGS}
-              </div>
-              <div className="pc-tags">
-                {s.tags.map((t, i) => (
-                  <span key={t} className={`pc-tag pc-mvt${sort.dragging === i ? ' is-drag' : ''}`} tabIndex={s.tags.length > 1 ? 0 : undefined} title={s.tags.length > 1 ? '끌어서 순서를 바꿀 수 있어요' : undefined} {...sort.bind(i)}>
-                    #{multi || !store0 ? t.replace(/[{}]/g, '') : a.fill(t, store0)}
-                    <button type="button" data-chip-x="" aria-label={`${t.replace(/[{}]/g, '')} 빼기`} onClick={() => setTags(s.tags.filter((_, k) => k !== i))}>
-                      {ic('x', true)}
-                    </button>
-                  </span>
-                ))}
-              </div>
-              <div className="pc-tagadd">
-                <input
-                  className="pc-tagin"
-                  placeholder="해시태그를 적고 엔터"
-                  aria-label="해시태그 넣기"
-                  value={tagIn}
-                  enterKeyHint="done"
-                  onChange={(e) => setTagIn(e.target.value)}
-                  onBlur={() => addTag(true)}
-                  onKeyDown={(e) => {
-                    if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== ',')) return;
-                    e.preventDefault();
-                    addTag();
-                  }}
-                />
-                <button type="button" className="pc-btn pc-sm" disabled={!tagIn.trim()} onMouseDown={(e) => e.preventDefault()} onClick={() => addTag()}>
-                  넣기
+          <div className="pc-lab">
+            해시태그 {s.tags.length} / {MAX_TAGS}
+          </div>
+          <div className="pc-tags">
+            {s.tags.map((t, i) => (
+              <span key={t} className={`pc-tag pc-mvt${sort.dragging === i ? ' is-drag' : ''}`} tabIndex={s.tags.length > 1 ? 0 : undefined} title={s.tags.length > 1 ? '끌어서 순서를 바꿀 수 있어요' : undefined} {...sort.bind(i)}>
+                #{multi || !store0 ? t.replace(/[{}]/g, '') : a.fill(t, store0)}
+                <button type="button" data-chip-x="" aria-label={`${t.replace(/[{}]/g, '')} 빼기`} onClick={() => setTags(s.tags.filter((_, k) => k !== i))}>
+                  {ic('x', true)}
                 </button>
-              </div>
-              {tagFull ? <p className="pc-sub">{MAX_TAGS}개를 다 넣었어요. 바꾸려면 하나를 빼고 넣어 주세요.</p> : null}
-            </>
-          ) : null}
+              </span>
+            ))}
+          </div>
+          <div className="pc-tagadd">
+            <input
+              className="pc-tagin"
+              placeholder="해시태그를 적고 엔터"
+              aria-label="해시태그 넣기"
+              value={tagIn}
+              enterKeyHint="done"
+              onChange={(e) => setTagIn(e.target.value)}
+              onBlur={() => addTag(true)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== ',')) return;
+                e.preventDefault();
+                addTag();
+              }}
+            />
+            <button type="button" className="pc-btn pc-sm" disabled={!tagIn.trim()} onMouseDown={(e) => e.preventDefault()} onClick={() => addTag()}>
+              넣기
+            </button>
+          </div>
+          {tab === 'th' && !a.thTags ? <p className="pc-sub">해시태그는 인스타 글에만 붙어요. 스레드 글에는 붙지 않아요.</p> : null}
+          {tagFull ? <p className="pc-sub">{MAX_TAGS}개를 다 넣었어요. 바꾸려면 하나를 빼고 넣어 주세요.</p> : null}
           {multi && !common.trim() ? (
             <>
               <div className="pc-lab">매장별 글</div>
