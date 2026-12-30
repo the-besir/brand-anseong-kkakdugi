@@ -634,6 +634,10 @@ function AcDialog({
           <p className="tb-mka-use">{meta.use}</p>
         </div>
 
+        {k === 'instagram' && (r.id === 'hq' || sharedIg) ? (
+          <IgOauthN sid={r.id === 'hq' ? S.find((x) => shared(x))?.id : r.id} C={C} />
+        ) : null}
+
         {input}
 
         {ms || canMac ? (
@@ -658,6 +662,48 @@ function AcDialog({
         {k === 'instagram' && !sharedIg && h ? <IgLocN handle={h} scope={r.id} /> : null}
       </div>
     </MktDialog>
+  );
+}
+
+/**
+ * 본사 공식 인스타(@ggagdugi.official)는 인스타 로그인(OAuth)으로 연결한다. 토큰은 본점 매장 토큰으로 저장돼
+ * 본사 페이스북 토큰(다른 매장들)과 따로 산다. 다른 매장은 지금처럼 본사 토큰 · 붙여 넣은 토큰을 쓴다.
+ */
+function IgOauthN({ sid, C }: { sid?: string; C: Conns }) {
+  const [busy, setBusy] = useState(false);
+  if (!sid) return null;
+  const c = C.get(sid, 'instagram');
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ url: string }>(`connections/ig-oauth/url?scope=${encodeURIComponent(sid)}`);
+      window.location.href = r.url;
+    } catch (e) {
+      toast((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="tb-mkt-fd">
+      <span className="tb-mkt-fl">
+        인스타로 로그인
+        <small>@{HQ_IG} · 본점 토큰으로 저장</small>
+      </span>
+      {c?.hasToken ? (
+        <p className="tb-mka-note">
+          {c.username ? `@${c.username} ` : ''}
+          {c.status === 'connected' ? '연결됨' : (c.message ?? '확인 필요')}
+          {c.checkedAt ? ` · 확인 ${dt(c.checkedAt)}` : ''}
+        </p>
+      ) : (
+        <p className="tb-mka-note">아직 연결 안 됨. 본사 공식 인스타 계정으로 로그인해 주세요.</p>
+      )}
+      <div className="tb-mka-row">
+        <button type="button" className="tb-btn tb-btn-pri" disabled={busy} onClick={() => void go()}>
+          {busy ? '인스타로 이동 중' : c?.hasToken ? '다시 로그인' : '인스타로 로그인'}
+        </button>
+      </div>
+    </div>
   );
 }
 

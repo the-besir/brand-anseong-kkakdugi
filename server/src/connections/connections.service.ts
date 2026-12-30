@@ -13,6 +13,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { igTokenKind } from '../mkt/meta-rules';
 import type { ConnectionDto, RecheckDto, TokenDto } from './connections.dto';
 import { closedStoreIds } from '../common/closed-stores';
+import {
+  cleanCode,
+  igAuthUrl,
+  igRedirectUri,
+  makeState,
+  readState,
+} from './ig-oauth';
 
 /** 운영사(더비서) 계정: 브랜드 직원에게 보이지 않고 운영사만 바꾼다 (오픈업: 대표 개인 휴대폰 번호) */
 const OPERATOR_KINDS: readonly string[] = ['openub'];
@@ -248,14 +255,23 @@ export class ConnectionsService {
    * 저장하기 전에 Meta 에 물어 토큰이 살아 있는지 확인하고, 결과를 status · message 에 남긴다.
    */
   async saveToken(actor: AuthUser, d: TokenDto) {
-    if (d.scope !== 'hq') {
-      const s = await this.prisma.store.findUnique({ where: { id: d.scope } });
+    return this.putToken(actor, d.kind, d.scope, d.accessToken.trim());
+  }
+
+  private async putToken(
+    actor: AuthUser,
+    kind: 'instagram' | 'threads',
+    scope: string,
+    token: string,
+    o: { expiresAt?: string; via?: 'oauth' } = {},
+  ) {
+    if (scope !== 'hq') {
+      const s = await this.prisma.store.findUnique({ where: { id: scope } });
       if (!s) throw new BadRequestException('매장을 골라 주세요.');
     }
-    const token = d.accessToken.trim();
-    const check = await verifyMetaToken(d.kind, token);
+    const check = await verifyMetaToken(kind, token);
     const prev = await this.prisma.externalAccount.findUnique({
-      where: { kind_scope: { kind: d.kind, scope: d.scope } },
+      where: { kind_scope: { kind, scope } },
     });
     const data = {
       config: withHandles(prev?.config, check),
@@ -264,34 +280,118 @@ export class ConnectionsService {
         accessToken: encryptField(token),
         savedAt: new Date().toISOString(),
         refreshedAt: undefined,
-        expiresAt: undefined,
+        expiresAt: o.expiresAt,
+        via: o.via,
       } as Prisma.InputJsonValue,
       status: check.ok ? 'connected' : 'login_failed',
       message: check.message,
       checkedAt: new Date(),
     };
     const a = await this.prisma.externalAccount.upsert({
-      where: { kind_scope: { kind: d.kind, scope: d.scope } },
+      where: { kind_scope: { kind, scope } },
       create: {
-        kind: d.kind,
-        scope: d.scope,
+        kind,
+        scope,
         username: check.username ?? null,
         ...data,
       },
       update: {
         ...data,
-        ...(prev?.username ? {} : { username: check.username ?? null }),
+        ...(prev?.username && o.via !== 'oauth'
+          ? {}
+          : { username: check.username ?? prev?.username ?? null }),
       },
     });
     await this.audit.log({
       actor,
-      action: 'connection.token',
+      action: o.via === 'oauth' ? 'connection.oauth' : 'connection.token',
       target: 'ExternalAccount',
       targetId: a.id,
       diff: { kind: a.kind, scope: a.scope, ok: check.ok },
     });
-    const linked = await this.autoLink(actor, d.kind, d.scope, check);
+    const linked = await this.autoLink(actor, kind, scope, check);
     return view(a, await this.storeNames(), linked);
+  }
+
+  // ───────── 인스타 로그인 (OAuth): 본사 공식 계정을 매장(본점) 토큰으로 연결
+
+  private igApp() {
+    const id = process.env.INSTAGRAM_APP_ID?.trim();
+    const secret = process.env.INSTAGRAM_APP_SECRET?.trim();
+    return id && secret ? { id, secret } : null;
+  }
+  private get stateSecret() {
+    return process.env.JWT_SECRET ?? '';
+  }
+
+  /** 인스타 로그인 주소 */
+  async igOauthUrl(actor: AuthUser, scope: string) {
+    const app = this.igApp();
+    if (!app)
+      throw new BadRequestException(
+        '서버에 인스타 앱 정보(INSTAGRAM_APP_ID · INSTAGRAM_APP_SECRET)가 없어요.',
+      );
+    const s = await this.prisma.store.findUnique({ where: { id: scope } });
+    if (!s) throw new BadRequestException('매장을 골라 주세요.');
+    const state = makeState(this.stateSecret, actor.id, scope);
+    return {
+      url: igAuthUrl(app.id, igRedirectUri(process.env.ADMIN_URL), state),
+    };
+  }
+
+  /** 인스타가 돌려준 code → 짧은 토큰 → 60일 토큰으로 바꿔 저장 */
+  async igOauthConnect(actor: AuthUser, code: string, state: string) {
+    const app = this.igApp();
+    if (!app) throw new BadRequestException('서버에 인스타 앱 정보가 없어요.');
+    let scope: string;
+    try {
+      scope = readState(this.stateSecret, state, actor.id);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
+    const r = await fetch('https://api.instagram.com/oauth/access_token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: app.id,
+        client_secret: app.secret,
+        grant_type: 'authorization_code',
+        redirect_uri: igRedirectUri(process.env.ADMIN_URL),
+        code: cleanCode(code),
+      }),
+    });
+    const j = (await r.json().catch(() => ({}))) as {
+      access_token?: string;
+      data?: { access_token?: string }[];
+      error_message?: string;
+      error?: { message?: string };
+    };
+    const short = j.access_token ?? j.data?.[0]?.access_token;
+    if (!r.ok || !short)
+      throw new BadRequestException(
+        `인스타 연결 실패: ${j.error_message ?? j.error?.message ?? r.status}`,
+      );
+    const q = new URLSearchParams({
+      grant_type: 'ig_exchange_token',
+      client_secret: app.secret,
+      access_token: short,
+    });
+    const r2 = await fetch(`https://graph.instagram.com/access_token?${q}`);
+    const l = (await r2.json().catch(() => ({}))) as {
+      access_token?: string;
+      expires_in?: number;
+      error?: { message?: string };
+    };
+    if (!r2.ok || !l.access_token)
+      throw new BadRequestException(
+        `인스타 장기 토큰 받기 실패: ${l.error?.message ?? r2.status}`,
+      );
+    return this.putToken(actor, 'instagram', scope, l.access_token, {
+      via: 'oauth',
+      expiresAt: l.expires_in
+        ? new Date(Date.now() + l.expires_in * 1000).toISOString()
+        : undefined,
+    });
   }
 
   /** 저장된 토큰을 Meta 에 다시 물어본다 (페이지에 매장 인스타를 새로 연결한 뒤 목록 새로 고침) */
