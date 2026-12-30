@@ -375,7 +375,12 @@ export class MetaClient {
         id = await this.post(`${base}/${ig}/media`, { ...p, access_token: t });
       } catch (e) {
         // 위치가 거절되면 위치 없이 다시 올리고 알려 준다
-        if (!p.location_id || !/location/i.test((e as Error).message)) throw e;
+        // 페이지 ID 를 장소로 못 쓰면 Meta 는 'Invalid parameter' 만 돌려준다
+        if (
+          !p.location_id ||
+          !/location|invalid parameter/i.test((e as Error).message)
+        )
+          throw e;
         note = `위치 태그를 붙이지 못했어요: ${(e as Error).message.slice(0, 200)}`;
         this.logger.warn(`@${handle} ${note}`);
         const { location_id: _drop, ...rest } = p;
