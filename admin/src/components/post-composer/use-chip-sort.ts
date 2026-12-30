@@ -9,12 +9,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
  */
 export function useChipSort<T>(list: T[], onChange: (v: T[]) => void) {
   const [dragging, setDragging] = useState<number | null>(null);
-  const cur = useRef<{
-    i: number;
-    x: number;
-    y: number;
-    moved: boolean;
-  } | null>(null);
+  const cur = useRef<{ i: number; x: number; y: number; moved: boolean } | null>(null);
   const latest = useRef(list);
   latest.current = list;
 
@@ -32,8 +27,7 @@ export function useChipSort<T>(list: T[], onChange: (v: T[]) => void) {
     'data-chip-i': i,
     'aria-grabbed': dragging === i,
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (e.button !== 0 || (e.target as HTMLElement).closest('[data-chip-x]'))
-        return;
+      if (e.button !== 0 || (e.target as HTMLElement).closest('[data-chip-x]')) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       cur.current = { i, x: e.clientX, y: e.clientY, moved: false };
     },
@@ -45,9 +39,7 @@ export function useChipSort<T>(list: T[], onChange: (v: T[]) => void) {
         c.moved = true;
         setDragging(c.i);
       }
-      const el = document
-        .elementFromPoint(e.clientX, e.clientY)
-        ?.closest<HTMLElement>('[data-chip-i]');
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-chip-i]');
       const j = el ? Number(el.dataset.chipI) : NaN;
       if (Number.isInteger(j) && j !== c.i && moveTo(c.i, j)) {
         c.i = j;
@@ -67,10 +59,7 @@ export function useChipSort<T>(list: T[], onChange: (v: T[]) => void) {
       e.preventDefault();
       const j = i + (e.key === 'ArrowLeft' ? -1 : 1);
       const box = e.currentTarget.parentElement;
-      if (moveTo(i, j))
-        requestAnimationFrame(() =>
-          box?.querySelector<HTMLElement>(`[data-chip-i="${j}"]`)?.focus(),
-        );
+      if (moveTo(i, j)) requestAnimationFrame(() => box?.querySelector<HTMLElement>(`[data-chip-i="${j}"]`)?.focus());
     },
   });
 
