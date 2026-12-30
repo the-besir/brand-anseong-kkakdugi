@@ -440,12 +440,14 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
     a.onTags?.(tags);
   };
   const sort = useChipSort(s.tags, setTags);
-  const addTag = () => {
+  const tagFull = s.tags.length >= MAX_TAGS;
+  /** 다 못 넣은 말은 칸에 남겨 둔다. 하나를 빼면 이어서 넣을 수 있다 */
+  const addTag = (quiet = false) => {
     const L = [...new Set(tagIn.split(/[\s,]+/).map((t) => t.replace(/^#+/, '').trim()))].filter((t) => t && !s.tags.includes(t));
-    setTagIn('');
-    if (!L.length) return;
-    if (s.tags.length + L.length > MAX_TAGS) a.toast(`해시태그는 ${MAX_TAGS}개까지예요. 인스타가 그 이상은 받지 않아요`);
-    setTags([...s.tags, ...L].slice(0, MAX_TAGS));
+    const room = MAX_TAGS - s.tags.length;
+    setTagIn(L.slice(Math.max(room, 0)).join(' '));
+    if (L.length > room && !quiet) a.toast(`해시태그는 ${MAX_TAGS}개까지예요. 하나를 빼면 넣을 수 있어요`);
+    if (L.length && room > 0) setTags([...s.tags, ...L.slice(0, room)]);
   };
 
   /* ───── 올리기 ───── */
@@ -819,23 +821,27 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
                     </button>
                   </span>
                 ))}
-                {s.tags.length < MAX_TAGS ? (
-                  <input
-                    className="pc-tagin"
-                    placeholder="넣고 엔터"
-                    aria-label="해시태그 넣기"
-                    value={tagIn}
-                    enterKeyHint="done"
-                    onChange={(e) => setTagIn(e.target.value)}
-                    onBlur={addTag}
-                    onKeyDown={(e) => {
-                      if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== ',')) return;
-                      e.preventDefault();
-                      addTag();
-                    }}
-                  />
-                ) : null}
               </div>
+              <div className="pc-tagadd">
+                <input
+                  className="pc-tagin"
+                  placeholder="해시태그를 적고 엔터"
+                  aria-label="해시태그 넣기"
+                  value={tagIn}
+                  enterKeyHint="done"
+                  onChange={(e) => setTagIn(e.target.value)}
+                  onBlur={() => addTag(true)}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== ',')) return;
+                    e.preventDefault();
+                    addTag();
+                  }}
+                />
+                <button type="button" className="pc-btn pc-sm" disabled={!tagIn.trim()} onMouseDown={(e) => e.preventDefault()} onClick={() => addTag()}>
+                  넣기
+                </button>
+              </div>
+              {tagFull ? <p className="pc-sub">{MAX_TAGS}개를 다 넣었어요. 바꾸려면 하나를 빼고 넣어 주세요.</p> : null}
             </>
           ) : null}
           {multi && !common.trim() ? (

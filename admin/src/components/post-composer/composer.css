@@ -366,3 +366,8 @@
 @media (min-width: 861px) { body:has(.pc.is-kkak .pc-bar) #wkfab.wkfab { bottom: 88px; } }
 /* 깍두기 휴대폰: 위 로고 줄(60) · 아래 탭(70) · 상담 버튼(80)보다 앞에 전체 화면으로 */
 .pc.pc.pc.is-kkak.is-ph { z-index: 90; }
+/* 해시태그 넣는 칸: 5개가 차도 늘 보인다 */
+.pc.pc.pc .pc-tagadd { display: flex; align-items: center; gap: 8px; max-width: 360px; margin-top: 8px; }
+.pc.pc.pc .pc-tagadd .pc-tagin { flex: 1; width: auto; min-width: 0; }
+.pc.pc.pc .pc-tagadd + .pc-sub { margin-top: 6px; }
+.pc.pc.pc.is-ph .pc-tagadd { max-width: none; }
