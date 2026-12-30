@@ -11,7 +11,13 @@ import {
 } from '@nestjs/common';
 import { CurrentUser, Menu } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
-import { CaptionsDto, PostDraftDto, PostDto, ScheduleDto } from './posts.dto';
+import {
+  CaptionsDto,
+  PostDraftDto,
+  PostDto,
+  RetryDto,
+  ScheduleDto,
+} from './posts.dto';
 import { PostsService } from './posts.service';
 
 /** 본사: 마케팅 › 전 매장 게시물 */
@@ -83,8 +89,12 @@ export class PostsController {
 
   @Post(':id/retry')
   @Menu('mkt', 'WRITE')
-  retry(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
-    return this.posts.retry(actor, id);
+  retry(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() d: RetryDto,
+  ) {
+    return this.posts.retry(actor, id, d);
   }
 
   @Delete(':id')

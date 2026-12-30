@@ -56,6 +56,12 @@ export class ScheduleDto {
   @IsOptional() @IsBoolean() now?: boolean;
 }
 
+/** 다시 올리기: 실패한 곳의 글(대상 id → 글) · 태그를 고쳐서 올릴 수 있다 */
+export class RetryDto {
+  @IsOptional() @IsObject() captions?: Record<string, string>;
+  @IsOptional() @IsString() @MaxLength(2000) tags?: string;
+}
+
 /** AI 초안: 넣은 사진을 보고 게시물 이름 · 기본 글을 쓴다 */
 export class PostDraftDto {
   @IsArray()

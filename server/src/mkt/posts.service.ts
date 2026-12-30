@@ -12,7 +12,6 @@ import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoutinesService } from '../routines/routines.service';
 import { MetaClient, type PubMedia } from './meta.client';
-import { placeFor, type IgLocationSetting } from './meta-rules';
 import {
   SLOT_OF,
   mediaProblem,
@@ -20,7 +19,7 @@ import {
   publishError,
   type PostChannel,
 } from './post-rules';
-import type { CaptionsDto, PostDraftDto, PostDto } from './posts.dto';
+import type { CaptionsDto, PostDraftDto, PostDto, RetryDto } from './posts.dto';
 
 type Full = Post & { media: PostMedia[]; targets: PostTarget[] };
 const FULL = {
@@ -328,13 +327,32 @@ export class PostsService {
   }
 
   /** 실패한 곳(과 멈춘 곳) 다시 올리기 */
-  async retry(actor: AuthUser, id: string) {
+  async retry(actor: AuthUser, id: string, d: RetryDto = {}) {
     const p = await this.find(id);
     const again = p.targets.filter((t) =>
       ['failed', 'publishing', 'canceled'].includes(t.status),
     );
     if (!again.length) throw new BadRequestException('다시 올릴 곳이 없어요.');
+    // 고친 글: 다시 올릴 곳 것만 받는다
+    const edits = Object.entries(d.captions ?? {}).filter(
+      ([tid, c]) =>
+        typeof c === 'string' && c.trim() && again.some((t) => t.id === tid),
+    );
     await this.prisma.$transaction([
+      ...edits.map(([tid, c]) =>
+        this.prisma.postTarget.update({
+          where: { id: tid },
+          data: { caption: c.trim() },
+        }),
+      ),
+      ...(d.tags !== undefined
+        ? [
+            this.prisma.post.update({
+              where: { id },
+              data: { tags: d.tags.trim() || null },
+            }),
+          ]
+        : []),
       this.prisma.postTarget.updateMany({
         where: { id: { in: again.map((t) => t.id) } },
         data: { status: 'pending', error: null },
@@ -349,7 +367,7 @@ export class PostsService {
       action: 'post.retry',
       target: 'Post',
       targetId: id,
-      diff: { targets: again.length },
+      diff: { targets: again.length, edited: edits.length },
     });
     this.kick(id);
     return this.get(id);
@@ -579,20 +597,8 @@ export class PostsService {
     }
     const kind =
       t.channel === 'reel' ? 'reel' : t.channel === 'story' ? 'story' : 'feed';
-    // 위치 태그: 계정에 고른 장소, 없으면 연결된 페이스북 페이지 주소 (스토리는 위치를 못 붙인다)
-    const setting = acc.location as IgLocationSetting | null;
-    const auto =
-      setting?.off || setting?.place
-        ? null
-        : (await this.meta.igFor(acc.handle))?.page;
-    const place = kind === 'story' ? null : placeFor(setting, auto);
-    return this.meta.publishInstagram(
-      acc.handle,
-      kind,
-      media,
-      t.caption,
-      place?.id,
-    );
+    // 위치 태그는 붙이지 않는다 (페이스북 페이지 ID 를 Meta 가 'Invalid parameter' 로 거절)
+    return this.meta.publishInstagram(acc.handle, kind, media, t.caption);
   }
 }
 

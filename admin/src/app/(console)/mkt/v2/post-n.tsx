@@ -36,6 +36,7 @@ import {
   type PStatus,
   type PostRow,
   type Slot,
+  type Target,
 } from '../post';
 import {
   ExtIcon,
@@ -489,6 +490,115 @@ function TargetList({ p }: { p: PostRow }) {
   );
 }
 
+/* ---------- 실패한 곳 다시 올리기: 글 · 해시태그를 고쳐서 ---------- */
+const FIX_ST = ['failed', 'publishing', 'canceled'];
+/** 글 끝의 해시태그 줄을 뗀 본문 */
+const capBody = (c: string) => {
+  const L = c.trimEnd().split('\n');
+  let i = L.length;
+  while (i > 0 && (!L[i - 1].trim() || /^\s*#/.test(L[i - 1]))) i--;
+  return L.slice(0, i).join('\n').trimEnd();
+};
+function RetryDialog({
+  p,
+  T,
+  onClose,
+  onDone,
+}: {
+  p: PostRow;
+  T: Target[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const again = p.targets.filter((t) => FIX_ST.includes(t.status));
+  const [tags, setTags] = useState(p.tags ?? PST_TAGS);
+  const [caps, setCaps] = useState<Record<string, string>>(() =>
+    Object.fromEntries(again.map((t) => [t.id, t.caption])),
+  );
+  const [busy, setBusy] = useState(false);
+  /** 인스타 글 끝 해시태그를 새 태그로 바꾼다 (스레드 글은 그대로) */
+  const applyTags = () => {
+    const c = { ...caps };
+    again.forEach((t) => {
+      if (t.channel === 'th') return;
+      const tg = T.find((x) => x.handle === t.handle);
+      const tagLine = tg ? pstFill(tags, pstVars(tg)) : tags.trim();
+      c[t.id] = [capBody(c[t.id] ?? ''), tagLine].filter(Boolean).join('\n\n');
+    });
+    setCaps(c);
+    toast('인스타 글의 해시태그를 바꿨어요');
+  };
+  const go = async () => {
+    setBusy(true);
+    try {
+      await api(`mkt/posts/${p.id}/retry`, {
+        method: 'POST',
+        body: { captions: caps, tags },
+      });
+      toast('다시 올리기 시작했어요');
+      onDone();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <MktDialog
+      wide
+      title="실패한 곳 다시 올리기"
+      onClose={onClose}
+      foot={
+        <div className="tb-pst-acts">
+          <button type="button" className="tb-btn is-s" onClick={onClose}>
+            닫기
+          </button>
+          <button
+            type="button"
+            className="tb-btn is-s tb-btn-pri"
+            disabled={busy}
+            onClick={() => void go()}
+          >
+            {busy ? '올리는 중' : `${again.length}곳 다시 올리기`}
+          </button>
+        </div>
+      }
+    >
+      <div className="tb-pst-dlg">
+        <label className="tb-pst-f">
+          <span>해시태그</span>
+          <input
+            className="tb-in"
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+          />
+        </label>
+        <div className="tb-pst-acts">
+          <button type="button" className="tb-btn is-s" onClick={applyTags}>
+            인스타 글에 이 해시태그 넣기
+          </button>
+        </div>
+        {again.map((t) => (
+          <label key={t.id} className="tb-pst-f">
+            <span>
+              @{t.handle} · {CH_KO[t.channel]}
+            </span>
+            <textarea
+              className="tb-in tb-pst-ta"
+              rows={6}
+              value={caps[t.id] ?? ''}
+              onChange={(e) =>
+                setCaps((c) => ({ ...c, [t.id]: e.target.value }))
+              }
+            />
+            {t.error ? <small className="tb-pst-err">{t.error}</small> : null}
+          </label>
+        ))}
+      </div>
+    </MktDialog>
+  );
+}
+
 type Act = 'cancel' | 'retry' | 'delete' | 'now';
 const ASK: Record<'delete' | 'now', (t: string) => string> = {
   delete: (t) => `"${t}"을 지울까요? 이미 올라간 글은 그대로 남아요`,
@@ -641,6 +751,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   const [lf, setLf] = useState<LF>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [dlg, setDlg] = useState<string | null>(null);
+  const [fixId, setFixId] = useState<string | null>(null);
   const phone = usePhone();
   const [flow, setFlow] = useState(false);
   const [fs, setFs] = useState(0);
@@ -1005,6 +1116,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     } else window.scrollTo(0, 0);
   };
   const act = async (p: PostRow, a: Act) => {
+    if (a === 'retry') return setFixId(p.id);
     try {
       await api(
         a === 'delete' ? `mkt/posts/${p.id}` : `mkt/posts/${p.id}/${a}`,
@@ -1016,19 +1128,16 @@ export function PostN({ rows }: { rows: Store[] | null }) {
       toast(
         a === 'cancel'
           ? '예약을 취소했어요'
-          : a === 'retry'
-            ? '다시 올리기 시작했어요'
-            : a === 'now'
-              ? '올리기 시작했어요'
-              : '지웠어요',
+          : a === 'now'
+            ? '올리기 시작했어요'
+            : '지웠어요',
       );
       if (a === 'delete') {
         if (pid === p.id) reset();
         setDlg(null);
       }
       load();
-      if (a === 'now' || a === 'retry')
-        [6000, 20000].forEach((ms) => setTimeout(load, ms));
+      if (a === 'now') [6000, 20000].forEach((ms) => setTimeout(load, ms));
     } catch (e) {
       toast((e as Error).message);
     }
@@ -1229,6 +1338,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     f === 'all' ? L.length : L.filter((p) => LF_OF[p.status] === f).length;
   const shown = lf === 'all' ? L : L.filter((p) => LF_OF[p.status] === lf);
   const cur2 = dlg ? (L.find((p) => p.id === dlg) ?? null) : null;
+  const fixP = fixId ? (L.find((p) => p.id === fixId) ?? null) : null;
 
   const step = (n: number, t: string, d?: ReactNode, a?: ReactNode) => (
     <header className="tb-pst-h">
@@ -1714,6 +1824,18 @@ export function PostN({ rows }: { rows: Store[] | null }) {
           room={room(past)}
           onPick={(m) => addPast(past, m)}
           onClose={() => setPast(null)}
+        />
+      ) : null}
+      {fixP ? (
+        <RetryDialog
+          p={fixP}
+          T={T}
+          onClose={() => setFixId(null)}
+          onDone={() => {
+            setFixId(null);
+            load();
+            [6000, 20000].forEach((ms) => setTimeout(load, ms));
+          }}
         />
       ) : null}
       {cur2 ? (
