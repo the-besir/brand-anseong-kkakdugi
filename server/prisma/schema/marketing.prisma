@@ -122,6 +122,8 @@ model Comment {
   repliedAt      DateTime?
   replyStatus    String    @default("none")
   needsHq        Boolean   @default(false) // 모르는 사실을 묻는 댓글 → 본사 확인
+  /// 처음 가져온 시각 (자동 답글은 가져오고 10분 뒤 첫 확인에 단다, 2026-12-30)
+  firstSeenAt    DateTime  @default(now())
 
   @@unique([channel, externalId])
 }

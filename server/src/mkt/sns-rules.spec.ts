@@ -1,11 +1,12 @@
 import {
   asksHq,
   autoReplyAt,
-  autoReplyDue,
+  commentAutoDue,
+  commentTargetOf,
   deltaSince,
-  backlogReady,
   isQuestion,
   reviewAutoAt,
+  reviewTargetOf,
 } from './sns-rules';
 
 describe('asksHq', () => {
@@ -31,38 +32,6 @@ describe('deltaSince', () => {
   it('값이 없으면 null', () => {
     expect(deltaSince(s, null, '2026-12-08')).toBeNull();
     expect(deltaSince(s, 120, '2026-11-01')).toBeNull();
-  });
-});
-
-describe('autoReplyAt', () => {
-  const w = new Date('2026-12-27T10:00:00Z');
-  it('댓글이 달린 뒤 60 ~ 70분 사이, 같은 댓글은 늘 같은 시각', () => {
-    const offs = Array.from({ length: 200 }, (_, i) => {
-      const at = autoReplyAt(`c-${i}`, w);
-      expect(autoReplyAt(`c-${i}`, w)).toBe(at);
-      return (at - w.getTime()) / 60_000;
-    });
-    expect(Math.min(...offs)).toBeGreaterThanOrEqual(60);
-    expect(Math.max(...offs)).toBeLessThanOrEqual(70);
-    // 고르게 퍼진다
-    expect(offs.filter((m) => m < 65).length).toBeGreaterThan(60);
-    expect(offs.filter((m) => m >= 65).length).toBeGreaterThan(60);
-  });
-});
-
-describe('autoReplyDue', () => {
-  const w = new Date('2026-12-27T10:00:00Z');
-  const at = autoReplyAt('x', w);
-  it('정한 시각 전에는 안 단다', () => {
-    expect(autoReplyDue('x', w, at - 1)).toBe(false);
-    expect(autoReplyDue('x', w, at)).toBe(true);
-  });
-  it('3시간 넘게 늦으면 안 단다', () => {
-    expect(autoReplyDue('x', w, at + 3 * 3600_000 + 1)).toBe(false);
-  });
-  it('켠 시각보다 먼저 달린 댓글은 안 단다', () => {
-    expect(autoReplyDue('x', w, at, '2026-12-27T10:30:00Z')).toBe(false);
-    expect(autoReplyDue('x', w, at, '2026-12-27T09:00:00Z')).toBe(true);
   });
 });
 
@@ -94,37 +63,71 @@ describe('isQuestion', () => {
   });
 });
 
-describe('reviewAutoAt', () => {
-  const seen = new Date('2026-12-29T03:00:00Z');
-  const r = {
-    id: 'r1',
-    firstSeenAt: seen,
-    writtenAt: new Date('2026-12-29T00:00:00Z'),
-  };
-  const at = autoReplyAt('r1', seen);
-  it('켠 뒤에 잡힌 리뷰는 처음 본 뒤 60 ~ 70분', () => {
-    expect(reviewAutoAt(r, at, '2026-12-29T02:00:00Z')).toBe(at);
-    expect(at - seen.getTime()).toBeGreaterThanOrEqual(60 * 60_000);
-    expect(at - seen.getTime()).toBeLessThanOrEqual(70 * 60_000);
-  });
-  it('매장을 켜지 않았거나 켜기 전에 잡힌 리뷰는 대상이 아님', () => {
-    expect(reviewAutoAt(r, at, null)).toBeNull();
-    expect(reviewAutoAt(r, at, '2026-12-29T04:00:00Z')).toBeNull();
-  });
-  it('3일 넘은 리뷰 · 3시간 넘게 밀린 리뷰는 달지 않음', () => {
-    const old = { ...r, writtenAt: new Date('2026-12-20T00:00:00Z') };
-    expect(reviewAutoAt(old, at, '2026-12-29T02:00:00Z')).toBeNull();
+describe('자동 답글 시각 (가져오고 10분 뒤 첫 10분 칸)', () => {
+  const got = new Date('2026-12-30T10:03:00Z');
+  const min = 60_000;
+  it('autoReplyAt: 가져오고 10분 뒤 이후 첫 10분 칸', () => {
+    expect(new Date(autoReplyAt(got)).toISOString()).toBe(
+      '2026-12-30T10:20:00.000Z',
+    );
     expect(
-      reviewAutoAt(r, at + 3 * 3600_000 + 1, '2026-12-29T02:00:00Z'),
+      new Date(autoReplyAt(new Date('2026-12-30T10:00:00Z'))).toISOString(),
+    ).toBe('2026-12-30T10:10:00.000Z');
+  });
+  it('commentAutoDue: 10분 전에는 안 달고, 3시간 넘게 늦으면 안 단다', () => {
+    const w = new Date('2026-12-30T09:40:00Z');
+    const since = '2026-12-30T09:00:00Z';
+    expect(commentAutoDue(got, w, got.getTime() + 9 * min, since)).toBe(false);
+    expect(commentAutoDue(got, w, got.getTime() + 10 * min, since)).toBe(true);
+    expect(
+      commentAutoDue(
+        got,
+        w,
+        got.getTime() + 10 * min + 3 * 3600_000 + 1,
+        since,
+      ),
+    ).toBe(false);
+  });
+  it('commentAutoDue: 켜지 않았거나 켠 시각 전에 달린 댓글은 안 단다', () => {
+    const w = new Date('2026-12-30T09:40:00Z');
+    expect(commentAutoDue(got, w, got.getTime() + 10 * min, null)).toBe(false);
+    expect(
+      commentAutoDue(got, w, got.getTime() + 10 * min, '2026-12-30T10:00:00Z'),
+    ).toBe(false);
+  });
+  it('reviewAutoAt: 켠 뒤 잡힌 30일 안 리뷰만', () => {
+    const since = '2026-12-30T09:00:00Z';
+    const now = got.getTime() + 30 * min;
+    expect(
+      reviewAutoAt(
+        { firstSeenAt: got, writtenAt: new Date('2026-12-29T00:00:00Z') },
+        now,
+        since,
+      ),
+    ).toBe(autoReplyAt(got));
+    expect(
+      reviewAutoAt({ firstSeenAt: got, writtenAt: null }, now, null),
+    ).toBeNull();
+    expect(
+      reviewAutoAt(
+        { firstSeenAt: got, writtenAt: null },
+        now,
+        '2026-12-30T11:00:00Z',
+      ),
+    ).toBeNull();
+    expect(
+      reviewAutoAt(
+        { firstSeenAt: got, writtenAt: new Date('2026-11-01T00:00:00Z') },
+        now,
+        since,
+      ),
     ).toBeNull();
   });
-});
-
-describe('backlogReady', () => {
-  const now = Date.parse('2026-12-29T12:00:00Z');
-  it('처음이거나 20분이 지났으면 차례', () => {
-    expect(backlogReady(null, now)).toBe(true);
-    expect(backlogReady('2026-12-29T11:40:00Z', now)).toBe(true);
-    expect(backlogReady('2026-12-29T11:41:00Z', now)).toBe(false);
+  it('대상 값 정리', () => {
+    expect(reviewTargetOf(5)).toBe(5);
+    expect(reviewTargetOf(1)).toBe(1);
+    expect(reviewTargetOf(3)).toBe(4);
+    expect(commentTargetOf('pos')).toBe('pos');
+    expect(commentTargetOf('x')).toBe('all');
   });
 });

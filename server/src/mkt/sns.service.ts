@@ -79,13 +79,7 @@ export class SnsService {
       schedule: '*/30 * * * *',
       run: () => this.collectFollowers(),
     });
-    routines.define({
-      key: 'sns.comments',
-      label: '인스타 · 스레드 새 댓글',
-      desc: '최근 게시물의 새 댓글만 가볍게 가져온다 (10분마다, 자동 답글이 50 ~ 60분 뒤에 달리게)',
-      schedule: '*/10 * * * *',
-      run: () => this.collectComments(),
-    });
+    // 새 댓글만 따로 10분마다 가져오던 sns.comments 는 뺐다 (2026-12-30): 모든 채널을 1시간마다(sns.collect) 가져온다
     routines.define({
       key: 'meta.refresh',
       label: '인스타 · 스레드 토큰 연장',
@@ -455,7 +449,7 @@ export class SnsService {
   }
 
   /**
-   * 10분마다: 새 댓글만 가볍게 (자동 답글이 댓글 단 뒤 50 ~ 60분에 달리게).
+   * 새 댓글만 가볍게. 2026-12-30 부터 정해진 주기로는 돌리지 않는다 (새 댓글도 1시간마다 sns.collect 가 가져온다).
    * 숫자 · 게시물 반응은 1시간 수집이 맡는다
    */
   async collectComments() {

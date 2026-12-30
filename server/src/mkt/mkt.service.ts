@@ -28,15 +28,17 @@ import { RoutinesService } from '../routines/routines.service';
 import { MetaClient } from './meta.client';
 import type { IgLocationSetting } from './meta-rules';
 import {
+  AUTO_REPLY_DELAY,
   AUTO_REPLY_LATE,
-  AUTO_REPLY_MIN,
-  AUTO_REPLY_SPAN,
+  AUTO_REPLY_TIMING,
   autoReplyAt,
-  autoReplyDue,
-  BACKLOG_DAYS,
-  backlogReady,
+  commentAutoDue,
+  commentTargetOf,
   isQuestion,
   reviewAutoAt,
+  reviewTargetOf,
+  type CommentTarget,
+  type ReviewTarget,
 } from './sns-rules';
 import type {
   ImportReviewsDto,
@@ -64,15 +66,24 @@ const CH_KO: Record<string, string> = {
 export interface MktSettings {
   tone: string;
   autoPost: boolean;
-  /** 인스타 · 스레드 댓글에 AI 답글을 댓글 단 뒤 50 ~ 60분에 승인 없이 단다 (기본 꺼짐) */
+  /** 인스타 · 스레드 댓글 자동 답글이 하나라도 켜졌는지 (예전 전체 스위치, snsAuto 에서 채운다) */
   autoReply: boolean;
-  /** 자동 답글을 켠 시각 (ISO). 이보다 먼저 달린 댓글은 자동으로 달지 않는다 */
+  /** 예전 전체 스위치를 켠 시각 (snsAuto 가 없을 때 옮기는 데만 쓴다) */
   autoReplySince?: string | null;
   /**
+   * 인스타 · 스레드 댓글 자동 답글을 켠 채널: 채널 → 켠 시각 (ISO). 없는 채널은 꺼짐 (2026-12-30 채널마다).
+   * 켠 뒤에 달린 댓글을 가져오고 10분 뒤 첫 확인(10분마다)에 승인 없이 단다
+   */
+  snsAuto?: Partial<Record<'ig' | 'th', string>>;
+  /**
    * 네이버 리뷰 자동 답글을 켠 매장: 매장 id → 켠 시각 (ISO). 없는 매장은 꺼짐.
-   * 켠 뒤에 잡힌 리뷰에만 처음 본 뒤 50 ~ 60분에 AI 답글을 승인 없이 단다 (2026-12-29 매장별로)
+   * 켠 뒤에 잡힌 리뷰를 가져오고 10분 뒤 첫 확인(10분마다)에 승인 없이 단다
    */
   nvAuto?: Record<string, string>;
+  /** 리뷰 대상: 좋은 리뷰 중 5점만 · 4점 이상(기본) · 별점 상관없이 (1) */
+  reviewTarget?: ReviewTarget;
+  /** 댓글 대상: 질문 뺀 모든 댓글(기본) · 좋은 댓글만 */
+  commentTarget?: CommentTarget;
   /** 전 매장 게시물 해시태그 (# 없이, 5개까지). 작성 화면에서 넣고 빼면 바로 저장되고 새 게시물에 그대로 들어간다. 없으면 화면 기본값 */
   postTags?: string[] | null;
 }
@@ -140,24 +151,24 @@ export class MktService implements OnModuleInit {
     routines.define({
       key: 'mkt.autoreply',
       label: '자동 답글 (인스타 · 스레드 · 네이버)',
-      desc: '새 댓글 · 리뷰는 말투 설정대로 AI 답글을 써서 1시간 ~ 1시간 10분 뒤(건마다 다르게) 바로 단다. 켜기 전부터 밀린 답글은 채널 · 매장마다 20분에 한 건씩(최근 30일, 새것부터). 인스타 · 스레드는 전체 스위치, 네이버 리뷰는 켠 매장만. 질문과 부정 · 아쉬움 리뷰는 빼고(사람이 직접), 이미 답한 건은 건너뛴다 (5분마다)',
-      schedule: '*/5 * * * *',
+      desc: '가져오고 10분이 지난 새 댓글 · 리뷰에 말투 설정대로 AI 답글을 바로 단다 (리뷰 · 댓글이 쓰이고 대략 1시간 ~ 1시간 20분 뒤). 인스타 · 스레드는 켠 채널, 네이버 리뷰는 켠 매장만, 켠 뒤에 들어온 것만. 대상은 답글 관리 › 자동 답글 설정. 질문과 부정 · 아쉬움 리뷰는 빼고(사람이 직접), 이미 답한 건은 건너뛴다 (10분마다)',
+      schedule: '*/10 * * * *',
       run: () => this.autoReply(),
     });
   }
 
   private autoReplying = false;
 
-  /** 자동 답글: 정한 시각(50 ~ 60분 뒤)이 된 인스타 · 스레드 댓글(전체 스위치) · 네이버 리뷰(켠 매장)에 AI 답글을 바로 단다 */
+  /** 자동 답글: 가져오고 10분이 지난 인스타 · 스레드 댓글(켠 채널) · 네이버 리뷰(켠 매장)에 AI 답글을 바로 단다 */
   async autoReply() {
     const st = await this.settings();
+    const snsOn = Object.keys(st.snsAuto ?? {}).length > 0;
     const nvOn = Object.keys(st.nvAuto ?? {}).length > 0;
-    if (!st.autoReply && !nvOn)
-      return { status: 'skipped', reason: '자동 답글 꺼짐' };
+    if (!snsOn && !nvOn) return { status: 'skipped', reason: '자동 답글 꺼짐' };
     if (this.autoReplying) return { status: 'skipped', reason: '이미 도는 중' };
     this.autoReplying = true;
     try {
-      const sns = st.autoReply
+      const sns = snsOn
         ? await this.autoReplyComments(st)
         : { due: 0, posted: 0, skipped: 0, failed: 0 };
       const nv = nvOn
@@ -178,7 +189,7 @@ export class MktService implements OnModuleInit {
     }
   }
 
-  /** 네이버 리뷰 자동 답글: 켠 매장의 리뷰 중 정한 시각이 된 것. 질문 · 부정 · 아쉬움 리뷰는 사람이 직접 */
+  /** 네이버 리뷰 자동 답글: 켠 매장에서 켠 뒤에 잡힌 리뷰 중 가져오고 10분이 지난 것 (한 번에 20건). 질문 · 부정 · 아쉬움은 사람이 직접 */
   private async autoReplyReviews(st: MktSettings) {
     const now = Date.now();
     const on = st.nvAuto ?? {};
@@ -187,19 +198,18 @@ export class MktService implements OnModuleInit {
         storeId: { in: Object.keys(on) },
         replyStatus: { in: ['none', 'drafting'] },
         firstSeenAt: {
-          gte: new Date(
-            now - AUTO_REPLY_MIN - AUTO_REPLY_SPAN - AUTO_REPLY_LATE,
-          ),
-          lte: new Date(now - AUTO_REPLY_MIN),
+          gte: new Date(now - AUTO_REPLY_TIMING.reviewMaxDays * DAY),
+          lte: new Date(now - AUTO_REPLY_DELAY),
         },
       },
       orderBy: { firstSeenAt: 'asc' },
-      take: 50,
+      take: 100,
     });
+    const target = reviewTargetOf(st.reviewTarget);
     const due = L.filter((r) => {
       const at = reviewAutoAt(r, now, on[r.storeId]);
-      return at != null && at <= now && this.reviewAutoOk(r);
-    }).slice(0, 10);
+      return at != null && at <= now && this.reviewAutoOk(r, target);
+    }).slice(0, 20);
     let posted = 0;
     let skipped = 0;
     let failed = 0;
@@ -213,83 +223,20 @@ export class MktService implements OnModuleInit {
         if (failed >= 2 && !posted) break;
       }
     }
-    // 밀린 리뷰: 켠 매장마다 20분에 한 건
-    let backlog = 0;
-    for (const storeId of Object.keys(on)) {
-      if (failed >= 2 && !posted) break;
-      const r = await this.backlogStep(`nv.${storeId}`, now, async () => {
-        const L = await this.prisma.review.findMany({
-          where: {
-            storeId,
-            replyStatus: { in: ['none', 'drafting'] },
-            firstSeenAt: {
-              lte: new Date(now - AUTO_REPLY_MIN - AUTO_REPLY_SPAN),
-            },
-            OR: [
-              { writtenAt: { gte: new Date(now - BACKLOG_DAYS * DAY) } },
-              {
-                writtenAt: null,
-                firstSeenAt: { gte: new Date(now - BACKLOG_DAYS * DAY) },
-              },
-            ],
-          },
-          orderBy: [{ writtenAt: 'desc' }, { firstSeenAt: 'desc' }],
-          take: 30,
-        });
-        return L.filter((x) => this.reviewAutoOk(x)).map(
-          (x) => () => this.autoReplyReview(x),
-        );
-      });
-      if (r === 'posted') backlog++;
-      if (r === 'failed') failed++;
-    }
-    return {
-      due: due.length,
-      posted: posted + backlog,
-      backlog,
-      skipped,
-      failed,
-    };
+    return { due: due.length, posted, skipped, failed };
   }
 
   /**
-   * 밀린 답글 한 차례: 그 채널 · 매장에서 마지막으로 단 뒤 20분이 지났으면 새것부터 하나 단다
-   * (사람이 먼저 답한 건은 건너뛰고 다음 것, 한 번에 3건까지 살펴본다)
+   * 자동으로 달아도 되는 리뷰인지 (대상 설정에 따라): 질문 · 부정 · 아쉬움(AI 분류 또는 표현 사전)은 늘 사람이 직접.
+   * 별점이 있으면 대상 기준(5점만 · 4점 이상) 이상, '별점 상관없이'라도 3점 이하는 좋은 리뷰로 분류된 것만
    */
-  private async backlogStep(
-    scope: string,
-    now: number,
-    load: () => Promise<(() => Promise<'posted' | 'skipped'>)[]>,
-  ): Promise<'posted' | 'skipped' | 'failed' | 'wait'> {
-    const key = `mkt.backlog.${scope}`;
-    const s = await this.prisma.setting.findUnique({ where: { key } });
-    const last = (s?.value as { at?: string } | null)?.at;
-    if (!backlogReady(last, now)) return 'wait';
-    const L = (await load()).slice(0, 3);
-    for (const run of L) {
-      try {
-        if ((await run()) !== 'posted') continue;
-      } catch (e) {
-        this.logger.warn(`autoreply backlog ${scope}: ${(e as Error).message}`);
-        return 'failed';
-      }
-      const value = { at: new Date(now).toISOString() };
-      await this.prisma.setting.upsert({
-        where: { key },
-        create: { key, value },
-        update: { value },
-      });
-      return 'posted';
-    }
-    return 'skipped';
-  }
-
-  /** 자동으로 달아도 되는 리뷰인지: 질문 · 부정 · 아쉬움(AI 분류 또는 표현 사전) · 별점 3 이하는 사람이 직접 */
-  private reviewAutoOk(r: Review) {
+  private reviewAutoOk(r: Review, target: ReviewTarget = 4) {
     if (isQuestion(r.body)) return false;
     if (r.aiSent === 'neg' || r.aiSent === 'mix') return false;
-    if (r.rating != null && r.rating <= 3) return false;
-    return reviewSentiment(r).s !== 'neg';
+    if (sentiment(r.body).s === 'neg') return false;
+    if (r.rating == null) return true;
+    if (r.rating < target) return false;
+    return r.rating >= 4 || r.aiSent === 'pos' || sentiment(r.body).s === 'pos';
   }
 
   /** 리뷰 하나: 초안(없으면 AI) → 맥미니 수집기가 스마트플레이스에 등록. 그 사이 사람이 손댔으면 건너뛴다 */
@@ -323,78 +270,56 @@ export class MktService implements OnModuleInit {
     return 'posted';
   }
 
-  /** 인스타 · 스레드 댓글 자동 답글 (전체 스위치) */
+  /** 댓글 자동 답글 대상인지: 질문 · 본사 확인이 필요한 댓글은 늘 사람이, '좋은 댓글만'이면 표현 사전으로 좋은 댓글만 */
+  private commentAutoOk(c: Comment, target: CommentTarget) {
+    if (c.needsHq || isQuestion(c.body)) return false;
+    return target === 'all' || sentiment(c.body).s === 'pos';
+  }
+
+  /** 인스타 · 스레드 댓글 자동 답글: 켠 채널에서 켠 뒤 달린 댓글 중 가져오고 10분이 지난 것 (한 번에 20건) */
   private async autoReplyComments(st: MktSettings) {
-    {
-      const now = Date.now();
-      const L = await this.prisma.comment.findMany({
-        where: {
-          replyStatus: { in: ['none', 'drafting'] },
-          needsHq: false,
-          writtenAt: {
-            gte: new Date(
-              now - AUTO_REPLY_MIN - AUTO_REPLY_SPAN - AUTO_REPLY_LATE,
-            ),
-            lte: new Date(now - AUTO_REPLY_MIN),
-          },
+    const now = Date.now();
+    const on = st.snsAuto ?? {};
+    const target = commentTargetOf(st.commentTarget);
+    const L = await this.prisma.comment.findMany({
+      where: {
+        channel: { in: Object.keys(on) },
+        replyStatus: { in: ['none', 'drafting'] },
+        needsHq: false,
+        firstSeenAt: {
+          gte: new Date(now - AUTO_REPLY_DELAY - AUTO_REPLY_LATE),
+          lte: new Date(now - AUTO_REPLY_DELAY),
         },
-        orderBy: { writtenAt: 'asc' },
-        take: 50,
-      });
-      // 질문 댓글은 사람이 직접 답한다
-      const due = L.filter(
-        (c) =>
-          !isQuestion(c.body) &&
-          autoReplyDue(c.id, c.writtenAt, now, st.autoReplySince),
-      ).slice(0, 10);
-      let posted = 0;
-      let skipped = 0;
-      let failed = 0;
-      for (const c of due) {
-        try {
-          const r = await this.autoReplyOne(c);
-          if (r === 'posted') posted++;
-          else skipped++;
-        } catch (e) {
-          failed++;
-          this.logger.warn(`autoreply ${c.id}: ${(e as Error).message}`);
-          // 연달아 2번 실패하면(AI · Meta 장애) 이번 차례는 멈추고 5분 뒤 다시
-          if (failed >= 2 && !posted) break;
-        }
-      }
-      // 밀린 댓글: 인스타 · 스레드 따로 20분에 한 건 (질문 · 본사 확인 필요는 빼고, 최근 30일 새것부터)
-      let backlog = 0;
-      for (const ch of ['ig', 'th'] as const) {
+      },
+      orderBy: { firstSeenAt: 'asc' },
+      take: 100,
+    });
+    const due = L.filter(
+      (c) =>
+        this.commentAutoOk(c, target) &&
+        commentAutoDue(
+          c.firstSeenAt,
+          c.writtenAt,
+          now,
+          on[c.channel as 'ig' | 'th'],
+        ),
+    ).slice(0, 20);
+    let posted = 0;
+    let skipped = 0;
+    let failed = 0;
+    for (const c of due) {
+      try {
+        const r = await this.autoReplyOne(c);
+        if (r === 'posted') posted++;
+        else skipped++;
+      } catch (e) {
+        failed++;
+        this.logger.warn(`autoreply ${c.id}: ${(e as Error).message}`);
+        // 연달아 2번 실패하면(AI · Meta 장애) 이번 차례는 멈추고 10분 뒤 다시
         if (failed >= 2 && !posted) break;
-        const r = await this.backlogStep(ch, now, async () => {
-          const L = await this.prisma.comment.findMany({
-            where: {
-              channel: ch,
-              replyStatus: { in: ['none', 'drafting'] },
-              needsHq: false,
-              writtenAt: {
-                gte: new Date(now - BACKLOG_DAYS * DAY),
-                lte: new Date(now - AUTO_REPLY_MIN - AUTO_REPLY_SPAN),
-              },
-            },
-            orderBy: { writtenAt: 'desc' },
-            take: 30,
-          });
-          return L.filter((c) => !isQuestion(c.body)).map(
-            (c) => () => this.autoReplyOne(c),
-          );
-        });
-        if (r === 'posted') backlog++;
-        if (r === 'failed') failed++;
       }
-      return {
-        due: due.length,
-        posted: posted + backlog,
-        backlog,
-        skipped,
-        failed,
-      };
     }
+    return { due: due.length, posted, skipped, failed };
   }
 
   private async autoReplyOne(c: Comment): Promise<'posted' | 'skipped'> {
@@ -530,12 +455,22 @@ export class MktService implements OnModuleInit {
 
   async settings(): Promise<MktSettings> {
     const s = await this.prisma.setting.findUnique({ where: { key: 'mkt' } });
-    return { ...SETTINGS0, ...((s?.value as Partial<MktSettings>) ?? {}) };
+    const v = { ...SETTINGS0, ...((s?.value as Partial<MktSettings>) ?? {}) };
+    // 채널마다 켜기 전(예전 전체 스위치): 켜져 있었으면 인스타 · 스레드 둘 다 그 시각부터
+    const since = v.autoReplySince ?? new Date(0).toISOString();
+    const snsAuto = v.snsAuto ?? (v.autoReply ? { ig: since, th: since } : {});
+    return {
+      ...v,
+      snsAuto,
+      autoReply: Object.keys(snsAuto).length > 0,
+      reviewTarget: reviewTargetOf(v.reviewTarget),
+      commentTarget: commentTargetOf(v.commentTarget),
+    };
   }
 
   async saveSettings(actor: AuthUser, d: MktSettingsDto) {
     const cur = await this.settings();
-    const { nvStoreId, nvAuto, ...rest } = d;
+    const { nvStoreId, nvAuto, snsCh, snsAuto, ...rest } = d;
     // 보낸 항목만 바꾼다: DTO 클래스는 안 보낸 칸도 undefined 로 들고 와서, 그대로 펼치면 다른 스위치가 꺼진다
     const sent = Object.fromEntries(
       Object.entries(rest).filter(([, v]) => v !== undefined),
@@ -549,9 +484,25 @@ export class MktService implements OnModuleInit {
             .filter(Boolean),
         ),
       ].slice(0, 5);
-    // 자동 답글을 새로 켜면 그 뒤 댓글부터 (밀린 댓글에 한꺼번에 달지 않게)
-    if (d.autoReply && !cur.autoReply)
-      value.autoReplySince = new Date().toISOString();
+    // 인스타 · 스레드 댓글 자동 답글은 채널마다: 새로 켜면 그 뒤 댓글부터 (밀린 댓글에 한꺼번에 달지 않게).
+    // 예전 전체 스위치(autoReply)는 둘 다 켜고 끈다
+    {
+      const now = new Date().toISOString();
+      const m = { ...(cur.snsAuto ?? {}) };
+      const set = (ch: 'ig' | 'th', on: boolean) => {
+        if (on) m[ch] ??= now;
+        else delete m[ch];
+      };
+      if (d.autoReply != null)
+        (['ig', 'th'] as const).forEach((ch) => set(ch, !!d.autoReply));
+      if (snsCh && snsAuto != null) set(snsCh, snsAuto);
+      value.snsAuto = m;
+      value.autoReply = Object.keys(m).length > 0;
+    }
+    if (sent.reviewTarget != null)
+      value.reviewTarget = reviewTargetOf(sent.reviewTarget);
+    if (sent.commentTarget != null)
+      value.commentTarget = commentTargetOf(sent.commentTarget);
     // 네이버 리뷰 자동 답글은 매장마다: 켠 시각을 남겨 그 뒤에 잡힌 리뷰만
     if (nvStoreId && nvAuto != null) {
       const s = await this.prisma.store.findUnique({
@@ -849,7 +800,7 @@ export class MktService implements OnModuleInit {
     const s = reviewSentiment(r);
     const at =
       (r.replyStatus === 'none' || r.replyStatus === 'drafting') &&
-      this.reviewAutoOk(r)
+      this.reviewAutoOk(r, reviewTargetOf(auto?.reviewTarget))
         ? reviewAutoAt(r, Date.now(), auto?.nvAuto?.[r.storeId])
         : null;
     return {
@@ -882,17 +833,16 @@ export class MktService implements OnModuleInit {
     auto?: MktSettings,
   ): InboxItem {
     const s = sentiment(c.body);
-    const at = autoReplyAt(c.id, c.writtenAt);
+    // 자동 답글 예정 시각: 켠 채널 · 켠 뒤 달린 댓글 · 대상에 들고, 가져오고 3시간 넘게 지나지 않았을 때
+    const at = autoReplyAt(c.firstSeenAt);
+    const since = auto?.snsAuto?.[c.channel === 'th' ? 'th' : 'ig'];
     const autoAt =
-      auto?.autoReply &&
-      !c.needsHq &&
-      !isQuestion(c.body) &&
+      auto &&
+      since &&
+      c.writtenAt.getTime() >= Date.parse(since) &&
+      this.commentAutoOk(c, commentTargetOf(auto.commentTarget)) &&
       (c.replyStatus === 'none' || c.replyStatus === 'drafting') &&
-      Date.now() - at <= AUTO_REPLY_LATE &&
-      !(
-        auto.autoReplySince &&
-        c.writtenAt.getTime() < Date.parse(auto.autoReplySince)
-      )
+      Date.now() - c.firstSeenAt.getTime() - AUTO_REPLY_DELAY <= AUTO_REPLY_LATE
         ? new Date(at).toISOString()
         : null;
     return {

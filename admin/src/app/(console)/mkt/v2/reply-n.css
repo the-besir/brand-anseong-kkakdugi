@@ -971,3 +971,27 @@
     white-space: nowrap;
   }
 }
+
+/* ===== 자동 답글 설정 창: 주기 표 · 대상 고르기 ===== */
+.tb-mkt-rp-time {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--tb-block-hi);
+  font: var(--tb-body-xs);
+  word-break: keep-all;
+}
+.tb-mkt-rp-time dt {
+  color: var(--tb-text-2);
+}
+.tb-mkt-rp-time dd {
+  margin: 0;
+}
+.tb-mkt-rp-tgt {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}

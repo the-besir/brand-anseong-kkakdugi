@@ -161,7 +161,13 @@ export interface MktSummary {
     tone: string;
     autoPost: boolean;
     autoReply?: boolean;
+    /** 인스타 · 스레드 댓글 자동 답글을 켠 채널 (채널 → 켠 시각) */
+    snsAuto?: Partial<Record<'ig' | 'th', string>>;
     nvAuto?: Record<string, string>;
+    /** 리뷰 대상: 5(5점만) · 4(4점 이상) · 1(별점 상관없이 좋은 리뷰) */
+    reviewTarget?: 5 | 4 | 1;
+    /** 댓글 대상: all(질문 뺀 모든 댓글) · pos(좋은 댓글만) */
+    commentTarget?: 'all' | 'pos';
   };
   lastSync: { at: string | null; status: string; error: string | null } | null;
   kpi: {
@@ -200,7 +206,7 @@ export interface InboxItem {
   ai?: string | null;
   /** AI 가 뽑은 불만 요지 */
   aiNote?: string | null;
-  /** 인스타 · 스레드 자동 답글 예정 시각 (새 댓글 · 리뷰는 1시간 ~ 1시간 10분 뒤) */
+  /** 자동 답글 예정 시각 (가져오고 10분 뒤 첫 10분 칸, 리뷰 · 댓글이 쓰이고 대략 1시간 ~ 1시간 20분 뒤) */
   autoAt?: string | null;
 }
 

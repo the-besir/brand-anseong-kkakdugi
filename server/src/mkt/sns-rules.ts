@@ -21,61 +21,70 @@ export function deltaSince(snaps: Snap[], latest: number | null, from: string) {
   return prev ? latest - prev.v! : null;
 }
 
-/** 새 댓글 · 리뷰 자동 답글: 달린(처음 본) 뒤 1시간 ~ 1시간 10분 사이 (건마다 다르게, 같은 건은 늘 같은 시각). 2026-12-29 1시간으로 */
-export const AUTO_REPLY_MIN = 60 * 60_000;
-export const AUTO_REPLY_SPAN = 10 * 60_000;
+/**
+ * 자동 답글 시각 (2026-12-30, 더비서 라이트와 같게): 모든 채널을 1시간마다 가져오고,
+ * 가져온 뒤 10분이 지나면 10분마다 확인할 때 단다 → 리뷰 · 댓글이 쓰이고 대략 1시간 ~ 1시간 20분 뒤.
+ * 화면(답글 관리 › 자동 답글 설정)도 이 값을 그대로 보여 준다
+ */
+export const AUTO_REPLY_TIMING = {
+  /** 가져오기 간격 (분) */
+  collectMin: 60,
+  /** 가져온 뒤 이만큼 지나야 자동 답글 (분) */
+  replyAfterMin: 10,
+  /** 자동 답글 확인 간격 (분) */
+  checkEveryMin: 10,
+  /** 댓글: 가져오고 이보다 오래 지나면 자동으로 달지 않는다 (시간) */
+  commentLateHours: 3,
+  /** 리뷰: 이보다 오래된 리뷰(쓴 날 기준)는 달지 않는다 (일) */
+  reviewMaxDays: 30,
+} as const;
+export const AUTO_REPLY_DELAY = AUTO_REPLY_TIMING.replyAfterMin * 60_000;
 /** 이보다 오래 지난 댓글은 자동으로 달지 않는다 (서버가 멈췄다 켜져도 몰아서 달지 않게) */
-export const AUTO_REPLY_LATE = 3 * 3600_000;
+export const AUTO_REPLY_LATE = AUTO_REPLY_TIMING.commentLateHours * 3600_000;
+const CHECK_MS = AUTO_REPLY_TIMING.checkEveryMin * 60_000;
+const REVIEW_MAX_AGE = AUTO_REPLY_TIMING.reviewMaxDays * 86_400_000;
 
-/** 댓글 id 로 정한 자동 답글 시각 (ms) */
-export function autoReplyAt(id: string, writtenAt: Date) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  const off = Math.round((h / 0xffffffff) * AUTO_REPLY_SPAN);
-  return writtenAt.getTime() + AUTO_REPLY_MIN + off;
+/** 리뷰 대상: 좋은 리뷰 중 5점만 · 4점 이상 · 별점 상관없이 */
+export type ReviewTarget = 5 | 4 | 1;
+/** 댓글 대상: 질문 뺀 모든 댓글 · 좋은 댓글만 */
+export type CommentTarget = 'all' | 'pos';
+export const reviewTargetOf = (v: unknown): ReviewTarget =>
+  v === 5 || v === 1 ? v : 4;
+export const commentTargetOf = (v: unknown): CommentTarget =>
+  v === 'pos' ? 'pos' : 'all';
+
+/** 가져온 시각 → 자동 답글 예정 시각 (ms): 가져오고 10분 뒤 이후 첫 10분 칸 */
+export function autoReplyAt(collectedAt: Date) {
+  const t = collectedAt.getTime() + AUTO_REPLY_DELAY;
+  return Math.ceil(t / CHECK_MS) * CHECK_MS;
 }
 
-/** 지금 자동으로 달 차례인지: 정한 시각이 지났고, 너무 늦지 않았고, 켠 뒤에 달린 댓글 */
-export function autoReplyDue(
-  id: string,
+/** 댓글 자동 답글 차례인지: 켠 뒤에 달렸고, 가져오고 10분이 지났고, 3시간 넘게 늦지 않은 것 */
+export function commentAutoDue(
+  collectedAt: Date,
   writtenAt: Date,
   now: number,
   since?: string | null,
 ) {
-  if (since && writtenAt.getTime() < Date.parse(since)) return false;
-  const at = autoReplyAt(id, writtenAt);
-  return at <= now && now - at <= AUTO_REPLY_LATE;
+  if (!since || writtenAt.getTime() < Date.parse(since)) return false;
+  const wait = now - collectedAt.getTime();
+  return wait >= AUTO_REPLY_DELAY && wait - AUTO_REPLY_DELAY <= AUTO_REPLY_LATE;
 }
-
-/** 밀린 답글(켜기 전에 들어왔거나 새 답글 차례를 놓친 것): 채널 · 매장마다 20분에 한 건씩, 최근 30일 것만 새것부터 */
-export const BACKLOG_GAP = 20 * 60_000;
-export const BACKLOG_DAYS = 30;
-
-/** 밀린 답글을 하나 더 달 차례인지 (last: 그 채널 · 매장에서 마지막으로 밀린 답글을 단 시각) */
-export function backlogReady(last: string | null | undefined, now: number) {
-  return !last || now - Date.parse(last) >= BACKLOG_GAP;
-}
-
-/** 네이버 리뷰 자동 답글: 리뷰 날짜(날짜만 있다)가 이보다 오래된 리뷰는 달지 않는다 (옮겨 온 옛 리뷰 · 늦게 잡힌 리뷰) */
-export const NV_AUTO_MAX_AGE = 3 * 86_400_000;
 
 /**
- * 네이버 리뷰 자동 답글 시각 (ms). 대상이 아니면 null.
- * 네이버 리뷰는 쓴 시각이 날짜까지만 있어서, 수집기가 처음 본 시각(firstSeenAt) 뒤 1시간 ~ 1시간 10분에 단다.
- * since 는 그 매장 자동 답글을 켠 시각: 그 전에 잡힌 리뷰는 달지 않는다
+ * 네이버 리뷰 자동 답글 예정 시각 (ms). 대상이 아니면 null.
+ * 네이버 리뷰는 쓴 시각이 날짜까지만 있어서, 수집기가 처음 본 시각(firstSeenAt)을 가져온 시각으로 본다.
+ * since 는 그 매장 자동 답글을 켠 시각: 그 전에 잡힌 리뷰 · 30일 넘은 리뷰는 달지 않는다
  */
 export function reviewAutoAt(
-  r: { id: string; firstSeenAt: Date; writtenAt: Date | null },
+  r: { firstSeenAt: Date; writtenAt: Date | null },
   now: number,
   since?: string | null,
 ) {
   if (!since || r.firstSeenAt.getTime() < Date.parse(since)) return null;
-  if (r.writtenAt && now - r.writtenAt.getTime() > NV_AUTO_MAX_AGE) return null;
-  const at = autoReplyAt(r.id, r.firstSeenAt);
-  return now - at <= AUTO_REPLY_LATE ? at : null;
+  if (now - (r.writtenAt ?? r.firstSeenAt).getTime() > REVIEW_MAX_AGE)
+    return null;
+  return autoReplyAt(r.firstSeenAt);
 }
 
 /**

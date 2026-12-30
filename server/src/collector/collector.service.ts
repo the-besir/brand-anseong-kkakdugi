@@ -118,15 +118,15 @@ export class CollectorService {
     routines.define({
       key: 'collector.reviews',
       label: '네이버 리뷰 가져오기 (맥미니)',
-      desc: '하루 세 번 매장별 새 네이버 리뷰를 맥미니 수집기에 맡긴다. 새 리뷰는 AI 댓글 관리 수신함으로 간다',
-      schedule: '0 8,13,20 * * *',
+      desc: '1시간마다 매장별 새 네이버 리뷰를 맥미니 수집기에 맡긴다 (자동 답글 주기와 같게, 2026-12-30). 새 리뷰는 AI 댓글 관리 수신함으로 간다',
+      schedule: '0 * * * *',
       run: (c) => this.enqueueReviews(c.slot),
     });
     routines.define({
       key: 'collector.igComments',
       label: '인스타 댓글 가져오기 (맥미니)',
-      desc: '공식 토큰이 없을 때, 맥미니에 로그인해 둔 인스타 계정의 최근 게시물 댓글을 하루 4번 가져와 수신함에 넣는다',
-      schedule: '0 10,14,18,21 * * *',
+      desc: '공식 토큰이 없을 때, 맥미니에 로그인해 둔 인스타 계정의 최근 게시물 댓글을 1시간마다 가져와 수신함에 넣는다 (자동 답글 주기와 같게, 2026-12-30)',
+      schedule: '0 * * * *',
       run: (c) => this.enqueueIgComments(c.slot),
     });
     routines.define({

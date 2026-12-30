@@ -380,6 +380,7 @@ export function ReplyN() {
   const idx = useRef(0);
   const [toneEdit, setToneEdit] = useState(false);
   const [nvEdit, setNvEdit] = useState(false);
+  const [autoEdit, setAutoEdit] = useState(false);
   const phone = usePhone();
   /** 폰: 조절 줄 '⋯' 메뉴 · 답글 달 것 '거르기' 펼침 */
   const [menu, setMenu] = useState(false);
@@ -458,6 +459,10 @@ export function ReplyN() {
     autoReply?: boolean;
     nvStoreId?: string;
     nvAuto?: boolean;
+    snsCh?: 'ig' | 'th';
+    snsAuto?: boolean;
+    reviewTarget?: 5 | 4 | 1;
+    commentTarget?: 'all' | 'pos';
   }) => {
     try {
       await api('mkt/settings', { method: 'PUT', body: b });
@@ -469,16 +474,20 @@ export function ReplyN() {
         );
         toast(
           b.nvAuto
-            ? `${nm} 네이버 리뷰: 새 리뷰는 1시간 뒤, 밀린 리뷰는 20분에 한 건씩 AI 답글을 자동으로 달아요`
+            ? `${nm} 네이버 리뷰: 이제부터 들어온 리뷰를 가져오고 10분 뒤에 AI 답글을 자동으로 달아요`
             : `${nm} 네이버 리뷰 자동 답글을 껐어요`,
         );
       }
-      if (b.autoReply != null)
+      if (b.snsCh && b.snsAuto != null) {
+        const nm = b.snsCh === 'ig' ? '인스타' : '스레드';
         toast(
-          b.autoReply
-            ? '인스타 · 스레드 새 댓글은 1시간 뒤, 밀린 댓글은 20분에 한 건씩 AI 답글을 자동으로 달아요'
-            : '댓글 자동 답글을 껐어요',
+          b.snsAuto
+            ? `${nm}: 이제부터 달린 댓글을 가져오고 10분 뒤에 AI 답글을 자동으로 달아요`
+            : `${nm} 댓글 자동 답글을 껐어요`,
         );
+      }
+      if (b.reviewTarget != null || b.commentTarget != null)
+        toast('자동 답글 대상을 바꿨어요');
       if (b.autoPost != null)
         toast(
           b.autoPost
@@ -578,7 +587,7 @@ export function ReplyN() {
   const k = d?.kpi;
   const st = d?.settings;
   const auto = st?.autoPost ?? true;
-  const autoReply = st?.autoReply ?? false;
+  const snsAuto = st?.snsAuto ?? {};
   const nvAuto = st?.nvAuto ?? {};
   const nvOn = S.filter((s) => nvAuto[s.id]).length;
   const selStore = sel ? S.find((s) => s.id === sel) : undefined;
@@ -792,19 +801,18 @@ export function ReplyN() {
               </dd>
             </div>
             <div>
-              <dt>댓글 자동 답글 (인스타 · 스레드)</dt>
+              <dt>댓글 자동 답글</dt>
               <dd className="tb-mkt-rp-auto">
-                <span>{autoReply ? '켜짐' : '꺼짐'}</span>
+                <span>
+                  인스타 {snsAuto.ig ? '켜짐' : '꺼짐'} · 스레드{' '}
+                  {snsAuto.th ? '켜짐' : '꺼짐'}
+                </span>
                 <button
                   type="button"
-                  role="switch"
-                  aria-checked={autoReply}
-                  aria-label="인스타 · 스레드 댓글 자동 답글"
-                  title="켜 두면 말투 설정대로 AI 답글을 써서 승인 없이 바로 달아요. 새 댓글은 달린 뒤 1시간 ~ 1시간 10분에, 이미 밀려 있던 댓글은 인스타 · 스레드 따로 20분에 한 건씩(최근 30일, 새것부터). 질문 댓글은 빼고(직접 답해 주세요), 앱에서 이미 답한 댓글은 건너뛰어요"
-                  className={`tb-mkt-rp-sw ${autoReply ? 'is-on' : ''}`}
-                  onClick={() => void saveSettings({ autoReply: !autoReply })}
+                  className="tb-link"
+                  onClick={() => setAutoEdit(true)}
                 >
-                  <i />
+                  자동 답글 설정
                 </button>
               </dd>
             </div>
@@ -1042,6 +1050,16 @@ export function ReplyN() {
             setToneEdit(false);
             toast('답글 말투를 저장했어요');
           }}
+        />
+      ) : null}
+      {autoEdit && st ? (
+        <AutoReplyDialog
+          st={st}
+          nvOn={nvOn}
+          stores={S.length}
+          onClose={() => setAutoEdit(false)}
+          onNv={() => (setAutoEdit(false), setNvEdit(true))}
+          onChange={saveSettings}
         />
       ) : null}
       {nvEdit ? (
@@ -1607,9 +1625,149 @@ function StorePanel({
   );
 }
 
+/* ---------- 자동 답글 설정: 주기 · 채널마다 켜기 · 대상 (더비서 라이트와 같은 규칙) ---------- */
+/** 서버 sns-rules.ts AUTO_REPLY_TIMING 과 같은 값 */
+const AUTO_TIMING = {
+  collectMin: 60,
+  replyAfterMin: 10,
+  checkEveryMin: 10,
+  commentLateHours: 3,
+};
+const REVIEW_TARGETS: TbOption[] = [
+  { value: '5', label: '좋은 리뷰 중 5점만' },
+  { value: '4', label: '좋은 리뷰 중 4점 이상' },
+  { value: '1', label: '좋은 리뷰 모두 (별점 상관없이)' },
+];
+const COMMENT_TARGETS: TbOption[] = [
+  { value: 'all', label: '질문 빼고 모든 댓글' },
+  { value: 'pos', label: '좋은 댓글만' },
+];
+
+function AutoReplyDialog({
+  st,
+  nvOn,
+  stores,
+  onClose,
+  onNv,
+  onChange,
+}: {
+  st: MktSummary['settings'];
+  nvOn: number;
+  stores: number;
+  onClose: () => void;
+  onNv: () => void;
+  onChange: (b: {
+    snsCh?: 'ig' | 'th';
+    snsAuto?: boolean;
+    reviewTarget?: 5 | 4 | 1;
+    commentTarget?: 'all' | 'pos';
+  }) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState('');
+  const sns = st.snsAuto ?? {};
+  const flip = (ch: 'ig' | 'th') => {
+    setBusy(ch);
+    void onChange({ snsCh: ch, snsAuto: !sns[ch] }).finally(() => setBusy(''));
+  };
+  const h = AUTO_TIMING.collectMin / 60;
+  return (
+    <MktDialog
+      title="자동 답글 설정"
+      onClose={onClose}
+      foot={
+        <button type="button" className="tb-btn" onClick={onClose} data-first>
+          닫기
+        </button>
+      }
+    >
+      <p className="tb-mkt-rp-nv-help">
+        채널마다 켜고 꺼요. 켠 뒤에 들어온 리뷰 · 댓글부터 말투 설정대로 승인
+        없이 달아요. 질문 · 부정 · 아쉬움은 늘 직접 답해 주세요.
+      </p>
+      <dl className="tb-mkt-rp-time">
+        <dt>가져오기</dt>
+        <dd>{h}시간마다 (네이버 · 인스타 · 스레드 모두)</dd>
+        <dt>답글 달기</dt>
+        <dd>
+          가져오고 {AUTO_TIMING.replyAfterMin}분 뒤, {AUTO_TIMING.checkEveryMin}
+          분마다 확인할 때
+        </dd>
+        <dt>실제로 달리는 때</dt>
+        <dd>
+          리뷰 · 댓글이 쓰이고 {h}시간 ~ {h}시간{' '}
+          {AUTO_TIMING.replyAfterMin + AUTO_TIMING.checkEveryMin}분 뒤쯤
+        </dd>
+        <dt>늦은 댓글</dt>
+        <dd>
+          가져오고 {AUTO_TIMING.commentLateHours}시간 넘게 지난 댓글에는 달지
+          않아요
+        </dd>
+      </dl>
+      <ul className="tb-mkt-rp-nv">
+        {(['ig', 'th'] as const).map((ch) => (
+          <li key={ch}>
+            <span className="tb-mkt-rp-nv-name">
+              <span>{ch === 'ig' ? '인스타그램' : '스레드'}</span>
+              <small className="tb-mkt-rp-nv-st">댓글에 달아요</small>
+            </span>
+            <span className="tb-mkt-rp-auto">
+              <span>{sns[ch] ? '켜짐' : '꺼짐'}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!!sns[ch]}
+                aria-label={`${ch === 'ig' ? '인스타' : '스레드'} 댓글 자동 답글`}
+                disabled={!!busy}
+                className={`tb-mkt-rp-sw ${sns[ch] ? 'is-on' : ''}`}
+                onClick={() => flip(ch)}
+              >
+                <i />
+              </button>
+            </span>
+          </li>
+        ))}
+        <li>
+          <span className="tb-mkt-rp-nv-name">
+            <span>네이버 플레이스</span>
+            <small className="tb-mkt-rp-nv-st">
+              리뷰에 달아요 · 매장마다 켜요
+            </small>
+          </span>
+          <span className="tb-mkt-rp-auto">
+            <span>
+              {n0(nvOn)} / {n0(stores)}곳 켜짐
+            </span>
+            <button type="button" className="tb-link" onClick={onNv}>
+              매장별 설정
+            </button>
+          </span>
+        </li>
+      </ul>
+      <div className="tb-mkt-rp-tgt">
+        <TbSelect
+          label="리뷰는 어디에 달까요"
+          value={String(st.reviewTarget ?? 4)}
+          options={REVIEW_TARGETS}
+          onChange={(v) =>
+            void onChange({ reviewTarget: Number(v) as 5 | 4 | 1 })
+          }
+        />
+        <TbSelect
+          label="댓글은 어디에 달까요"
+          value={st.commentTarget ?? 'all'}
+          options={COMMENT_TARGETS}
+          onChange={(v) =>
+            void onChange({ commentTarget: v === 'pos' ? 'pos' : 'all' })
+          }
+        />
+      </div>
+    </MktDialog>
+  );
+}
+
 /* ---------- 네이버 리뷰 자동 답글: 매장별 스위치 ---------- */
 const NV_AUTO_HELP =
-  '켜 둔 매장의 네이버 리뷰에 말투 설정대로 AI 답글을 써서 승인 없이 스마트플레이스에 달아요. 새 리뷰는 수집기가 처음 본 뒤 1시간 ~ 1시간 10분에, 이미 밀려 있던 리뷰는 매장마다 20분에 한 건씩(최근 30일, 새것부터). 질문 · 부정 · 아쉬움 · 별점 3점 이하 리뷰는 빼요(직접 답해 주세요)';
+  '켜 둔 매장의 네이버 리뷰에 말투 설정대로 AI 답글을 써서 승인 없이 스마트플레이스에 달아요. 리뷰는 1시간마다 가져오고, 가져온 뒤 10분이 지나 10분마다 확인할 때 달아요(켠 뒤에 들어온 30일 안 리뷰만). 질문 · 부정 · 아쉬움 리뷰는 빼고(직접 답해 주세요), 별점 기준은 자동 답글 설정의 대상을 따라요';
 
 function NvSwitch({
   on,
