@@ -265,13 +265,13 @@ export class ConnectionsService {
     kind: 'instagram' | 'threads',
     scope: string,
     token: string,
-    o: { expiresAt?: string; via?: 'oauth' } = {},
+    o: { expiresAt?: string; via?: 'oauth'; igIds?: string[] } = {},
   ) {
     if (scope !== 'hq') {
       const s = await this.prisma.store.findUnique({ where: { id: scope } });
       if (!s) throw new BadRequestException('매장을 골라 주세요.');
     }
-    const check = await verifyMetaToken(kind, token);
+    const check = await verifyMetaToken(kind, token, o.igIds);
     const prev = await this.prisma.externalAccount.findUnique({
       where: { kind_scope: { kind, scope } },
     });
@@ -284,6 +284,7 @@ export class ConnectionsService {
         refreshedAt: undefined,
         expiresAt: o.expiresAt,
         via: o.via,
+        igIds: o.igIds,
       } as Prisma.InputJsonValue,
       status: check.ok ? 'connected' : 'login_failed',
       message: check.message,
@@ -326,7 +327,12 @@ export class ConnectionsService {
       throw new BadRequestException(
         `서버에 ${kind === 'threads' ? '스레드' : '인스타'} 앱 정보(${p}_APP_ID · ${p}_APP_SECRET)가 없어요.`,
       );
-    return { id, secret };
+    // 인스타 새 앱(2026~)은 통합 로그인: 구성 ID 가 있으면 비즈니스용 페이스북 로그인 창을 쓴다
+    const configId =
+      kind === 'instagram'
+        ? process.env.INSTAGRAM_CONFIG_ID?.trim() || null
+        : null;
+    return { id, secret, configId };
   }
   private get stateSecret() {
     return process.env.JWT_SECRET ?? '';
@@ -347,6 +353,19 @@ export class ConnectionsService {
       kind,
     );
     const back = igRedirectUri(process.env.ADMIN_URL, kind);
+    if (app.configId)
+      return {
+        url: `https://www.facebook.com/dialog/oauth?${new URLSearchParams({
+          client_id: app.id,
+          config_id: app.configId,
+          override_default_response_type: 'true',
+          redirect_uri: back,
+          response_type: 'code',
+          state,
+          // 브라우저의 페이스북 계정으로 바로 넘어가지 않고 로그인 방법(인스타 계정 포함)을 고르게 한다
+          prompt: 'login',
+        })}`,
+      };
     return {
       url:
         kind === 'threads'
@@ -365,6 +384,7 @@ export class ConnectionsService {
     }
     const { scope, kind } = st;
     const app = this.oauthApp(kind);
+    if (app.configId) return this.igUnified(actor, scope, app, code);
     const th = kind === 'threads';
     const name = th ? '스레드' : '인스타';
     const r = await fetch(
@@ -419,6 +439,75 @@ export class ConnectionsService {
     });
   }
 
+  /**
+   * 구성 ID 로그인(비즈니스용 페이스북 로그인): code → 토큰(짧으면 60일로, 시스템 사용자 토큰이면 만료 없음) →
+   * 허용한 인스타 계정 번호(assigned_instagram_accounts · debug_token granular_scopes · 페이지) → 저장
+   */
+  private async igUnified(
+    actor: AuthUser,
+    scope: string,
+    a: { id: string; secret: string },
+    code: string,
+  ) {
+    const q = (o: Record<string, string>) => new URLSearchParams(o).toString();
+    const fail = (e: unknown) =>
+      new BadRequestException(`인스타 연결 실패: ${(e as Error).message}`);
+    try {
+      let tok = await fbJson<{ access_token: string; expires_in?: number }>(
+        `${FBV}/oauth/access_token?${q({
+          client_id: a.id,
+          client_secret: a.secret,
+          redirect_uri: igRedirectUri(process.env.ADMIN_URL, 'instagram'),
+          code: cleanCode(code),
+        })}`,
+      );
+      if (tok.expires_in && tok.expires_in < 30 * 86_400)
+        tok = await fbJson<{ access_token: string; expires_in?: number }>(
+          `${FBV}/oauth/access_token?${q({
+            grant_type: 'fb_exchange_token',
+            client_id: a.id,
+            client_secret: a.secret,
+            fb_exchange_token: tok.access_token,
+          })}`,
+        );
+      const t = tok.access_token;
+      const dbg = await fbJson<{
+        data?: {
+          expires_at?: number;
+          granular_scopes?: { scope: string; target_ids?: string[] }[];
+        };
+      }>(
+        `${FBV}/debug_token?${q({ input_token: t, access_token: `${a.id}|${a.secret}` })}`,
+      ).catch(() => ({ data: undefined }));
+      const igIds = [
+        ...new Set([
+          ...(await assignedIg(t)),
+          ...(dbg.data?.granular_scopes ?? [])
+            .filter((g) => /^instagram_/.test(g.scope))
+            .flatMap((g) => g.target_ids ?? []),
+        ]),
+      ];
+      if (!igIds.length)
+        throw new BadRequestException(
+          '허용한 인스타 계정이 없어요. 다시 로그인하고 본사 공식 인스타 계정을 골라 주세요.',
+        );
+      const now = Date.now();
+      const exp = tok.expires_in
+        ? now + tok.expires_in * 1000
+        : dbg.data?.expires_at
+          ? dbg.data.expires_at * 1000
+          : 0;
+      return await this.putToken(actor, 'instagram', scope, t, {
+        via: 'oauth',
+        igIds,
+        expiresAt: exp ? new Date(exp).toISOString() : undefined,
+      });
+    } catch (e) {
+      if (e instanceof BadRequestException) throw e;
+      throw fail(e);
+    }
+  }
+
   /** 저장된 토큰을 Meta 에 다시 물어본다 (페이지에 매장 인스타를 새로 연결한 뒤 목록 새로 고침) */
   async recheckToken(actor: AuthUser, d: RecheckDto) {
     const prev = await this.prisma.externalAccount.findUnique({
@@ -428,7 +517,11 @@ export class ConnectionsService {
       (prev?.oauth as { accessToken?: string } | null)?.accessToken,
     );
     if (!prev || !token) throw new NotFoundException('저장된 토큰이 없어요.');
-    const check = await verifyMetaToken(d.kind, token);
+    const check = await verifyMetaToken(
+      d.kind,
+      token,
+      (prev.oauth as { igIds?: string[] } | null)?.igIds ?? [],
+    );
     const a = await this.prisma.externalAccount.update({
       where: { id: prev.id },
       data: {
@@ -508,6 +601,29 @@ export class ConnectionsService {
   }
 }
 
+const FBV = 'https://graph.facebook.com/v21.0';
+async function fbJson<T>(url: string): Promise<T> {
+  const r = await fetch(url);
+  const j = (await r.json().catch(() => ({}))) as T & {
+    error?: { message?: string };
+  };
+  if (!r.ok) throw new Error(j.error?.message ?? String(r.status));
+  return j;
+}
+/** 시스템 사용자 · 통합 로그인 토큰에 붙은 인스타 계정 번호 */
+async function assignedIg(token: string): Promise<string[]> {
+  const j = await fbJson<{ data?: { id: string }[] }>(
+    `${FBV}/me/assigned_instagram_accounts?fields=id&access_token=${encodeURIComponent(token)}`,
+  ).catch(() => ({ data: [] as { id: string }[] }));
+  return (j.data ?? []).map((a) => a.id);
+}
+async function igName(token: string, id: string) {
+  const j = await fbJson<{ username?: string }>(
+    `${FBV}/${id}?fields=username&access_token=${encodeURIComponent(token)}`,
+  ).catch(() => null);
+  return j?.username?.toLowerCase() ?? null;
+}
+
 /** 토큰이 다루는 인스타 · 스레드 계정을 config.handles(쉼표로 이은 아이디)에 남긴다. 확인에 실패하면 이전 목록을 둔다 */
 function withHandles(
   prev: Prisma.JsonValue | undefined,
@@ -532,9 +648,26 @@ type VerifyResult = {
 async function verifyMetaToken(
   kind: 'instagram' | 'threads',
   token: string,
+  igIds: string[] = [],
 ): Promise<VerifyResult> {
   const t = encodeURIComponent(token);
   try {
+    // 로그인(OAuth)에서 고른 인스타 계정이 있으면 그 계정만 본다
+    if (kind === 'instagram' && igIds.length) {
+      const igs: string[] = [];
+      for (const id of igIds) {
+        const u = await igName(token, id);
+        if (u && !igs.includes(u)) igs.push(u);
+      }
+      return igs.length
+        ? {
+            ok: true,
+            message: `${igs.map((x) => `@${x}`).join(', ')} 연결됨`,
+            handles: igs,
+            ...(igs.length === 1 ? { username: igs[0] } : {}),
+          }
+        : { ok: false, message: '허용한 인스타 계정을 찾지 못했어요' };
+    }
     if (kind === 'threads') {
       const r = await fetch(
         `https://graph.threads.net/v1.0/me?fields=username&access_token=${t}`,
@@ -602,6 +735,12 @@ async function verifyMetaToken(
         ? [p.instagram_business_account.username]
         : [],
     );
+    // 구성 ID 로그인(페이스북 창)으로 허용한 인스타: 페이지 없이 계정 번호로 찾는다
+    const ids = [...new Set([...(await assignedIg(token)), ...igIds])];
+    for (const id of ids) {
+      const u = await igName(token, id);
+      if (u && !igs.includes(u)) igs.push(u);
+    }
     return igs.length
       ? {
           ok: true,

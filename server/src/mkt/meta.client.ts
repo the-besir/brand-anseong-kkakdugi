@@ -42,6 +42,10 @@ interface Oauth {
   savedAt?: string;
   refreshedAt?: string;
   expiresAt?: string;
+  /** 인스타 · 스레드 로그인(OAuth)으로 받은 토큰 */
+  via?: 'oauth';
+  /** 구성 ID 로그인(페이스북 창)에서 허용한 인스타 계정 번호: 페이지에 안 붙은 계정도 찾게 */
+  igIds?: string[];
 }
 
 /**
@@ -62,8 +66,18 @@ export class MetaClient {
       select: { scope: true, oauth: true, updatedAt: true },
     });
     return L.flatMap((a) => {
-      const t = decryptField((a.oauth as Oauth | null)?.accessToken);
-      return t ? [{ scope: a.scope, token: t, at: a.updatedAt.getTime() }] : [];
+      const o = a.oauth as Oauth | null;
+      const t = decryptField(o?.accessToken);
+      return t
+        ? [
+            {
+              scope: a.scope,
+              token: t,
+              at: a.updatedAt.getTime(),
+              igIds: o?.igIds ?? [],
+            },
+          ]
+        : [];
     }).sort((a, b) => scopeOrder(a.scope, b.scope));
   }
 
@@ -107,7 +121,11 @@ export class MetaClient {
   } | null = null;
 
   /** 토큰 하나가 다루는 인스타 계정들 */
-  async igAccountsOf(scope: string, token: string): Promise<IgConn[]> {
+  async igAccountsOf(
+    scope: string,
+    token: string,
+    igIds: string[] = [],
+  ): Promise<IgConn[]> {
     const tk = encodeURIComponent(token);
     if (igTokenKind(token) === 'ig_login') {
       const me = await this.get<{
@@ -126,8 +144,10 @@ export class MetaClient {
       ];
     }
     const out: IgConn[] = [];
-    let url: string | null =
-      `${FB}/me/accounts?fields=id,name,location,instagram_business_account{id,username}&limit=100&access_token=${tk}`;
+    // 로그인(OAuth)에서 고른 계정이 있으면 그 계정만 다룬다 (같은 사람이 관리하는 다른 매장 페이지는 건드리지 않게)
+    let url: string | null = igIds.length
+      ? null
+      : `${FB}/me/accounts?fields=id,name,location,instagram_business_account{id,username}&limit=100&access_token=${tk}`;
     while (url) {
       const j: {
         data?: {
@@ -154,6 +174,29 @@ export class MetaClient {
       }
       url = j.paging?.next ?? null;
     }
+    // 구성 ID 로그인(페이스북 창)으로 허용한 인스타: 페이지 없이 계정 번호로 찾는다
+    const assigned = igIds.length
+      ? { data: [] as { id: string }[] }
+      : await this.get<{ data?: { id: string }[] }>(
+          `${FB}/me/assigned_instagram_accounts?fields=id&access_token=${tk}`,
+        ).catch(() => ({ data: [] as { id: string }[] }));
+    const more = [
+      ...new Set([...(assigned.data ?? []).map((a) => a.id), ...igIds]),
+    ].filter((id) => !out.some((c) => c.igId === id));
+    for (const id of more) {
+      const me = await this.get<{ id: string; username?: string }>(
+        `${FB}/${id}?fields=id,username&access_token=${tk}`,
+      ).catch(() => null);
+      if (me?.username)
+        out.push({
+          scope,
+          base: FB,
+          token,
+          igId: me.id,
+          username: me.username.toLowerCase(),
+          page: null,
+        });
+    }
     return out;
   }
 
@@ -174,7 +217,7 @@ export class MetaClient {
     const errors: { scope: string; message: string }[] = [];
     for (const t of T) {
       try {
-        for (const c of await this.igAccountsOf(t.scope, t.token))
+        for (const c of await this.igAccountsOf(t.scope, t.token, t.igIds))
           if (!conns.some((x) => x.username === c.username)) conns.push(c);
       } catch (e) {
         errors.push({
@@ -541,10 +584,23 @@ export class MetaClient {
       const o = (a.oauth ?? {}) as Oauth;
       const token = decryptField(o.accessToken);
       if (!token) continue;
-      const url = refreshUrl(
-        tokenKindOf(a.kind as 'instagram' | 'threads', token),
-        token,
-      );
+      const tk = tokenKindOf(a.kind as 'instagram' | 'threads', token);
+      // 구성 ID 로그인으로 받은 페이스북 사용자 토큰(60일)은 앱 키로 다시 받는다. 만료 없는 토큰(시스템 사용자)은 건너뛴다
+      const appId = process.env.INSTAGRAM_APP_ID?.trim();
+      const appSecret = process.env.INSTAGRAM_APP_SECRET?.trim();
+      const url =
+        tk === 'facebook' &&
+        o.via === 'oauth' &&
+        o.expiresAt &&
+        appId &&
+        appSecret
+          ? `${FB}/oauth/access_token?${new URLSearchParams({
+              grant_type: 'fb_exchange_token',
+              client_id: appId,
+              client_secret: appSecret,
+              fb_exchange_token: token,
+            })}`
+          : refreshUrl(tk, token);
       if (!url || !shouldRefresh(o)) continue;
       try {
         const j = await this.get<{
