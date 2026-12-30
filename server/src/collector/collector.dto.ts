@@ -20,6 +20,7 @@ export const COLLECTOR_KINDS = [
   'naver.reviews',
   'naver.review-reply',
   'naver.login',
+  'naver.session-check',
   'instagram.login',
   'instagram.comments',
   'instagram.comment-reply',
@@ -68,6 +69,11 @@ export class HeartbeatDto {
 }
 
 /** 본사 화면: 맥미니에서 이 계정으로 네이버 로그인 */
+/** 계정 화면 '로그인 확인': 맥미니의 그 계정 네이버 로그인이 살아 있는지만 본다 */
+export class MacCheckDto {
+  @IsString() @Length(2, 60) scope!: string;
+}
+
 export class MacLoginDto {
   @IsString() @Length(2, 60) scope!: string;
   /** 어느 계정으로: 네이버(기본) · 인스타 */

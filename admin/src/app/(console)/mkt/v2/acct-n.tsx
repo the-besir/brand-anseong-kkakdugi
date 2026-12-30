@@ -277,7 +277,7 @@ export function AcctN({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bool
       ) : view === 'c' ? (
         <ColView M={M} fix={fix} kindOf={kindOf} />
       ) : (
-        <GridView rows={flt === 'todo' ? todoRows : M.rows} M={M} fix={fix} kindOf={kindOf} />
+        <GridView rows={flt === 'todo' ? todoRows : M.rows} M={M} C={C} fix={fix} kindOf={kindOf} />
       )}
 
       <p className="tb-foot">
@@ -292,9 +292,9 @@ export function AcctN({ rows, bulk, onBulk }: { rows: Store[] | null; bulk: bool
 }
 
 /* ---------- 시안 A: 매장 × 채널, 칸마다 점 + 글자 ---------- */
-function GridView({ rows, M, fix, kindOf }: { rows: Row[]; M: AcctModel; fix: (r: Row, k: Ch) => void; kindOf: KindOf }) {
+function GridView({ rows, M, C, fix, kindOf }: { rows: Row[]; M: AcctModel; C: Conns; fix: (r: Row, k: Ch) => void; kindOf: KindOf }) {
   return (
-    <TbSection title="매장별 연결" note="칸을 누르면 아이디 · 토큰을 넣는 창이 열려요">
+    <TbSection title="매장별 연결" note="칸을 누르면 아이디 · 토큰을 넣는 창이 열려요 · 네이버 옆 새로고침은 맥미니 로그인이 살아 있는지 확인해요">
       {!rows.length ? (
         <MktEmpty head="손볼 매장이 없어요">모든 칸이 연결됐거나 해당 없음이에요.</MktEmpty>
       ) : (
@@ -318,13 +318,14 @@ function GridView({ rows, M, fix, kindOf }: { rows: Row[]; M: AcctModel; fix: (r
                 const v = M.cell(r, x.k);
                 const t = kindOf(r, x.k);
                 return (
-                  <span key={x.k} role="cell">
+                  <span key={x.k} role="cell" className="tb-mka-gr-c">
                     <button type="button" className={`tb-mka-cell is-${t}`} onClick={() => fix(r, x.k)} title={`${r.name} · ${x.name} 열기`}>
                       {/* 좁은 화면에서만 보이는 채널 표시 (칸이 두 줄로 접혀 열 제목과 떨어질 때) */}
                       <Mark k={x.k} />
                       <Dot t={t} />
                       {v.label}
                     </button>
+                    {x.k === 'naver_place' && C.get(r.id, 'naver_place')?.username ? <NvCheck scope={r.id} name={nm(r)} onDone={C.load} /> : null}
                   </span>
                 );
               })}
@@ -333,6 +334,52 @@ function GridView({ rows, M, fix, kindOf }: { rows: Row[]; M: AcctModel; fix: (r
         </div>
       )}
     </TbSection>
+  );
+}
+
+/** 네이버 로그인 확인: 맥미니가 그 계정 프로필로 스마트플레이스만 열어 본다 (아이디 · 비밀번호는 넣지 않아 자주 눌러도 된다) */
+function NvCheck({ scope, name, onDone }: { scope: string; name: string; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const { jobId } = await api<{ jobId: string }>('collector/login/check', { method: 'POST', body: { scope } });
+      // 맥미니가 맡기까지 길면 1분 남짓: 2초 × 60
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const j = await api<{ status: string; error: string | null; result: { loggedIn?: boolean; session?: string } | null }>(`collector/login/${jobId}`).catch(() => null);
+        if (!j || ['QUEUED', 'LEASED', 'RUNNING'].includes(j.status)) continue;
+        if (j.status === 'DONE')
+          toast(
+            j.result?.loggedIn
+              ? j.result.session === 'kept'
+                ? `${name} 네이버: 맥미니 로그인 살아 있어요`
+                : `${name} 네이버: 로그인돼 있지만 '로그인 상태 유지'가 꺼져 있어요`
+              : `${name} 네이버: 로그인이 풀렸어요. 칸을 눌러 맥미니 로그인을 다시 해 주세요`,
+            5000,
+          );
+        else toast(`${name} 네이버 확인 실패: ${j.error ?? '맥미니가 답하지 않았어요'}`, 5000);
+        onDone();
+        return;
+      }
+      toast(`${name} 네이버: 맥미니가 아직 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      className={`tb-mka-chk${busy ? ' is-busy' : ''}`}
+      disabled={busy}
+      onClick={() => void go()}
+      aria-label={`${name} 네이버 로그인 확인`}
+      title={busy ? '확인 중' : '맥미니 네이버 로그인이 살아 있는지 확인'}
+    >
+      <Icon name="refresh" size={16} />
+    </button>
   );
 }
 

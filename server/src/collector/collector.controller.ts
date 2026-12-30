@@ -18,6 +18,7 @@ import {
   FailDto,
   HeartbeatDto,
   LeaseDto,
+  MacCheckDto,
   MacLoginDto,
   COLLECTOR_KINDS,
   type CollectorKind,
@@ -138,6 +139,14 @@ export class CollectorController {
   @HttpCode(200)
   login(@Body() d: MacLoginDto) {
     return this.svc.requestLogin(d.scope, d.kind, d.manual);
+  }
+
+  /** 본사 계정 화면: 맥미니의 이 계정 네이버 로그인이 살아 있는지 확인 (로그인은 하지 않음) */
+  @Post('login/check')
+  @Menu('mkt', 'WRITE')
+  @HttpCode(200)
+  check(@Body() d: MacCheckDto) {
+    return this.svc.requestCheck(d.scope);
   }
 
   @Get('login/:jobId')

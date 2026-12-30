@@ -48,7 +48,12 @@ const LOGIN = {
   instagram: { job: 'instagram.login', prefix: 'instagram', label: '인스타' },
 } as const;
 export type LoginKind = keyof typeof LOGIN;
-const LOGIN_JOBS: string[] = Object.values(LOGIN).map((x) => x.job);
+/** 계정 화면 '로그인 확인' (로그인은 하지 않고 살아 있는지만) */
+const CHECK_JOB = 'naver.session-check';
+const LOGIN_JOBS: string[] = [
+  ...Object.values(LOGIN).map((x) => x.job),
+  CHECK_JOB,
+];
 const kindOfLoginJob = (job: string) =>
   (Object.keys(LOGIN) as LoginKind[]).find((k) => LOGIN[k].job === job);
 const ALERTED = 'collector.alerted';
@@ -338,6 +343,30 @@ export class CollectorService {
     const j = await this.jobs.enqueue(
       L.job,
       { scope, profile: `${L.prefix}/${scope}`, manual },
+      { maxAttempts: 1, priority: 0 },
+    );
+    return { jobId: j.id };
+  }
+
+  /** 계정 화면 '로그인 확인': 맥미니 브라우저에 그 계정 네이버 로그인이 살아 있는지 본다 (아이디 입력 없음) */
+  async requestCheck(scope: string) {
+    if (!this.on)
+      throw new BadRequestException('맥미니 수집기가 아직 연결되지 않았어요.');
+    if (!(await this.alive()))
+      throw new BadRequestException(
+        '맥미니 수집기가 꺼져 있어요. 맥미니를 확인해 주세요.',
+      );
+    const cur = await this.prisma.job.findFirst({
+      where: {
+        kind: { in: [CHECK_JOB, LOGIN.naver_place.job] },
+        status: { in: ['QUEUED', 'LEASED', 'RUNNING'] },
+        params: { path: ['scope'], equals: scope },
+      },
+    });
+    if (cur) return { jobId: cur.id };
+    const j = await this.jobs.enqueue(
+      CHECK_JOB,
+      { scope, profile: `naver/${scope}` },
       { maxAttempts: 1, priority: 0 },
     );
     return { jobId: j.id };
@@ -1230,6 +1259,31 @@ export class CollectorService {
         },
       });
       return { posted: p.commentId };
+    }
+    if (kind === CHECK_JOB) {
+      const ok = r.loggedIn === true;
+      const kept = r.session === 'kept';
+      await this.prisma.externalAccount.updateMany({
+        where: { kind: 'naver_place', scope: p.scope! },
+        data: ok
+          ? {
+              status: 'connected',
+              message: kept
+                ? '맥미니 로그인 확인됨'
+                : "맥미니 로그인 확인됨 · '로그인 상태 유지'가 꺼져 있어 맥미니를 다시 켜면 풀려요",
+              checkedAt: new Date(),
+            }
+          : {
+              status: 'expired',
+              message:
+                '맥미니 로그인이 풀렸어요. 맥미니 로그인을 다시 해 주세요',
+              checkedAt: new Date(),
+            },
+      });
+      return {
+        loggedIn: ok,
+        session: typeof r.session === 'string' ? r.session : 'none',
+      };
     }
     const lk = kindOfLoginJob(kind);
     if (lk) {

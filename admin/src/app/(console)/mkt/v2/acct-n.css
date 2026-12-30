@@ -133,6 +133,47 @@
 }
 
 /* ===== 시안 A: 매장 × 채널 ===== */
+/* 칸 + 네이버 로그인 확인 버튼 */
+.tb-mka-gr-c {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.tb .tb-mka-chk {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  color: var(--tb-text-3);
+  cursor: pointer;
+}
+.tb .tb-mka-chk:hover:not(:disabled) {
+  background: var(--tb-hover);
+  color: var(--tb-text);
+}
+.tb .tb-mka-chk.is-busy svg {
+  animation: tb-mka-spin 1s linear infinite;
+}
+@keyframes tb-mka-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb .tb-mka-chk.is-busy svg {
+    animation: none;
+  }
+  .tb .tb-mka-chk.is-busy {
+    opacity: 0.5;
+  }
+}
 .tb-mka-gr-h,
 .tb-mka-gr-r {
   display: grid;
