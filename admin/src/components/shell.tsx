@@ -52,14 +52,7 @@ export const SUB_MENUS: Partial<
     { href: '/mkt/post', label: '전 매장 게시물', title: '전 매장 게시물', sub: '인스타 · 스레드 게시물 올리기 · 예약', icon: 'news' },
     // 마케팅 배지 = 답글 안 단 리뷰 · 댓글(30일)이라 댓글 관리에 단다
     { href: '/mkt/reply', label: '댓글 관리', title: 'AI 댓글 관리', sub: '리뷰 · 댓글 모아 보기와 AI 답글', icon: 'spk', badge: true },
-    { href: '/mkt/links', label: '매장 링크', title: '매장 링크', sub: '매장별 네이버 · 인스타 · 블로그 · 카카오 · 스레드 링크', icon: 'open' },
-    {
-      href: '/mkt/acct',
-      label: '계정 관리',
-      title: '마케팅 계정 관리',
-      sub: '네이버 · 인스타 · 스레드 · 카카오 · 제때 계정과 공식 토큰',
-      icon: 'lock',
-    },
+    { href: '/mkt/set', label: '마케팅 설정', title: '마케팅 설정', sub: '답글 · 게시글 기본값, 계정 연결, 매장 링크', icon: 'settings' },
   ],
 };
 export const subOf = (k: HqMenuKey, pathname: string) =>

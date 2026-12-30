@@ -1235,6 +1235,8 @@ html[data-theme="dark"] .chipbar>button.on{background:#fff;color:#15171c}
   display: flex;
   align-items: center;
   gap: 8px;
+  /* left 50% 라서 그냥 두면 화면 절반 폭에서 줄이 바뀐다 */
+  width: max-content;
   max-width: min(90vw, 560px);
   padding: 10px 18px;
   border-radius: 999px;
@@ -1251,6 +1253,7 @@ html[data-theme="dark"] .chipbar>button.on{background:#fff;color:#15171c}
   transform: translateX(-50%) translateY(20px);
   transition: opacity 0.2s, transform 0.2s;
   pointer-events: none;
+  word-break: keep-all;
 }
 .kk-toast.show {
   opacity: 1;

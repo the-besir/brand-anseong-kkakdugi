@@ -135,11 +135,13 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
   const [tab0, setTab] = useState<'ig' | 'th'>('ig');
   const [pvTab, setPvTab] = useState<'ig' | 'th'>('ig');
   const [pv, setPv] = useState(0);
+  const [pvCh, setPvCh] = useState<Exclude<PcCh, 'th'>>('ig');
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [find, setFind] = useState('');
   const [tagIn, setTagIn] = useState('');
+  const [vars, setVars] = useState(false);
   const [writing, setWriting] = useState(false);
   const [again, setAgain] = useState<string[]>([]);
   const [stage, setStage] = useState('');
@@ -206,6 +208,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
       const sel = only ? [a.stores[0].id] : d.sel.filter((x) => ids.has(x));
       const n = { ...d, sel, tags: d.tagsTouched || d.pid ? d.tags : a.defaultTags.length ? a.defaultTags : d.tags };
       doneRef.current = n.done ?? [];
+      if (initial) base.current = JSON.stringify({ ...n, done: doneRef.current });
       setS(n);
       if (!initial) setBack(true);
       if (n.job) void resume(n.job, a.stores.filter((x) => sel.includes(x.id)));
@@ -220,9 +223,16 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
 
   /** 올리는 중 · 다 올린 뒤에는 화면 상태를 다시 적지 않는다 */
   const hold = useRef(false);
-  const flush = useCallback(() => {
-    if (!hold.current) writeDraft(A.current.draftKey, cur.current);
+  /** 서버에 있는 것과 같은 상태. 여기서 바뀐 것이 없으면 쓰던 글로 남기지 않는다 */
+  const base = useRef<string | null>(null);
+  const keep = useCallback(() => {
+    if (base.current !== JSON.stringify(cur.current)) return writeDraft(A.current.draftKey, cur.current);
+    clearDraft(A.current.draftKey);
+    return null;
   }, []);
+  const flush = useCallback(() => {
+    if (!hold.current) keep();
+  }, [keep]);
   const first = useRef(true);
   useEffect(() => {
     if (!ready) return;
@@ -232,11 +242,11 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
     }
     const t = setTimeout(() => {
       if (hold.current) return;
-      const ok = writeDraft(A.current.draftKey, cur.current);
-      setSaved(!hasContent(s) ? '' : ok ? 'ok' : 'fail');
+      const ok = keep();
+      setSaved(ok === null || !hasContent(s) ? '' : ok ? 'ok' : 'fail');
     }, 400);
     return () => clearTimeout(t);
-  }, [s, ready]);
+  }, [s, ready, keep]);
   useEffect(() => {
     if (!ready) return;
     window.addEventListener('pagehide', flush);
@@ -247,6 +257,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
   }, [ready, flush]);
   const reset = () => {
     clearDraft(a.draftKey);
+    base.current = null;
     hold.current = false;
     doneRef.current = [];
     setS(fresh());
@@ -521,8 +532,11 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
   const serverSave = async () => {
     if (up) return a.toast('사진 · 영상을 올리는 중이에요. 잠시 뒤에 눌러 주세요');
     setStage('저장하는 중');
+    const was = cur.current;
     try {
       const pid = await a.onServerSave!({ ...sctx(), stores: sel });
+      // 메모 · AI 초안은 서버에 없어서, 있으면 이 기기에 계속 남긴다
+      base.current = was.memo.trim() || was.drafts ? null : JSON.stringify({ ...was, pid });
       patch({ pid });
       a.toast('게시물 목록에 임시 저장했어요');
     } catch (e) {
@@ -530,6 +544,11 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
     } finally {
       setStage('');
     }
+  };
+
+  const leave = () => {
+    flush();
+    a.onExit();
   };
 
   if (phone === null || !ready) return null;
@@ -793,23 +812,32 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
                 </button>
               )
             ) : null}
+            {multi ? (
+              <button type="button" className="pc-varb" aria-expanded={vars} onMouseDown={(e) => e.preventDefault()} onClick={() => setVars(!vars)}>
+                매장 정보 넣기
+                {ic('chevD', true)}
+              </button>
+            ) : null}
           </div>
-          {multi ? (
-            <div className="pc-tools pc-vars">
-              <span className="pc-sub" style={{ alignSelf: 'center' }}>
-                매장마다 바뀌는 말
-              </span>
-              {a.vars.map((v) => (
-                <button key={v} type="button" className="pc-btn pc-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => ed.current?.insert(v)}>
-                  {ic('plus', true)}
-                  {v === '매장' ? '매장 이름' : v}
-                </button>
-              ))}
+          {multi && vars ? (
+            <div className="pc-varp">
+              <p className="pc-sub">매장마다 알맞은 말로 바뀌어요</p>
+              <div>
+                {a.vars.map((v) => (
+                  <button key={v} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ed.current?.insert(v)}>
+                    {v === '매장' ? '매장 이름' : v}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : null}
-          <div className="pc-lab">
-            해시태그 {s.tags.length} / {MAX_TAGS}
+          <div className="pc-grp">
+            <h3>해시태그</h3>
+            <span>
+              {s.tags.length} / {MAX_TAGS}
+            </span>
           </div>
+          {tab === 'th' && !a.thTags ? <p className="pc-sub pc-grps">인스타 글에만 붙어요</p> : null}
           <div className="pc-tags">
             {s.tags.map((t, i) => (
               <span key={t} className={`pc-tag pc-mvt${sort.dragging === i ? ' is-drag' : ''}`} tabIndex={s.tags.length > 1 ? 0 : undefined} title={s.tags.length > 1 ? '끌어서 순서를 바꿀 수 있어요' : undefined} {...sort.bind(i)}>
@@ -820,6 +848,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
               </span>
             ))}
           </div>
+          {/* 5개가 차도 칸은 숨기지 않는다 (2026-12-30 결정). 넘친 말은 칸에 남는다 */}
           <div className="pc-tagadd">
             <input
               className="pc-tagin"
@@ -835,24 +864,19 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
                 addTag();
               }}
             />
-            <button type="button" className="pc-btn pc-sm" disabled={!tagIn.trim()} onMouseDown={(e) => e.preventDefault()} onClick={() => addTag()}>
-              넣기
-            </button>
+            {tagIn.trim() ? (
+              <button type="button" className="pc-btn pc-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => addTag()}>
+                넣기
+              </button>
+            ) : null}
           </div>
-          {tab === 'th' && !a.thTags ? <p className="pc-sub">해시태그는 인스타 글에만 붙어요. 스레드 글에는 붙지 않아요.</p> : null}
-          {tagFull ? <p className="pc-sub">{MAX_TAGS}개를 다 넣었어요. 바꾸려면 하나를 빼고 넣어 주세요.</p> : null}
-          {multi && !common.trim() ? (
-            <>
-              <div className="pc-lab">매장별 글</div>
-              <p className="pc-sub">글을 쓰면 매장 {sel.length}곳에 맞게 채워서 보여 드려요.</p>
-            </>
-          ) : null}
+          {tagFull ? <p className="pc-sub">하나를 빼면 다른 해시태그를 넣을 수 있어요</p> : null}
           {multi && common.trim() ? (
             <>
-              <div className="pc-lab" style={{ marginTop: 28 }}>
+              <div className="pc-grp">
+                <h3>매장별 글</h3>
                 <span>
-                  <b style={{ color: 'var(--pc-ink)', fontWeight: 600, fontSize: 15 }}>매장별 글 {sel.length}곳</b>
-                  {nEd ? ` · ${nEd}곳 따로 고침` : ''}
+                  {sel.length}곳{nEd ? ` · ${nEd}곳 따로 고침` : ''}
                 </span>
                 <span className="pc-r">
                   <button type="button" className="pc-btn pc-sm" disabled={again.length > 0} onClick={() => void rewrite(sel)}>
@@ -862,7 +886,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
                 </span>
               </div>
               <p className="pc-sub">
-                {a.vars.map((v) => (v === '매장' ? '이름' : v)).join(' · ')}은 채워 뒀어요. 다르게 쓸 매장만 눌러서 고치세요.
+                다르게 쓸 매장만 눌러서 고치세요.
                 {a.rewriteNote ? ` ${a.rewriteNote(sel.length)}` : ''}
               </p>
               <ul className="pc-sl">
@@ -925,6 +949,37 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
 
   const card = () => {
     if (!sel.length) return <p className="pc-sub">매장을 고르면 보여요.</p>;
+    if (a.preview) {
+      const all = s.md.map((m) => ({ url: m.src, type: m.type }));
+      const on = chs.length ? chs : (['ig'] as PcCh[]);
+      return a.preview(
+        sel.map((x) => ({
+          id: x.id,
+          name: x.name,
+          handle: x.handle || x.name,
+          posts: on
+            .filter((c) => (c === 'th' ? x.th : x.ig))
+            .map((c) => {
+              const k = c === 'th' ? 'th' : 'ig';
+              const t = textOf(x, k).trim();
+              const tg = c !== 'th' || a.thTags ? tagLine(x) : '';
+              const vid = all.filter((m) => m.type === 'video');
+              return {
+                ch: c,
+                text: c === 'story' ? '' : t && tg ? `${t}\n\n${tg}` : t,
+                media: c === 'story' ? all.slice(0, 1) : c === 'reel' ? vid.slice(0, 1) : c === 'ig' ? all.filter((m) => m.type === 'image') : all,
+              };
+            }),
+        })),
+        { at: Math.min(pv, sel.length - 1), ch: pvTab === 'th' ? 'th' : pvCh },
+        (at, c) => {
+          setPv(at);
+          if (!c) return;
+          setPvTab(c === 'th' ? 'th' : 'ig');
+          if (c !== 'th') setPvCh(c);
+        },
+      );
+    }
     const i = Math.min(pv, sel.length - 1);
     const x = sel[i];
     const thV = thOn && thHas;
@@ -1036,7 +1091,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
             {ic('chevD', true)}
           </button>
           <button type="button" className="pc-btn pc-lg pc-p" disabled={!!stage} aria-live="polite" onClick={go}>
-            {stage || (s.when === 'now' ? (n > 1 ? `${n}곳에 올리기` : '올리기') : n > 1 ? `${n}곳에 예약하기` : '예약하기')}
+            {stage || (s.ext.sched && s.when !== 'now' ? '수정 저장' : s.when === 'now' ? (n > 1 ? `${n}곳에 올리기` : '올리기') : n > 1 ? `${n}곳에 예약하기` : '예약하기')}
           </button>
         </div>
       </div>
@@ -1205,7 +1260,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
       {sheet === 'ok' ? (
         <Sheet
           cls={root}
-          title={`매장 ${n}곳에 ${s.when === 'now' ? '올릴까요' : '예약할까요'}?`}
+          title={s.ext.sched && s.when !== 'now' ? `매장 ${n}곳 예약을 이렇게 바꿀까요?` : `매장 ${n}곳에 ${s.when === 'now' ? '올릴까요' : '예약할까요'}?`}
           onClose={() => setSheet(null)}
           {...sheetIcons}
           foot={
@@ -1214,7 +1269,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
                 더 고치기
               </button>
               <button type="button" className="pc-btn pc-lg pc-p" onClick={() => void post()}>
-                {s.when === 'now' ? '올리기' : '예약하기'}
+                {s.when === 'now' ? '올리기' : s.ext.sched ? '수정 저장' : '예약하기'}
               </button>
             </>
           }
@@ -1242,7 +1297,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
       {sheet === 'done' ? (
         <Sheet
           cls={root}
-          title={failed.length ? `${failed.length}곳에 올리지 못했어요` : last.when ? '예약했어요' : '올리고 있어요'}
+          title={failed.length ? `${failed.length}곳에 올리지 못했어요` : last.when ? (s.ext.sched ? '예약 게시물을 수정했어요' : '예약했어요') : '올리고 있어요'}
           onClose={failed.length ? () => setSheet(null) : exit}
           {...sheetIcons}
           foot={
@@ -1299,18 +1354,12 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
         <div className="pc-scroll">
           <div className="pc-wrap">
             <div className="pc-head">
-              <button
-                type="button"
-                className="pc-back"
-                aria-label={phone ? '닫기' : '뒤로'}
-                onClick={() => {
-                  flush();
-                  a.onExit();
-                }}
-              >
-                {ic(phone ? 'x' : 'chevL')}
-              </button>
-              <h1>{s.pid ? '게시글 고치기' : '게시글 만들기'}</h1>
+              {phone ? (
+                <button type="button" className="pc-back" aria-label="닫기" onClick={leave}>
+                  {ic('x')}
+                </button>
+              ) : null}
+              <h1>{s.ext.sched ? '예약 게시물 수정' : s.pid ? '게시글 수정' : '게시글 만들기'}</h1>
               <span className="pc-saved" role="status">
                 {saved === 'ok' ? (
                   <>
@@ -1321,11 +1370,17 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
                   '이 기기에 저장하지 못했어요'
                 ) : null}
               </span>
-              {a.onServerSave ? (
+              {/* 예약된 것을 고칠 때는 임시 저장을 두지 않는다 (서버가 예약을 푼다) */}
+              {a.onServerSave && !s.ext.sched ? (
                 <button type="button" className={`pc-btn pc-sm${phone ? ' pc-t' : ''}`} disabled={!!stage} onClick={() => void serverSave()}>
                   임시 저장
                 </button>
               ) : null}
+              {phone ? null : (
+                <button type="button" className="pc-btn pc-sm" onClick={leave}>
+                  나가기
+                </button>
+              )}
               <button type="button" className="pc-btn pc-sm pc-t pc-pv" onClick={() => setSheet('pv')}>
                 미리보기
               </button>
@@ -1334,7 +1389,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
               {back ? (
                 <div className="pc-back2" style={{ marginBottom: phone ? undefined : 0 }}>
                   <span>쓰던 글을 불러왔어요. 이어서 쓰면 돼요</span>
-                  <button type="button" className="pc-btn pc-sm" onClick={() => window.confirm('쓰던 글을 지우고 새로 쓸까요? 지우면 되돌릴 수 없어요.') && reset()}>
+                  <button type="button" className="pc-btn pc-sm" onClick={() => (a.onNew ? a.onNew() : window.confirm('쓰던 글을 지우고 새로 쓸까요? 지우면 되돌릴 수 없어요.') && reset())}>
                     새로 쓰기
                   </button>
                 </div>

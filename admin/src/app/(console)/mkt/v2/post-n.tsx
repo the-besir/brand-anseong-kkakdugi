@@ -31,8 +31,19 @@ import {
   usePhone,
   type Tone,
 } from './mkt-ui';
-import { clearDraft, useDraft } from '@/components/post-composer/draft';
+import {
+  clearDraft,
+  listDrafts,
+  newDraftKey,
+  useDrafts,
+} from '@/components/post-composer/draft';
 import type { PcState } from '@/components/post-composer/types';
+import {
+  ActionSheet,
+  PreviewDialog,
+  type PvAccount,
+  type PvAction,
+} from '@/components/post-preview';
 import {
   PostDraftAlert,
   PostNew,
@@ -347,7 +358,95 @@ function RetryDialog({
   );
 }
 
+/** 저장된 게시물 → 계정마다 실제로 올라갈 모양 (글은 계정별로 만들어 둔 글 그대로) */
+function previewOf(p: PostRow): PvAccount[] {
+  const m = new Map<string, PvAccount>();
+  for (const t of p.targets) {
+    const a = m.get(t.handle) ?? {
+      id: t.handle,
+      name: t.name,
+      handle: t.handle,
+      posts: [],
+    };
+    const slot: Slot = t.channel === 'ig' ? 'post' : t.channel;
+    a.posts.push({
+      ch: t.channel,
+      text: t.caption,
+      state: {
+        label:
+          p.status === 'DRAFT'
+            ? '임시 저장'
+            : p.status === 'SCHEDULED'
+              ? '예약'
+              : T_ST[t.status]?.[0] ?? t.status,
+        tone:
+          t.status === 'posted'
+            ? 'ok'
+            : t.status === 'failed'
+              ? 'bad'
+              : t.status === 'publishing'
+                ? 'warn'
+                : undefined,
+        url: t.url,
+        error: t.error,
+      },
+      media: p.media
+        .filter((x) => x.slot === slot)
+        .sort((x, y) => x.sort - y.sort),
+    });
+    m.set(t.handle, a);
+  }
+  return [...m.values()];
+}
+/** 고른 사진 · 영상 수. 같은 사진이 채널마다(피드용으로 자른 것 · 스레드용 원본) 따로 저장돼 있어 한 번만 센다 */
+const mediaN = (p: PostRow) => {
+  const feed = p.media.filter((m) => m.slot === 'post');
+  const rest = p.media.filter(
+    (m) => m.slot !== 'post' && !(feed.length && m.type === 'image'),
+  );
+  return new Set([...feed, ...rest].map((m) => m.fileId)).size;
+};
+/** 아직 한 곳도 안 올라간 게시물만 고친다 (서버도 같은 규칙) */
+const canEdit = (p: PostRow) =>
+  ['DRAFT', 'SCHEDULED', 'CANCELED', 'FAILED'].includes(p.status) &&
+  !p.targets.some((t) => t.status === 'posted' || t.status === 'publishing');
+
 type Act = 'cancel' | 'retry' | 'delete' | 'now';
+/** 미리보기 창 아래 버튼. 목록 줄의 Actions 와 같은 규칙 */
+function previewActs(
+  p: PostRow,
+  onEdit: () => void,
+  onAct: (a: Act) => void,
+): PvAction[] {
+  const L: PvAction[] = [];
+  const failed = p.targets.some(
+    (t) => t.status === 'failed' || t.status === 'canceled',
+  );
+  if (p.status !== 'PUBLISHING')
+    L.push({
+      label: '지우기',
+      tone: 'danger',
+      ask: ASK.delete(p.title),
+      onClick: () => onAct('delete'),
+    });
+  if (p.status === 'SCHEDULED' || p.status === 'PUBLISHING')
+    L.push({ label: '예약 취소', onClick: () => onAct('cancel') });
+  if (p.status === 'SCHEDULED')
+    L.push({
+      label: '지금 올리기',
+      ask: ASK.now(p.title),
+      onClick: () => onAct('now'),
+    });
+  if (failed && p.status !== 'PUBLISHING')
+    L.push({
+      label: '다시 올리기',
+      tone: canEdit(p) ? undefined : 'main',
+      onClick: () => onAct('retry'),
+    });
+  if (canEdit(p)) L.push({ label: '수정하기', tone: 'main', onClick: onEdit });
+  return L;
+}
+
 const ASK: Record<'delete' | 'now', (t: string) => string> = {
   delete: (t) => `"${t}"을 지울까요? 이미 올라간 글은 그대로 남아요`,
   now: (t) => `"${t}"을 예약 시각을 기다리지 않고 지금 올릴까요?`,
@@ -364,7 +463,6 @@ function Actions({
   onAct: (a: Act) => void;
 }) {
   const [ask, setAsk] = useState<'delete' | 'now' | null>(null);
-  const done = p.targets.filter((t) => t.status === 'posted').length;
   const failed = p.targets.filter(
     (t) => t.status === 'failed' || t.status === 'canceled',
   ).length;
@@ -402,11 +500,9 @@ function Actions({
           실패한 곳 다시 올리기
         </button>
       ) : null}
-      {p.status === 'DRAFT' ||
-      p.status === 'CANCELED' ||
-      (p.status === 'FAILED' && done === 0) ? (
+      {canEdit(p) ? (
         <button type="button" className="tb-btn is-s" onClick={onEdit}>
-          불러와서 고치기
+          수정하기
         </button>
       ) : null}
       {p.status === 'SCHEDULED' ? (
@@ -440,6 +536,61 @@ function Actions({
   );
 }
 
+/** 휴대폰 목록 줄: 자주 쓰는 버튼 둘 + 더보기 (나머지 · 지우기) */
+function PhoneActs({
+  p,
+  open,
+  onPreview,
+  onOpen,
+  onEdit,
+  onAct,
+}: {
+  p: PostRow;
+  open: boolean;
+  onPreview: () => void;
+  onOpen: () => void;
+  onEdit: () => void;
+  onAct: (a: Act) => void;
+}) {
+  const [more, setMore] = useState(false);
+  const all = previewActs(p, onEdit, onAct);
+  const first =
+    all.find((x) => x.label === '다시 올리기') ??
+    all.find((x) => x.tone === 'main');
+  const rest = all.filter((x) => x !== first).reverse();
+  return (
+    <div className="tb-pst-acts is-ph">
+      {first ? (
+        <button type="button" className="tb-btn is-s" onClick={first.onClick}>
+          {first.label}
+        </button>
+      ) : null}
+      <button type="button" className="tb-btn is-s" onClick={onPreview}>
+        미리보기
+      </button>
+      <button
+        type="button"
+        className="tb-btn is-s is-more"
+        aria-haspopup="dialog"
+        aria-label={`${p.title} 더보기`}
+        onClick={() => setMore(true)}
+      >
+        <Icon name="more" size={20} />
+      </button>
+      {more ? (
+        <ActionSheet
+          title={p.title}
+          actions={[
+            { label: `계정별 결과 ${open ? '접기' : '보기'}`, onClick: onOpen },
+            ...rest,
+          ]}
+          onClose={() => setMore(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function Cover({ p, size }: { p: PostRow; size: 's' | 'l' }) {
   const m = p.media.find((x) => x.url);
   return (
@@ -454,8 +605,8 @@ function Cover({ p, size }: { p: PostRow; size: 's' | 'l' }) {
           <img src={m.url!} alt="" />
         )
       ) : null}
-      {p.media.length > 1 ? (
-        <span className="tb-pst-kind">{p.media.length}</span>
+      {mediaN(p) > 1 ? (
+        <span className="tb-pst-kind">{mediaN(p)}</span>
       ) : m?.type === 'video' ? (
         <span className="tb-pst-kind">영상</span>
       ) : null}
@@ -468,14 +619,18 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   const T = useMemo(() => pstTargets(openStores(rows)), [rows]);
   const phone = usePhone();
   const key = usePostDraftKey();
-  const draft = useDraft(key);
+  const drafts = useDrafts(key);
   const [posts, setPosts] = useState<PostRow[] | null>(null);
   const [lf, setLf] = useState<LF>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [dlg, setDlg] = useState<string | null>(null);
   const [fixId, setFixId] = useState<string | null>(null);
+  const [pvId, setPvId] = useState<string | null>(null);
   /** 만드는 화면. init 이 있으면 불러온 게시물을 고친다 */
-  const [make, setMake] = useState<{ init: PcState | null } | null>(null);
+  const [make, setMake] = useState<{
+    key: string;
+    init: PcState | null;
+  } | null>(null);
 
   const load = useCallback(() => {
     api<PostRow[]>('mkt/posts')
@@ -484,27 +639,36 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   }, []);
   useEffect(() => {
     load();
-    // 계정 관리에서 '이어 쓰기'로 돌아옴
+  }, [load]);
+  useEffect(() => {
+    // 계정 관리에서 '이어 쓰기'로 돌아옴: 가장 최근에 쓰던 글
+    if (!key) return;
     if (new URLSearchParams(window.location.search).get('new') === '1') {
-      setMake({ init: null });
+      setMake({ key: listDrafts(key)[0]?.key ?? newDraftKey(key), init: null });
       window.history.replaceState(null, '', window.location.pathname);
     }
-  }, [load]);
-  const openNew = (init: PcState | null = null) => {
+  }, [key]);
+  /** at 이 있으면 그 쓰던 글을 이어서, 없으면 새 글 (쓰던 글은 그대로 남는다) */
+  const openNew = (init: PcState | null = null, at?: string) => {
+    if (!key) return;
     setDlg(null);
-    setMake({ init });
+    setPvId(null);
+    setMake({ key: at ?? newDraftKey(key), init });
     window.scrollTo(0, 0);
   };
   const edit = (p: PostRow) => {
     // 같은 게시물을 고치던 중이면 고치던 대로 이어서 연다
-    if (draft?.pid === p.id) return openNew();
-    if (
-      draft &&
-      !window.confirm(
-        '쓰던 게시글이 있어요. 지우고 이 게시물을 고칠까요? 지우면 되돌릴 수 없어요.',
-      )
-    )
-      return;
+    const mine = drafts.find((d) => d.s.pid === p.id);
+    if (mine) return openNew(null, mine.key);
+    const gone = new Set(
+      p.targets
+        .filter((t) => !T.some((x) => x.handle === t.handle))
+        .map((t) => t.handle),
+    );
+    if (gone.size)
+      toast(
+        `지금 매장 목록에 없는 계정 ${gone.size}곳은 빠져요: ${[...gone].map((h) => `@${h}`).join(', ')}`,
+      );
     openNew(stateOf(p, T));
   };
   const act = async (p: PostRow, a: Act) => {
@@ -525,7 +689,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
             : '지웠어요',
       );
       if (a === 'delete') {
-        if (draft?.pid === p.id && key) clearDraft(key);
+        drafts.forEach((d) => d.s.pid === p.id && clearDraft(d.key));
         setDlg(null);
       }
       load();
@@ -541,6 +705,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     f === 'all' ? L.length : L.filter((p) => LF_OF[p.status] === f).length;
   const shown = lf === 'all' ? L : L.filter((p) => LF_OF[p.status] === lf);
   const cur2 = dlg ? (L.find((p) => p.id === dlg) ?? null) : null;
+  const pvP = pvId ? (L.find((p) => p.id === pvId) ?? null) : null;
   const fixP = fixId ? (L.find((p) => p.id === fixId) ?? null) : null;
 
   /* ----- 목록 ----- */
@@ -613,7 +778,14 @@ export function PostN({ rows }: { rows: Store[] | null }) {
             const on = openId === p.id;
             return (
               <li key={p.id} className="tb-pst-row">
-                <Cover p={p} size="s" />
+                <button
+                  type="button"
+                  className="tb-pst-cv"
+                  aria-label={`${p.title} 미리보기`}
+                  onClick={() => setPvId(p.id)}
+                >
+                  <Cover p={p} size="s" />
+                </button>
                 <div className="tb-pst-row-m">
                   <div className="tb-pst-row-t">
                     <b>{p.title}</b>
@@ -626,20 +798,31 @@ export function PostN({ rows }: { rows: Store[] | null }) {
                     {p.scheduledAt
                       ? `${dtKo(p.scheduledAt)} 예약`
                       : '시각 안 정함'}{' '}
-                    · 사진 · 영상 {p.media.length}개 · 계정{' '}
+                    · 사진 · 영상 {mediaN(p)}개 · 계정{' '}
                     {new Set(p.targets.map((t) => t.handle)).size}곳
                   </p>
                   <div className="tb-pst-row-p">
                     <Progress p={p} />
-                    <button
-                      type="button"
-                      className="tb-btn tb-btn-text"
-                      aria-expanded={on}
-                      onClick={() => setOpenId(on ? null : p.id)}
-                    >
-                      계정별 결과 {on ? '접기' : '보기'}
-                      <Icon name="chevD" size={16} />
-                    </button>
+                    {phone ? null : (
+                      <>
+                        <button
+                          type="button"
+                          className="tb-btn tb-btn-text"
+                          onClick={() => setPvId(p.id)}
+                        >
+                          미리보기
+                        </button>
+                        <button
+                          type="button"
+                          className="tb-btn tb-btn-text"
+                          aria-expanded={on}
+                          onClick={() => setOpenId(on ? null : p.id)}
+                        >
+                          계정별 결과 {on ? '접기' : '보기'}
+                          <Icon name="chevD" size={16} />
+                        </button>
+                      </>
+                    )}
                   </div>
                   {on ? (
                     <TargetList p={p} />
@@ -655,11 +838,22 @@ export function PostN({ rows }: { rows: Store[] | null }) {
                     </p>
                   ) : null}
                 </div>
-                <Actions
-                  p={p}
-                  onEdit={() => edit(p)}
-                  onAct={(a) => void act(p, a)}
-                />
+                {phone ? (
+                  <PhoneActs
+                    p={p}
+                    open={on}
+                    onPreview={() => setPvId(p.id)}
+                    onOpen={() => setOpenId(on ? null : p.id)}
+                    onEdit={() => edit(p)}
+                    onAct={(a) => void act(p, a)}
+                  />
+                ) : (
+                  <Actions
+                    p={p}
+                    onEdit={() => edit(p)}
+                    onAct={(a) => void act(p, a)}
+                  />
+                )}
               </li>
             );
           })}
@@ -687,6 +881,23 @@ export function PostN({ rows }: { rows: Store[] | null }) {
             load();
             [6000, 20000].forEach((ms) => setTimeout(load, ms));
           }}
+        />
+      ) : null}
+      {pvP ? (
+        <PreviewDialog
+          accounts={previewOf(pvP)}
+          status={P_TONE[pvP.status][1]}
+          when={pvP.scheduledAt}
+          onClose={() => setPvId(null)}
+          actions={previewActs(
+            pvP,
+            () => edit(pvP),
+            (a) => {
+              // 다시 올리기는 따로 창이 떠서 이 창을 먼저 닫는다
+              if (a !== 'cancel') setPvId(null);
+              void act(pvP, a);
+            },
+          )}
         />
       ) : null}
       {cur2 ? (
@@ -744,6 +955,9 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   if (make)
     return (
       <PostNew
+        key={make.key}
+        draftKey={make.key}
+        onNew={() => openNew()}
         rows={rows}
         posts={L}
         initial={make.init}
@@ -757,15 +971,14 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     );
   return (
     <div className={`tb-pst${phone ? ' is-ph' : ''}`}>
-      <PostDraftAlert canClear onGo={() => openNew()} />
-      {phone && !draft ? (
+      <PostDraftAlert canClear onGo={(k) => openNew(null, k)} />
+      {phone ? (
         <div className="tb-pst-ph">
           <button
             type="button"
             className="tb-btn tb-btn-pri"
             onClick={() => openNew()}
           >
-            <Icon name="up" size={16} />
             게시글 만들기
           </button>
           <p>사진 한 번으로 여러 매장 인스타 · 스레드에 같이 올려요</p>

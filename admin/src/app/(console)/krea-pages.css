@@ -258,7 +258,8 @@ html[data-mood='krea'][data-tb] .tb .tb-dlg .tb-stores-in {
   background: var(--tb-ctl-bg) !important;
 }
 html[data-mood='krea'][data-tb] .tb .tb-stores-in:focus {
-  box-shadow: 0 0 0 2px var(--tb-line-strong) !important;
+  background-color: var(--white) !important;
+  box-shadow: var(--tb-field-focus) !important;
 }
 html[data-mood='krea'][data-tb] .tb .tb-stores-in[readonly] {
   background: var(--tb-sunken) !important;

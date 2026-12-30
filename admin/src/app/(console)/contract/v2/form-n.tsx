@@ -311,11 +311,18 @@ function Field({ f, k }: { f: F; k: string }) {
       </label>
     );
   const date = /일$/.test(k);
-  const long = !date && (v.length > 18 || k === '점포소재지' || k === '영업지역' || k === '로열티');
+  if (date)
+    return (
+      <label className={`tb-contract-fl ${v.trim() ? '' : 'is-empty'}`} onFocus={on}>
+        <span>{k}</span>
+        <DateField id={id} ariaLabel={k} clearable value={v} onChange={(x) => f.setField(k, x)} />
+      </label>
+    );
+  const long = (v.length > 18 || k === '점포소재지' || k === '영업지역' || k === '로열티');
   return (
     <label className={`tb-contract-fl ${long ? 'is-wide' : ''} ${v.trim() ? '' : 'is-empty'}`}>
       <span>{k}</span>
-      <input id={id} className="tb-in" type={date ? 'date' : undefined} value={v} onFocus={on} onChange={(e) => f.setField(k, e.target.value)} />
+      <input id={id} className="tb-in" value={v} onFocus={on} onChange={(e) => f.setField(k, e.target.value)} />
     </label>
   );
 }

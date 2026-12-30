@@ -512,7 +512,8 @@
   box-shadow: none !important;
 }
 .tb .tb-mkt-ta.tb-mkt-rp-ta:focus {
-  box-shadow: 0 0 0 2px var(--tb-line-strong) !important;
+  background-color: var(--white) !important;
+  box-shadow: var(--tb-field-focus) !important;
 }
 .tb .tb-mkt-ta.tb-mkt-rp-ta:disabled {
   color: var(--tb-text-2);

@@ -79,6 +79,38 @@ export function useDraft(key: string | null) {
   }, [key]);
   return d;
 }
+/* ───── 쓰던 글을 여러 개 둘 때: 'base' 또는 'base:아무거나' 가 모두 한 사람의 쓰던 글이다 ───── */
+export type DraftRow = { key: string; s: PcState };
+export const newDraftKey = (base: string) => `${base}:${Date.now().toString(36)}`;
+/** 최근에 쓴 것부터 */
+export function listDrafts(base: string): DraftRow[] {
+  try {
+    return Object.keys(localStorage)
+      .filter((k) => k === base || k.startsWith(`${base}:`))
+      .flatMap((key) => {
+        const s = readDraft(key);
+        return s ? [{ key, s }] : [];
+      })
+      .sort((a, b) => b.s.savedAt - a.s.savedAt);
+  } catch {
+    return [];
+  }
+}
+export function useDrafts(base: string | null) {
+  const [L, setL] = useState<DraftRow[]>([]);
+  useEffect(() => {
+    if (!base) return setL([]);
+    const read = () => setL(listDrafts(base));
+    read();
+    window.addEventListener(EV, read);
+    window.addEventListener('storage', read);
+    return () => {
+      window.removeEventListener(EV, read);
+      window.removeEventListener('storage', read);
+    };
+  }, [base]);
+  return L;
+}
 /** '사진 2장 · 오늘의 메뉴 …' 한 줄 */
 export function draftLine(s: PcState) {
   const t = (s.memo || s.txt || s.title).replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();

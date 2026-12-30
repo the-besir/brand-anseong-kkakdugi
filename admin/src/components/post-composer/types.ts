@@ -103,12 +103,20 @@ export interface PcResult {
 }
 
 /** 제품마다 다른 것: 매장 · 저장 · AI · 올리기 */
+export interface PcPreview {
+  id: string;
+  name: string;
+  handle: string;
+  posts: { ch: PcCh; text: string; media: { url: string; type: 'image' | 'video' }[] }[];
+}
 export interface PcAdapter {
   skin: 'lite' | 'kkak';
   /** 이 폭까지 휴대폰 화면 */
   phoneMax: number;
   /** 임시 저장 자리 */
   draftKey: string;
+  /** 쓰던 글을 여러 개 두는 곳: 지금 글은 남기고 새 글을 연다. 없으면 지우고 새로 쓴다 */
+  onNew?: () => void;
   stores: PcStore[];
   /** 처음 골라 둘 매장 */
   firstSel: string[];
@@ -143,6 +151,8 @@ export interface PcAdapter {
   mediaTools?: (s: PcState, patchExt: (v: Record<string, unknown>) => void, store: PcStore) => ReactNode;
   /** 미리보기 대표 사진 (템플릿을 입힌 모양) */
   cover?: (s: PcState, store: PcStore) => ReactNode;
+  /** 목록과 같은 미리보기를 쓰는 제품만. 없으면 기본 미리보기 */
+  preview?: (accounts: PcPreview[], sel: { at: number; ch: PcCh }, onSel: (at: number, ch: PcCh | null) => void) => ReactNode;
   /** 초안을 골랐을 때 더 바꿀 값 */
   onPick?: (d: PcDraftText, ext: Record<string, unknown>) => Record<string, unknown>;
   /** 화면 맨 위 · 매장 아래 안내 */

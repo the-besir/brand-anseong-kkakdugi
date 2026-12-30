@@ -45,18 +45,6 @@
 .tb-mka-mk {
   display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--tb-r-s);
-  background: var(--tb-ctl-bg);
-  font: 600 12px/16px var(--tb-font);
-  letter-spacing: -0.2px;
-  color: var(--tb-text-2);
-}
-.tb-mka-hero .tb-mka-mk {
-  background: var(--tb-onblock-bg, var(--tb-ctl-bg-hover));
 }
 
 /* ===== 상태: 점 + 글자 ===== */

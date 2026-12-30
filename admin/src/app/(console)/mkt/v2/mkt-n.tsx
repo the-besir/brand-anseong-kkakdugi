@@ -41,7 +41,7 @@ export function MktN() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const t = q.get('tab');
-    if (q.get('bulk') === '1') return router.replace(`${MKT_PAGES.acct}?bulk=1`);
+    if (q.get('bulk') === '1') return router.replace(`${MKT_PAGES.acct}&bulk=1`);
     if (t && MKT_PAGES[t]) return router.replace(MKT_PAGES[t]);
   }, [router]);
 

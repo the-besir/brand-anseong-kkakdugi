@@ -18,8 +18,7 @@ const MKT_SUBS: [string, IconName, string][] = [
   ['/mkt', 'mkt', '분석'],
   ['/mkt/post', 'news', '전 매장 게시물'],
   ['/mkt/reply', 'spk', '댓글 관리'],
-  ['/mkt/links', 'open', '매장 링크'],
-  ['/mkt/acct', 'lock', '계정 관리'],
+  ['/mkt/set', 'settings', '마케팅 설정'],
 ];
 
 export default function MorePage() {

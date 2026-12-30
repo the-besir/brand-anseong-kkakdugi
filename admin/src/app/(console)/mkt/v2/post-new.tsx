@@ -9,8 +9,9 @@ import {
   clearDraft,
   draftLine,
   emptyState,
-  useDraft,
+  useDrafts,
 } from '@/components/post-composer/draft';
+import { PostPreview } from '@/components/post-preview';
 import type {
   PcAdapter,
   PcCh,
@@ -40,6 +41,7 @@ import {
 } from '../post';
 import './post-n.css';
 import { MktAlert } from './mkt-ui';
+import { dtKo } from '../post';
 
 /**
  * 게시글 만들기 (2026-12-30). 화면은 components/post-composer (더비서 라이트와 같은 파일)이고,
@@ -164,7 +166,20 @@ export function stateOf(p: PostRow, T: Target[]): PcState {
         src: m.url!,
         type: m.type,
       }));
-  const post = M('post');
+  // 인스타 비율에 맞게 잘린 사진이면 원본(스레드 · 스토리에 쓴 것)을 살려 둔다. 다시 저장해도 스레드에는 원본이 올라가게
+  const th = M('th').filter((m) => m.type === 'image');
+  const feed = M('post');
+  const post = feed.map((m, i) => {
+    const o =
+      th.length === feed.length
+        ? th[i]
+        : i === 0 && !th.length
+          ? M('story').find((x) => x.type === 'image')
+          : undefined;
+    return o && o.id !== m.id
+      ? { ...o, extra: { feed: { fileId: m.id!, url: m.url! } } }
+      : m;
+  });
   // 피드 사진(잘린 것)이 있으면 스레드 사진은 같은 사진으로 본다
   const rest = [...M('reel'), ...M('story'), ...M('th')].filter(
     (m) => !(post.length && m.type === 'image'),
@@ -206,6 +221,8 @@ export function stateOf(p: PostRow, T: Target[]): PcState {
     when: p.scheduledAt ? 'at' : 'now',
     at: p.scheduledAt ? atStr(new Date(p.scheduledAt)) : '',
     pid: p.id,
+    // 예약된 것을 고치는 중: 저장해야 바뀌고, 그 전에는 원래 내용대로 올라간다
+    ext: p.status === 'SCHEDULED' ? { sched: true } : {},
   };
 }
 
@@ -214,68 +231,114 @@ export const usePostDraftKey = () => {
   return me ? `kk.post-draft:${me.user.id}` : null;
 };
 
-/** 쓰던 게시글이 있으면 알린다 (게시물 목록 · 계정 관리) */
+const draftHead = (d: PcState) =>
+  d.ext?.sched
+    ? '수정하던 예약 게시물이 있어요'
+    : d.pid
+      ? '수정하던 게시글이 있어요'
+      : '쓰던 게시글이 있어요';
+const draftKind = (d: PcState) =>
+  d.ext?.sched ? '예약 게시물 수정' : d.pid ? '게시글 수정' : '새 게시글';
+
+/** 쓰던 게시글이 있으면 알린다 (게시물 목록 · 계정 관리). 여러 개면 한 상자에 줄로 보인다 */
 export function PostDraftAlert({
   onGo,
   canClear,
+  last,
 }: {
-  onGo: () => void;
+  onGo: (key: string) => void;
   canClear?: boolean;
+  /** 가장 최근 것 하나만 */
+  last?: boolean;
 }) {
-  const key = usePostDraftKey();
-  const d = useDraft(key);
-  if (!d || !key) return null;
-  return (
-    <div className="tb-pst-draft">
-      <MktAlert
-        tone="info"
-        head={d.pid ? '고치던 게시글이 있어요' : '쓰던 게시글이 있어요'}
-        action={
-          <div className="tb-pst-draft-a">
-            {canClear ? (
-              <button
-                type="button"
-                className="tb-btn tb-btn-text is-s"
-                onClick={() =>
-                  window.confirm(
-                    '쓰던 내용을 지울까요? 지우면 되돌릴 수 없어요.',
-                  ) && clearDraft(key)
-                }
-              >
-                지우기
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="tb-btn tb-btn-dark is-s"
-              onClick={onGo}
-            >
-              이어 쓰기
-            </button>
-          </div>
-        }
+  const [all, setAll] = useState(false);
+  const every = useDrafts(usePostDraftKey());
+  const L = last ? every.slice(0, 1) : every;
+  if (!L.length) return null;
+  const acts = (key: string) => (
+    <div className="tb-pst-draft-a">
+      {canClear ? (
+        <button
+          type="button"
+          className="tb-btn tb-btn-text is-s"
+          onClick={() =>
+            window.confirm('쓰던 내용을 지울까요? 지우면 되돌릴 수 없어요.') &&
+            clearDraft(key)
+          }
+        >
+          지우기
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className="tb-btn tb-btn-dark is-s"
+        onClick={() => onGo(key)}
       >
-        {draftLine(d)}
-      </MktAlert>
+        이어 쓰기
+      </button>
     </div>
+  );
+  if (L.length === 1) {
+    const { key, s: d } = L[0];
+    return (
+      <div className="tb-pst-draft">
+        <MktAlert tone="info" head={draftHead(d)} action={acts(key)}>
+          {draftLine(d)}
+          {d.ext?.sched ? ' · 저장하지 않으면 원래 내용대로 올라가요' : ''}
+        </MktAlert>
+      </div>
+    );
+  }
+  return (
+    <section className="tb-pst-draft is-many" aria-label="쓰던 게시글">
+      <h3>쓰던 게시글 {L.length}개</h3>
+      <ul>
+        {(all ? L : L.slice(0, 2)).map(({ key, s: d }) => (
+          <li key={key}>
+            <p>
+              <b>{draftLine(d)}</b>
+              <span>
+                {draftKind(d)} · {dtKo(new Date(d.savedAt).toISOString())}
+              </span>
+            </p>
+            {acts(key)}
+          </li>
+        ))}
+      </ul>
+      {L.length > 2 ? (
+        <button
+          type="button"
+          className="tb-btn tb-btn-text"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
+          {all ? '접기' : `${L.length - 2}개 더 보기`}
+        </button>
+      ) : null}
+    </section>
   );
 }
 
 export function PostNew({
   rows,
   posts,
+  draftKey,
   initial,
+  onNew,
   onExit,
 }: {
   rows: Store[] | null;
   posts: PostRow[];
+  /** 이 글을 임시로 둘 자리. 글마다 다르다 */
+  draftKey: string;
+  /** 지금 글은 남기고 새 글 */
+  onNew: () => void;
   /** 고치려고 불러온 게시물 */
   initial: PcState | null;
   /** 게시물 목록으로 (목록을 새로 읽는다) */
   onExit: () => void;
 }) {
   const router = useRouter();
-  const key = usePostDraftKey();
   const open = useMemo(() => openStores(rows), [rows]);
   const T = useMemo(() => pstTargets(open), [open]);
   const no = open.filter((s) => !igHandle(s.links?.insta));
@@ -309,7 +372,7 @@ export function PostNew({
       })),
     [T, conns],
   );
-  if (!tags || conns === undefined || !key || !stores.length)
+  if (!tags || conns === undefined || !stores.length)
     return <SkForm fields={6} />;
 
   const dto = (c: PcSubmitCtx) => {
@@ -374,9 +437,17 @@ export function PostNew({
       </MktAlert>
     ) : null;
   const adapter: PcAdapter = {
+    preview: (accounts, sel, onSel) => (
+      <PostPreview
+        accounts={accounts}
+        sel={sel}
+        onSel={(v) => onSel(v.at, v.ch)}
+      />
+    ),
     skin: 'kkak',
     phoneMax: 860,
-    draftKey: key,
+    draftKey,
+    onNew,
     stores,
     firstSel: [],
     vars: VARS,
@@ -460,9 +531,17 @@ export function PostNew({
     submit: async (c) => {
       const d = dto(c);
       const id = await put(c, d);
-      await api(`mkt/posts/${id}/schedule`, {
-        body: c.at ? { scheduledAt: d.scheduledAt } : { now: true },
-      });
+      try {
+        await api(`mkt/posts/${id}/schedule`, {
+          body: c.at ? { scheduledAt: d.scheduledAt } : { now: true },
+        });
+      } catch (e) {
+        throw c.state.ext.sched
+          ? new Error(
+              `고친 내용은 저장했지만 예약이 풀렸어요. 다시 눌러 주세요. ${(e as Error).message}`,
+            )
+          : e;
+      }
       return c.stores.map((s) => ({ id: s.id }));
     },
     onServerSave: async (c) => put(c, dto(c)),

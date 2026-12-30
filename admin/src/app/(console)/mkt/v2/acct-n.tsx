@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { CONN_STATUS_LABEL } from '@the-besir/shared';
 import { Icon, TbSection, toast } from '@the-besir/ui';
 import { api } from '@the-besir/web/client';
+import { ChannelMark } from '@/components/channel-mark';
 import { useOption } from '@/design/options';
 import { storeShort } from '@/design/brand';
 import { igHandle, openStores, type Store } from '../common';
@@ -63,11 +64,11 @@ type It = { r: Row; k: Ch; v: Cell; c?: Conn };
 type St = Tone | 'miss';
 type KindOf = (r: Row, k: Ch) => St;
 
-const MARK: Record<Ch, string> = {
-  naver_place: 'N',
-  instagram: 'IG',
-  threads: '@',
-  kakao_channel: 'K',
+const MARK: Record<Ch, 'nv' | 'ig' | 'th' | 'kk'> = {
+  naver_place: 'nv',
+  instagram: 'ig',
+  threads: 'th',
+  kakao_channel: 'kk',
 };
 const SHORT: Record<Ch, string> = {
   naver_place: '네이버',
@@ -95,8 +96,8 @@ const dt = (iso: string) =>
 
 function Mark({ k }: { k: Ch }) {
   return (
-    <span className="tb-mka-mk" aria-hidden="true">
-      {MARK[k]}
+    <span className="tb-mka-mk">
+      <ChannelMark ch={MARK[k]} size={20} />
     </span>
   );
 }

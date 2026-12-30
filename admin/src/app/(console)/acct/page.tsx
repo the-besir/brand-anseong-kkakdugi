@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/date-field';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, Empty, Kpi, Modal, Select, toast, SkTable, SkForm, ChipBar } from '@the-besir/ui';
 import { api, useMe } from '@the-besir/web/client';
@@ -530,7 +531,7 @@ function OpenTab({ canWrite, tick, onChanged, onOpen }: TabProps) {
             </div>
             <div>
               <label>납부 기한</label>
-              <input type="date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />
+              <DateInput aria-label="납부 기한" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />
             </div>
             <button className="btn pri" onClick={make} disabled={busy}>
               오픈비 청구서 만들기
@@ -982,7 +983,7 @@ ${b.ownerName ? `${b.ownerName} 점주님, ` : ''}${b.kindName} 청구서를 보
         <div className="note" style={{ marginTop: 12 }}>
           <b>입금 확인</b>
           <div className="row wrap" style={{ marginTop: 8, gap: 8 }}>
-            <input type="date" style={{ width: 160 }} value={pay.paidAt} onChange={(e) => setPay({ ...pay, paidAt: e.target.value })} />
+            <DateInput aria-label="입금한 날" clearable={false} style={{ width: 180 }} value={pay.paidAt} onChange={(e) => setPay({ ...pay, paidAt: e.target.value })} />
             <input
               inputMode="numeric"
               style={{ width: 160, textAlign: 'right' }}

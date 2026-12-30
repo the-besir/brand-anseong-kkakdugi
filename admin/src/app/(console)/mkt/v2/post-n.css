@@ -1613,3 +1613,87 @@
     margin-top: 8px;
   }
 }
+
+/* 목록의 대표 사진을 누르면 미리보기 */
+.tb .tb-pst-cv {
+  display: block;
+  align-self: start;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tb-r-m);
+  background: none;
+  cursor: pointer;
+}
+.tb .tb-pst-cv:hover {
+  opacity: 0.85;
+}
+
+/* 휴대폰 목록 줄의 버튼: 둘 + 더보기, 늘 한 줄 */
+html[data-tb='n'] .tb .tb-pst-acts.is-ph {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+html[data-tb='n'] .tb .tb-pst-acts.is-ph .tb-btn.is-s {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+html[data-tb='n'] .tb .tb-pst-acts.is-ph .tb-btn.is-more {
+  flex: 0 0 44px;
+  padding: 0;
+}
+
+/* 쓰던 게시글이 여러 개일 때 */
+.tb .tb-pst-draft.is-many {
+  padding: 16px;
+  border-radius: var(--tb-r-l, 16px);
+  background: var(--tb-block);
+}
+.tb .tb-pst-draft.is-many h3 {
+  margin: 0 0 4px;
+  font: 600 14px/20px var(--tb-font);
+}
+.tb .tb-pst-draft.is-many ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb .tb-pst-draft.is-many li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+}
+.tb .tb-pst-draft.is-many li > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.tb .tb-pst-draft.is-many li :is(b, span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb .tb-pst-draft.is-many li b {
+  font: 500 14px/20px var(--tb-font);
+}
+.tb .tb-pst-draft.is-many li span {
+  font: 400 13px/18px var(--tb-font);
+  color: var(--tb-text-2);
+}
+.tb .tb-pst-draft.is-many > .tb-btn-text {
+  margin-left: -8px;
+}
+@media (max-width: 860px) {
+  .tb .tb-pst-draft.is-many li {
+    display: block;
+  }
+  .tb .tb-pst-draft.is-many .tb-pst-draft-a {
+    justify-content: flex-end;
+  }
+}

@@ -532,11 +532,31 @@ export function StPill({ big }: { big?: boolean }) {
 
 /** 마케팅 하위 메뉴로 나간 화면. 탭 안 링크(onTab('reply') 등)는 이 주소로 옮긴다 */
 export const MKT_PAGES: Record<string, string> = {
-  acct: '/mkt/acct',
+  acct: '/mkt/set?tab=acct',
   post: '/mkt/post',
   reply: '/mkt/reply',
-  links: '/mkt/links',
+  links: '/mkt/set?tab=links',
 };
+
+/** 인스타 · 스레드 로그인(OAuth)에서 돌아옴: 결과를 알리고 주소에서 지운다 */
+export function metaReturn() {
+  const u = new URL(window.location.href);
+  const q = u.searchParams;
+  const ok = q.get('meta_ok');
+  const err = q.get('meta_error');
+  if (!ok && !err) return;
+  const name = (ok ?? q.get('ch')) === 'th' ? '스레드' : '인스타';
+  toast(
+    ok
+      ? (q.get('msg') ?? `${name}를 연결했어요`)
+      : err === 'access_denied' || err === 'denied'
+        ? `${name} 연결을 취소했어요`
+        : `${name} 연결 실패: ${err}`,
+    5000,
+  );
+  ['meta_ok', 'meta_error', 'ch', 'msg'].forEach((k) => q.delete(k));
+  window.history.replaceState(null, '', u);
+}
 
 /** 하위 메뉴 화면 공용: 매장 목록 */
 export function useMktStores() {

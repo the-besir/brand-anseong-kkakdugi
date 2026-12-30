@@ -167,7 +167,7 @@ export function ConnFormN({
             {tokenOnly(prev) ? (
               <>
                 {' '}
-                토큰은 <Link className="tb-link" href={TOKEN_HREF}>마케팅 › 계정 · 로그인</Link>에서 바꿔요.
+                토큰은 <Link className="tb-link" href={TOKEN_HREF}>마케팅 › 마케팅 설정</Link>에서 바꿔요.
               </>
             ) : null}
           </p>

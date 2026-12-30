@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Icon, Modal, toast } from '@the-besir/ui';
+import { DateInput } from '@/components/date-field';
 import { LoadFail } from '@/components/on';
 import { addMonths, dLabel, won } from '@/lib/format';
 import { dayParts, dur, hm, kstToday, staffApi, useStaff } from '@/lib/staff';
@@ -263,7 +264,7 @@ function ReqModal({ stores, onClose, onSent }: { stores: { id: string; name: str
       <div className="on-form">
         <div className="on-fld">
           <label htmlFor="rq-d">날짜</label>
-          <input id="rq-d" className="tb-field" type="date" value={day} max={kstToday()} onChange={(e) => setDay(e.target.value)} />
+          <DateInput id="rq-d" aria-label="날짜" clearable={false} value={day} max={kstToday()} onChange={(e) => setDay(e.target.value)} />
         </div>
         {stores.length > 1 ? (
           <div className="on-fld">

@@ -40,7 +40,7 @@ function MktLegacy() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const t = q.get('tab');
-    if (q.get('bulk') === '1') return router.replace(`${ACCT}?bulk=1`);
+    if (q.get('bulk') === '1') return router.replace(`${ACCT}&bulk=1`);
     if (t && MKT_PAGES[t]) return router.replace(MKT_PAGES[t]);
     if (isTab(t)) setTabState(t);
   }, [router]);

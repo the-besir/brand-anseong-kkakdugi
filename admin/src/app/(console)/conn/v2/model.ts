@@ -48,7 +48,7 @@ const LV_ORDER: Record<Lv, number> = { bad: 0, wait: 1, ok: 2 };
 
 /** 토큰으로 붙는 계정 (비밀번호 없이 토큰만): 토큰은 마케팅 › 계정 · 로그인에서 바꾼다 */
 export const tokenOnly = (c: Conn) => !!c.hasToken && !c.hasPassword;
-export const TOKEN_HREF = '/mkt/acct';
+export const TOKEN_HREF = '/mkt/set?tab=acct';
 
 /** 비밀번호 칸에 보일 말: 값은 보이지 않고 저장 여부만 */
 export function secretOf(c: Conn): { t: string; off?: boolean } {

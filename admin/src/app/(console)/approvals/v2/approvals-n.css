@@ -259,7 +259,8 @@ html[data-mood='krea'] .tb .tb-approvals-d .tb-approvals-why .tb-chip {
 }
 .tb .tb-approvals-ta:focus {
   outline: 0;
-  box-shadow: 0 0 0 2px var(--tb-line-strong) !important;
+  background-color: var(--white) !important;
+  box-shadow: var(--tb-field-focus) !important;
 }
 .tb .tb-approvals-ta.is-code {
   font: 400 12px/20px ui-monospace, 'SF Mono', Menlo, monospace;
