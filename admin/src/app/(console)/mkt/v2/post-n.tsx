@@ -19,12 +19,16 @@ import {
   CH_KO,
   PST_BASE,
   PST_TAGS,
+  PST_TAG_MAX,
   T_ST,
   dtKo,
   fitFeed,
   hm,
   pstFill,
   pstNextSlot,
+  pstTagCount,
+  pstTagLine,
+  pstTagList,
   pstTargets,
   pstThFrom,
   pstVaried,
@@ -409,6 +413,74 @@ function TargetList({ p }: { p: PostRow }) {
 /* ---------- 실패한 곳 다시 올리기: 글 · 해시태그를 고쳐서 ---------- */
 const FIX_ST = ['failed', 'publishing', 'canceled'];
 /** 글 끝의 해시태그 줄을 뗀 본문 */
+/** 해시태그: 라벨로 하나씩 넣고 빼기 (인스타 제한에 맞춰 5개까지) */
+function TagChips({
+  value,
+  onChange,
+  label = '해시태그',
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+  label?: string;
+}) {
+  const [inp, setInp] = useState('');
+  const full = value.length >= PST_TAG_MAX;
+  const add = () => {
+    const L = pstTagList(inp).filter((t) => !value.includes(t));
+    setInp('');
+    if (!L.length) return;
+    const room = PST_TAG_MAX - value.length;
+    if (L.length > room)
+      toast(
+        `해시태그는 ${PST_TAG_MAX}개까지예요. 인스타가 그 이상은 받지 않아요`,
+      );
+    if (room > 0) onChange([...value, ...L.slice(0, room)]);
+  };
+  return (
+    <div className="tb-pst-f">
+      <span>
+        {label} · {value.length}/{PST_TAG_MAX}
+      </span>
+      <div className="tb-pst-tags">
+        {value.map((t) => (
+          <button
+            key={t}
+            type="button"
+            className="tb-pst-tag"
+            aria-label={`#${t} 빼기`}
+            onClick={() => onChange(value.filter((x) => x !== t))}
+          >
+            #{t}
+            <Icon name="x" size={12} />
+          </button>
+        ))}
+        {full ? null : (
+          <input
+            className="tb-pst-tag-in"
+            value={inp}
+            placeholder={value.length ? '+ 해시태그' : '해시태그를 적고 엔터'}
+            aria-label="해시태그 넣기"
+            onChange={(e) => setInp(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Enter' || e.key === ' ' || e.key === ',') {
+                e.preventDefault();
+                add();
+              } else if (e.key === 'Backspace' && !inp && value.length)
+                onChange(value.slice(0, -1));
+            }}
+            onBlur={add}
+          />
+        )}
+      </div>
+      <small className="tb-pst-meta">
+        {full
+          ? `${PST_TAG_MAX}개를 다 넣었어요. 인스타는 ${PST_TAG_MAX}개까지만 받아요`
+          : '{지역} · {동네} 같은 단어는 매장마다 바뀌어요'}
+      </small>
+    </div>
+  );
+}
 const capBody = (c: string) => {
   const L = c.trimEnd().split('\n');
   let i = L.length;
@@ -427,7 +499,9 @@ function RetryDialog({
   onDone: () => void;
 }) {
   const again = p.targets.filter((t) => FIX_ST.includes(t.status));
-  const [tags, setTags] = useState(p.tags ?? PST_TAGS);
+  const [tags, setTags] = useState<string[]>(() =>
+    pstTagList(p.tags ?? PST_TAGS).slice(0, PST_TAG_MAX),
+  );
   const [caps, setCaps] = useState<Record<string, string>>(() =>
     Object.fromEntries(again.map((t) => [t.id, t.caption])),
   );
@@ -438,18 +512,25 @@ function RetryDialog({
     again.forEach((t) => {
       if (t.channel === 'th') return;
       const tg = T.find((x) => x.handle === t.handle);
-      const tagLine = tg ? pstFill(tags, pstVars(tg)) : tags.trim();
+      const tagLine = pstTagLine(tags, tg ? pstVars(tg) : undefined);
       c[t.id] = [capBody(c[t.id] ?? ''), tagLine].filter(Boolean).join('\n\n');
     });
     setCaps(c);
     toast('인스타 글의 해시태그를 바꿨어요');
   };
   const go = async () => {
+    const over = again.find(
+      (t) => t.channel !== 'th' && pstTagCount(caps[t.id] ?? '') > PST_TAG_MAX,
+    );
+    if (over)
+      return toast(
+        `@${over.handle} 글의 해시태그가 ${PST_TAG_MAX}개를 넘어요. 인스타는 ${PST_TAG_MAX}개까지만 받아요`,
+      );
     setBusy(true);
     try {
       await api(`mkt/posts/${p.id}/retry`, {
         method: 'POST',
-        body: { captions: caps, tags },
+        body: { captions: caps, tags: pstTagLine(tags) },
       });
       toast('다시 올리기 시작했어요');
       onDone();
@@ -481,14 +562,7 @@ function RetryDialog({
       }
     >
       <div className="tb-pst-dlg tb-pst-fix">
-        <label className="tb-pst-f">
-          <span>해시태그</span>
-          <input
-            className="tb-in"
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
-          />
-        </label>
+        <TagChips value={tags} onChange={setTags} />
         <div className="tb-pst-acts">
           <button type="button" className="tb-btn is-s" onClick={applyTags}>
             인스타 글에 이 해시태그 넣기
@@ -649,7 +723,8 @@ export function PostN({ rows }: { rows: Store[] | null }) {
   const touched = useRef(false);
   const [title, setTitle] = useState('');
   const [base, setBase] = useState(PST_BASE);
-  const [tags, setTags] = useState(PST_TAGS);
+  /** 해시태그는 글과 따로 둔다. 올릴 때 매장 글 끝에 매장 단어로 바꿔 붙인다 */
+  const [tags, setTags] = useState<string[]>(() => pstTagList(PST_TAGS));
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [when, setWhen] = useState<'now' | 'next' | 'at'>('next');
   const [whenAt, setWhenAt] = useState('');
@@ -809,12 +884,17 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     const tc = { ...thCaps };
     selT.forEach((t, i) => {
       const v = pstVars(t);
-      c[t.key] = `${pstVaried(base, v, t.key, i)}\n\n${pstFill(tags, v)}`;
+      c[t.key] = pstVaried(base, v, t.key, i);
       tc[t.key] = pstThFrom(c[t.key], v);
     });
     setCaps(c);
     setThCaps(tc);
   };
+  /** 인스타에 올라갈 글 = 매장 글 + 해시태그 줄 */
+  const igCap = (t: Target) =>
+    [(caps[t.key] ?? '').trim(), pstTagLine(tags, pstVars(t))]
+      .filter(Boolean)
+      .join('\n\n');
   /** AI 초안: 넣은 사진을 보고 게시물 이름 · 기본 글을 쓴다. 기본 글을 고쳐 뒀으면 그 내용을 메모로 같이 넘긴다 */
   const [drafting, setDrafting] = useState(false);
   const aiDraft = async () => {
@@ -852,7 +932,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
       const r = await api<Record<string, string>>('mkt/posts/captions', {
         body: {
           base,
-          tags,
+          tags: pstTagLine(tags),
           targets: selT.map((t) => ({ key: t.key, vars: pstVars(t) })),
         },
       });
@@ -861,7 +941,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
       selT.forEach((t) => {
         if (!r[t.key]) return;
         const v = pstVars(t);
-        c[t.key] = `${pstFill(r[t.key], v)}\n\n${pstFill(tags, v)}`;
+        c[t.key] = capBody(pstFill(r[t.key], v));
         tc[t.key] = pstThFrom(c[t.key], v);
       });
       setCaps(c);
@@ -895,7 +975,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     setKinds({ ig: true, reel: true, story: false, th: true });
     setTitle('');
     setBase(PST_BASE);
-    setTags(PST_TAGS);
+    setTags(pstTagList(PST_TAGS));
     setSel({});
     setCaps({});
     setThCaps({});
@@ -919,8 +999,8 @@ export function PostN({ rows }: { rows: Store[] | null }) {
       };
       const L: { channel: 'ig' | 'reel' | 'story' | 'th'; caption: string }[] =
         [];
-      if (chs.ig) L.push({ channel: 'ig', caption: caps[t.key] ?? '' });
-      if (chs.reel) L.push({ channel: 'reel', caption: caps[t.key] ?? '' });
+      if (chs.ig) L.push({ channel: 'ig', caption: igCap(t) });
+      if (chs.reel) L.push({ channel: 'reel', caption: igCap(t) });
       if (chs.story) L.push({ channel: 'story', caption: '' });
       if (chs.th)
         L.push({ channel: 'th', caption: (thCaps[t.key] ?? '').slice(0, 500) });
@@ -935,7 +1015,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     return {
       title: title.trim() || `${ymd(new Date())} 게시물`,
       body: base,
-      tags,
+      tags: pstTagLine(tags),
       scheduledAt: at.toISOString(),
       media,
       targets,
@@ -948,6 +1028,11 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     if (!selN) return '올릴 매장 계정을 골라 주세요';
     if ((chs.ig || chs.reel) && selT.some((t) => !(caps[t.key] ?? '').trim()))
       return "'매장별 글 만들기'를 먼저 눌러 주세요";
+    if (chs.ig || chs.reel) {
+      const over = selT.find((t) => pstTagCount(igCap(t)) > PST_TAG_MAX);
+      if (over)
+        return `@${over.handle} 글의 해시태그가 ${PST_TAG_MAX}개를 넘어요. 인스타는 ${PST_TAG_MAX}개까지만 받아요`;
+    }
     if (when === 'at' && !whenAt) return '올릴 날짜 · 시간을 정해 주세요';
     return null;
   };
@@ -1010,7 +1095,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     });
     setTitle(p.title);
     setBase(p.body);
-    setTags(p.tags ?? '');
+    setTags(pstTagList(p.tags).slice(0, PST_TAG_MAX));
     const keys = new Set(p.targets.map((t) => t.handle));
     setSel(
       Object.fromEntries(
@@ -1021,7 +1106,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
       Object.fromEntries(
         p.targets
           .filter((t) => t.channel === 'ig' || t.channel === 'reel')
-          .map((t) => [t.handle, t.caption]),
+          .map((t) => [t.handle, capBody(t.caption)]),
       ),
     );
     setThCaps(
@@ -1248,12 +1333,10 @@ export function PostN({ rows }: { rows: Store[] | null }) {
                   disabled={drafting || up > 0}
                   onClick={() =>
                     void aiDraft().then(() =>
-                      document
-                        .getElementById('pst-text')
-                        ?.scrollIntoView({
-                          behavior: 'smooth',
-                          block: 'start',
-                        }),
+                      document.getElementById('pst-text')?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start',
+                      }),
                     )
                   }
                 >
@@ -1357,14 +1440,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
             onChange={(e) => setBase(e.target.value)}
           />
         </div>
-        <label className="tb-pst-f">
-          <span>해시태그</span>
-          <input
-            className="tb-in"
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
-          />
-        </label>
+        <TagChips value={tags} onChange={setTags} />
       </div>
     </section>
   );
@@ -1522,6 +1598,11 @@ export function PostN({ rows }: { rows: Store[] | null }) {
                   }
                   aria-label={`@${t.handle} 글`}
                 />
+                {(chs.ig || chs.reel) && tags.length ? (
+                  <p className="tb-pst-tagline">
+                    {pstTagLine(tags, pstVars(t))}
+                  </p>
+                ) : null}
                 <p className="tb-pst-meta">
                   {c.length}자 · 인스타{' '}
                   {['게시물', '릴스']

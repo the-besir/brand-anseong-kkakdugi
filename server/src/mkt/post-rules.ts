@@ -46,3 +46,19 @@ export function mediaProblem(
     return '스토리 칸에 사진이나 영상을 넣어 주세요';
   return null;
 }
+
+/** 인스타는 게시물 하나에 해시태그를 5개까지만 받는다 */
+export const IG_TAG_MAX = 5;
+export const tagCount = (caption: string) =>
+  (String(caption ?? '').match(/(^|\s)#[^\s#]+/g) ?? []).length;
+/** 인스타 글(게시물 · 릴스)의 해시태그가 너무 많으면 안내 문구 */
+export function tagProblem(
+  channel: PostChannel,
+  caption: string,
+  who = '',
+): string | null {
+  if (channel !== 'ig' && channel !== 'reel') return null;
+  const n = tagCount(caption);
+  if (n <= IG_TAG_MAX) return null;
+  return `${who ? `@${who} ` : ''}인스타 글의 해시태그가 ${n}개예요. 인스타는 ${IG_TAG_MAX}개까지만 받아요`;
+}

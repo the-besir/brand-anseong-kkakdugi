@@ -1,4 +1,10 @@
-import { mediaProblem, postStatusOf, publishError } from './post-rules';
+import {
+  mediaProblem,
+  postStatusOf,
+  publishError,
+  tagCount,
+  tagProblem,
+} from './post-rules';
 
 describe('publishError', () => {
   it('자주 나는 Meta 오류를 안내로 바꾼다', () => {
@@ -41,5 +47,22 @@ describe('mediaProblem', () => {
       /영상/,
     );
     expect(mediaProblem('th', [])).toBeNull();
+  });
+});
+
+describe('tagProblem', () => {
+  it('해시태그 개수를 센다 (글 속 #은 띄어쓰기 뒤만)', () => {
+    expect(tagCount('맛있어요\n\n#안성맛집 #쭈꾸미 #점심')).toBe(3);
+    expect(tagCount('번호#1 이에요')).toBe(0);
+  });
+  it('인스타 게시물 · 릴스는 5개까지', () => {
+    const five = '#a #b #c #d #e';
+    expect(tagProblem('ig', five)).toBeNull();
+    expect(tagProblem('reel', `${five} #f`, 'anseong')).toContain('@anseong');
+    expect(tagProblem('ig', `${five} #f`)).toContain('5개까지');
+  });
+  it('스레드 · 스토리는 보지 않는다', () => {
+    expect(tagProblem('th', '#a #b #c #d #e #f')).toBeNull();
+    expect(tagProblem('story', '#a #b #c #d #e #f')).toBeNull();
   });
 });

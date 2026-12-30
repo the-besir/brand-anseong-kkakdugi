@@ -17,6 +17,7 @@ import {
   mediaProblem,
   postStatusOf,
   publishError,
+  tagProblem,
   type PostChannel,
 } from './post-rules';
 import type { CaptionsDto, PostDraftDto, PostDto, RetryDto } from './posts.dto';
@@ -176,6 +177,10 @@ export class PostsService {
       });
       accId.set(k, a.id);
     }
+    for (const t of d.targets) {
+      const why = tagProblem(t.channel as PostChannel, t.caption, t.handle);
+      if (why) throw new BadRequestException(why);
+    }
     const channels = [...new Set(d.targets.map((t) => t.channel))];
     const data = {
       title: d.title.trim(),
@@ -247,6 +252,10 @@ export class PostsService {
     }));
     for (const ch of new Set(p.targets.map((t) => t.channel))) {
       const why = mediaProblem(ch as PostChannel, media);
+      if (why) throw new BadRequestException(why);
+    }
+    for (const t of p.targets) {
+      const why = tagProblem(t.channel as PostChannel, t.caption ?? '');
       if (why) throw new BadRequestException(why);
     }
     const when = now
@@ -338,6 +347,11 @@ export class PostsService {
       ([tid, c]) =>
         typeof c === 'string' && c.trim() && again.some((t) => t.id === tid),
     );
+    for (const t of again) {
+      const c = edits.find(([tid]) => tid === t.id)?.[1] ?? t.caption ?? '';
+      const why = tagProblem(t.channel as PostChannel, c);
+      if (why) throw new BadRequestException(why);
+    }
     await this.prisma.$transaction([
       ...edits.map(([tid, c]) =>
         this.prisma.postTarget.update({
