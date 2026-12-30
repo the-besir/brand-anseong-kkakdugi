@@ -564,7 +564,7 @@ function RetryDialog({
         </div>
       }
     >
-      <div className="tb-pst-dlg">
+      <div className="tb-pst-dlg tb-pst-fix">
         <label className="tb-pst-f">
           <span>해시태그</span>
           <input
@@ -585,7 +585,7 @@ function RetryDialog({
             </span>
             <textarea
               className="tb-in tb-pst-ta"
-              rows={6}
+              rows={8}
               value={caps[t.id] ?? ''}
               onChange={(e) =>
                 setCaps((c) => ({ ...c, [t.id]: e.target.value }))

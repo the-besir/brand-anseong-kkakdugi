@@ -939,6 +939,20 @@
   flex-direction: column;
   gap: 16px;
 }
+/* 실패한 곳 다시 올리기 창: 계정별 글 칸 */
+.tb .tb-pst-fix {
+  gap: 20px;
+}
+.tb .tb-pst-fix textarea.tb-in.tb-pst-ta {
+  height: auto;
+  min-height: 160px;
+  padding: 12px;
+  resize: vertical;
+  font: 400 14px/22px var(--tb-font);
+}
+.tb .tb-pst-fix .tb-pst-acts {
+  justify-content: flex-start;
+}
 
 /* 지난 사진 고르기 창 */
 .tb .tb-pst-pick {

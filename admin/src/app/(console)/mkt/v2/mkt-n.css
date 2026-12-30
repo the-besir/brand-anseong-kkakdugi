@@ -1130,6 +1130,14 @@
 .tb-mkt-dlg.is-wide {
   width: min(760px, 100%);
 }
+/* 내용이 길면 창 안에서만 굴린다 (머리 · 발은 그대로) */
+.tb-mkt-dlg {
+  max-height: calc(100dvh - 48px);
+}
+.tb-mkt-dlg > .tb-mkt-dlg-b {
+  min-height: 0;
+  overflow-y: auto;
+}
 .tb-mkt-dlg-h {
   display: flex;
   align-items: center;
