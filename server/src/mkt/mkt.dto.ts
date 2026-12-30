@@ -75,6 +75,13 @@ export class MktSettingsDto {
   /** 네이버 리뷰 자동 답글을 켜고 끌 매장 (nvAuto 와 같이) */
   @IsOptional() @IsString() @MaxLength(60) nvStoreId?: string;
   @IsOptional() @IsBoolean() nvAuto?: boolean;
+  /** 전 매장 게시물 해시태그 (인스타는 5개까지) */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  postTags?: string[];
 }
 
 export class SocialAccountDto {

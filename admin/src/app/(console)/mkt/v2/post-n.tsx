@@ -419,10 +419,13 @@ function TagChips({
   value,
   onChange,
   label = '해시태그',
+  saved = false,
 }: {
   value: string[];
   onChange: (v: string[]) => void;
   label?: string;
+  /** 넣고 빼면 바로 저장돼서 다음 게시물에도 그대로 들어간다 */
+  saved?: boolean;
 }) {
   const [inp, setInp] = useState('');
   const { bind, dragging } = useChipSort(value, onChange);
@@ -499,6 +502,9 @@ function TagChips({
         {full ? `인스타는 해시태그를 ${PST_TAG_MAX}개까지만 받아요. ` : ''}
         {value.length > 1 ? '끌어서 순서를 바꿀 수 있어요 · ' : ''}
         {'{지역} · {동네} 같은 단어는 매장마다 바뀌어요'}
+        {saved
+          ? ' · 넣고 빼면 바로 저장돼서 다음 게시물에도 그대로 들어가요'
+          : ''}
       </small>
     </div>
   );
@@ -789,8 +795,33 @@ export function PostN({ rows }: { rows: Store[] | null }) {
       .then(setPosts)
       .catch((e: Error) => toast(e.message));
   }, []);
+  /** 저장해 둔 해시태그 (없으면 화면 기본값). 넣고 빼고 순서를 바꾸면 바로 저장한다 */
+  const savedTags = useRef<string[]>(pstTagList(PST_TAGS));
+  const tagTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const changeTags = (v: string[]) => {
+    setTags(v);
+    savedTags.current = v;
+    if (tagTimer.current) clearTimeout(tagTimer.current);
+    tagTimer.current = setTimeout(() => {
+      api('mkt/settings', { method: 'PUT', body: { postTags: v } }).catch(
+        (e: Error) => toast(`해시태그를 저장하지 못했어요. ${e.message}`),
+      );
+    }, 400);
+  };
   useEffect(() => {
     load();
+    api<{ postTags?: string[] | null }>('mkt/settings')
+      .then((r) => {
+        if (!r.postTags) return;
+        savedTags.current = r.postTags.slice(0, PST_TAG_MAX);
+        // 이미 손대기 시작했으면(고치기로 연 게시물 등) 그대로 둔다
+        setTags((cur) =>
+          cur.join(' ') === pstTagList(PST_TAGS).join(' ')
+            ? savedTags.current
+            : cur,
+        );
+      })
+      .catch(() => undefined);
     api<{ enabled: boolean }>('files/status')
       .then((r) => setStorage(r.enabled))
       .catch(() => setStorage(null));
@@ -997,7 +1028,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
     setKinds({ ig: true, reel: true, story: false, th: true });
     setTitle('');
     setBase(PST_BASE);
-    setTags(pstTagList(PST_TAGS));
+    setTags(savedTags.current);
     setSel({});
     setCaps({});
     setThCaps({});
@@ -1462,7 +1493,7 @@ export function PostN({ rows }: { rows: Store[] | null }) {
             onChange={(e) => setBase(e.target.value)}
           />
         </div>
-        <TagChips value={tags} onChange={setTags} />
+        <TagChips value={tags} onChange={changeTags} saved />
       </div>
     </section>
   );

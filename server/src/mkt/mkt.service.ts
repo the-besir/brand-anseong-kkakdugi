@@ -73,6 +73,8 @@ export interface MktSettings {
    * 켠 뒤에 잡힌 리뷰에만 처음 본 뒤 50 ~ 60분에 AI 답글을 승인 없이 단다 (2026-12-29 매장별로)
    */
   nvAuto?: Record<string, string>;
+  /** 전 매장 게시물 해시태그 (# 없이, 5개까지). 작성 화면에서 넣고 빼면 바로 저장되고 새 게시물에 그대로 들어간다. 없으면 화면 기본값 */
+  postTags?: string[] | null;
 }
 const SETTINGS0: MktSettings = {
   tone: '따뜻하고 짧게, 매장 이름을 넣어서',
@@ -539,6 +541,14 @@ export class MktService implements OnModuleInit {
       Object.entries(rest).filter(([, v]) => v !== undefined),
     ) as Partial<MktSettings>;
     const value: MktSettings = { ...cur, ...sent };
+    if (sent.postTags)
+      value.postTags = [
+        ...new Set(
+          sent.postTags
+            .map((t) => t.replace(/^#+/, '').replace(/\s+/g, '').trim())
+            .filter(Boolean),
+        ),
+      ].slice(0, 5);
     // 자동 답글을 새로 켜면 그 뒤 댓글부터 (밀린 댓글에 한꺼번에 달지 않게)
     if (d.autoReply && !cur.autoReply)
       value.autoReplySince = new Date().toISOString();
