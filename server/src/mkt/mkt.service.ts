@@ -615,7 +615,7 @@ export class MktService implements OnModuleInit {
     const today = kstDate();
     const d7 = new Date(Date.now() - 7 * DAY);
     const d30 = new Date(Date.now() - 30 * DAY);
-    const [stores, reviews, comments, metrics, lastJob, settings, accts] =
+    const [stores, allReviews, comments, metrics, lastJob, settings, accts] =
       await Promise.all([
         this.stores(),
         this.prisma.review.findMany({
@@ -623,6 +623,8 @@ export class MktService implements OnModuleInit {
           select: {
             id: true,
             storeId: true,
+            externalId: true,
+            author: true,
             rating: true,
             body: true,
             writtenAt: true,
@@ -654,6 +656,9 @@ export class MktService implements OnModuleInit {
         this.settings(),
         this.storeOfAccount(),
       ]);
+    // 붙여넣기로 넣은 옛 줄(h:)이 네이버 번호로 따로 들어와 있으면 세지 않는다 (같은 리뷰 두 번)
+    const dup = dupOldIds(allReviews);
+    const reviews = allReviews.filter((r) => !dup.has(r.id));
     const at = (r: (typeof reviews)[number]) => r.writtenAt ?? r.firstSeenAt;
     const per = stores.map((s) => {
       const R = reviews.filter((r) => r.storeId === s.id);
@@ -897,7 +902,7 @@ export class MktService implements OnModuleInit {
             : undefined;
     const accts = await this.storeOfAccount();
     const auto = await this.settings();
-    const [reviews, comments] = await Promise.all([
+    const [allRev, comments] = await Promise.all([
       ch === 'all' || ch === 'nv'
         ? this.prisma.review.findMany({
             where: {
@@ -943,6 +948,9 @@ export class MktService implements OnModuleInit {
           })
         : [],
     ]);
+    // 붙여넣기로 넣은 옛 줄(h:) 중 네이버 번호로 같은 리뷰가 따로 있는 것은 숨긴다 (답글은 진짜 줄에서)
+    const twins = await this.twinsOf(allRev);
+    const reviews = allRev.filter((r) => !twins.has(r.id));
     const appr = await this.rejected([
       ...reviews.map((r) => r.id),
       ...comments.map((c) => c.id),
@@ -1176,6 +1184,102 @@ export class MktService implements OnModuleInit {
     return { ok: true };
   }
 
+  /** 붙여넣기로 넣은 옛 리뷰(h:) → 네이버 번호로 따로 들어온 같은 리뷰 (매장 · 작성자 · 본문 앞부분이 같음) */
+  private async twinsOf(L: Review[]) {
+    const old = L.filter((r) => r.externalId.startsWith('h:'));
+    const out = new Map<string, Review>();
+    if (!old.length) return out;
+    const cand = await this.prisma.review.findMany({
+      where: {
+        source: 'naver_place',
+        storeId: { in: [...new Set(old.map((r) => r.storeId))] },
+        author: { in: [...new Set(old.map((r) => r.author ?? ''))] },
+        NOT: { externalId: { startsWith: 'h:' } },
+      },
+    });
+    const key = (r: { storeId: string; author: string | null; body: string }) =>
+      `${r.storeId}|${r.author ?? ''}|${bodyKey(r.body)}`;
+    const by = new Map(cand.map((r) => [key(r), r]));
+    for (const r of old) {
+      const t = by.get(key(r));
+      if (t) out.set(r.id, t);
+    }
+    return out;
+  }
+
+  /** 올리기 기록: 맥미니 작업 · 바로 올린 기록 (최근 20개) */
+  async attempts(id: string) {
+    const x = await this.load(id);
+    const isRev = x.kind === 'review';
+    const jobs = await this.prisma.job.findMany({
+      where: isRev
+        ? {
+            kind: 'naver.review-reply',
+            params: { path: ['reviewId'], equals: x.id },
+          }
+        : {
+            kind: 'instagram.comment-reply',
+            params: { path: ['commentId'], equals: x.id },
+          },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    const logs = await this.prisma.auditLog.findMany({
+      where: {
+        targetId: x.id,
+        action: {
+          in: [
+            `${x.kind}.reply.now`,
+            `${x.kind}.reply.auto`,
+            `${x.kind}.reply.posted`,
+            `${x.kind}.reply.unposted`,
+          ],
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: { action: true, createdAt: true, diff: true, userId: true },
+    });
+    const how: Record<string, string> = {
+      now: '바로 올리기',
+      auto: '자동 답글',
+      posted: '직접 등록함',
+      unposted: '직접 등록 취소',
+    };
+    const L = [
+      ...jobs.map((j) => {
+        const res = (j.result ?? {}) as { already?: boolean; skipped?: string };
+        return {
+          at: (j.finishedAt ?? j.startedAt ?? j.createdAt).toISOString(),
+          what: '맥미니 등록',
+          state:
+            j.status === 'DONE'
+              ? res.skipped
+                ? '건너뜀'
+                : res.already
+                  ? '이미 답글 있음'
+                  : '성공'
+              : j.status === 'FAILED'
+                ? '실패'
+                : '진행 중',
+          reason:
+            j.status === 'FAILED'
+              ? (j.error ?? '')
+              : res.skipped
+                ? String(res.skipped)
+                : null,
+        };
+      }),
+      ...logs.map((a) => ({
+        at: a.createdAt.toISOString(),
+        what: how[a.action.split('.').pop() ?? ''] ?? a.action,
+        state: '요청',
+        reason: null as string | null,
+      })),
+    ];
+    return L.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
+  }
+
   /** '직접 등록함'으로 게시됨이 된 것 (화면 id r:… · c:…). 마지막 기록이 직접 등록함인 것만 */
   private async manualPosted(ids: string[]) {
     const raw = ids.map((i) => i.slice(2));
@@ -1249,6 +1353,13 @@ export class MktService implements OnModuleInit {
     let r: unknown;
     if (x.kind === 'review') {
       const rv = x.row as Review;
+      const twin = (await this.twinsOf([rv])).get(rv.id);
+      if (twin)
+        throw new BadRequestException(
+          twin.replyStatus === 'posted'
+            ? '예전에 붙여넣기로 넣은 중복 리뷰예요. 같은 리뷰에 네이버 답글이 이미 있어요.'
+            : '예전에 붙여넣기로 넣은 중복 리뷰예요. 같은 리뷰의 다른 줄에서 올려 주세요.',
+        );
       await this.prisma.review.update({
         where: { id: rv.id },
         data: { replyBody: text, replyStatus: 'approved' },
@@ -1589,4 +1700,31 @@ export class MktService implements OnModuleInit {
       targetId: id,
     });
   }
+}
+
+/** 리뷰 본문 비교용: 공백을 빼고 앞 40자 */
+function bodyKey(b: string) {
+  return b.replace(/\s+/g, '').slice(0, 40);
+}
+
+/** 붙여넣기로 넣은 옛 줄(h:) 중 네이버 번호로 같은 리뷰가 따로 있는 것의 id */
+export function dupOldIds(
+  L: {
+    id: string;
+    storeId: string;
+    externalId: string;
+    author: string | null;
+    body: string;
+  }[],
+) {
+  const key = (r: (typeof L)[number]) =>
+    `${r.storeId}|${r.author ?? ''}|${bodyKey(r.body)}`;
+  const real = new Set(
+    L.filter((r) => !r.externalId.startsWith('h:')).map(key),
+  );
+  return new Set(
+    L.filter((r) => r.externalId.startsWith('h:') && real.has(key(r))).map(
+      (r) => r.id,
+    ),
+  );
 }

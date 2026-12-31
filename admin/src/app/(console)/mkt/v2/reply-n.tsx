@@ -233,6 +233,46 @@ function useReply(x: InboxItem, onChanged: () => void) {
   return { v, setV, busy, drafting, locked, call, aiDraft };
 }
 
+interface Attempt {
+  at: string;
+  what: string;
+  state: string;
+  reason: string | null;
+}
+/** 올리기 기록 · 실패 사유 (맥미니 등록 · 바로 올리기 · 자동 답글 · 직접 등록함) */
+function useAttempts(x: InboxItem) {
+  const [L, setL] = useState<Attempt[] | null>(null);
+  useEffect(() => {
+    let off = false;
+    setL(null);
+    api<Attempt[]>(`mkt/inbox/${encodeURIComponent(x.id)}/attempts`)
+      .then((r) => !off && setL(r))
+      .catch(() => !off && setL([]));
+    return () => {
+      off = true;
+    };
+  }, [x.id, x.replyStatus]);
+  return L;
+}
+function Attempts({ L }: { L: Attempt[] }) {
+  if (!L.length) return null;
+  return (
+    <details className="tb-mkt-rp-try" open={L[0]?.state === '실패'}>
+      <summary>올리기 기록 {L.length}</summary>
+      <ul>
+        {L.map((a, i) => (
+          <li key={i}>
+            <span className="t">{dtShort(a.at)}</span>
+            <span>{a.what}</span>
+            <b className={a.state === '실패' ? 'is-bad' : a.state === '성공' ? 'is-ok' : ''}>{a.state}</b>
+            {a.reason ? <em>{a.reason}</em> : null}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function Editor({
   x,
   store,
@@ -247,6 +287,8 @@ function Editor({
   const id = useId();
   const r = useReply(x, onChanged);
   const { v, busy, drafting } = r;
+  const tries = useAttempts(x);
+  const lastFail = tries?.find((a) => a.state === '실패' || a.state === '성공' || a.state === '이미 답글 있음');
   const place = x.ch === 'nv' && store ? placeUrl(store) : '';
   const hint = r.locked
     ? x.replyStatus === 'pending'
@@ -259,7 +301,9 @@ function Editor({
             ? `${replyWhen(repliedOf(x))}에 게시된 답글이에요`
             : '게시된 답글이에요'
     : x.replyStatus === 'failed'
-      ? '올리지 못했어요. 고쳐서 다시 올릴 수 있어요'
+      ? lastFail?.state === '실패' && lastFail.reason
+        ? `올리지 못했어요: ${lastFail.reason}`
+        : '올리지 못했어요. 고쳐서 다시 올릴 수 있어요'
       : '말투대로 AI 초안을 넣고 고쳐도 돼요';
   return (
     <div className="tb-mkt-rp-ed">
@@ -371,6 +415,7 @@ function Editor({
           </button>
         ) : null}
       </div>
+      {tries ? <Attempts L={tries} /> : null}
     </div>
   );
 }

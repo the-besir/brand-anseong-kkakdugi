@@ -126,6 +126,13 @@ export class MktController {
     return this.mkt.postNow(actor, id, d?.body);
   }
 
+  /** 올리기 기록 · 실패 사유 */
+  @Get('inbox/:id/attempts')
+  @Menu('mkt', 'READ')
+  attempts(@Param('id') id: string) {
+    return this.mkt.attempts(id);
+  }
+
   /** '직접 등록함' 되돌리기 */
   @Post('inbox/:id/unposted')
   @Menu('mkt', 'WRITE')

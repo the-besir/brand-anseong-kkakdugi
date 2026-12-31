@@ -996,3 +996,14 @@
   gap: 8px;
   margin-top: 12px;
 }
+
+/* 올리기 기록 · 실패 사유 (2027-01-01) */
+.tb-mkt-rp-try { margin-top: 12px; border-radius: 12px; background: var(--tb-block); padding: 10px 14px; font-size: 13px; }
+.tb-mkt-rp-try > summary { cursor: pointer; color: var(--tb-text-2); font-weight: 600; }
+.tb-mkt-rp-try ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.tb-mkt-rp-try li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.tb-mkt-rp-try .t { color: var(--tb-text-3); font-variant-numeric: tabular-nums; }
+.tb-mkt-rp-try b { font-weight: 600; }
+.tb-mkt-rp-try b.is-bad { color: var(--tb-danger-text); }
+.tb-mkt-rp-try b.is-ok { color: var(--tb-success-text); }
+.tb-mkt-rp-try em { flex-basis: 100%; font-style: normal; color: var(--tb-text-2); }
