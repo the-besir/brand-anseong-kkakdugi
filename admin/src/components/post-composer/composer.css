@@ -399,3 +399,6 @@
 .pc.pc.pc.is-kkak :is(.pc-in, .pc-tagin, .pc-ta) { background: var(--pc-field) !important; }
 .pc.pc.pc.is-kkak .pc-tagin { box-shadow: none; }
 .pc.pc.pc.is-kkak :is(.pc-in, .pc-tagin, .pc-ta, .pc-ed):focus { outline: 0; background: var(--pc-bg) !important; box-shadow: inset 0 0 0 1px var(--pc-ink) !important; }
+/* 해시태그 속 매장 정보 낱말 ({지역} 등): 글 칸의 .pc-v 와 같은 색 (2026-12-31) */
+.pc.pc.pc .pc-tag .pc-tv { margin: 0 1px; border-radius: 5px; padding: 0 4px; background: var(--pc-brandsoft); color: var(--pc-brandink); }
+.pc.pc.pc .pc-tagvars { max-width: 720px; }

@@ -153,6 +153,8 @@ export function StoreSheet({
         <Sec title="영업">
           <dl className="tb-stores-dl">
             <Row k="영업시간">{s.hours}</Row>
+            {partner ? null : <Row k="지역">{s.region}</Row>}
+            {partner ? null : <Row k="동네">{s.hoods}</Row>}
             <Row k="휴무">{s.profile?.holiday}</Row>
             {partner ? null : <Row k="배달">{s.profile?.delivery}</Row>}
           </dl>

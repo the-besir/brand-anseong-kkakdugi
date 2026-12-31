@@ -31,6 +31,10 @@ model Store {
   lng           Float?
   phone         String?
   hours         String? // "매일 11:30-22:00 (브레이크 15:00-17:00)"
+  /// 게시물 {지역} 에 들어갈 말 (예: 안성 · 경기광주). 비우면 주소의 시 · 군
+  region        String?
+  /// 게시물 {동네} 에 들어갈 말, 쉼표로 여러 개 (첫 번째가 {동네}, 두 번째가 {동네2})
+  hoods         String?
   closedDays    Int[] // 정기 휴무 요일, 0=일
   links         Json? // place, insta, threads, blog, kakao
   profile       Json? // 시도·시군구, 배달 여부, 휴무 원문, 오픈일, 평수, 좌석 등 화면용 부가 정보

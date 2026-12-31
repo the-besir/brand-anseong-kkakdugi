@@ -155,6 +155,7 @@ const PST_VAR = {
 
 const pstArea = (s?: Store) => {
   if (!s) return '안성';
+  if (s.region?.trim()) return s.region.trim();
   if (PST_LOC[s.name]) return PST_LOC[s.name][0];
   const c = String(s.address || '')
     .split(/\s+/)
@@ -178,7 +179,13 @@ export function pstTargets(open: Store[]): Target[] {
 export type Vars = Record<'매장' | '지역' | '동네' | '동네2' | '영업시간', string>;
 export function pstVars(t: Target): Vars {
   const s0 = t.hq ? t.stores.find((x) => x.name === '본점') || t.stores[0] : t.stores[0];
-  const L = (s0 && PST_LOC[s0.name]) || [pstArea(s0), []];
+  // 매장 관리에 적은 지역 · 동네가 먼저, 없으면 예전에 정해 둔 값(PST_LOC) · 주소의 시 · 군
+  const old = (s0 && PST_LOC[s0.name]) || [pstArea(s0), []];
+  const hoods = String(s0?.hoods ?? '')
+    .split(/[,，]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const L: [string, string[]] = [s0?.region?.trim() || old[0], hoods.length ? hoods : old[1]];
   return {
     매장: '안성깍두기 ' + (t.hq ? '본점' : t.stores.map((x) => x.name).join(' · ')),
     지역: L[0],

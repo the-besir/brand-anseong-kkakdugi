@@ -457,6 +457,30 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
   const sort = useChipSort(s.tags, setTags);
   const tagFull = s.tags.length >= MAX_TAGS;
   /** 다 못 넣은 말은 칸에 남겨 둔다. 하나를 빼면 이어서 넣을 수 있다 */
+  const tagEl = useRef<HTMLInputElement>(null);
+  /** 해시태그 칸의 커서 자리에 {지역} 같은 매장 정보 낱말을 넣는다 */
+  const tagVar = (k: string) => {
+    const el = tagEl.current;
+    const at = el?.selectionStart ?? tagIn.length;
+    const end = el?.selectionEnd ?? at;
+    const tok = `{${k}}`;
+    setTagIn(tagIn.slice(0, at) + tok + tagIn.slice(end));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(at + tok.length, at + tok.length);
+    });
+  };
+  /** 태그 칩 글자: {지역} 자리는 글과 같은 색 낱말로 보인다 */
+  const tagParts = (t: string) =>
+    t.split(/(\{[^{}]+\})/).map((x, i) =>
+      /^\{[^{}]+\}$/.test(x) ? (
+        <span key={i} className="pc-tv">
+          {x.slice(1, -1) === '매장' ? '매장 이름' : x.slice(1, -1)}
+        </span>
+      ) : (
+        x
+      ),
+    );
   const addTag = (quiet = false) => {
     const L = [...new Set(tagIn.split(/[\s,]+/).map((t) => t.replace(/^#+/, '').trim()))].filter((t) => t && !s.tags.includes(t));
     const room = MAX_TAGS - s.tags.length;
@@ -863,7 +887,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
           <div className="pc-tags">
             {s.tags.map((t, i) => (
               <span key={t} className={`pc-tag pc-mvt${sort.dragging === i ? ' is-drag' : ''}`} tabIndex={s.tags.length > 1 ? 0 : undefined} title={s.tags.length > 1 ? '끌어서 순서를 바꿀 수 있어요' : undefined} {...sort.bind(i)}>
-                #{multi || !store0 ? t.replace(/[{}]/g, '') : a.fill(t, store0)}
+                #{multi || !store0 ? tagParts(t) : a.fill(t, store0)}
                 <button type="button" data-chip-x="" aria-label={`${t.replace(/[{}]/g, '')} 빼기`} onClick={() => setTags(s.tags.filter((_, k) => k !== i))}>
                   {ic('x', true)}
                 </button>
@@ -873,6 +897,7 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
           {/* 5개가 차도 칸은 숨기지 않는다 (2026-12-30 결정). 넘친 말은 칸에 남는다 */}
           <div className="pc-tagadd">
             <input
+              ref={tagEl}
               className="pc-tagin"
               placeholder="해시태그를 적고 엔터"
               aria-label="해시태그 넣기"
@@ -893,6 +918,18 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
             ) : null}
           </div>
           {tagFull ? <p className="pc-sub">하나를 빼면 다른 해시태그를 넣을 수 있어요</p> : null}
+          {multi && a.vars.length ? (
+            <div className="pc-varp pc-tagvars">
+              <p className="pc-sub">해시태그에 넣으면 매장마다 알맞은 말로 바뀌어요 (예: #지역맛집 → #안성맛집)</p>
+              <div>
+                {a.vars.map((v) => (
+                  <button key={v} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => tagVar(v)}>
+                    {v === '매장' ? '매장 이름' : v}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {multi && common.trim() ? (
             <>
               <div className="pc-grp">

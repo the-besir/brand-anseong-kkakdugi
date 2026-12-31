@@ -244,6 +244,8 @@ export class StoresService {
       address: d.address,
       phone: d.phone,
       hours: d.hours,
+      region: d.region === undefined ? undefined : d.region.trim() || null,
+      hoods: d.hoods === undefined ? undefined : d.hoods.trim() || null,
       closedDays: d.closedDays,
       links: d.links,
       ownerName: d.ownerName,

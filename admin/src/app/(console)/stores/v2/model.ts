@@ -18,6 +18,10 @@ export interface Store {
   address: string | null;
   phone: string | null;
   hours: string | null;
+  /** 게시물 {지역} */
+  region?: string | null;
+  /** 게시물 {동네}, 쉼표로 여러 개 */
+  hoods?: string | null;
   links: { place?: string; insta?: string; blog?: string; kakao?: string; threads?: string } | null;
   profile: { holiday?: string | null; delivery?: string | null; sido?: string | null; sigungu?: string | null } | null;
   ownerName: string | null;
@@ -223,6 +227,8 @@ export function toBody(f: Draft) {
     ...(f.geoPicked ? { lat: f.lat ?? null, lng: f.lng ?? null } : {}),
     phone: f.phone ?? undefined,
     hours: f.hours ?? undefined,
+    region: f.region ?? undefined,
+    hoods: f.hoods ?? undefined,
     links: f.links ?? undefined,
     ownerName: f.ownerName ?? undefined,
     ownerPhone: f.ownerPhone ?? undefined,

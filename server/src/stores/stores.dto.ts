@@ -29,6 +29,10 @@ export class StoreDto {
     number | null;
   @IsOptional() @IsString() phone?: string;
   @IsOptional() @IsString() hours?: string;
+  /** 게시물 {지역} (예: 안성) */
+  @IsOptional() @IsString() @MaxLength(30) region?: string;
+  /** 게시물 {동네}, 쉼표로 여러 개 */
+  @IsOptional() @IsString() @MaxLength(100) hoods?: string;
   @IsOptional()
   @IsArray()
   @IsInt({ each: true })
