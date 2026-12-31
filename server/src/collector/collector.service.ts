@@ -705,7 +705,7 @@ export class CollectorService {
         await this.notifications.notifyHqAdmins({
           kind: 'review.reply.failed',
           title: '네이버 리뷰 답글을 등록하지 못했어요',
-          body: `${error.slice(0, 200)} · 리뷰 답글 화면에서 직접 붙여넣어 주세요`,
+          body: `${error.slice(0, 200)} · 답글 관리에서 고쳐 다시 올릴 수 있어요`,
           link: '/mkt?tab=reply',
         });
     }

@@ -115,6 +115,24 @@ export class MktController {
     return this.mkt.markPosted(actor, id);
   }
 
+  /** 즉시 올리기 (승인함 없이) */
+  @Post('inbox/:id/post')
+  @Menu('mkt', 'WRITE')
+  postNow(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() d: Partial<ReplyDto>,
+  ) {
+    return this.mkt.postNow(actor, id, d?.body);
+  }
+
+  /** '직접 등록함' 되돌리기 */
+  @Post('inbox/:id/unposted')
+  @Menu('mkt', 'WRITE')
+  unposted(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.mkt.unmarkPosted(actor, id);
+  }
+
   @Post('reviews/import')
   @Menu('mkt', 'WRITE')
   importReviews(@CurrentUser() actor: AuthUser, @Body() d: ImportReviewsDto) {

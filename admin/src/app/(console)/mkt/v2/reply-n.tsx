@@ -86,12 +86,12 @@ const ST: Record<string, [string, Lv]> = {
   drafting: ['초안', ''],
   failed: ['등록 실패', 'risk'],
   pending: ['승인 대기', ''],
-  approved: ['승인됨 · 등록 대기', ''],
+  approved: ['올리는 중', ''],
   posted: ['게시됨', 'ok'],
 };
 const F_HEAD: Record<F, string> = {
   todo: '답글 달 것',
-  ok: '승인된 답글',
+  ok: '올리는 중인 답글',
   done: '게시된 답글',
   all: '모든 리뷰 · 댓글',
 };
@@ -171,7 +171,7 @@ function Tags({ x, status = true }: { x: InboxItem; status?: boolean }) {
       ) : null}
       {x.needsHq ? <Lvl t={['본사 확인 필요', 'warn']} /> : null}
       {x.autoAt ? (
-        <span title="AI 가 말투 설정대로 답글을 써서 이 시각에 바로 달아요 (먼저 승인 요청하거나 직접 달면 그쪽이 우선)">
+        <span title="AI 가 말투 설정대로 답글을 써서 이 시각에 바로 달아요 (그 전에 바로 올리기를 누르면 그쪽이 우선)">
           <Lvl
             t={[
               Date.parse(x.autoAt) <= Date.now()
@@ -193,10 +193,11 @@ function useReply(x: InboxItem, onChanged: () => void) {
   const [v, setV] = useState(x.replyBody ?? '');
   const [busy, setBusy] = useState(false);
   const [drafting, setDrafting] = useState(false);
-  // 자동 등록이 실패한 뒤 '직접 등록함'으로 게시됨이 된 것: 실제로 안 올라갔을 수 있어 다시 요청할 수 있게 연다
-  const retry = x.replyStatus === 'posted' && !!x.note?.startsWith('실패');
+  // 게시됨 · 올리는 중 · (예전) 승인 대기는 고칠 수 없다. 직접 등록함으로 게시됨이 된 것은 '직접 등록 취소'로 되돌린다
   const locked =
-    !retry && (x.replyStatus === 'pending' || x.replyStatus === 'posted');
+    x.replyStatus === 'pending' ||
+    x.replyStatus === 'posted' ||
+    x.replyStatus === 'approved';
   const call = async (path: string, body?: unknown, msg?: string) => {
     setBusy(true);
     try {
@@ -222,14 +223,14 @@ function useReply(x: InboxItem, onChanged: () => void) {
         { method: 'POST', body: {} },
       );
       setV(r.body);
-      toast('AI 초안을 넣었어요. 고친 뒤 승인 요청하세요');
+      toast('AI 초안을 넣었어요. 고친 뒤 바로 올리기를 누르세요');
     } catch (e) {
       toast((e as Error).message);
     } finally {
       setDrafting(false);
     }
   };
-  return { v, setV, busy, drafting, retry, locked, call, aiDraft };
+  return { v, setV, busy, drafting, locked, call, aiDraft };
 }
 
 function Editor({
@@ -250,11 +251,15 @@ function Editor({
   const hint = r.locked
     ? x.replyStatus === 'pending'
       ? '승인함에서 기다리는 중이라 고칠 수 없어요'
-      : repliedOf(x)
-        ? `${replyWhen(repliedOf(x))}에 게시된 답글이에요`
-        : '게시된 답글이에요'
-    : r.retry
-      ? '자동 등록이 실패해 직접 등록한 답글이에요'
+      : x.replyStatus === 'approved'
+        ? '올리는 중이에요. 몇 분 뒤 게시됨으로 바뀌어요'
+        : x.manual
+          ? '직접 등록함으로 표시한 답글이에요'
+          : repliedOf(x)
+            ? `${replyWhen(repliedOf(x))}에 게시된 답글이에요`
+            : '게시된 답글이에요'
+    : x.replyStatus === 'failed'
+      ? '올리지 못했어요. 고쳐서 다시 올릴 수 있어요'
       : '말투대로 AI 초안을 넣고 고쳐도 돼요';
   return (
     <div className="tb-mkt-rp-ed">
@@ -275,7 +280,7 @@ function Editor({
         onChange={(e) => r.setV(e.target.value)}
       />
       <div className="tb-mkt-rp-act">
-        {!r.locked && !r.retry ? (
+        {!r.locked ? (
           <>
             <button
               type="button"
@@ -334,42 +339,35 @@ function Editor({
             <ExtIcon size={14} />
           </a>
         ) : null}
-        {x.replyStatus !== 'posted' ? (
+        {x.manual ? (
           <button
             type="button"
             className="tb-btn"
             disabled={busy}
             onClick={() =>
-              confirm('직접 등록했나요? 게시됨으로 바꿔요.') &&
-              void r.call('posted', undefined, '게시됨으로 바꿨어요')
+              confirm('직접 등록함을 취소할까요? 답글 필요로 돌아가요.') &&
+              void r.call('unposted', undefined, '직접 등록함을 취소했어요')
             }
           >
-            직접 등록함
+            직접 등록 취소
           </button>
         ) : null}
-        {r.retry ? (
-          <button
-            type="button"
-            className="tb-btn tb-btn-pri"
-            disabled={busy || !v.trim()}
-            onClick={() =>
-              confirm(
-                '자동 등록이 실패했던 답글이에요. 직접 올리지 않았다면 다시 승인 요청할까요? (이미 직접 올렸다면 두 번 달려요)',
-              ) && void r.call('approve', { body: v }, '승인함에 다시 올렸어요')
-            }
-          >
-            다시 승인 요청
-          </button>
-        ) : !r.locked ? (
+        {!r.locked ? (
           <button
             type="button"
             className="tb-btn tb-btn-pri"
             disabled={busy || drafting || !v.trim()}
             onClick={() =>
-              void r.call('approve', { body: v }, '승인함에 올렸어요')
+              void r.call(
+                'post',
+                { body: v },
+                x.ch === 'nv'
+                  ? '올리기 시작했어요. 몇 분 뒤 게시됨으로 바뀌어요'
+                  : '답글을 올렸어요',
+              )
             }
           >
-            승인 요청
+            {x.replyStatus === 'failed' ? '다시 올리기' : '바로 올리기'}
           </button>
         ) : null}
       </div>
@@ -764,22 +762,6 @@ export function ReplyN() {
         <MktAlert tone="risk" head="수집 실패">
           {sync.error}
         </MktAlert>
-      ) : !auto && k?.queued ? (
-        <MktAlert
-          head="자동 등록 꺼짐"
-          action={
-            <button
-              type="button"
-              className="tb-btn"
-              onClick={() => toStage('ok')}
-            >
-              승인된 답글 보기
-            </button>
-          }
-        >
-          승인한 답글 {n0(k.queued)}건이 등록을 기다려요. 복사해 직접 등록한 뒤
-          &apos;직접 등록함&apos;을 눌러 주세요.
-        </MktAlert>
       ) : null}
 
       <TbPanel className="tb-hero tb-mkt-hero tb-mkt-rp-hero">
@@ -805,20 +787,7 @@ export function ReplyN() {
               <dd>{k ? n0(k.new7.nv + k.new7.ig + k.new7.th) : '—'}건</dd>
             </div>
             <div>
-              <dt>승인 대기</dt>
-              <dd>
-                <button
-                  type="button"
-                  className="tb-link"
-                  title="승인함에서 승인하면 등록돼요"
-                  onClick={() => router.push('/approvals')}
-                >
-                  {n0(k?.waiting)}건
-                </button>
-              </dd>
-            </div>
-            <div>
-              <dt>등록 대기</dt>
+              <dt>올리는 중</dt>
               <dd>{n0(k?.queued)}건</dd>
             </div>
             <div>
@@ -887,7 +856,7 @@ export function ReplyN() {
             label="처리 상태"
             items={[
               ['todo', todoAll ? `답글 필요 ${n0(todoHere)}` : '답글 필요'],
-              ['ok', '승인됨'],
+              ['ok', '올리는 중'],
               ['done', '게시됨'],
               ['all', '전체'],
             ]}
@@ -1005,10 +974,10 @@ export function ReplyN() {
       <StorePanel S={S} d={d} onPick={toStore} rowsOn={top !== 'b'} />
 
       <p className="tb-foot">
-        흐름: 새 리뷰 · 댓글이 들어오면 여기서 답글을 쓰고 승인 요청 →
-        승인함에서 승인 → 자동 등록이 켜져 있으면 그대로 등록(꺼져 있거나
-        등록하지 못하면 복사해 직접 붙여넣고 &apos;직접 등록함&apos;). 승인하지
-        않은 답글은 절대 올리지 않아요. AI 초안은 말투 설정대로 초안만 넣어요.
+        흐름: 새 리뷰 · 댓글이 들어오면 여기서 답글을 쓰고 바로 올리기 →
+        네이버 리뷰는 맥미니가 스마트플레이스에 올리고(몇 분), 인스타 · 스레드는
+        바로 올라가요. 올리지 못하면 등록 실패로 남아 고쳐서 다시 올릴 수
+        있어요. AI 초안은 말투 설정대로 초안만 넣어요.
         계정 연결(스마트플레이스 · 인스타 · 카카오)은 아직 확인 전이에요 — 계정
         · 로그인에서 확인해요.
       </p>
@@ -1214,12 +1183,11 @@ function Stages({
       s: '여기서 답글을 써요',
       hot: true,
     },
-    { f: 'ok', n: '승인 대기', v: k.waiting, s: '승인함에서 기다려요' },
     {
       f: 'ok',
-      n: '등록 대기',
+      n: '올리는 중',
       v: k.queued,
-      s: auto ? '자동 등록 켜짐' : '자동 등록 꺼짐 · 직접 등록',
+      s: '맥미니가 네이버에 올리는 중',
     },
     {
       f: 'done',

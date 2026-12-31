@@ -212,6 +212,8 @@ export interface InboxItem {
   aiNote?: string | null;
   /** 자동 답글 예정 시각 (가져오고 10분 뒤 첫 10분 칸, 리뷰 · 댓글이 쓰이고 대략 1시간 ~ 1시간 20분 뒤) */
   autoAt?: string | null;
+  /** 사람이 '직접 등록함'으로 게시됨을 만든 것 (되돌릴 수 있다) */
+  manual?: boolean;
 }
 
 /** 마케팅 첫 화면 숫자 (탭끼리 같이 쓴다) */

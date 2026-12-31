@@ -126,6 +126,8 @@ export interface InboxItem {
   aiNote: string | null;
   /** 자동 답글이 달릴 예정 시각 (자동 답글 대상일 때만: 인스타 · 스레드는 전체 스위치, 네이버는 켠 매장) */
   autoAt?: string | null;
+  /** 사람이 '직접 등록함'으로 게시됨을 만든 것 (되돌릴 수 있다) */
+  manual?: boolean;
 }
 
 /** 마케팅: 리뷰 · 댓글 수신함, 답글 승인, 지표, SNS 계정 (기존 본사앱 viewMkt) */
@@ -201,6 +203,9 @@ export class MktService implements OnModuleInit {
           firstSeenAt: { gte: new Date(since) },
         })),
         replyStatus: { in: ['none', 'drafting'] },
+        // 예전에 붙여넣기로 넣은 리뷰(h:)는 수집기가 네이버 id 로 같은 리뷰를 따로 넣어 둬서 자동으로 달지 않는다
+        // (2026-12-31: 이 중복 줄에 자동 답글을 걸었다가 '리뷰를 찾지 못했어요'로 실패. 진짜 리뷰는 이미 답글이 있었다)
+        NOT: { externalId: { startsWith: 'h:' } },
         firstSeenAt: {
           gte: new Date(now - AUTO_REPLY_TIMING.reviewMaxDays * DAY),
           lte: new Date(now - AUTO_REPLY_DELAY),
@@ -969,6 +974,10 @@ export class MktService implements OnModuleInit {
         ),
       ),
     ];
+    const manual = await this.manualPosted(
+      items.filter((x) => x.replyStatus === 'posted').map((x) => x.id),
+    );
+    items = items.map((x) => (manual.has(x.id) ? { ...x, manual: true } : x));
     if (q.sent) items = items.filter((x) => x.sent === q.sent);
     const key = (x: InboxItem) =>
       f === 'done' ? (x.repliedAt ?? '') : (x.at ?? '');
@@ -1165,6 +1174,117 @@ export class MktService implements OnModuleInit {
       targetId: x.id,
     });
     return { ok: true };
+  }
+
+  /** '직접 등록함'으로 게시됨이 된 것 (화면 id r:… · c:…). 마지막 기록이 직접 등록함인 것만 */
+  private async manualPosted(ids: string[]) {
+    const raw = ids.map((i) => i.slice(2));
+    if (!raw.length) return new Set<string>();
+    const L = await this.prisma.auditLog.findMany({
+      where: {
+        targetId: { in: raw },
+        action: {
+          in: [
+            'review.reply.posted',
+            'comment.reply.posted',
+            'review.reply.unposted',
+            'comment.reply.unposted',
+            'review.reply.now',
+            'comment.reply.now',
+          ],
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { target: true, targetId: true, action: true },
+    });
+    const last = new Map<string, string>();
+    for (const a of L)
+      last.set(`${a.target === 'review' ? 'r' : 'c'}:${a.targetId}`, a.action);
+    return new Set(
+      [...last].filter(([, a]) => a.endsWith('.reply.posted')).map(([k]) => k),
+    );
+  }
+
+  /** '직접 등록함' 되돌리기: 사람이 게시됨으로 바꾼 것만, 답글이 있으면 초안으로 */
+  async unmarkPosted(actor: AuthUser, id: string) {
+    const x = await this.load(id);
+    if (x.row.replyStatus !== 'posted')
+      throw new BadRequestException('게시됨이 아니에요.');
+    const key = `${x.kind === 'review' ? 'r' : 'c'}:${x.id}`;
+    if (!(await this.manualPosted([key])).has(key))
+      throw new BadRequestException(
+        '직접 등록함으로 바꾼 것만 되돌릴 수 있어요.',
+      );
+    await this.setReply(x.kind, x.id, {
+      replyStatus: x.row.replyBody?.trim() ? 'drafting' : 'none',
+      repliedAt: null,
+    });
+    await this.audit.log({
+      actor,
+      action: `${x.kind}.reply.unposted`,
+      target: x.kind,
+      targetId: x.id,
+    });
+    return { ok: true };
+  }
+
+  /**
+   * 즉시 올리기 (승인 없이): 네이버 리뷰는 맥미니 수집기가 스마트플레이스에 등록하고,
+   * 인스타 · 스레드 댓글은 공식 토큰으로 바로(없으면 맥미니). 실패하면 '등록 실패'로 남아 다시 누를 수 있다
+   */
+  async postNow(actor: AuthUser, id: string, body?: string) {
+    const x = await this.load(id);
+    const text = (body ?? x.row.replyBody ?? '').trim();
+    if (!text) throw new BadRequestException('답글을 먼저 써 주세요.');
+    if (x.kind === 'review' && text.length < 15)
+      throw new BadRequestException('네이버 답글은 15자 이상이어야 해요.');
+    const st = x.row.replyStatus;
+    if (st === 'posted')
+      throw new BadRequestException('이미 게시된 답글이에요.');
+    if (st === 'approved')
+      throw new BadRequestException(
+        '이미 올리는 중이에요. 잠시 뒤 확인해 주세요.',
+      );
+    const now = Date.now();
+    let r: unknown;
+    if (x.kind === 'review') {
+      const rv = x.row as Review;
+      await this.prisma.review.update({
+        where: { id: rv.id },
+        data: { replyBody: text, replyStatus: 'approved' },
+      });
+      const j = await this.jobs.enqueue(
+        'naver.review-reply',
+        {
+          reviewId: rv.id,
+          storeId: rv.storeId,
+          externalId: rv.externalId,
+          body: text,
+        },
+        { dedupeKey: `naver.review-reply:${rv.id}:now:${now}`, maxAttempts: 2 },
+      );
+      r = { queued: j.id };
+    } else {
+      try {
+        r = await this.postCommentReply(x.id, text, `now:${now}`);
+      } catch (e) {
+        await this.setReply('comment', x.id, {
+          replyBody: text,
+          replyStatus: 'failed',
+        });
+        throw new BadRequestException(
+          `올리지 못했어요: ${(e as Error).message}`,
+        );
+      }
+    }
+    await this.audit.log({
+      actor,
+      action: `${x.kind}.reply.now`,
+      target: x.kind,
+      targetId: x.id,
+      diff: { body: text, ...(r as object) },
+    });
+    return r;
   }
 
   private async execReviewReply(a: Approval) {
