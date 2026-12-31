@@ -288,8 +288,8 @@ export function ReplySetN({ rows }: { rows: Store[] }) {
           <dd>
             리뷰 · 댓글이 쓰이고 {h}시간 ~ {h}시간 {AUTO_TIMING.replyAfterMin + AUTO_TIMING.checkEveryMin}분 뒤쯤
           </dd>
-          <dt>늦은 댓글</dt>
-          <dd>가져오고 {AUTO_TIMING.commentLateHours}시간 넘게 지난 댓글에는 달지 않아요</dd>
+          <dt>밀린 리뷰 · 댓글</dt>
+          <dd>늦어져도 달아요. 가져온 지 {AUTO_TIMING.maxDays}일 넘은 것만 빼요</dd>
         </dl>
       </TbPanel>
 
