@@ -33,14 +33,15 @@ export const AUTO_REPLY_TIMING = {
   replyAfterMin: 10,
   /** 자동 답글 확인 간격 (분) */
   checkEveryMin: 10,
-  /** 댓글: 가져오고 이보다 오래 지나면 자동으로 달지 않는다 (시간) */
-  commentLateHours: 3,
-  /** 리뷰: 이보다 오래된 리뷰(쓴 날 기준)는 달지 않는다 (일) */
+  /**
+   * 댓글 · 리뷰: 가져온 지 이보다 오래된 것은 자동으로 달지 않는다 (일).
+   * 2026-12-31 댓글의 '가져오고 3시간 넘게 늦으면 안 단다'를 없애고 리뷰와 같은 30일로 (맥미니 · 서버가 멈췄다 돌아와도 밀린 것을 단다)
+   */
   reviewMaxDays: 30,
 } as const;
 export const AUTO_REPLY_DELAY = AUTO_REPLY_TIMING.replyAfterMin * 60_000;
 /** 이보다 오래 지난 댓글은 자동으로 달지 않는다 (서버가 멈췄다 켜져도 몰아서 달지 않게) */
-export const AUTO_REPLY_LATE = AUTO_REPLY_TIMING.commentLateHours * 3600_000;
+export const AUTO_REPLY_LATE = AUTO_REPLY_TIMING.reviewMaxDays * 86_400_000;
 const CHECK_MS = AUTO_REPLY_TIMING.checkEveryMin * 60_000;
 const REVIEW_MAX_AGE = AUTO_REPLY_TIMING.reviewMaxDays * 86_400_000;
 
@@ -59,7 +60,7 @@ export function autoReplyAt(collectedAt: Date) {
   return Math.ceil(t / CHECK_MS) * CHECK_MS;
 }
 
-/** 댓글 자동 답글 차례인지: 켠 뒤에 달렸고, 가져오고 10분이 지났고, 3시간 넘게 늦지 않은 것 */
+/** 댓글 자동 답글 차례인지: 켠 뒤에 달렸고, 가져오고 10분이 지났고, 가져온 지 30일 안인 것 */
 export function commentAutoDue(
   collectedAt: Date,
   writtenAt: Date,

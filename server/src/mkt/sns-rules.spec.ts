@@ -74,7 +74,7 @@ describe('자동 답글 시각 (가져오고 10분 뒤 첫 10분 칸)', () => {
       new Date(autoReplyAt(new Date('2026-12-30T10:00:00Z'))).toISOString(),
     ).toBe('2026-12-30T10:10:00.000Z');
   });
-  it('commentAutoDue: 10분 전에는 안 달고, 3시간 넘게 늦으면 안 단다', () => {
+  it('commentAutoDue: 10분 전에는 안 달고, 3시간 늦어도 달고, 30일 넘으면 안 단다', () => {
     const w = new Date('2026-12-30T09:40:00Z');
     const since = '2026-12-30T09:00:00Z';
     expect(commentAutoDue(got, w, got.getTime() + 9 * min, since)).toBe(false);
@@ -84,6 +84,14 @@ describe('자동 답글 시각 (가져오고 10분 뒤 첫 10분 칸)', () => {
         got,
         w,
         got.getTime() + 10 * min + 3 * 3600_000 + 1,
+        since,
+      ),
+    ).toBe(true);
+    expect(
+      commentAutoDue(
+        got,
+        w,
+        got.getTime() + 10 * min + 30 * 86_400_000 + 1,
         since,
       ),
     ).toBe(false);

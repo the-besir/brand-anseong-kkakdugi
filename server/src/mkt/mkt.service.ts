@@ -195,7 +195,11 @@ export class MktService implements OnModuleInit {
     const on = st.nvAuto ?? {};
     const L = await this.prisma.review.findMany({
       where: {
-        storeId: { in: Object.keys(on) },
+        // 매장마다 켠 뒤에 잡힌 리뷰만 (켜기 전 리뷰 100건이 앞을 막지 않게 조회에서 거른다)
+        OR: Object.entries(on).map(([storeId, since]) => ({
+          storeId,
+          firstSeenAt: { gte: new Date(since) },
+        })),
         replyStatus: { in: ['none', 'drafting'] },
         firstSeenAt: {
           gte: new Date(now - AUTO_REPLY_TIMING.reviewMaxDays * DAY),
@@ -283,7 +287,13 @@ export class MktService implements OnModuleInit {
     const target = commentTargetOf(st.commentTarget);
     const L = await this.prisma.comment.findMany({
       where: {
-        channel: { in: Object.keys(on) },
+        // 채널마다 켠 뒤에 달린 것만 (30일 창 안의 옛 댓글 100건이 앞을 막지 않게 조회에서 거른다)
+        OR: Object.entries(on)
+          .filter(([, since]) => !!since)
+          .map(([channel, since]) => ({
+            channel,
+            writtenAt: { gte: new Date(since) },
+          })),
         replyStatus: { in: ['none', 'drafting'] },
         needsHq: false,
         firstSeenAt: {
@@ -833,7 +843,7 @@ export class MktService implements OnModuleInit {
     auto?: MktSettings,
   ): InboxItem {
     const s = sentiment(c.body);
-    // 자동 답글 예정 시각: 켠 채널 · 켠 뒤 달린 댓글 · 대상에 들고, 가져오고 3시간 넘게 지나지 않았을 때
+    // 자동 답글 예정 시각: 켠 채널 · 켠 뒤 달린 댓글 · 대상에 들고, 가져온 지 30일 안일 때
     const at = autoReplyAt(c.firstSeenAt);
     const since = auto?.snsAuto?.[c.channel === 'th' ? 'th' : 'ig'];
     const autoAt =
