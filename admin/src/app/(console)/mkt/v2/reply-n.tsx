@@ -134,7 +134,14 @@ const replyWhen = (iso: string | null) => {
 };
 /** byReply: '게시됨'에서는 답글 단 순서로 (방금 올린 답글이 옛 리뷰 사이에 묻히지 않게) */
 function sorted(L: InboxItem[], s: Sort, byReply = false) {
-  const at = (x: InboxItem) => (byReply ? (repliedOf(x) ?? '') : (x.at ?? ''));
+  // 게시됨: 답글 단 때 순 (오래된 순만 거꾸로). 답글 단 때를 모르는 것(네이버에서 직접 단 옛 답글)은 늘 맨 뒤
+  if (byReply) {
+    const r = (x: InboxItem) => repliedOf(x) ?? '';
+    return [...L].sort((a, b) =>
+      !r(a) !== !r(b) ? (r(a) ? -1 : 1) : s === 'old' ? r(a).localeCompare(r(b)) : r(b).localeCompare(r(a)),
+    );
+  }
+  const at = (x: InboxItem) => x.at ?? '';
   return [...L].sort((a, b) =>
     s === 'new'
       ? at(b).localeCompare(at(a))
