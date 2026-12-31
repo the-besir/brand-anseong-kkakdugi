@@ -287,6 +287,10 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
   const chs = CH.map((c) => c[0]).filter((c) => s.ch[c] && can[c]);
   const thOn = chs.includes('th');
   const igOn = chs.includes('ig') || chs.includes('reel');
+  /** 스토리만 고름: 글이 어디에도 안 붙는다 */
+  const storyOnly = chs.length > 0 && chs.every((c) => c === 'story');
+  /** 스토리와 같이 올라가는 다른 방식 */
+  const withStory = chs.includes('story') ? chs.filter((c) => c !== 'story') : [];
   // 고른 매장 가운데 연결된 곳이 하나라도 있는 채널만 탭 · 요약에 보인다
   const thHas = !sel.length || sel.some((x) => x.th);
   const igHas = !sel.length || sel.some((x) => x.ig);
@@ -713,6 +717,19 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
           <Pick key={c} on={s.ch[c] && can[c]} disabled={!can[c]} title={t} sub={hint[c]} check={ic('check')} onClick={() => patch((o) => ({ ch: { ...o.ch, [c]: !o.ch[c] } }))} />
         ))}
       </div>
+      {storyOnly ? (
+        <p className="pc-note">
+          {ic('alert', true)}
+          <span>스토리는 글 없이 첫 번째 사진 · 영상 1개만 올라가요.</span>
+        </p>
+      ) : withStory.length ? (
+        <p className="pc-note">
+          {ic('alert', true)}
+          <span>
+            스토리와 함께 <b>{withStory.map((c) => CH.find((x) => x[0] === c)![1]).join(' · ')}</b>에도 올라가요. 글은 {withStory.map(chKo).join(' · ')}에만 붙고, 스토리는 사진 · 영상만 올라가요.
+          </span>
+        </p>
+      ) : null}
       {noteOf(noIg, 'ig')}
       {noteOf(noTh, 'th')}
     </section>
@@ -722,7 +739,12 @@ export function PostComposer({ a, initial, memo }: { a: PcAdapter; /** 고치려
   const maxLen = Math.max(0, ...lens);
   const shown = all || sel.length <= FEW ? sel : sel.slice(0, FEW - 1);
   const nEd = sel.filter(edited).length;
-  const text = (
+  const text = storyOnly ? (
+    <section className="pc-sec" id="pc-s3">
+      {step(3, '글', true)}
+      <p className="pc-sub">스토리에는 글이 붙지 않아요. 글을 같이 올리려면 올리는 방식에서 인스타 피드나 스레드를 골라 주세요.</p>
+    </section>
+  ) : (
     <section className="pc-sec" id="pc-s3">
       {step(3, '글', !!s.txt.trim() || !!s.th?.trim())}
       <div className="pc-aibox">

@@ -10,7 +10,8 @@ export const emptyState = (): PcState => ({
   savedAt: 0,
   md: [],
   sel: [],
-  ch: { ig: true, reel: true, story: false, th: true },
+  // 스레드는 처음에 꺼 둔다. 스토리만 고르려다 스레드까지 올라가는 일이 있었다 (2026-12-31)
+  ch: { ig: true, reel: true, story: false, th: false },
   memo: '',
   txt: '',
   th: null,
