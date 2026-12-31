@@ -901,7 +901,14 @@ export class MktService implements OnModuleInit {
                 : await notClosedStoreId(this.prisma)),
               ...(statusIn ? { replyStatus: { in: statusIn } } : {}),
             },
-            orderBy: [{ writtenAt: 'desc' }, { firstSeenAt: 'desc' }],
+            // 게시됨은 답글 단 순서로 (방금 올린 답글이 옛 리뷰 사이에 묻히지 않게)
+            orderBy:
+              f === 'done'
+                ? [
+                    { repliedAt: { sort: 'desc', nulls: 'last' } },
+                    { writtenAt: 'desc' },
+                  ]
+                : [{ writtenAt: 'desc' }, { firstSeenAt: 'desc' }],
             take: limit,
           })
         : [],
@@ -920,7 +927,13 @@ export class MktService implements OnModuleInit {
                   }
                 : {}),
             },
-            orderBy: { writtenAt: 'desc' },
+            orderBy:
+              f === 'done'
+                ? [
+                    { repliedAt: { sort: 'desc', nulls: 'last' } },
+                    { writtenAt: 'desc' },
+                  ]
+                : { writtenAt: 'desc' },
             take: limit,
           })
         : [],
@@ -957,9 +970,9 @@ export class MktService implements OnModuleInit {
       ),
     ];
     if (q.sent) items = items.filter((x) => x.sent === q.sent);
-    return items
-      .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
-      .slice(0, limit);
+    const key = (x: InboxItem) =>
+      f === 'done' ? (x.repliedAt ?? '') : (x.at ?? '');
+    return items.sort((a, b) => key(b).localeCompare(key(a))).slice(0, limit);
   }
 
   private parseId(id: string) {

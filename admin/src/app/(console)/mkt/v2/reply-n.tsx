@@ -124,8 +124,11 @@ const rank = (x: InboxItem) =>
         : x.ai === 'mix'
           ? 3
           : 4;
-function sorted(L: InboxItem[], s: Sort) {
-  const at = (x: InboxItem) => x.at ?? '';
+/** 게시됨에 답글 단 시각 (네이버에서 사장님이 직접 단 답글은 시각을 몰라 없음) */
+const repliedOf = (x: InboxItem) => (x.replyStatus === 'posted' ? x.repliedAt : null);
+/** byReply: '게시됨'에서는 답글 단 순서로 (방금 올린 답글이 옛 리뷰 사이에 묻히지 않게) */
+function sorted(L: InboxItem[], s: Sort, byReply = false) {
+  const at = (x: InboxItem) => (byReply ? (repliedOf(x) ?? '') : (x.at ?? ''));
   return [...L].sort((a, b) =>
     s === 'new'
       ? at(b).localeCompare(at(a))
@@ -234,7 +237,9 @@ function Editor({
   const hint = r.locked
     ? x.replyStatus === 'pending'
       ? '승인함에서 기다리는 중이라 고칠 수 없어요'
-      : '게시된 답글이에요'
+      : repliedOf(x)
+        ? `${dtShort(repliedOf(x))}에 게시된 답글이에요`
+        : '게시된 답글이에요'
     : r.retry
       ? '자동 등록이 실패해 직접 등록한 답글이에요'
       : '말투대로 AI 초안을 넣고 고쳐도 돼요';
@@ -502,7 +507,7 @@ export function ReplyN() {
   };
 
   // 화면의 '답글 필요' 중 초안이 없는 것을 차례로 AI 초안 (한 번에 10건까지, 하나씩 순서대로)
-  const L = useMemo(() => (items ? sorted(items, sort) : null), [items, sort]);
+  const L = useMemo(() => (items ? sorted(items, sort, f === 'done') : null), [items, sort, f]);
   const [bulk, setBulk] = useState<{ n: number; done: number } | null>(null);
   const draftAll = async () => {
     const T = (L ?? []).filter((x) => x.replyStatus === 'none').slice(0, 10);
@@ -960,7 +965,7 @@ export function ReplyN() {
                         {CH_NAME[x.ch].split(' ')[0]} · {x.author ?? '익명'}
                         {x.rating ? ` · ★${x.rating}` : ''}
                       </span>
-                      <em>{agoText(x.at)}</em>
+                      <em>{repliedOf(x) ? `답글 ${agoText(repliedOf(x))}` : agoText(x.at)}</em>
                     </span>
                     <span className="p">{x.body}</span>
                     <Tags x={x} />
@@ -1084,6 +1089,7 @@ function Detail({
           <p>
             {x.author ?? '익명'}
             {x.rating ? ` · ★${x.rating}` : ''} · {dtShort(x.at)}
+            {repliedOf(x) ? ` · 답글 ${dtShort(repliedOf(x))}` : ''}
             {w != null ? ` · ${w ? `${w}일째 기다림` : '오늘 들어옴'}` : ''}
           </p>
         </div>
@@ -1144,6 +1150,7 @@ function Cards({
                   <span>
                     {CH_NAME[x.ch]} · {x.author ?? '익명'}
                     {x.rating ? ` · ★${x.rating}` : ''} · {dtShort(x.at)}
+                    {repliedOf(x) ? ` · 답글 ${dtShort(repliedOf(x))}` : ''}
                   </span>
                 </p>
                 <Tags x={x} />
