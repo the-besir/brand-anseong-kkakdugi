@@ -86,6 +86,8 @@ interface ReviewIn {
   visitedAt?: string | null;
   writtenAt?: string | null;
   reply?: string | null;
+  /** 네이버에 사장님 답글을 단 시각 (ISO, 날짜만 알면 그날 0시). 예전 수집기는 없음 */
+  replyAt?: string | null;
   visitCount?: number | null;
   visitTags?: string[] | null;
   origin?: string | null;
@@ -1387,6 +1389,7 @@ export class CollectorService {
           : null,
         replyBody: x.reply?.trim() || null,
         replyStatus: x.reply?.trim() ? 'posted' : 'none',
+        repliedAt: x.reply?.trim() ? replyAtOf(x) : null,
         ...visitOf(x),
       })),
       skipDuplicates: true,
@@ -1424,13 +1427,30 @@ export class CollectorService {
         data: {
           replyStatus: 'posted',
           replyBody: x.reply!.trim(),
-          repliedAt: new Date(),
+          repliedAt: replyAtOf(x) ?? new Date(),
         },
+      });
+    // 답글 단 시각을 몰랐던 게시됨 리뷰(사장님이 네이버에서 직접 단 답글)는 네이버 날짜로 채운다
+    for (const x of rows.filter((y) => y.reply?.trim() && replyAtOf(y)))
+      await this.prisma.review.updateMany({
+        where: {
+          source: 'naver_place',
+          externalId: String(x.externalId),
+          replyStatus: 'posted',
+          repliedAt: null,
+        },
+        data: { repliedAt: replyAtOf(x) },
       });
     if (r.count)
       this.logger.log(`네이버 리뷰 ${r.count}건 새로 저장 (${storeId})`);
     return { added: r.count, seen: rows.length };
   }
+}
+
+/** 수집기가 읽은 네이버 답글 시각 (없거나 이상하면 null) */
+function replyAtOf(x: ReviewIn) {
+  const t = x.replyAt ? Date.parse(x.replyAt) : NaN;
+  return Number.isNaN(t) ? null : new Date(t);
 }
 
 /** 수집기 리뷰 → 방문 정보 칸 (고객 분석) */
