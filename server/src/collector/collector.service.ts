@@ -230,10 +230,13 @@ export class CollectorService {
         }
         params = { ...(j.params as object), name, phone: a.username };
       }
-      if (LOGIN_JOBS.includes(j.kind)) {
+      // 로그인 작업에만 비밀번호를 붙인다. 로그인 확인(session-check) · 연동 확인(bizes)은 LOGIN_JOBS(상태 보기용)에 있지만
+      // 로그인 종류가 없어서, 예전엔 여기서 계정을 찾다 500 이 나 맥미니가 작업을 못 받았다 (2027-01-01)
+      const lk = kindOfLoginJob(j.kind);
+      if (lk) {
         // 비밀번호는 작업에 저장하지 않고, 넘겨줄 때만 붙인다
         const cred = await this.loginCred(
-          kindOfLoginJob(j.kind)!,
+          lk,
           String((j.params as { scope?: string })?.scope ?? ''),
         );
         if (!cred && !(j.params as { manual?: boolean })?.manual) {
