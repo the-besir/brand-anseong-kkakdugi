@@ -74,7 +74,8 @@
   isolation: isolate;
 }
 html[data-tb] .tb .tb-area-map {
-  position: absolute;
+  /* 네이버 지도가 칸에 position: relative 를 직접 넣어서 높이가 0이 되므로 !important */
+  position: absolute !important;
   inset: 0;
   background: var(--cool-100) !important;
   font-family: var(--tb-font) !important;
