@@ -1195,8 +1195,14 @@ function NvBizBox({
           아이디를 매장 플레이스 주소와 맞춰 봐요.
         </p>
       )}
-      {nv?.last?.status === 'FAILED' && nv.last.error ? (
-        <p className="tb-mka-msg is-risk">{nv.last.error}</p>
+      {!busy && nv?.last?.status === 'FAILED' && nv.last.error ? (
+        <p className="tb-mka-msg is-risk">
+          마지막 확인 실패
+          {nv.last.finishedAt ? ` (${dt(nv.last.finishedAt)})` : ''}:{' '}
+          {/^리스 만료/.test(nv.last.error)
+            ? '맥미니가 5분 안에 결과를 보내지 않았어요. 맥미니 수집기가 멈췄거나 네이버 창이 응답하지 않는 상태예요'
+            : nv.last.error}
+        </p>
       ) : null}
       <div className="tb-mka-row">
         <button
