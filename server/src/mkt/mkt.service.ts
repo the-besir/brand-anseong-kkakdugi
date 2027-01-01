@@ -128,7 +128,12 @@ export interface InboxItem {
   autoAt?: string | null;
   /** 사람이 '직접 등록함'으로 게시됨을 만든 것 (되돌릴 수 있다) */
   manual?: boolean;
+  /** 네이버 리뷰: 개발사 계정이 이 매장 플레이스를 관리하는지 (연동). false 면 답글을 올릴 수 없다. 확인 전이면 null */
+  nvLinked?: boolean | null;
 }
+
+const NV_NOT_LINKED =
+  '이 매장은 네이버 플레이스가 연동되지 않았어요. 사장님이 스마트플레이스에서 개발사 계정을 초대하고, 계정 연결에서 플레이스 연동 확인을 눌러 주세요.';
 
 /** 마케팅: 리뷰 · 댓글 수신함, 답글 승인, 지표, SNS 계정 (기존 본사앱 viewMkt) */
 @Injectable()
@@ -215,7 +220,10 @@ export class MktService implements OnModuleInit {
       take: 100,
     });
     const target = reviewTargetOf(st.reviewTarget);
+    // 연동 안 된 매장은 건너뛴다 (올려도 '관리자로 등록돼 있지 않아요'로 실패한다). 연동되면 그때부터 단다
+    const linked = await this.nvLinked();
     const due = L.filter((r) => {
+      if (linked && !linked.has(r.storeId)) return false;
       const at = reviewAutoAt(r, now, on[r.storeId]);
       return at != null && at <= now && this.reviewAutoOk(r, target);
     }).slice(0, 20);
@@ -549,8 +557,35 @@ export class MktService implements OnModuleInit {
    * 매장 정보의 네이버 플레이스 주소(placeIdOf) + 그 매장을 관리하는 스마트플레이스 계정의 맥미니 로그인
    * (매장 계정을 넣어 뒀으면 그 계정, 아니면 본사 계정 하나. collector.smartplaceProfile 과 같은 규칙)
    */
+  /**
+   * 네이버 플레이스가 연동된 매장 (개발사 계정이 가져올 수 있는 플레이스, 계정 연결 '플레이스 연동 확인' 결과).
+   * 한 번도 확인하지 않았으면 null (막지 않는다)
+   */
+  private async nvLinked(): Promise<Set<string> | null> {
+    const [saved, stores] = await Promise.all([
+      this.prisma.setting.findUnique({ where: { key: 'naver.bizes' } }),
+      this.prisma.store.findMany({
+        select: { id: true, name: true, links: true },
+      }),
+    ]);
+    const v = saved?.value as { bizes?: { placeId?: string }[] } | null;
+    if (!v?.bizes) return null;
+    const ids = new Set(v.bizes.map((b) => b.placeId).filter(Boolean));
+    return new Set(
+      stores
+        .filter((s) => {
+          const pid = placeIdOf({
+            name: s.name,
+            links: s.links as Record<string, string> | null,
+          });
+          return !!pid && ids.has(pid);
+        })
+        .map((s) => s.id),
+    );
+  }
+
   async nvAutoStores() {
-    const [stores, accts, st] = await Promise.all([
+    const [stores, accts, st, linked] = await Promise.all([
       this.prisma.store.findMany({
         where: { type: { not: 'PARTNER' }, status: { not: 'CLOSED' } },
         select: { id: true, name: true, links: true },
@@ -560,6 +595,7 @@ export class MktService implements OnModuleInit {
         select: { scope: true, username: true, status: true },
       }),
       this.settings(),
+      this.nvLinked(),
     ]);
     const by = new Map(accts.map((a) => [a.scope, a]));
     const hq = by.get('hq');
@@ -582,12 +618,15 @@ export class MktService implements OnModuleInit {
               : acc.status === 'expired'
                 ? '맥미니 스마트플레이스 로그인이 풀렸어요'
                 : '맥미니에 스마트플레이스 로그인이 안 돼 있어요'
-            : null;
+            : linked && !linked.has(s.id)
+              ? '네이버 플레이스가 연동되지 않았어요 (개발사 계정 초대 필요)'
+              : null;
       return {
         storeId: s.id,
         place,
         account,
         login,
+        linked: linked ? linked.has(s.id) : null,
         ok: !why,
         why,
         on: !!st.nvAuto?.[s.id],
@@ -986,6 +1025,13 @@ export class MktService implements OnModuleInit {
       items.filter((x) => x.replyStatus === 'posted').map((x) => x.id),
     );
     items = items.map((x) => (manual.has(x.id) ? { ...x, manual: true } : x));
+    const linked = await this.nvLinked();
+    if (linked)
+      items = items.map((x) =>
+        x.ch === 'nv' && x.storeId
+          ? { ...x, nvLinked: linked.has(x.storeId) }
+          : x,
+      );
     if (q.sent) items = items.filter((x) => x.sent === q.sent);
     const key = (x: InboxItem) =>
       f === 'done' ? (x.repliedAt ?? '') : (x.at ?? '');
@@ -1353,6 +1399,9 @@ export class MktService implements OnModuleInit {
     let r: unknown;
     if (x.kind === 'review') {
       const rv = x.row as Review;
+      const linked = await this.nvLinked();
+      if (linked && !linked.has(rv.storeId))
+        throw new BadRequestException(NV_NOT_LINKED);
       const twin = (await this.twinsOf([rv])).get(rv.id);
       if (twin)
         throw new BadRequestException(
@@ -1402,6 +1451,8 @@ export class MktService implements OnModuleInit {
     const p = a.payload as { id: string; body: string };
     const r = await this.prisma.review.findUnique({ where: { id: p.id } });
     if (!r) throw new Error('리뷰가 지워졌어요.');
+    const linked = await this.nvLinked();
+    if (linked && !linked.has(r.storeId)) throw new Error(NV_NOT_LINKED);
     const { autoPost } = await this.settings();
     await this.prisma.review.update({
       where: { id: r.id },

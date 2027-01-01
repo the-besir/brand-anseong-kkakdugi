@@ -214,6 +214,8 @@ export interface InboxItem {
   autoAt?: string | null;
   /** 사람이 '직접 등록함'으로 게시됨을 만든 것 (되돌릴 수 있다) */
   manual?: boolean;
+  /** 네이버 리뷰: 플레이스 연동 여부 (false 면 답글을 올릴 수 없다, 확인 전이면 null) */
+  nvLinked?: boolean | null;
 }
 
 /** 마케팅 첫 화면 숫자 (탭끼리 같이 쓴다) */

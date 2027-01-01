@@ -290,6 +290,8 @@ function Editor({
 }) {
   const id = useId();
   const r = useReply(x, onChanged);
+  // 네이버 리뷰인데 플레이스가 연동되지 않은 매장: 올리기를 막고 알려 준다 (리뷰는 공개 화면에서 그대로 가져온다)
+  const noLink = x.ch === 'nv' && x.nvLinked === false;
   const { v, busy, drafting } = r;
   const tries = useAttempts(x);
   const lastFail = tries?.find((a) => a.state === '실패' || a.state === '성공' || a.state === '이미 답글 있음');
@@ -404,7 +406,8 @@ function Editor({
           <button
             type="button"
             className="tb-btn tb-btn-pri"
-            disabled={busy || drafting || !v.trim()}
+            disabled={busy || drafting || !v.trim() || noLink}
+            title={noLink ? '플레이스가 연동되지 않아 올릴 수 없어요' : undefined}
             onClick={() =>
               void r.call(
                 'post',
@@ -419,6 +422,12 @@ function Editor({
           </button>
         ) : null}
       </div>
+      {noLink ? (
+        <p className="tb-mkt-rp-note">
+          이 매장은 네이버 플레이스가 연동되지 않아 답글을 올릴 수 없어요. 초안을 쓰고 복사는 할 수 있어요.
+          사장님이 스마트플레이스에서 개발사 계정을 초대하면 계정 연결에서 플레이스 연동 확인을 눌러 주세요.
+        </p>
+      ) : null}
       {tries ? <Attempts L={tries} /> : null}
     </div>
   );
