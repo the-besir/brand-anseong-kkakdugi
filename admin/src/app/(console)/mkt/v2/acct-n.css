@@ -179,7 +179,8 @@
   background: var(--tb-hover);
   color: var(--tb-text);
 }
-.tb .tb-mka-chk.is-busy svg {
+.tb .tb-mka-chk.is-busy svg,
+.tb .tb-mka-rf.is-busy svg {
   animation: tb-mka-spin 1s linear infinite;
 }
 @keyframes tb-mka-spin {
@@ -188,7 +189,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tb .tb-mka-chk.is-busy svg {
+  .tb .tb-mka-chk.is-busy svg,
+  .tb .tb-mka-rf.is-busy svg {
     animation: none;
   }
   .tb .tb-mka-chk.is-busy {

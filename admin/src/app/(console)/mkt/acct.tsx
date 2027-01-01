@@ -36,13 +36,17 @@ export function useConns(onLinked: (l: Linked[]) => void) {
   const [list, setList] = useState<Conn[]>([]);
   const [ready, setReady] = useState(false); // 첫 불러오기가 끝났는지 (실패해도 끝)
   const [inp, setInp] = useState<Record<string, { u?: string; p?: string; t?: string }>>({});
-  const load = useCallback(() => {
-    api<Conn[]>('connections')
-      .then(setList)
-      .catch((e: Error) => toast(e.message))
-      .finally(() => setReady(true));
-  }, []);
-  useEffect(load, [load]);
+  const load = useCallback(
+    () =>
+      api<Conn[]>('connections')
+        .then(setList)
+        .catch((e: Error) => toast(e.message))
+        .finally(() => setReady(true)),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
   const get = (scope: string, kind: Kind) => list.find((c) => c.scope === scope && c.kind === kind);
   const val = (scope: string, kind: Kind) => inp[k$(scope, kind)] ?? {};
   const set = (scope: string, kind: Kind, v: { u?: string; p?: string; t?: string }) =>

@@ -173,6 +173,18 @@ export function AcctN({
   const col = useCollector();
   const [nvKey, setNvKey] = useState(0);
   const nv = useNvBiz(nvKey);
+  // 새로고침: 계정 · 맥미니 로그인 · 플레이스 연동을 다시 받는다. 너무 빨리 끝나도 누른 게 보이게 잠깐 돌린다
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    setMacKey((x) => x + 1);
+    setNvKey((x) => x + 1);
+    await Promise.all([
+      C.load(),
+      new Promise((r) => setTimeout(r, 600)),
+    ]);
+    setRefreshing(false);
+  };
   const M = useAcctModel(S, C, nv);
   const [open, setOpen] = useState<{ id: string; k: Ch } | null>(null);
   const [acts, setActs] = useState<HTMLElement | null>(null);
@@ -266,14 +278,13 @@ export function AcctN({
           {sync}
           <button
             type="button"
-            className="tb-btn"
-            onClick={() => {
-              C.load();
-              setMacKey((x) => x + 1);
-            }}
+            className={`tb-btn tb-mka-rf${refreshing ? ' is-busy' : ''}`}
+            disabled={refreshing}
+            aria-busy={refreshing}
+            onClick={() => void refresh()}
           >
             <Icon name="refresh" size={16} />
-            새로고침
+            {refreshing ? '불러오는 중' : '새로고침'}
           </button>
         </div>
       </div>
