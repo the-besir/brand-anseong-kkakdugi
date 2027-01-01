@@ -289,9 +289,16 @@ function FlowEmpty() {
 }
 
 function FlowHero({ F }: { F: FlowM }) {
-  if (!F.K || !F.HS) return <FlowEmpty />;
-  const { K, HS } = F;
-  const pm = ((Number(F.ym.slice(5)) + 10) % 12) + 1;
+  const { HS } = F;
+  // 매달 1일은 이번 달 일매출이 아직 없다(어제가 지난달). 빈 칸 대신 지난달 마감 매출을 보여 준다
+  const closed = !F.K && !!HS && HS.ym < F.ym;
+  const K =
+    F.K ??
+    (closed && HS
+      ? { mtd: HS.mtd, dd: 0, label: `${HS.M}월 매출 (마감)`, mom: HS.pm ? HS.mtd / HS.pm - 1 : null, yoy: null, n: HS.nSt }
+      : null);
+  if (!K || !HS) return <FlowEmpty />;
+  const pm = (((closed ? HS.M : Number(F.ym.slice(5))) + 10) % 12) + 1;
   return (
     <TbPanel className="tb-hero tb-dash-flow">
       <div className="tb-hero-k">
@@ -302,7 +309,7 @@ function FlowHero({ F }: { F: FlowM }) {
           </p>
           <p className="tb-hero-d">
             <TbDelta chip v={pct(K.mom)} />
-            <span>{pm}월 같은 기간 대비</span>
+            <span>{closed ? `${pm}월 대비` : `${pm}월 같은 기간 대비`}</span>
           </p>
         </div>
         <dl className="tb-kv">
