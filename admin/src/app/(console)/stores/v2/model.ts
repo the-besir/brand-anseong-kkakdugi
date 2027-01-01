@@ -20,7 +20,7 @@ export interface Store {
   hours: string | null;
   /** 게시물 {지역} */
   region?: string | null;
-  /** 게시물 {동네}, 쉼표로 여러 개 */
+  /** 예전 게시물 {동네} (2027-01-01 부터 안 씀, {동네} 도 지역으로 바뀐다) */
   hoods?: string | null;
   links: { place?: string; insta?: string; blog?: string; kakao?: string; threads?: string } | null;
   profile: { holiday?: string | null; delivery?: string | null; sido?: string | null; sigungu?: string | null } | null;

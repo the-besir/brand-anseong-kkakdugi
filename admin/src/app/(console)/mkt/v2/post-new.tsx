@@ -49,7 +49,7 @@ import { dtKo } from '../post';
  * 서버는 칸(post · reel · story · th)마다 미디어를 받으므로 넣은 것을 칸마다 나눠 보낸다 (toSlots).
  */
 
-const VARS = ['매장', '지역', '동네', '영업시간'];
+const VARS = ['매장', '지역', '영업시간'];
 const MAX_MD = 10;
 /** 글 끝의 해시태그 줄은 뺀다 (따로 붙인다) */
 export const capBody = (c: string) => {

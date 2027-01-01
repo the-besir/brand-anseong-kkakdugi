@@ -25,7 +25,7 @@ export interface Store {
   hours: string | null;
   /** 매장 관리 › 지역 (게시물 {지역}) */
   region?: string | null;
-  /** 매장 관리 › 동네, 쉼표로 여러 개 (게시물 {동네} · {동네2}) */
+  /** 예전 매장 관리 › 동네 (2027-01-01 부터 안 씀, 게시물 {동네} 도 지역으로 바뀐다) */
   hoods?: string | null;
   links: {
     place?: string;

@@ -293,7 +293,6 @@ function StoreForm({ f, set, ro }: { f: Draft; set: (p: Draft) => void; ro: bool
           {inp('phone', partner ? '회사 전화' : '매장 전화', { type: 'tel' })}
           {inp('hours', '영업시간', { ph: '예: 11:00 - 22:00' })}
           {partner ? null : inp('region', '지역', { ph: '예: 안성', hint: '게시물 {지역}' })}
-          {partner ? null : inp('hoods', '동네', { ph: '예: 아양동, 안성시내', hint: '게시물 {동네} · 쉼표로 여러 개' })}
           {inp('closeNote', '폐업 · 상태 메모', { wide: true, ph: '확인 필요 · 폐업일 때 이유를 적어 두면 목록에 보여요' })}
         </div>
       </section>

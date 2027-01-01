@@ -31,7 +31,7 @@ export class StoreDto {
   @IsOptional() @IsString() hours?: string;
   /** 게시물 {지역} (예: 안성) */
   @IsOptional() @IsString() @MaxLength(30) region?: string;
-  /** 게시물 {동네}, 쉼표로 여러 개 */
+  /** 예전 게시물 {동네} (2027-01-01 부터 안 씀, {동네} 도 지역으로 바뀐다) */
   @IsOptional() @IsString() @MaxLength(100) hoods?: string;
   @IsOptional()
   @IsArray()

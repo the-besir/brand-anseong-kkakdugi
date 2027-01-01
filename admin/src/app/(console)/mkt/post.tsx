@@ -106,10 +106,10 @@ const PST_LOC: Record<string, [string, string[]]> = {
   진사리점: ['공도', ['안성', '평택']],
 };
 export const PST_BASE =
-  '{지역} 오늘 점심 뭐 먹을지 고민이면 쭈꾸미 어때요 🐙\n철판에서 지글지글 볶다가 불향 올라올 때 한 입, 마지막엔 깍두기볶음밥까지 꼭이에요.\n{동네} 근처면 가볍게 들르기 좋아요.\n\n📍 {매장}\n⏰ {영업시간}';
+  '{지역} 오늘 점심 뭐 먹을지 고민이면 쭈꾸미 어때요 🐙\n철판에서 지글지글 볶다가 불향 올라올 때 한 입, 마지막엔 깍두기볶음밥까지 꼭이에요.\n{지역} 근처면 가볍게 들르기 좋아요.\n\n📍 {매장}\n⏰ {영업시간}';
 /** 인스타는 게시물 하나에 해시태그를 5개까지만 받는다 */
 export const PST_TAG_MAX = 5;
-export const PST_TAGS = '#{지역}맛집 #{지역}쭈꾸미맛집 #{지역}점심맛집 #{동네}맛집 #안성깍두기';
+export const PST_TAGS = '#{지역}맛집 #{지역}쭈꾸미맛집 #{지역}점심맛집 #{지역}저녁맛집 #안성깍두기';
 /** '#a #b' 글 → ['a', 'b'] (# 없이, 겹치는 것 빼고) */
 export const pstTagList = (s: string | null | undefined): string[] => [
   ...new Set(
@@ -138,7 +138,7 @@ const PST_VAR = {
     '{지역} 퇴근길에 매콤한 거 당기는 날 있잖아요',
     '{지역}에서 쭈꾸미 생각나면 여기예요',
     '오늘 같은 날은 철판 쭈꾸미죠, {지역}',
-    '{동네} 근처 사시는 분들, 저녁 메뉴 정하셨어요?',
+    '{지역} 근처 사시는 분들, 저녁 메뉴 정하셨어요?',
     '{지역} 점심 메뉴 고민 끝, 오늘은 쭈꾸미요',
     '날 쌀쌀해지니까 {지역}에서 매콤한 쭈꾸미 생각나요',
     '{지역} 맘님들 오늘 저녁은 쉬어 가세요 🐙',
@@ -150,7 +150,7 @@ const PST_VAR = {
     '매운 거 잘 못 드시면 순한맛도 돼요. 아이들은 계란찜이랑 볶음밥 좋아해요.',
     '한 판 시켜서 나눠 먹고, 마무리 볶음밥까지 하면 딱 배불러요.',
   ],
-  cta: ['{동네} 근처면 가볍게 들르기 좋아요.', '오늘 저녁 어때요?', '퇴근하고 한 판 하러 오세요.', '점심시간에 가볍게 들러 주세요.', '친구랑, 가족이랑 오셔도 좋아요.'],
+  cta: ['{지역} 근처면 가볍게 들르기 좋아요.', '오늘 저녁 어때요?', '퇴근하고 한 판 하러 오세요.', '점심시간에 가볍게 들러 주세요.', '친구랑, 가족이랑 오셔도 좋아요.'],
 };
 
 const pstArea = (s?: Store) => {
@@ -179,18 +179,14 @@ export function pstTargets(open: Store[]): Target[] {
 export type Vars = Record<'매장' | '지역' | '동네' | '동네2' | '영업시간', string>;
 export function pstVars(t: Target): Vars {
   const s0 = t.hq ? t.stores.find((x) => x.name === '본점') || t.stores[0] : t.stores[0];
-  // 매장 관리에 적은 지역 · 동네가 먼저, 없으면 예전에 정해 둔 값(PST_LOC) · 주소의 시 · 군
-  const old = (s0 && PST_LOC[s0.name]) || [pstArea(s0), []];
-  const hoods = String(s0?.hoods ?? '')
-    .split(/[,，]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-  const L: [string, string[]] = [s0?.region?.trim() || old[0], hoods.length ? hoods : old[1]];
+  // 매장 관리에 적은 지역이 먼저, 없으면 예전에 정해 둔 값(PST_LOC) · 주소의 시 · 군.
+  // 동네는 쓰지 않는다 (2027-01-01): 예전 글 · 태그의 {동네} · {동네2} 도 지역으로 바뀐다
+  const area = s0?.region?.trim() || pstArea(s0);
   return {
     매장: '안성깍두기 ' + (t.hq ? '본점' : t.stores.map((x) => x.name).join(' · ')),
-    지역: L[0],
-    동네: L[1][0] || L[0],
-    동네2: L[1][1] || '',
+    지역: area,
+    동네: area,
+    동네2: area,
     영업시간: String(s0?.hours || '').trim(),
   };
 }
@@ -564,7 +560,7 @@ export function PostTab({ rows, onTab }: { rows: Store[] | null; onTab: (t: stri
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 12월 첫째 주 철판 쭈꾸미" style={{ width: '100%', margin: '4px 0 10px' }} />
         <label className="xs mut">기본 글 · 아래 단어를 넣으면 매장마다 자동으로 바뀌어요</label>
         <div className="row wrap" style={{ gap: 6, margin: '6px 0' }}>
-          {['매장', '지역', '동네', '영업시간'].map((k) => (
+          {['매장', '지역', '영업시간'].map((k) => (
             <button key={k} className="btn sm" onClick={() => ins(`{${k}}`)}>
               {`{${k}}`}
             </button>

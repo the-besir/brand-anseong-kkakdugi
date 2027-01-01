@@ -74,7 +74,7 @@ export class PostDraftDto {
 
 export class CaptionTargetDto {
   @IsString() @Length(1, 60) key!: string;
-  /** {매장, 지역, 동네, 동네2, 영업시간} */
+  /** {매장, 지역, 영업시간} (예전 {동네} · {동네2} 는 지역과 같은 값) */
   @IsObject() vars!: Record<string, string>;
 }
 
