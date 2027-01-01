@@ -92,6 +92,23 @@ html[data-theme='light'] .profile-pop {
   background: #fff;
   box-shadow: 0 16px 40px -12px rgba(16, 24, 40, 0.22);
 }
+/* 2차 화면(data-tb=n): 알림 · 내 정보 창은 화면과 같은 면 · 글자 색을 쓴다.
+ * 위의 '밝은 테마일 때만 흰 바탕' 규칙에 기대면, 테마 표시가 어긋날 때 밝은 화면 위에 검은 창 + 검은 글자가 된다
+ * (밝은 화면은 흰 면 · 진한 글자, 어두운 화면은 --white · --cool-900 이 뒤집혀 어두운 면 · 밝은 글자) */
+html[data-tb='n'][data-tb] .profile-pop {
+  background: var(--white, #fff);
+  color: var(--tb-text, #12161c);
+  border-color: var(--tb-line, rgba(127, 127, 127, 0.25));
+}
+html[data-tb='n'][data-tb] .nbell-it {
+  color: var(--tb-text, #12161c);
+}
+html[data-tb='n'][data-tb] .nbell-hd button {
+  color: var(--tb-text-2, inherit);
+}
+html[data-tb='n'][data-tb='n']:not([data-theme='dark']) .profile-pop {
+  box-shadow: 0 16px 40px -12px rgba(16, 24, 40, 0.22);
+}
 .profile-who {
   display: flex;
   flex-direction: column;
