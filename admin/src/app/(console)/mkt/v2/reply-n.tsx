@@ -126,12 +126,16 @@ const rank = (x: InboxItem) =>
           : 4;
 /** 게시됨에 답글 단 시각 (네이버에서 사장님이 직접 단 답글은 시각을 몰라 없음) */
 const repliedOf = (x: InboxItem) => (x.replyStatus === 'posted' ? x.repliedAt : null);
-/** 답글 단 때: 네이버에서 읽은 사장님 답글은 날짜만 알아(그날 0시로 저장) 날짜만 */
-const replyWhen = (iso: string | null) => {
+/** 연도까지: 2026. 8. 15. 09:00 (몇 해 지난 리뷰도 있어서 상세에는 늘 연도를 붙인다). 0시 정각이면 날짜만 */
+const dtYear = (iso: string | null | undefined) => {
   if (!iso) return '';
   const d = new Date(iso);
-  return d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 ? `${d.getMonth() + 1}/${d.getDate()}` : dtShort(iso);
+  const day = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+  if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) return day;
+  return `${day} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+/** 답글 단 때: 네이버에서 읽은 사장님 답글은 날짜만 알아(그날 0시로 저장) 날짜만 */
+const replyWhen = (iso: string | null) => dtYear(iso);
 /** byReply: '게시됨'에서는 답글 단 순서로 (방금 올린 답글이 옛 리뷰 사이에 묻히지 않게) */
 function sorted(L: InboxItem[], s: Sort, byReply = false) {
   // 게시됨: 답글 단 때 순 (오래된 순만 거꾸로). 답글 단 때를 모르는 것(네이버에서 직접 단 옛 답글)은 늘 맨 뒤
@@ -1115,7 +1119,7 @@ function Detail({
           </h3>
           <p>
             {x.author ?? '익명'}
-            {x.rating ? ` · ★${x.rating}` : ''} · {dtShort(x.at)}
+            {x.rating ? ` · ★${x.rating}` : ''} · {dtYear(x.at)}
             {repliedOf(x) ? ` · 답글 ${replyWhen(repliedOf(x))}` : ''}
             {w != null ? ` · ${w ? `${w}일째 기다림` : '오늘 들어옴'}` : ''}
           </p>
@@ -1176,7 +1180,7 @@ function Cards({
                   <b>{nameOf(x, S)}</b>
                   <span>
                     {CH_NAME[x.ch]} · {x.author ?? '익명'}
-                    {x.rating ? ` · ★${x.rating}` : ''} · {dtShort(x.at)}
+                    {x.rating ? ` · ★${x.rating}` : ''} · {dtYear(x.at)}
                     {repliedOf(x) ? ` · 답글 ${replyWhen(repliedOf(x))}` : ''}
                   </span>
                 </p>
