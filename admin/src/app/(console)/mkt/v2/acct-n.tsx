@@ -21,6 +21,7 @@ import {
   useAcctModel,
   useConns,
   useMacProfiles,
+  useNvBiz,
   type AcctModel,
   type Cell,
   type Ch,
@@ -29,6 +30,7 @@ import {
   type IgLoc,
   type IgPlace,
   type Kind,
+  type NvBiz,
   type Row,
   type SetLink,
 } from '../acct';
@@ -169,7 +171,9 @@ export function AcctN({
   const [macKey, setMacKey] = useState(0);
   const mac = useMacProfiles(macKey);
   const col = useCollector();
-  const M = useAcctModel(S, C);
+  const [nvKey, setNvKey] = useState(0);
+  const nv = useNvBiz(nvKey);
+  const M = useAcctModel(S, C, nv);
   const [open, setOpen] = useState<{ id: string; k: Ch } | null>(null);
   const [acts, setActs] = useState<HTMLElement | null>(null);
   useEffect(() => setActs(document.getElementById('top-acts')), []);
@@ -304,7 +308,12 @@ export function AcctN({
           S={S}
           C={C}
           mac={mac}
-          onMac={() => setMacKey((x) => x + 1)}
+          nv={nv}
+          onNv={() => setNvKey((x) => x + 1)}
+          onMac={() => {
+            setMacKey((x) => x + 1);
+            setNvKey((x) => x + 1);
+          }}
           onLink={setLink}
           onClose={() => setOpen(null)}
         />
@@ -331,7 +340,7 @@ function GridView({
   return (
     <TbSection
       title="매장별 연결"
-      note="칸을 누르면 넣거나 고쳐요 · 네이버 옆 ↻ 는 맥미니 로그인 확인"
+      note="칸을 누르면 넣거나 고쳐요 · 네이버는 본사 칸의 개발사 계정 하나로, 매장 칸은 그 계정이 플레이스를 관리하는지 보여 줘요 · ↻ 는 맥미니 로그인 확인"
     >
       {!rows.length ? (
         <MktEmpty head="매장이 없어요">
@@ -371,6 +380,7 @@ function GridView({
                       {v.label}
                     </button>
                     {x.k === 'naver_place' &&
+                    r.id === 'hq' &&
                     C.get(r.id, 'naver_place')?.username ? (
                       <NvCheck scope={r.id} name={nm(r)} onDone={C.load} />
                     ) : null}
@@ -659,6 +669,8 @@ function AcDialog({
   S,
   C,
   mac,
+  nv,
+  onNv,
   onMac,
   onLink,
   onClose,
@@ -669,6 +681,8 @@ function AcDialog({
   S: Store[];
   C: Conns;
   mac: Mac;
+  nv: NvBiz | null;
+  onNv: () => void;
   onMac: () => void;
   onLink: SetLink;
   onClose: () => void;
@@ -683,7 +697,9 @@ function AcDialog({
   const h = M.handle(r, k);
   const tokenable = k === 'instagram' || k === 'threads';
   const sharedIg = k === 'instagram' && shared(r.s);
-  const hasIdPw = k !== 'threads' && !sharedIg;
+  // 네이버는 본사 칸(개발사 계정)에만 아이디 · 비밀번호를 넣는다
+  const nvStore = k === 'naver_place' && r.id !== 'hq';
+  const hasIdPw = k !== 'threads' && !sharedIg && !nvStore;
   const dirty = v.u !== undefined || !!v.p;
   const def =
     k === 'instagram' ? ((h && h !== HQ_IG) || r.id === 'hq' ? h : '') : '';
@@ -830,17 +846,19 @@ function AcDialog({
       </>
     );
   else if (k === 'naver_place')
-    input = idpw(
-      r.id === 'hq' ? '본사 네이버 아이디' : '매장 네이버 아이디',
-      r.id === 'hq'
-        ? '본사 네이버 아이디'
-        : '매장 네이버 아이디 (없으면 비워 둠)',
-      r.id === 'hq'
-        ? '스마트플레이스 통합 계정'
-        : r.s?.links?.place
-          ? '플레이스 있음'
-          : undefined,
-    );
+    input =
+      r.id === 'hq' ? (
+        <>
+          {idpw(
+            '개발사 네이버 아이디',
+            '개발사 네이버 아이디',
+            '모든 매장 스마트플레이스를 이 계정 하나로',
+          )}
+          <NvBizBox nv={nv} S={S} onDone={onNv} />
+        </>
+      ) : (
+        <NvStoreBox r={r} nv={nv} hq={C.get('hq', 'naver_place')} />
+      );
   else
     input = idpw(
       '카카오 아이디',
@@ -849,7 +867,7 @@ function AcDialog({
     );
 
   const macKind =
-    k === 'naver_place' ||
+    (k === 'naver_place' && !nvStore) ||
     (k === 'instagram' &&
       !c?.hasToken &&
       !sharedIg &&
@@ -893,7 +911,7 @@ function AcDialog({
           </>
         ) : (
           <>
-            {c ? (
+            {c && !nvStore ? (
               <button
                 type="button"
                 className="tb-btn tb-btn-text tb-mka-off"
@@ -1045,6 +1063,144 @@ function IgOauthN({
   );
 }
 
+/** 매장 네이버 칸: 플레이스 아이디와, 개발사 계정이 이 플레이스를 관리하는지 */
+function NvStoreBox({
+  r,
+  nv,
+  hq,
+}: {
+  r: Row;
+  nv: NvBiz | null;
+  hq: Conn | undefined;
+}) {
+  const x = nv?.stores.find((y) => y.storeId === r.id);
+  const pid = x?.placeId ?? null;
+  const biz = pid ? nv?.bizes.find((b) => b.placeId === pid) : undefined;
+  return (
+    <div className="tb-mkt-fd">
+      <span className="tb-mkt-fl">
+        플레이스 연동
+        <small>
+          {pid ? `플레이스 아이디 ${pid}` : '아래 매장 링크에 플레이스 주소를 넣어 주세요'}
+        </small>
+      </span>
+      {!hq?.username ? (
+        <p className="tb-mka-note">
+          본사 칸에 개발사 네이버 계정을 먼저 넣어 주세요.
+        </p>
+      ) : !pid ? (
+        <p className="tb-mka-note">
+          플레이스 주소가 있어야 이 매장 리뷰를 가져오고 답글을 달 수 있어요.
+        </p>
+      ) : x?.managed === true ? (
+        <p className="tb-mka-note">
+          <Stat t="ok">연동됨</Stat> {biz?.name ?? ''} · 리뷰 답글을
+          개발사 계정({hq.username})으로 달아요.
+        </p>
+      ) : x?.managed === false ? (
+        <p className="tb-mka-note">
+          <Stat t="risk">연동 안 됨</Stat> 개발사 계정({hq.username})이 이
+          플레이스를 관리하지 않아요. 사장님이 스마트플레이스 → 업체 정보 →
+          멤버 관리에서 개발사 계정을 주인 또는 관리자로 초대하면, 본사 칸의
+          &apos;연동 확인&apos;을 다시 눌러 주세요.
+        </p>
+      ) : (
+        <p className="tb-mka-note">
+          <Stat t="warn">확인 전</Stat> 본사 칸에서 &apos;관리 업체
+          확인&apos;을 눌러 주세요.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** 본사 네이버 칸: 개발사 계정이 관리하는 업체를 맥미니로 읽어 와 매장과 맞춰 본다 */
+function NvBizBox({
+  nv,
+  S,
+  onDone,
+}: {
+  nv: NvBiz | null;
+  S: Store[];
+  onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const { jobId } = await api<{ jobId: string }>('collector/naver/bizes', {
+        method: 'POST',
+      });
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const j = await api<{
+          status: string;
+          error: string | null;
+          result: { bizes?: number } | null;
+        }>(`collector/login/${jobId}`).catch(() => null);
+        if (!j || ['QUEUED', 'LEASED', 'RUNNING'].includes(j.status)) continue;
+        toast(
+          j.status === 'DONE'
+            ? `개발사 계정에서 플레이스 ${j.result?.bizes ?? 0}곳을 가져왔어요`
+            : `연동 확인 실패: ${j.error ?? '맥미니가 답하지 않았어요'}`,
+          5000,
+        );
+        onDone();
+        return;
+      }
+      toast('맥미니가 아직 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요');
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const name = (id: string) =>
+    storeShort(S.find((s) => s.id === id)?.name ?? '');
+  const L = nv?.stores.filter((x) => x.placeId) ?? [];
+  const yes = L.filter((x) => x.managed === true);
+  const no = L.filter((x) => x.managed === false);
+  return (
+    <div className="tb-mkt-fd">
+      <span className="tb-mkt-fl">
+        관리 업체
+        <small>
+          {nv?.at
+            ? `확인 ${dt(nv.at)} · 업체 ${nv.bizes.length}곳`
+            : '아직 확인 전'}
+        </small>
+      </span>
+      {nv?.at ? (
+        <p className="tb-mka-note">
+          연동됨 {yes.length}곳
+          {yes.length ? ` (${yes.map((x) => name(x.storeId)).join(', ')})` : ''}
+          {no.length
+            ? ` · 연동 안 됨 ${no.length}곳 (${no.map((x) => name(x.storeId)).join(', ')})`
+            : ''}
+        </p>
+      ) : (
+        <p className="tb-mka-note">
+          맥미니 로그인 뒤 눌러 주세요. 스마트플레이스 업체 목록의 플레이스
+          아이디를 매장 플레이스 주소와 맞춰 봐요.
+        </p>
+      )}
+      {nv?.last?.status === 'FAILED' && nv.last.error ? (
+        <p className="tb-mka-msg is-risk">{nv.last.error}</p>
+      ) : null}
+      <div className="tb-mka-row">
+        <button
+          type="button"
+          className="tb-btn"
+          disabled={busy}
+          onClick={() => void go()}
+        >
+          {busy ? '확인하는 중' : '플레이스 연동 확인'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** 답글 등록에 어느 계정을 쓰는지, 맥미니에 로그인돼 있는지 (기존 MacLogin 과 같은 규칙) */
 function macState(
   scope: string,
@@ -1054,8 +1210,8 @@ function macState(
   mac: Mac,
 ): ReactNode {
   if (!mac) return null;
-  if (kind === 'naver_place' && scope !== 'hq' && !own)
-    return <Stat t="off">답글은 본사 네이버 계정으로 등록해요</Stat>;
+  if (kind === 'naver_place' && scope !== 'hq')
+    return <Stat t="off">답글은 개발사 네이버 계정으로 등록해요</Stat>;
   if (kind === 'instagram' && !own) return null;
   const prof = `${kind === 'instagram' ? 'instagram' : 'naver'}/${scope}`;
   if (!mac.alive) return <Stat t="risk">맥미니 수집기 꺼짐</Stat>;
@@ -1536,7 +1692,7 @@ function BulkN({
             '본사 (통합)',
             '매장 계정과 오갈 때 필요 · 먼저 넣어 주세요',
             <>
-              {box('hq', 'naver_place', '네이버', '본사 네이버 아이디')}
+              {box('hq', 'naver_place', '네이버 (개발사 계정)', '개발사 네이버 아이디')}
               {box('hq', 'instagram', '인스타', '본사 인스타')}
               {box(
                 'hq',
@@ -1557,7 +1713,8 @@ function BulkN({
                   s.id,
                   'naver_place',
                   '네이버 스마트플레이스',
-                  '네이버 아이디',
+                  '',
+                  '개발사 계정 하나로 관리해요 · 스마트플레이스에서 개발사 계정을 초대해 주세요',
                 )}
                 {box(
                   s.id,

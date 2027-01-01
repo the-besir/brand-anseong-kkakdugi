@@ -53,6 +53,7 @@ const CHECK_JOB = 'naver.session-check';
 const LOGIN_JOBS: string[] = [
   ...Object.values(LOGIN).map((x) => x.job),
   CHECK_JOB,
+  'naver.bizes',
 ];
 const kindOfLoginJob = (job: string) =>
   (Object.keys(LOGIN) as LoginKind[]).find((k) => LOGIN[k].job === job);
@@ -290,15 +291,66 @@ export class CollectorService {
   }
 
   /**
-   * 이 매장 스마트플레이스에 들어갈 로그인 프로필.
-   * 매장 네이버 계정(점주 계정)을 넣어 뒀으면 그 계정, 아니면 본사 계정 하나로 모든 매장을 관리한다고 본다
+   * 이 매장 스마트플레이스에 들어갈 로그인 프로필: 늘 개발사 네이버 계정 하나(naver/hq).
+   * 2027-01-01 결정: 매장마다 사장님 계정으로 로그인하면 네이버가 보호조치를 걸어서, 개발사 계정을
+   * 매장 플레이스의 주인 · 관리자로 초대받고 플레이스 아이디로 매장을 구분한다. 예전 매장 계정은 쓰지 않는다
    */
-  async smartplaceProfile(storeId: string) {
-    const own = await this.prisma.externalAccount.findUnique({
-      where: { kind_scope: { kind: 'naver_place', scope: storeId } },
-      select: { username: true },
+  async smartplaceProfile(_storeId: string) {
+    return Promise.resolve('naver/hq');
+  }
+
+  /** 개발사 계정 '플레이스 연동 확인': 맥미니가 스마트플레이스 업체 목록을 읽어 온다 */
+  async requestBizes() {
+    if (!this.on)
+      throw new BadRequestException('맥미니 수집기가 아직 연결되지 않았어요.');
+    if (!(await this.alive()))
+      throw new BadRequestException(
+        '맥미니 수집기가 꺼져 있어요. 맥미니를 확인해 주세요.',
+      );
+    const cur = await this.prisma.job.findFirst({
+      where: {
+        kind: 'naver.bizes',
+        status: { in: ['QUEUED', 'LEASED', 'RUNNING'] },
+      },
     });
-    return own?.username ? `naver/${storeId}` : 'naver/hq';
+    if (cur) return { jobId: cur.id };
+    const j = await this.jobs.enqueue(
+      'naver.bizes',
+      { scope: 'hq', profile: 'naver/hq' },
+      { maxAttempts: 1, priority: 0 },
+    );
+    return { jobId: j.id };
+  }
+
+  /** 매장마다 플레이스 아이디 · 개발사 계정이 관리하는지 (마지막 '플레이스 연동 확인' 기준) */
+  async bizStatus() {
+    const [saved, stores, job] = await Promise.all([
+      this.prisma.setting.findUnique({ where: { key: 'naver.bizes' } }),
+      this.openStores(),
+      this.prisma.job.findFirst({
+        where: { kind: 'naver.bizes' },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, status: true, error: true, finishedAt: true },
+      }),
+    ]);
+    const v = (saved?.value ?? null) as {
+      at: string;
+      bizes: { placeId: string; bizId: string; name: string }[];
+    } | null;
+    const has = new Set((v?.bizes ?? []).map((b) => b.placeId));
+    return {
+      at: v?.at ?? null,
+      bizes: v?.bizes ?? [],
+      last: job,
+      stores: stores.map((s) => {
+        const placeId = placeIdOf(s);
+        return {
+          storeId: s.id,
+          placeId,
+          managed: !placeId || !v ? null : has.has(placeId),
+        };
+      }),
+    };
   }
 
   // ───────── 맥미니에서 네이버 로그인 (계정 화면 버튼)
@@ -1264,6 +1316,33 @@ export class CollectorService {
     }
     // 계정 연결 해제: 맥미니가 그 계정 브라우저 프로필을 지웠다
     if (kind === 'profile.delete') return { deleted: p.profile ?? null };
+    // 개발사 계정이 관리하는 업체 목록 (계정 화면 '플레이스 연동 확인')
+    if (kind === 'naver.bizes') {
+      const bizes = (Array.isArray(r.bizes) ? r.bizes : [])
+        .map((b: unknown) => b as Record<string, unknown>)
+        .map((b) => ({
+          placeId: typeof b.placeId === 'string' ? b.placeId : '',
+          bizId: typeof b.bizId === 'string' ? b.bizId : '',
+          name: typeof b.name === 'string' ? b.name.slice(0, 80) : '',
+        }))
+        .filter((b) => b.bizId)
+        .slice(0, 500);
+      const value = { at: new Date().toISOString(), bizes };
+      await this.prisma.setting.upsert({
+        where: { key: 'naver.bizes' },
+        create: { key: 'naver.bizes', value },
+        update: { value },
+      });
+      await this.prisma.externalAccount.updateMany({
+        where: { kind: 'naver_place', scope: 'hq' },
+        data: {
+          status: 'connected',
+          message: `맥미니 로그인됨 · 플레이스 ${bizes.length}곳 연동`,
+          checkedAt: new Date(),
+        },
+      });
+      return { bizes: bizes.length };
+    }
     if (kind === CHECK_JOB) {
       const ok = r.loggedIn === true;
       const kept = r.session === 'kept';
@@ -1299,6 +1378,17 @@ export class CollectorService {
           checkedAt: new Date(),
         },
       });
+      // 개발사 계정에 로그인되면 관리 업체를 바로 읽어 온다 (매장마다 권한이 있는지 계정 화면에 보이게)
+      if (lk === 'naver_place' && p.scope === 'hq')
+        await this.jobs.enqueue(
+          'naver.bizes',
+          { scope: 'hq', profile: 'naver/hq' },
+          {
+            maxAttempts: 1,
+            priority: 0,
+            dedupeKey: `naver.bizes:login:${Date.now()}`,
+          },
+        );
       return { loggedIn: p.scope };
     }
     // naver.review-reply (already: 네이버에 이미 답글이 있어 새로 달지 않음)

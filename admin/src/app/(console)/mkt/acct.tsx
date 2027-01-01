@@ -103,7 +103,7 @@ export type Ch = 'naver_place' | 'instagram' | 'threads' | 'kakao_channel';
 /** 인스타그램 글리프 (둥근 사각 카메라) */
 const IgGlyph = () => <Icon name="insta" style={{ width: '62%', height: '62%' }} />;
 export const CH: { k: Ch; name: string; lg: ReactNode; cls: string; use: string }[] = [
-  { k: 'naver_place', name: '네이버 플레이스', lg: 'N', cls: 'nv', use: '스마트플레이스 통계 · 리뷰 수집 · 답글 (맥미니가 이 계정으로 로그인)' },
+  { k: 'naver_place', name: '네이버 플레이스', lg: 'N', cls: 'nv', use: '개발사 네이버 계정 하나로 모든 매장 스마트플레이스 리뷰 답글을 달아요. 매장은 플레이스 주소(아이디)로 구분하고, 매장마다 개발사 계정을 주인 · 관리자로 초대받아야 해요' },
   { k: 'instagram', name: '인스타그램', lg: <IgGlyph />, cls: 'ig', use: '게시물 올리기 · 댓글 수집 · 답글 · 팔로워 (공식 API 토큰)' },
   { k: 'threads', name: '스레드', lg: '@', cls: 'th', use: '스레드 올리기 · 답글 · 팔로워 (계정마다 공식 토큰)' },
   { k: 'kakao_channel', name: '카카오톡 채널', lg: 'K', cls: 'kk', use: '채널 친구 수 (맥미니가 카카오 관리자센터에 로그인)' },
@@ -121,7 +121,25 @@ const connCell = (c?: Conn): Cell =>
       ? { cls: 'red', label: CONN_STATUS_LABEL[c!.status] ?? '오류', ok: false }
       : { cls: 'yel', label: '저장됨 · 확인 전', ok: false };
 
-export function useAcctModel(S: Store[], C: Conns) {
+/** 개발사 네이버 계정이 관리하는 업체 (서버 GET collector/naver/bizes) */
+export type NvBiz = {
+  at: string | null;
+  bizes: { placeId: string; bizId: string; name: string }[];
+  last: { id: string; status: string; error: string | null; finishedAt: string | null } | null;
+  stores: { storeId: string; placeId: string | null; managed: boolean | null }[];
+};
+
+export function useNvBiz(reload: number) {
+  const [v, setV] = useState<NvBiz | null>(null);
+  useEffect(() => {
+    api<NvBiz>('collector/naver/bizes')
+      .then(setV)
+      .catch(() => setV(null));
+  }, [reload]);
+  return v;
+}
+
+export function useAcctModel(S: Store[], C: Conns, nv?: NvBiz | null) {
   const rows: Row[] = [{ id: 'hq', name: '본사' } as Row].concat(S.map((s) => ({ id: s.id, name: s.name, s })));
   const hqIg = C.get('hq', 'instagram');
   /** 본사 페이스북 토큰(EAA)이 다루는 인스타 계정 */
@@ -154,9 +172,16 @@ export function useAcctModel(S: Store[], C: Conns) {
       if (!handle(r, k)) return { cls: '', label: '스레드 없음', ok: false, na: true };
       return { cls: 'red', label: '토큰 없음', ok: false };
     }
+    if (k === 'naver_place' && r.id !== 'hq') {
+      // 매장 칸: 매장 계정은 쓰지 않고, 개발사 계정이 이 플레이스를 관리하는지만 본다
+      const x = nv?.stores.find((y) => y.storeId === r.id);
+      if (!(x?.placeId ?? r.s?.links?.place)) return { cls: '', label: '플레이스 주소 없음', ok: false, na: true };
+      if (x?.managed === true) return { cls: 'grn', label: '연동됨', ok: true };
+      if (x?.managed === false) return { cls: 'red', label: '연동 안 됨', ok: false };
+      return { cls: 'yel', label: '확인 전', ok: false };
+    }
     if (c) return connCell(c);
     if (k === 'kakao_channel' && r.s && !r.s.links?.kakao) return { cls: '', label: '채널 없음', ok: false, na: true };
-    if (k === 'naver_place' && r.id !== 'hq') return { cls: '', label: '본사 계정으로', ok: false, na: true };
     return { cls: 'red', label: '안 넣음', ok: false };
   };
   const count = (k: Ch) => {

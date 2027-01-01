@@ -141,6 +141,21 @@ export class CollectorController {
     return this.svc.requestLogin(d.scope, d.kind, d.manual);
   }
 
+  /** 네이버 개발사 계정이 관리하는 업체 확인 (맥미니가 스마트플레이스 업체 목록을 읽음) */
+  @Post('naver/bizes')
+  @Menu('mkt', 'WRITE')
+  @HttpCode(200)
+  bizes() {
+    return this.svc.requestBizes();
+  }
+
+  /** 매장마다 플레이스 아이디 · 개발사 계정 관리 여부 */
+  @Get('naver/bizes')
+  @Menu('mkt', 'READ')
+  bizStatus() {
+    return this.svc.bizStatus();
+  }
+
   /** 본사 계정 화면: 맥미니의 이 계정 네이버 로그인이 살아 있는지 확인 (로그인은 하지 않음) */
   @Post('login/check')
   @Menu('mkt', 'WRITE')

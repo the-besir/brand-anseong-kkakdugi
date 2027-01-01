@@ -568,14 +568,14 @@ export class MktService implements OnModuleInit {
         name: s.name,
         links: s.links as Record<string, string> | null,
       });
-      const own = by.get(s.id);
-      const acc = own?.username ? own : hq?.username ? hq : null;
-      const account = own?.username ? 'store' : hq?.username ? 'hq' : null;
+      // 늘 개발사 계정 하나 (collector.smartplaceProfile 과 같은 규칙, 2027-01-01)
+      const acc = hq?.username ? hq : null;
+      const account = hq?.username ? 'hq' : null;
       const login = acc?.status === 'connected';
       const why = !place
         ? '매장 정보에 네이버 플레이스 주소가 없어요'
         : !acc
-          ? '스마트플레이스 계정이 없어요'
+          ? '네이버 개발사 계정이 없어요 (계정 · 로그인의 본사 네이버)'
           : !login
             ? acc.status === 'login_failed'
               ? '스마트플레이스 로그인에 실패했어요'

@@ -76,6 +76,7 @@ const JOB_TITLE: Record<string, string> = {
   'naver.login': '맥미니 네이버 로그인',
   'naver.session-check': '맥미니 네이버 로그인 확인',
   'profile.delete': '맥미니 계정 로그인 지우기',
+  'naver.bizes': '네이버 개발사 계정 관리 업체 확인',
   'instagram.comment-reply': '인스타 댓글 답글 달기',
   'instagram.login': '맥미니 인스타 로그인',
 };
