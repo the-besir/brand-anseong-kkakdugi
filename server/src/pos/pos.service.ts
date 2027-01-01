@@ -201,9 +201,39 @@ export class PosService {
           );
           n++;
         }
-        return { jobs: n, status: n ? 'ok' : 'skipped' };
+        return {
+          jobs: n,
+          status: n ? 'ok' : 'skipped',
+          ...(n ? {} : { reason: await this.whyNone() }),
+        };
       },
     });
+  }
+
+  /** 수집할 매장이 없을 때 이유 (루틴 화면에 보이게): 매장 상태 · POS 종류 · 로그인 실패 계정 */
+  private async whyNone() {
+    const stores = await this.prisma.store.findMany({
+      where: { type: { not: 'PARTNER' } },
+      select: { status: true, posVendor: true },
+    });
+    const count = (xs: string[]) =>
+      Object.entries(
+        xs.reduce<Record<string, number>>((m, k) => {
+          m[k] = (m[k] ?? 0) + 1;
+          return m;
+        }, {}),
+      )
+        .map(([k, v]) => `${k} ${v}`)
+        .join(', ');
+    const accts = await this.prisma.externalAccount.findMany({
+      where: { kind: { in: ['okpos', 'kiwoom_pos'] } },
+      select: { kind: true, status: true },
+    });
+    return [
+      `매장 ${count(stores.map((s) => s.status))}`,
+      `운영 매장 POS ${count(stores.filter((s) => s.status === 'OPEN').map((s) => s.posVendor || '없음')) || '없음'}`,
+      `POS 계정 ${count(accts.map((a) => `${a.kind} ${a.status}`)) || '없음'}`,
+    ].join(' / ');
   }
 
   /**
