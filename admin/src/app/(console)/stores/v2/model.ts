@@ -63,7 +63,7 @@ export const STATUS_LABEL: Record<StoreStatus, string> = { PREPARING: '오픈 �
 /** 상태 이름표 색: 운영은 조용히(이름표 없음), 확인 필요 = 주의, 오픈 준비 · 폐업 = 회색 */
 export const STATUS_TONE: Record<StoreStatus, '' | 'ok' | 'warn' | 'risk'> = { PREPARING: '', OPEN: 'ok', CHECK: 'warn', CLOSED: '' };
 export const ROYALTY_LABEL: Record<RoyaltyType, string> = { RATE: '정률 (%)', FIXED: '정액 (원)', NONE: '없음' };
-/** POS: 데이터는 대문자(KIWOOM · OKPOS). 옛 팝업은 소문자 값을 골라 지금 값이 안 보였다 → 2차에서 맞춤 */
+/** POS: 화면은 대문자(KIWOOM · OKPOS)로 다루고, 서버가 소문자(kiwoom · okpos)로 저장한다 (POS 수집이 소문자로 찾는다) */
 export const POS_LABEL: Record<string, string> = { '': '없음 · 미연동', KIWOOM: '키움포스', OKPOS: '오케이포스' };
 export const posKey = (v: string | null | undefined) => {
   const k = (v ?? '').trim().toUpperCase();

@@ -50,15 +50,15 @@ function model(stores: StoreLite[], days: DayRec[], conns: Conn[]) {
     .map((s) => {
       const own = conns.find((c) => c.scope === s.id && POS_KINDS.includes(c.kind));
       const api = own?.kind === 'pos_api';
-      const vendor = api ? (own?.username ?? '다른 POS') : VENDOR[s.posVendor ?? ''] ?? null;
-      const via = api ? 'API' : own ? '매장 계정' : s.posVendor === 'KIWOOM' && hq ? '본사 계정' : s.posVendor === 'OKPOS' ? '계정 필요' : '—';
+      const vendor = api ? (own?.username ?? '다른 POS') : VENDOR[(s.posVendor ?? '').toUpperCase()] ?? null;
+      const via = api ? 'API' : own ? '매장 계정' : s.posVendor?.toUpperCase() === 'KIWOOM' && hq ? '본사 계정' : s.posVendor?.toUpperCase() === 'OKPOS' ? '계정 필요' : '—';
       const D = days.filter((d) => d.storeId === s.id);
       const by = new Map(D.map((d) => [d.date, d]));
       const strip = span.map((d) => by.get(d) ?? null);
       const last = D.reduce<DayRec | null>((a, d) => (!a || d.date > a.date ? d : a), null);
       const manual = D.filter((d) => d.date >= monthStart && d.source === 'manual');
       const miss = strip.filter((x) => !x).length;
-      const conn = own ?? (s.posVendor === 'KIWOOM' ? hq : undefined);
+      const conn = own ?? (s.posVendor?.toUpperCase() === 'KIWOOM' ? hq : undefined);
       let lv: Lv = 'ok';
       if (s.status === 'PREPARING') lv = 'prep';
       else if (!vendor) lv = 'none';

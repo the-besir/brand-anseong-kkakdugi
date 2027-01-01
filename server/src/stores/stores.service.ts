@@ -260,7 +260,11 @@ export class StoresService {
       contractEnd: date(d.contractEnd),
       royaltyType: d.royaltyType,
       royaltyValue: d.royaltyValue === undefined ? undefined : d.royaltyValue,
-      posVendor: d.posVendor,
+      // POS 종류는 소문자(okpos · kiwoom)로 저장한다. 매장 관리 화면은 대문자로 보내고, POS 수집은 소문자로 찾는다
+      posVendor:
+        d.posVendor === undefined
+          ? undefined
+          : d.posVendor.trim().toLowerCase() || null,
       posStoreId: d.posStoreId,
       note: d.note,
       bizNo: this.bizNo(d.bizNo),
