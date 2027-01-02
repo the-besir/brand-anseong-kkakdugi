@@ -184,7 +184,8 @@ export function useAcctModel(S: Store[], C: Conns, nv?: NvBiz | null) {
       // 매장 스레드 링크가 다른 칸(개발사 칸 등)에 연결된 계정이면 서버는 그 토큰으로 올린다 (아이디로 찾는다)
       const th = handle(r, k)?.toLowerCase();
       const other = th && r.id !== 'hq' ? C.list.find((x) => x.kind === 'threads' && x.scope !== r.id && x.hasToken && x.username?.toLowerCase() === th) : undefined;
-      if (other) return other.status === 'connected' ? { cls: 'blu', label: other.scope === 'hq' ? '개발사 스레드로' : '다른 칸 토큰으로', ok: true } : { ...connCell(other), label: other.scope === 'hq' ? '개발사 칸 확인 필요' : '다른 칸 확인 필요' };
+      // 토큰이 어느 칸에 저장돼 있든 이 매장 스레드 계정은 연결된 것이라 다른 매장과 똑같이 보여 준다
+      if (other) return tokCell(other);
       if (!th) return { cls: '', label: '스레드 없음', ok: false, na: true };
       return { cls: 'red', label: '토큰 없음', ok: false };
     }
