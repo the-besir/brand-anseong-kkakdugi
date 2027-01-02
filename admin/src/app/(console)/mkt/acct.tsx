@@ -152,7 +152,7 @@ export function useNvBiz(reload: number) {
 }
 
 export function useAcctModel(S: Store[], C: Conns, nv?: NvBiz | null) {
-  const rows: Row[] = [{ id: 'hq', name: '본사' } as Row].concat(S.map((s) => ({ id: s.id, name: s.name, s })));
+  const rows: Row[] = [{ id: 'hq', name: '개발사' } as Row].concat(S.map((s) => ({ id: s.id, name: s.name, s })));
   const hqIg = C.get('hq', 'instagram');
   /** 본사 페이스북 토큰(EAA)이 다루는 인스타 계정 */
   const hqCovers = hqIg?.hasToken && hqIg.status === 'connected' ? handlesOf(hqIg) : [];
@@ -169,10 +169,10 @@ export function useAcctModel(S: Store[], C: Conns, nv?: NvBiz | null) {
   const cell = (r: Row, k: Ch): Cell => {
     const c = C.get(r.id, k);
     if (k === 'instagram') {
-      if (shared(r.s)) return { cls: 'blu', label: '본사 인스타로', ok: true, na: true };
+      if (shared(r.s)) return { cls: 'blu', label: '개발사 인스타로', ok: true, na: true };
       const h = igOf(r);
       if (c?.hasToken) return tokCell(c);
-      if (h && hqCovers.includes(h)) return { cls: 'grn', label: '본사 토큰으로', ok: true };
+      if (h && hqCovers.includes(h)) return { cls: 'grn', label: '개발사 토큰으로', ok: true };
       if (!h && !c) return { cls: '', label: '인스타 없음', ok: false, na: true };
       if (c?.hasPassword) return { ...connCell(c), label: c.status === 'connected' ? '맥미니 로그인' : '토큰 없음 · 맥미니', ok: false };
       return { cls: 'red', label: '토큰 없음', ok: false };
@@ -180,7 +180,7 @@ export function useAcctModel(S: Store[], C: Conns, nv?: NvBiz | null) {
     if (k === 'threads') {
       if (c?.hasToken) return tokCell(c);
       // 본사 인스타를 같이 쓰는 매장은 스레드도 본사 계정
-      if (shared(r.s) && !thHandle(r.s?.links?.threads)) return { cls: 'blu', label: '본사 스레드로', ok: true, na: true };
+      if (shared(r.s) && !thHandle(r.s?.links?.threads)) return { cls: 'blu', label: '개발사 스레드로', ok: true, na: true };
       if (!handle(r, k)) return { cls: '', label: '스레드 없음', ok: false, na: true };
       return { cls: 'red', label: '토큰 없음', ok: false };
     }
@@ -324,7 +324,7 @@ function LinkEdit({ s, k, onSave }: { s: Store; k: Ch; onSave: SetLink }) {
         ) : (
           '아직 링크가 없어요'
         )}
-        {k === 'instagram' && ` · 본사 인스타를 같이 쓰면 @${HQ_IG}`}
+        {k === 'instagram' && ` · 개발사 인스타를 같이 쓰면 @${HQ_IG}`}
       </div>
     </div>
   );
@@ -403,11 +403,11 @@ function IgCoverage({ M, S, onLink }: { M: AcctModel; S: Store[]; onLink: SetLin
   if (!c?.hasToken)
     return (
       <div className="note" style={{ marginBottom: 12 }}>
-        본사 줄에 <b>페이스북 토큰(EAA…)</b>을 넣으면 페이스북 페이지에 연결된 매장 인스타를 한 번에 다뤄요. 매장 인스타 토큰(IGAA…)은 그 매장 줄에 넣어요.
+        개발사 줄에 <b>페이스북 토큰(EAA…)</b>을 넣으면 페이스북 페이지에 연결된 매장 인스타를 한 번에 다뤄요. 매장 인스타 토큰(IGAA…)은 그 매장 줄에 넣어요.
       </div>
     );
   const own = new Map(S.map((s) => [igHandle(s.links?.insta), s.name]));
-  own.set(HQ_IG, '본사');
+  own.set(HQ_IG, '개발사');
   const covers = handlesOf(c);
   const stray = covers.filter((h) => !own.has(h));
   const missing = S.filter((s) => {
@@ -417,7 +417,7 @@ function IgCoverage({ M, S, onLink }: { M: AcctModel; S: Store[]; onLink: SetLin
   return (
     <div className="note" style={{ marginBottom: 12 }}>
       <div>
-        <b>본사 페이스북 토큰</b>{' '}
+        <b>개발사 페이스북 토큰</b>{' '}
         {c.status === 'connected' ? <span className="tag grn">연결됨</span> : <span className="tag red">{CONN_STATUS_LABEL[c.status] ?? c.status}</span>} 이 토큰으로 잡힌
         인스타 {covers.length}개
       </div>
@@ -552,13 +552,13 @@ function ChRow({
   );
 
   let input: ReactNode;
-  if (sharedIg) input = <div className="xs mut aa-pad">@{HQ_IG} 로 본사와 같이 관리해요</div>;
+  if (sharedIg) input = <div className="xs mut aa-pad">@{HQ_IG} 로 개발사와 같이 관리해요</div>;
   else if (k === 'threads') input = token;
   else if (k === 'instagram')
     input = (
       <>
         {token}
-        {!c?.hasToken && cell.label === '본사 토큰으로' ? null : (
+        {!c?.hasToken && cell.label === '개발사 토큰으로' ? null : (
           <details className="aa-more">
             <summary>맥미니 로그인용 아이디 · 비밀번호 {c?.hasPassword ? '(저장됨)' : '(토큰이 없을 때만)'}</summary>
             {idpw('인스타 아이디 (@ 없이)')}
@@ -566,17 +566,17 @@ function ChRow({
         )}
       </>
     );
-  else if (k === 'naver_place') input = idpw(r.id === 'hq' ? '본사 네이버 아이디' : '매장 네이버 아이디 (없으면 비워 둠)');
+  else if (k === 'naver_place') input = idpw(r.id === 'hq' ? '개발사 네이버 아이디' : '매장 네이버 아이디 (없으면 비워 둠)');
   else input = idpw('카카오 아이디 (이메일 · 전화)');
 
-  const macKind = k === 'naver_place' || (k === 'instagram' && !c?.hasToken && !sharedIg && cell.label !== '본사 토큰으로') ? (k as 'naver_place' | 'instagram') : null;
+  const macKind = k === 'naver_place' || (k === 'instagram' && !c?.hasToken && !sharedIg && cell.label !== '개발사 토큰으로') ? (k as 'naver_place' | 'instagram') : null;
 
   return (
     <div id={`aa-${k}-${r.id}`} className={`aa-r aa-g3${r.id === 'hq' ? ' hq' : ''}`}>
       <div className="aa-n">
         <b>{r.name}</b>
         <div className="xs mut">
-          {h ? (k === 'kakao_channel' ? `채널 ${h}` : `@${h}`) : k === 'naver_place' ? (r.s?.links?.place ? '플레이스 있음' : r.id === 'hq' ? '본사 통합 계정' : '') : ''}
+          {h ? (k === 'kakao_channel' ? `채널 ${h}` : `@${h}`) : k === 'naver_place' ? (r.s?.links?.place ? '플레이스 있음' : r.id === 'hq' ? '개발사 통합 계정' : '') : ''}
         </div>
       </div>
       <div>{input}</div>
@@ -692,12 +692,12 @@ function BulkModal({ S, C, onClose }: { S: Store[]; C: Conns; onClose: () => voi
       <div style={{ padding: 2 }}>
         {card(
           'hq',
-          '본사 (통합)',
+          '개발사 (통합)',
           '매장 계정과 오갈 때 필요 · 먼저 넣어 주세요',
           <>
-            {box('hq', 'naver_place', '네이버', '본사 네이버 아이디')}
-            {box('hq', 'instagram', '인스타', '본사 인스타')}
-            {box('hq', 'jette', '제때', '', '본사 제때는 연동 메뉴에서 관리해요')}
+            {box('hq', 'naver_place', '네이버', '개발사 네이버 아이디')}
+            {box('hq', 'instagram', '인스타', '개발사 인스타')}
+            {box('hq', 'jette', '제때', '', '개발사 제때는 연동 메뉴에서 관리해요')}
           </>,
         )}
         {S.map((s) =>
@@ -712,7 +712,7 @@ function BulkModal({ S, C, onClose }: { S: Store[]; C: Conns; onClose: () => voi
                 'instagram',
                 `인스타${s.links?.insta ? ` @${igHandle(s.links.insta)}` : ''}`,
                 '인스타 아이디',
-                shared(s) ? '본사 인스타로 같이 관리' : s.links?.insta ? '' : '매장 인스타 없음',
+                shared(s) ? '개발사 인스타로 같이 관리' : s.links?.insta ? '' : '매장 인스타 없음',
               )}
               {box(s.id, 'jette', '제때 (발주 자동 입력)', '제때 아이디')}
             </>,
@@ -769,7 +769,7 @@ function MacLoginButton({ scope, kind, onDone }: { scope: string; kind: MacKind;
 /** 네이버 카드: 답글 등록에 어느 계정을 쓰는지, 맥미니에 로그인돼 있는지 */
 function MacLogin({ scope, kind, own, bad, mac }: { scope: string; kind: 'naver_place' | 'instagram'; own: boolean; bad: boolean; mac: { alive: boolean; profiles: string[] } | null }) {
   if (!mac) return null;
-  if (kind === 'naver_place' && scope !== 'hq' && !own) return <span className="tag">답글은 본사 네이버 계정으로 등록</span>;
+  if (kind === 'naver_place' && scope !== 'hq' && !own) return <span className="tag">답글은 개발사 네이버 계정으로 등록</span>;
   if (kind === 'instagram' && !own) return null;
   const prof = `${kind === 'instagram' ? 'instagram' : 'naver'}/${scope}`;
   if (!mac.alive) return <span className="tag red">맥미니 수집기 꺼짐</span>;

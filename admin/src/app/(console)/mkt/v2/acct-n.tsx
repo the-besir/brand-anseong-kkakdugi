@@ -87,7 +87,7 @@ const toneOf = (v: Cell): Tone =>
       : v.cls === 'grn' || v.cls === 'blu'
         ? 'ok'
         : 'off';
-const nm = (r: Row) => (r.id === 'hq' ? '본사' : storeShort(r.name));
+const nm = (r: Row) => (r.id === 'hq' ? '개발사' : storeShort(r.name));
 const dt = (iso: string) =>
   new Date(iso).toLocaleString('ko-KR', {
     month: 'numeric',
@@ -179,10 +179,7 @@ export function AcctN({
     setRefreshing(true);
     setMacKey((x) => x + 1);
     setNvKey((x) => x + 1);
-    await Promise.all([
-      C.load(),
-      new Promise((r) => setTimeout(r, 600)),
-    ]);
+    await Promise.all([C.load(), new Promise((r) => setTimeout(r, 600))]);
     setRefreshing(false);
   };
   const M = useAcctModel(S, C, nv);
@@ -351,7 +348,7 @@ function GridView({
   return (
     <TbSection
       title="매장별 연결"
-      note="칸을 누르면 넣거나 고쳐요 · 네이버는 본사 칸의 개발사 계정 하나로, 매장 칸은 그 계정이 플레이스를 관리하는지 보여 줘요 · ↻ 는 맥미니 로그인 확인"
+      note="칸을 누르면 넣거나 고쳐요 · 네이버는 개발사 칸의 네이버 계정 하나로, 매장 칸은 그 계정이 플레이스를 관리하는지 보여 줘요 · ↻ 는 맥미니 로그인 확인"
     >
       {!rows.length ? (
         <MktEmpty head="매장이 없어요">
@@ -839,13 +836,13 @@ function AcDialog({
 
   let input: ReactNode;
   if (sharedIg)
-    input = <p className="tb-mka-note">@{HQ_IG} 로 본사와 같이 관리해요</p>;
+    input = <p className="tb-mka-note">@{HQ_IG} 로 개발사와 같이 관리해요</p>;
   else if (k === 'threads') input = token;
   else if (k === 'instagram')
     input = (
       <>
         {token}
-        {!c?.hasToken && cell.label === '본사 토큰으로' ? null : (
+        {!c?.hasToken && cell.label === '개발사 토큰으로' ? null : (
           <details className="tb-mka-more">
             <summary>
               맥미니 로그인용 아이디 · 비밀번호{' '}
@@ -882,7 +879,7 @@ function AcDialog({
     (k === 'instagram' &&
       !c?.hasToken &&
       !sharedIg &&
-      cell.label !== '본사 토큰으로')
+      cell.label !== '개발사 토큰으로')
       ? (k as 'naver_place' | 'instagram')
       : null;
   const ms = macKind
@@ -941,7 +938,7 @@ function AcDialog({
                 onClick={save}
                 disabled={busy || !dirty}
               >
-                {busy ? '저장 중…' : '아이디 · 비밀번호 저장'}
+                {busy ? '저장하는 중' : '아이디 · 비밀번호 저장'}
               </button>
             ) : null}
           </>
@@ -1058,24 +1055,28 @@ function IgOauthN({
       <span className="tb-mkt-fl">
         {name}로 로그인
         <small>
-          {who ? `@${who} 계정으로` : `이 ${store ? '매장' : '본사'} ${name} 계정으로`}
-          {store ? ' · 로그인하면 본사 토큰 대신 이 토큰만 써요' : ''}
+          {who
+            ? `@${who} 계정으로`
+            : `이 ${store ? '매장' : '개발사'} ${name} 계정으로`}
+          {store ? ' · 로그인하면 개발사 토큰 대신 이 토큰만 써요' : ''}
         </small>
       </span>
       {oauth ? (
         <p className="tb-mka-note">
           {oauth.username ? `@${oauth.username} ` : ''}
-          {oauth.status === 'connected' ? '로그인 연결됨' : (oauth.message ?? '확인 필요')}
+          {oauth.status === 'connected'
+            ? '로그인 연결됨'
+            : (oauth.message ?? '확인 필요')}
           {oauth.checkedAt ? ` · 확인 ${dt(oauth.checkedAt)}` : ''}
-          {store ? ' · 연결을 해제하면 본사 토큰으로 돌아가요' : ''}
+          {store ? ' · 연결을 해제하면 개발사 토큰으로 돌아가요' : ''}
         </p>
       ) : (
         <p className="tb-mka-note">
           {c?.hasToken
             ? `지금은 붙여 넣은 토큰을 써요. 로그인하면 로그인 토큰으로 바뀌어요.`
             : store
-              ? `아직 로그인 안 함. 지금처럼 ${th ? '붙여 넣은 토큰' : '본사 토큰'}을 쓰다가, 로그인하면 이 매장은 로그인 토큰만 써요.`
-              : `아직 연결 안 됨. 본사 공식 ${name} 계정으로 로그인해 주세요.`}
+              ? `아직 로그인 안 함. 지금처럼 ${th ? '붙여 넣은 토큰' : '개발사 토큰'}을 쓰다가, 로그인하면 이 매장은 로그인 토큰만 써요.`
+              : `아직 연결 안 됨. 개발사 공식 ${name} 계정으로 로그인해 주세요.`}
         </p>
       )}
       <div className="tb-mka-row">
@@ -1090,6 +1091,72 @@ function IgOauthN({
             : oauth
               ? '다시 로그인'
               : `${name}로 로그인`}
+        </button>
+      </div>
+      {store ? <InviteLink sid={sid} /> : null}
+    </div>
+  );
+}
+
+/**
+ * 사장님께 보낼 링크 (7일): 관리자 로그인 없이 열어 인스타 · 스레드로 로그인하면 이 매장 칸에 바로 저장된다.
+ * 링크 하나로 인스타 · 스레드 둘 다
+ */
+function InviteLink({ sid }: { sid: string }) {
+  const [busy, setBusy] = useState(false);
+  const [v, setV] = useState<{ url: string; expiresAt: string } | null>(null);
+  const copy = (url: string) =>
+    navigator.clipboard
+      .writeText(url)
+      .then(() => toast('링크를 복사했어요. 사장님께 보내 주세요'))
+      .catch(() => toast('복사하지 못했어요. 링크를 길게 눌러 복사해 주세요'));
+  const make = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ url: string; expiresAt: string }>(
+        'connections/ig-oauth/invite',
+        { method: 'POST', body: { scope: sid } },
+      );
+      setV(r);
+      void copy(r.url);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="tb-mka-invite">
+      <p className="tb-mka-note">
+        사장님이 직접 로그인하게 하려면 링크를 보내 주세요. 링크를 열어 인스타 ·
+        스레드로 로그인하면 이 매장에 바로 연결돼요.
+      </p>
+      {v ? (
+        <p className="tb-mka-note">
+          <a
+            href={v.url}
+            target="_blank"
+            rel="noreferrer"
+            className="tb-mka-link"
+          >
+            {v.url}
+          </a>
+          <br />
+          {dt(v.expiresAt)}까지 쓸 수 있어요
+        </p>
+      ) : null}
+      <div className="tb-mka-row">
+        <button
+          type="button"
+          className="tb-btn"
+          disabled={busy}
+          onClick={() => (v ? void copy(v.url) : void make())}
+        >
+          {busy
+            ? '링크 만드는 중'
+            : v
+              ? '링크 다시 복사'
+              : '사장님께 보낼 링크 복사'}
         </button>
       </div>
     </div>
@@ -1114,12 +1181,14 @@ function NvStoreBox({
       <span className="tb-mkt-fl">
         플레이스 연동
         <small>
-          {pid ? `플레이스 아이디 ${pid}` : '아래 매장 링크에 플레이스 주소를 넣어 주세요'}
+          {pid
+            ? `플레이스 아이디 ${pid}`
+            : '아래 매장 링크에 플레이스 주소를 넣어 주세요'}
         </small>
       </span>
       {!hq?.username ? (
         <p className="tb-mka-note">
-          본사 칸에 개발사 네이버 계정을 먼저 넣어 주세요.
+          개발사 칸에 네이버 계정을 먼저 넣어 주세요.
         </p>
       ) : !pid ? (
         <p className="tb-mka-note">
@@ -1127,19 +1196,19 @@ function NvStoreBox({
         </p>
       ) : x?.managed === true ? (
         <p className="tb-mka-note">
-          <Stat t="ok">연동됨</Stat> {biz?.name ?? ''} · 리뷰 답글을
-          개발사 계정({hq.username})으로 달아요.
+          <Stat t="ok">연동됨</Stat> {biz?.name ?? ''} · 리뷰 답글을 개발사
+          계정({hq.username})으로 달아요.
         </p>
       ) : x?.managed === false ? (
         <p className="tb-mka-note">
           <Stat t="risk">연동 안 됨</Stat> 개발사 계정({hq.username})이 이
-          플레이스를 관리하지 않아요. 사장님이 스마트플레이스 → 업체 정보 →
-          멤버 관리에서 개발사 계정을 주인 또는 관리자로 초대하면, 본사 칸의
+          플레이스를 관리하지 않아요. 사장님이 스마트플레이스 → 업체 정보 → 멤버
+          관리에서 개발사 계정을 주인 또는 관리자로 초대하면, 개발사 칸의
           &apos;연동 확인&apos;을 다시 눌러 주세요.
         </p>
       ) : (
         <p className="tb-mka-note">
-          <Stat t="warn">확인 전</Stat> 본사 칸에서 &apos;관리 업체
+          <Stat t="warn">확인 전</Stat> 개발사 칸에서 &apos;관리 업체
           확인&apos;을 눌러 주세요.
         </p>
       )}
@@ -1335,7 +1404,7 @@ function LinkField({ s, k, onSave }: { s: Store; k: Ch; onSave: SetLink }) {
               : '플레이스'}{' '}
         링크
         {k === 'instagram' ? (
-          <small>본사 인스타를 같이 쓰면 @{HQ_IG}</small>
+          <small>개발사 인스타를 같이 쓰면 @{HQ_IG}</small>
         ) : null}
       </label>
       <div className="tb-mka-row">
@@ -1353,7 +1422,7 @@ function LinkField({ s, k, onSave }: { s: Store; k: Ch; onSave: SetLink }) {
           disabled={busy || next === cur}
           onClick={save}
         >
-          {busy ? '저장 중…' : '링크 저장'}
+          {busy ? '저장하는 중' : '링크 저장'}
         </button>
       </div>
       <p className="tb-mka-cap">
@@ -1387,16 +1456,16 @@ function IgCover({
     return (
       <div className="tb-mka-box">
         <p>
-          본사 줄에 <b>페이스북 토큰(EAA…)</b>을 넣으면 페이스북 페이지에 연결된
-          매장 인스타를 한 번에 다뤄요. 매장 인스타 토큰(IGAA…)은 그 매장 줄에
-          넣어요.
+          개발사 줄에 <b>페이스북 토큰(EAA…)</b>을 넣으면 페이스북 페이지에
+          연결된 매장 인스타를 한 번에 다뤄요. 매장 인스타 토큰(IGAA…)은 그 매장
+          줄에 넣어요.
         </p>
       </div>
     );
   const own = new Map(
     S.map((s) => [igHandle(s.links?.insta), storeShort(s.name)]),
   );
-  own.set(HQ_IG, '본사');
+  own.set(HQ_IG, '개발사');
   const covers = handlesOf(c);
   const stray = covers.filter((h) => !own.has(h));
   const missing = S.filter((s) => {
@@ -1411,7 +1480,7 @@ function IgCover({
   return (
     <div className="tb-mka-box">
       <p className="tb-mka-bh">
-        <b>본사 페이스북 토큰</b>
+        <b>개발사 페이스북 토큰</b>
         <Stat t={c.status === 'connected' ? 'ok' : 'risk'}>
           {CONN_STATUS_LABEL[c.status] ?? c.status}
         </Stat>
@@ -1728,17 +1797,22 @@ function BulkN({
         <div className="tb-mka-bks">
           {card(
             'hq',
-            '본사 (통합)',
+            '개발사 (통합)',
             '매장 계정과 오갈 때 필요 · 먼저 넣어 주세요',
             <>
-              {box('hq', 'naver_place', '네이버 (개발사 계정)', '개발사 네이버 아이디')}
-              {box('hq', 'instagram', '인스타', '본사 인스타')}
+              {box(
+                'hq',
+                'naver_place',
+                '네이버 (개발사 계정)',
+                '개발사 네이버 아이디',
+              )}
+              {box('hq', 'instagram', '인스타', '개발사 인스타')}
               {box(
                 'hq',
                 'jette',
                 '제때',
                 '',
-                '본사 제때는 연동 메뉴에서 관리해요',
+                '개발사 제때는 연동 메뉴에서 관리해요',
               )}
             </>,
           )}
@@ -1761,7 +1835,7 @@ function BulkN({
                   `인스타${s.links?.insta ? ` @${igHandle(s.links.insta)}` : ''}`,
                   '인스타 아이디',
                   shared(s)
-                    ? '본사 인스타로 같이 관리해요'
+                    ? '개발사 인스타로 같이 관리해요'
                     : s.links?.insta
                       ? ''
                       : '매장 인스타가 없어요',

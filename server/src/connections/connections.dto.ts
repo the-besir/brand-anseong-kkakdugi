@@ -28,3 +28,8 @@ export class RecheckDto {
   @IsIn(['instagram', 'threads']) kind!: 'instagram' | 'threads';
   @IsString() @Length(1, 64) scope!: string;
 }
+
+export class InviteDto {
+  /** 매장 id */
+  @IsString() @Length(1, 64) scope!: string;
+}

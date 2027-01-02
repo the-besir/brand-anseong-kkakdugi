@@ -17,8 +17,11 @@ import { closedStoreIds } from '../common/closed-stores';
 import {
   cleanCode,
   igAuthUrl,
+  INVITE_DAYS,
+  makeInvite,
   makeState,
   oauthCallback,
+  readInvite,
   readState,
   thAuthUrl,
   type OauthKind,
@@ -371,11 +374,21 @@ export class ConnectionsService {
     kind: OauthKind,
     serverUrl: string,
   ) {
-    const app = this.oauthApp(kind);
     if (scope !== 'hq') {
       const s = await this.prisma.store.findUnique({ where: { id: scope } });
       if (!s) throw new BadRequestException('매장을 골라 주세요.');
     }
+    return this.authUrl(actor, scope, kind, serverUrl);
+  }
+
+  private authUrl(
+    actor: Actor,
+    scope: string,
+    kind: OauthKind,
+    serverUrl: string,
+    invite?: string,
+  ) {
+    const app = this.oauthApp(kind);
     const back = oauthCallback(process.env.API_URL || serverUrl, kind);
     const state = makeState(this.stateSecret, {
       uid: actor.id,
@@ -383,6 +396,7 @@ export class ConnectionsService {
       scope,
       kind,
       redirect: back,
+      invite,
     });
     if (app.configId)
       return {
@@ -414,8 +428,19 @@ export class ConnectionsService {
     state: string | undefined,
     error?: string,
   ) {
+    // 사장님 공유 링크로 시작했으면 그 링크 화면으로 돌아간다
+    let inv: { base: string; token: string } | null = null;
+    try {
+      const s0 = state ? readState(this.stateSecret, state) : null;
+      if (s0?.invite)
+        inv = { base: new URL(s0.redirect).origin, token: s0.invite };
+    } catch {
+      /* 아래에서 다시 확인한다 */
+    }
     const back = (q: string) =>
-      `${(process.env.ADMIN_URL ?? '').replace(/\/$/, '')}/mkt/acct?${q}`;
+      inv
+        ? `${inv.base}/api/v1/meta-oauth/invite/${encodeURIComponent(inv.token)}?${q}`
+        : `${(process.env.ADMIN_URL ?? '').replace(/\/$/, '')}/mkt/acct?${q}`;
     const ch = chRaw === 'th' ? 'th' : chRaw === 'ig' ? 'ig' : null;
     if (!ch) return back('meta_error=channel');
     if (error || !code || !state)
@@ -442,6 +467,88 @@ export class ConnectionsService {
         `meta_error=${encodeURIComponent((e as Error).message.slice(0, 160))}&ch=${ch}`,
       );
     }
+  }
+
+  // ───────── 사장님 공유 링크: 관리자 로그인 없이 매장 인스타 · 스레드 로그인
+
+  /** 매장 칸의 공유 링크 (7일). 사장님이 열어 인스타 · 스레드로 로그인하면 그 매장 칸에 저장된다 */
+  async inviteLink(actor: AuthUser, scope: string, serverUrl: string) {
+    const s = await this.prisma.store.findUnique({ where: { id: scope } });
+    if (!s) throw new BadRequestException('매장을 골라 주세요.');
+    const t = makeInvite(this.stateSecret, {
+      uid: actor.id,
+      ukind: actor.kind,
+      scope,
+    });
+    await this.audit.log({
+      actor,
+      action: 'connection.invite',
+      target: 'Store',
+      targetId: scope,
+      diff: { store: s.name, days: INVITE_DAYS },
+    });
+    return {
+      url: `${(process.env.API_URL || serverUrl).replace(/\/$/, '')}/api/v1/meta-oauth/invite/${encodeURIComponent(t)}`,
+      expiresAt: new Date(readInvite(this.stateSecret, t).e).toISOString(),
+    };
+  }
+
+  /** 공유 링크의 로그인 버튼: Meta 로그인 주소 */
+  inviteStart(token: string, kindRaw: string, serverUrl: string) {
+    const iv = readInvite(this.stateSecret, token);
+    const kind: OauthKind = kindRaw === 'threads' ? 'threads' : 'instagram';
+    return this.authUrl(
+      { id: iv.uid, kind: iv.ukind as Actor['kind'] },
+      iv.scope,
+      kind,
+      serverUrl,
+      token,
+    );
+  }
+
+  /** 공유 링크 화면 (사장님 휴대폰). 매장 이름 · 인스타 · 스레드 로그인 상태 · 결과 안내 */
+  async invitePage(
+    token: string,
+    q: { meta_ok?: string; meta_error?: string; ch?: string; msg?: string },
+  ) {
+    let iv: ReturnType<typeof readInvite>;
+    try {
+      iv = readInvite(this.stateSecret, token);
+    } catch (e) {
+      return invHtml({ error: (e as Error).message });
+    }
+    const s = await this.prisma.store.findUnique({ where: { id: iv.scope } });
+    if (!s)
+      return invHtml({ error: '매장을 찾지 못했어요. 본사에 문의해 주세요.' });
+    const L = await this.prisma.externalAccount.findMany({
+      where: { scope: iv.scope, kind: { in: ['instagram', 'threads'] } },
+    });
+    const st = (k: string) => {
+      const a = L.find((x) => x.kind === k);
+      const o = a?.oauth as { via?: string; accessToken?: string } | null;
+      if (!a || o?.via !== 'oauth' || !o.accessToken) return null;
+      return {
+        username: a.username,
+        ok: a.status === 'connected',
+        message: a.message,
+      };
+    };
+    const ch = q.ch === 'th' ? '스레드' : '인스타';
+    return invHtml({
+      store: s.name,
+      token,
+      ig: st('instagram'),
+      th: st('threads'),
+      until: new Date(iv.e),
+      notice: q.meta_ok
+        ? { ok: true, text: `${ch} 연결을 마쳤어요. ${q.msg ?? ''}`.trim() }
+        : q.meta_error
+          ? {
+              ok: false,
+              text: `${ch} 연결이 안 됐어요: ${q.meta_error === 'access_denied' || q.meta_error === 'denied' ? '로그인 · 허용을 취소했어요' : q.meta_error}`,
+            }
+          : null,
+    });
   }
 
   /** 돌려받은 code → 짧은 토큰 → 60일 토큰으로 바꿔 저장 */
@@ -836,4 +943,75 @@ async function verifyMetaToken(
       message: `Meta 에 연결하지 못했어요: ${(e as Error).message}`,
     };
   }
+}
+
+const esc = (v: string | null | undefined) =>
+  String(v ?? '').replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ]!,
+  );
+
+type InvSt = {
+  username: string | null;
+  ok: boolean;
+  message: string | null;
+} | null;
+
+/** 사장님 공유 링크 화면 (휴대폰 한 장) */
+export function invHtml(d: {
+  error?: string;
+  store?: string;
+  token?: string;
+  ig?: InvSt;
+  th?: InvSt;
+  until?: Date;
+  notice?: { ok: boolean; text: string } | null;
+}) {
+  const row = (name: string, kind: string, v: InvSt | undefined) => `
+    <div class="row">
+      <div class="h"><b>${name}</b>${
+        v
+          ? `<span class="${v.ok ? 'ok' : 'bad'}">${v.ok ? '연결됨' : '확인 필요'}${v.username ? ` · @${esc(v.username)}` : ''}</span>`
+          : '<span class="off">아직 안 함</span>'
+      }</div>
+      ${v && !v.ok && v.message ? `<p class="m">${esc(v.message)}</p>` : ''}
+      <a class="btn ${kind}" href="${esc(d.token)}/start?kind=${kind}">${v ? `${name}로 다시 로그인` : `${name}로 로그인`}</a>
+    </div>`;
+  const until = d.until
+    ? d.until.toLocaleDateString('ko-KR', {
+        timeZone: 'Asia/Seoul',
+        month: 'long',
+        day: 'numeric',
+      })
+    : '';
+  const body = d.error
+    ? `<h1>링크를 열 수 없어요</h1><p class="m">${esc(d.error)}</p>`
+    : `<h1>${esc(d.store)}</h1>
+       <p class="lead">매장 인스타그램 · 스레드 계정으로 로그인하면 본사 관리 화면에 바로 연결돼요. 게시물 올리기 · 댓글 답글에 쓰여요.</p>
+       ${d.notice ? `<p class="note ${d.notice.ok ? 'ok' : 'bad'}">${esc(d.notice.text)}</p>` : ''}
+       ${row('인스타그램', 'instagram', d.ig)}
+       ${row('스레드', 'threads', d.th)}
+       <p class="foot">매장 계정으로 로그인해 주세요. 로그인 화면에서 다른 계정이 나오면 계정을 바꿔 주세요. 비밀번호는 본사에 전달되지 않아요.${until ? ` 이 링크는 ${until}까지 쓸 수 있어요.` : ''}</p>`;
+  // 링크 주소가 …/invite/<토큰> 이라 버튼의 상대 주소 <토큰>/start 는 …/invite/<토큰>/start 가 된다
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>${esc(d.store ?? '계정 연결')} · 계정 연결</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Pretendard','Apple SD Gothic Neo',sans-serif;background:#f4f5f7;color:#191c20}
+main{max-width:420px;margin:0 auto;padding:32px 20px 48px}
+h1{font-size:24px;margin:0 0 8px}.lead{color:#5b616b;line-height:1.55;margin:0 0 20px}
+.row{background:#fff;border-radius:16px;padding:18px;margin-bottom:12px}
+.h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:16px}
+.h span{font-size:14px}.ok{color:#1a7f37}.bad{color:#cf222e}.off{color:#8a9099}
+.m{color:#cf222e;font-size:13px;line-height:1.5;margin:0 0 12px}
+.btn{display:block;text-align:center;text-decoration:none;color:#fff;font-weight:600;padding:14px;border-radius:12px;font-size:16px}
+.btn.instagram{background:linear-gradient(90deg,#f58529,#dd2a7b,#8134af)}.btn.threads{background:#111}
+.note{padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;margin:0 0 16px}
+.note.ok{background:#e6f4ea}.note.bad{background:#fdecea}
+.foot{color:#8a9099;font-size:13px;line-height:1.6;margin-top:20px}
+</style></head><body><main>${body}</main></body></html>`;
 }

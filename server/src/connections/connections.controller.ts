@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Post,
   Put,
   Query,
   Req,
@@ -12,8 +13,13 @@ import {
 import type { Request, Response } from 'express';
 import { CurrentUser, Menu, Public } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
-import { ConnectionDto, RecheckDto, TokenDto } from './connections.dto';
-import { ConnectionsService } from './connections.service';
+import {
+  ConnectionDto,
+  InviteDto,
+  RecheckDto,
+  TokenDto,
+} from './connections.dto';
+import { ConnectionsService, invHtml } from './connections.service';
 
 /** 연동 메뉴: POS · 물류 등 외부 계정. 비밀번호는 저장만 되고 응답에는 나가지 않는다 */
 @Controller('api/v1/connections')
@@ -64,6 +70,17 @@ export class ConnectionsController {
     );
   }
 
+  /** 사장님 공유 링크 (7일): 열어서 인스타 · 스레드로 로그인하면 그 매장 칸에 저장된다 */
+  @Post('ig-oauth/invite')
+  @Menu('conn', 'WRITE')
+  invite(
+    @CurrentUser() actor: AuthUser,
+    @Body() d: InviteDto,
+    @Req() req: Request,
+  ) {
+    return this.connections.inviteLink(actor, d.scope, serverOf(req));
+  }
+
   @Delete(':id')
   @Menu('conn', 'WRITE')
   remove(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
@@ -75,6 +92,41 @@ export class ConnectionsController {
 @Controller('api/v1/meta-oauth')
 export class MetaOauthController {
   constructor(private readonly connections: ConnectionsService) {}
+
+  /** 사장님 공유 링크 화면 (로그인 없이) */
+  @Public()
+  @Get('invite/:t')
+  async invitePage(
+    @Param('t') t: string,
+    @Query()
+    q: { meta_ok?: string; meta_error?: string; ch?: string; msg?: string },
+    @Res() res: Response,
+  ) {
+    res
+      .type('html')
+      .set('Cache-Control', 'no-store')
+      .set('Referrer-Policy', 'no-referrer')
+      .send(await this.connections.invitePage(t, q));
+  }
+
+  /** 공유 링크의 로그인 버튼 → Meta 로그인 */
+  @Public()
+  @Get('invite/:t/start')
+  inviteStart(
+    @Param('t') t: string,
+    @Query('kind') kind: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    try {
+      res.redirect(this.connections.inviteStart(t, kind, serverOf(req)).url);
+    } catch (e) {
+      res
+        .status(400)
+        .type('html')
+        .send(invHtml({ error: (e as Error).message }));
+    }
+  }
 
   @Public()
   @Get(':ch/callback')
@@ -95,4 +147,12 @@ export class MetaOauthController {
       ),
     );
   }
+}
+
+/** 이 서버 주소 (API_URL 이 없을 때 Meta 가 돌아올 곳) */
+function serverOf(req: Request) {
+  const proto =
+    String(req.headers['x-forwarded-proto'] ?? '').split(',')[0] ||
+    req.protocol;
+  return `${proto}://${req.get('host')}`;
 }

@@ -38,6 +38,8 @@ export interface OauthState {
   kind: OauthKind;
   /** 로그인 주소에 넣은 돌아올 주소 (토큰 교환 때 똑같이 보내야 한다) */
   redirect: string;
+  /** 사장님 공유 링크로 시작했으면 그 링크 토큰 (끝나면 관리자 화면 대신 그 링크 화면으로 돌아간다) */
+  invite?: string;
 }
 
 /** 가짜 요청을 막는 state: 누가 · 어느 칸 · 돌아올 주소 · 언제까지, 서버 비밀값으로 서명 */
@@ -77,7 +79,54 @@ export function readState(
     scope: j.scope,
     kind: j.kind === 'threads' ? 'threads' : 'instagram',
     redirect: j.redirect,
+    invite: j.invite,
   };
+}
+
+/** 사장님 공유 링크: 만든 사람 · 매장 · 언제까지. 서버 비밀값으로 서명 (7일) */
+export interface InviteState {
+  uid: string;
+  ukind: string;
+  scope: string;
+  /** 만료 (ms) */
+  e: number;
+}
+export const INVITE_DAYS = 7;
+const isign = (secret: string, body: string) =>
+  createHmac('sha256', secret).update(`iginvite:${body}`).digest('base64url');
+
+export function makeInvite(
+  secret: string,
+  st: Omit<InviteState, 'e'>,
+  now = Date.now(),
+) {
+  const body = b64u(
+    JSON.stringify({ ...st, e: now + INVITE_DAYS * 86_400_000 }),
+  );
+  return `${body}.${isign(secret, body)}`;
+}
+
+/** 링크 토큰 확인. 틀리거나 지났으면 사람이 읽을 문장으로 던진다 */
+export function readInvite(
+  secret: string,
+  token: string,
+  now = Date.now(),
+): InviteState {
+  const [body, sig] = String(token || '').split('.');
+  const want = body ? isign(secret, body) : '';
+  if (
+    !body ||
+    !sig ||
+    sig.length !== want.length ||
+    !timingSafeEqual(Buffer.from(sig), Buffer.from(want))
+  )
+    throw new Error('링크가 올바르지 않아요. 본사에 새 링크를 요청해 주세요.');
+  const j = JSON.parse(
+    Buffer.from(body, 'base64url').toString(),
+  ) as InviteState;
+  if (j.e < now)
+    throw new Error('링크 기간이 지났어요. 본사에 새 링크를 요청해 주세요.');
+  return { uid: j.uid, ukind: j.ukind, scope: j.scope, e: j.e };
 }
 
 export function igAuthUrl(appId: string, redirectUri: string, state: string) {

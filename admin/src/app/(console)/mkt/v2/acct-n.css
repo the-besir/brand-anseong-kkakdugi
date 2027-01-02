@@ -833,3 +833,15 @@
   margin-right: auto;
   color: var(--tb-danger-text);
 }
+
+/* 사장님께 보낼 로그인 링크 */
+.tb-mka-invite {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--tb-line);
+}
+.tb-mka-link {
+  word-break: break-all;
+  color: var(--tb-text-2, inherit);
+  text-decoration: underline;
+}

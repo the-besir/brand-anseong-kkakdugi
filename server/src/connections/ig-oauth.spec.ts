@@ -1,8 +1,10 @@
 import {
   cleanCode,
   igAuthUrl,
+  makeInvite,
   makeState,
   oauthCallback,
+  readInvite,
   readState,
   thAuthUrl,
   type OauthState,
@@ -45,5 +47,32 @@ describe('인스타 · 스레드 로그인 OAuth', () => {
     expect(t.host).toBe('www.threads.com');
     expect(t.searchParams.get('scope')).toContain('threads_content_publish');
     expect(cleanCode('abc#_')).toBe('abc');
+  });
+});
+
+describe('사장님 공유 링크', () => {
+  const inv = { uid: 'u1', ukind: 'hq', scope: 's1' };
+  it('만든 링크를 읽으면 매장 · 만든 사람이 나온다', () => {
+    const t = makeInvite('sec', inv, 1000);
+    expect(readInvite('sec', t, 2000)).toMatchObject(inv);
+  });
+  it('7일이 지나면 거절', () => {
+    const t = makeInvite('sec', inv, 0);
+    expect(() => readInvite('sec', t, 8 * 86_400_000)).toThrow('기간');
+  });
+  it('서명이 틀리면 거절 (로그인 state 로는 못 연다)', () => {
+    const t = makeInvite('sec', inv);
+    expect(() => readInvite('other', t)).toThrow('올바르지');
+    const st = makeState('sec', { ...inv, kind: 'instagram', redirect: 'x' });
+    expect(() => readInvite('sec', st)).toThrow('올바르지');
+  });
+  it('로그인 state 에 링크 토큰이 실려 돌아온다', () => {
+    const st = makeState('sec', {
+      ...inv,
+      kind: 'threads',
+      redirect: 'https://api.x/cb',
+      invite: 'tok',
+    });
+    expect(readState('sec', st).invite).toBe('tok');
   });
 });
