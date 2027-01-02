@@ -51,6 +51,8 @@ export interface HourRec {
   hour: number;
   amount: number;
   orders: number | null;
+  /** 오늘(POS 리포트 전): 실시간 수집 누적값으로 만든 값 */
+  live?: boolean;
 }
 export interface MenuResp {
   items: { id: string; name: string; group: string }[];
@@ -182,6 +184,8 @@ export function useSalesData(): SalesData {
       if (k === 'stores') return loadStores();
       cache.current.delete(k);
       fresh.current.delete(k);
+      // 실시간을 새로 받을 때 오늘 시간대 매출(실시간 수집으로 만든 값)도 같이. 받는 동안은 이전 값을 그대로 보여 준다
+      if (k === 'live') fresh.current.delete(`h${ymNow()}`);
       setVer((v) => v + 1);
     },
   };
@@ -297,7 +301,7 @@ export function dayxOf(data: SalesData, ym: string): LDayx[] {
 }
 
 /** 기존 ST.hrs: 날짜|매장 → 시간대 매출(h) · 결제 건수(c) */
-export interface Hrs { date: string; store: string; h: number[]; c: number[] }
+export interface Hrs { date: string; store: string; h: number[]; c: number[]; live?: boolean }
 export function hrsOf(data: SalesData, yms: string[]) {
   const M = new Map<string, Hrs>();
   let loading = false;
@@ -306,9 +310,10 @@ export function hrsOf(data: SalesData, yms: string[]) {
     if (R === undefined) loading = true;
     (R || []).forEach((r) => {
       const k = r.date + '|' + r.storeId;
-      const x = M.get(k) ?? { date: r.date, store: data.nameOf(r.storeId), h: Array(24).fill(0), c: Array(24).fill(0) };
+      const x: Hrs = M.get(k) ?? { date: r.date, store: data.nameOf(r.storeId), h: Array(24).fill(0), c: Array(24).fill(0) };
       x.h[r.hour] += r.amount;
       x.c[r.hour] += r.orders || 0;
+      if (r.live) x.live = true;
       M.set(k, x);
     });
   }

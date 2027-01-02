@@ -45,6 +45,31 @@ export const AUTO_REPLY_LATE = AUTO_REPLY_TIMING.reviewMaxDays * 86_400_000;
 const CHECK_MS = AUTO_REPLY_TIMING.checkEveryMin * 60_000;
 const REVIEW_MAX_AGE = AUTO_REPLY_TIMING.reviewMaxDays * 86_400_000;
 
+/**
+ * 자동 답글은 2027-01-01(한국 시각) 이후에 쓰인 리뷰 · 댓글에만 단다 (2027-01-03 결정).
+ * 그 전 것은 자동으로 달지 않는다. 켠 시각과 상관없이 이 날부터 쓰인 것은 단다 (30일 안)
+ */
+export const AUTO_REPLY_FROM = '2027-01-01';
+const FROM_KST = Date.parse(`${AUTO_REPLY_FROM}T00:00:00+09:00`);
+/** 네이버 리뷰 쓴 날짜는 UTC 0시로 저장돼 있다 (날짜만 있음) */
+const FROM_DAY = Date.parse(`${AUTO_REPLY_FROM}T00:00:00Z`);
+/** 쓴 시각이 자동 답글 시작일 이후인지. 네이버 리뷰는 쓴 날짜(없으면 처음 본 시각)로 */
+export function afterAutoFrom(
+  writtenAt: Date | null,
+  firstSeenAt: Date,
+  dateOnly = false,
+) {
+  if (writtenAt) return writtenAt.getTime() >= (dateOnly ? FROM_DAY : FROM_KST);
+  return firstSeenAt.getTime() >= FROM_KST;
+}
+/** 조회용: 시작일 이후에 쓰인 것 (Prisma where) */
+export const autoFromWhere = (dateOnly = false) => ({
+  OR: [
+    { writtenAt: { gte: new Date(dateOnly ? FROM_DAY : FROM_KST) } },
+    { writtenAt: null, firstSeenAt: { gte: new Date(FROM_KST) } },
+  ],
+});
+
 /** 리뷰 대상: 좋은 리뷰 중 5점만 · 4점 이상 · 별점 상관없이 */
 export type ReviewTarget = 5 | 4 | 1;
 /** 댓글 대상: 질문 뺀 모든 댓글 · 좋은 댓글만 */
@@ -60,14 +85,14 @@ export function autoReplyAt(collectedAt: Date) {
   return Math.ceil(t / CHECK_MS) * CHECK_MS;
 }
 
-/** 댓글 자동 답글 차례인지: 켠 뒤에 달렸고, 가져오고 10분이 지났고, 가져온 지 30일 안인 것 */
+/** 댓글 자동 답글 차례인지: 켠 채널이고, 2027-01-01 이후에 달렸고, 가져오고 10분이 지났고, 가져온 지 30일 안인 것 */
 export function commentAutoDue(
   collectedAt: Date,
   writtenAt: Date,
   now: number,
   since?: string | null,
 ) {
-  if (!since || writtenAt.getTime() < Date.parse(since)) return false;
+  if (!since || !afterAutoFrom(writtenAt, collectedAt)) return false;
   const wait = now - collectedAt.getTime();
   return wait >= AUTO_REPLY_DELAY && wait - AUTO_REPLY_DELAY <= AUTO_REPLY_LATE;
 }
@@ -75,14 +100,14 @@ export function commentAutoDue(
 /**
  * 네이버 리뷰 자동 답글 예정 시각 (ms). 대상이 아니면 null.
  * 네이버 리뷰는 쓴 시각이 날짜까지만 있어서, 수집기가 처음 본 시각(firstSeenAt)을 가져온 시각으로 본다.
- * since 는 그 매장 자동 답글을 켠 시각: 그 전에 잡힌 리뷰 · 30일 넘은 리뷰는 달지 않는다
+ * since 는 그 매장 자동 답글을 켠 시각(켰는지만 본다): 2027-01-01 전에 쓰인 리뷰 · 30일 넘은 리뷰는 달지 않는다
  */
 export function reviewAutoAt(
   r: { firstSeenAt: Date; writtenAt: Date | null },
   now: number,
   since?: string | null,
 ) {
-  if (!since || r.firstSeenAt.getTime() < Date.parse(since)) return null;
+  if (!since || !afterAutoFrom(r.writtenAt, r.firstSeenAt, true)) return null;
   if (now - (r.writtenAt ?? r.firstSeenAt).getTime() > REVIEW_MAX_AGE)
     return null;
   return autoReplyAt(r.firstSeenAt);

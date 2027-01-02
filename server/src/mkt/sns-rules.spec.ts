@@ -75,58 +75,85 @@ describe('자동 답글 시각 (가져오고 10분 뒤 첫 10분 칸)', () => {
     ).toBe('2026-12-30T10:10:00.000Z');
   });
   it('commentAutoDue: 10분 전에는 안 달고, 3시간 늦어도 달고, 30일 넘으면 안 단다', () => {
-    const w = new Date('2026-12-30T09:40:00Z');
+    const g = new Date('2027-01-02T10:05:00Z');
+    const w = new Date('2027-01-02T09:40:00Z');
     const since = '2026-12-30T09:00:00Z';
-    expect(commentAutoDue(got, w, got.getTime() + 9 * min, since)).toBe(false);
-    expect(commentAutoDue(got, w, got.getTime() + 10 * min, since)).toBe(true);
+    expect(commentAutoDue(g, w, g.getTime() + 9 * min, since)).toBe(false);
+    expect(commentAutoDue(g, w, g.getTime() + 10 * min, since)).toBe(true);
+    expect(
+      commentAutoDue(g, w, g.getTime() + 10 * min + 3 * 3600_000 + 1, since),
+    ).toBe(true);
+    expect(
+      commentAutoDue(g, w, g.getTime() + 10 * min + 30 * 86_400_000 + 1, since),
+    ).toBe(false);
+  });
+  it('commentAutoDue: 켜지 않았거나 2027-01-01(한국) 전에 달린 댓글은 안 단다', () => {
+    const g = new Date('2027-01-02T10:05:00Z');
+    const since = '2026-12-30T09:00:00Z';
     expect(
       commentAutoDue(
-        got,
-        w,
-        got.getTime() + 10 * min + 3 * 3600_000 + 1,
+        g,
+        new Date('2027-01-02T09:40:00Z'),
+        g.getTime() + 10 * min,
+        null,
+      ),
+    ).toBe(false);
+    // 12/31 23:59 KST
+    expect(
+      commentAutoDue(
+        g,
+        new Date('2026-12-31T14:59:00Z'),
+        g.getTime() + 10 * min,
+        since,
+      ),
+    ).toBe(false);
+    // 1/1 00:00 KST
+    expect(
+      commentAutoDue(
+        g,
+        new Date('2026-12-31T15:00:00Z'),
+        g.getTime() + 10 * min,
         since,
       ),
     ).toBe(true);
+    // 켠 시각보다 먼저 달렸어도 1/1 이후면 단다
     expect(
       commentAutoDue(
-        got,
-        w,
-        got.getTime() + 10 * min + 30 * 86_400_000 + 1,
-        since,
+        g,
+        new Date('2027-01-02T09:40:00Z'),
+        g.getTime() + 10 * min,
+        '2027-01-02T10:00:00Z',
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
-  it('commentAutoDue: 켜지 않았거나 켠 시각 전에 달린 댓글은 안 단다', () => {
-    const w = new Date('2026-12-30T09:40:00Z');
-    expect(commentAutoDue(got, w, got.getTime() + 10 * min, null)).toBe(false);
-    expect(
-      commentAutoDue(got, w, got.getTime() + 10 * min, '2026-12-30T10:00:00Z'),
-    ).toBe(false);
-  });
-  it('reviewAutoAt: 켠 뒤 잡힌 30일 안 리뷰만', () => {
+  it('reviewAutoAt: 2027-01-01 이후에 쓰인 30일 안 리뷰만', () => {
     const since = '2026-12-30T09:00:00Z';
-    const now = got.getTime() + 30 * min;
+    const g = new Date('2027-01-02T10:05:00Z');
+    const now = g.getTime() + 30 * min;
     expect(
       reviewAutoAt(
-        { firstSeenAt: got, writtenAt: new Date('2026-12-29T00:00:00Z') },
+        { firstSeenAt: g, writtenAt: new Date('2027-01-01T00:00:00Z') },
         now,
         since,
       ),
-    ).toBe(autoReplyAt(got));
-    expect(
-      reviewAutoAt({ firstSeenAt: got, writtenAt: null }, now, null),
-    ).toBeNull();
+    ).toBe(autoReplyAt(g));
     expect(
       reviewAutoAt(
-        { firstSeenAt: got, writtenAt: null },
+        { firstSeenAt: g, writtenAt: new Date('2026-12-31T00:00:00Z') },
         now,
-        '2026-12-30T11:00:00Z',
+        since,
       ),
     ).toBeNull();
     expect(
+      reviewAutoAt({ firstSeenAt: g, writtenAt: null }, now, null),
+    ).toBeNull();
+    expect(reviewAutoAt({ firstSeenAt: g, writtenAt: null }, now, since)).toBe(
+      autoReplyAt(g),
+    );
+    expect(
       reviewAutoAt(
-        { firstSeenAt: got, writtenAt: new Date('2026-11-01T00:00:00Z') },
-        now,
+        { firstSeenAt: g, writtenAt: new Date('2027-01-02T00:00:00Z') },
+        g.getTime() + 31 * 86_400_000,
         since,
       ),
     ).toBeNull();

@@ -352,17 +352,19 @@ export function SalesDayView({ data, sub, set }: { data: SalesData; sub: Sub; se
 }
 
 /* ---------- 시간대 (기존 hrsOf / hrsAvg) ---------- */
-export interface HX { H: number[]; C: number[]; n: number; by: Record<string, number[]>; days?: number }
+export interface HX { H: number[]; C: number[]; n: number; by: Record<string, number[]>; days?: number; live?: boolean }
 export function hOf(rows: Hrs[], d: string, stf: string): HX | null {
   const H = Array(24).fill(0), C = Array(24).fill(0), by: Record<string, number[]> = {};
   let n = 0;
+  let live = false;
   rows.forEach((x) => {
     if (x.date !== d || (stf && x.store !== stf)) return;
     n++;
+    if (x.live) live = true;
     by[x.store] = x.h.slice();
     for (let i = 0; i < 24; i++) { H[i] += x.h[i]; C[i] += x.c[i]; }
   });
-  return n ? { H, C, n, by } : null;
+  return n ? { H, C, n, by, live } : null;
 }
 export function hAvg(rows: Hrs[], days: string[], stf: string): HX | null {
   const A = days.map((d) => hOf(rows, d, stf)).filter((o): o is HX => !!o && sum(o.H) > 0);

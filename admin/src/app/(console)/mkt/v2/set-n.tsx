@@ -215,7 +215,7 @@ export function ReplySetN({ rows }: { rows: Store[] }) {
       </TbPanel>
 
       <TbPanel title="자동 답글">
-        <p className="tb-mset-p">켠 뒤에 들어온 리뷰 · 댓글부터 승인 없이 바로 달아요. 질문이나 불만에는 달지 않으니 직접 답해 주세요.</p>
+        <p className="tb-mset-p">2027년 1월 1일 이후에 쓰인 리뷰 · 댓글에만 승인 없이 바로 달아요. 안 좋은 리뷰에는 사과하는 친절한 답글을 달고, 질문에는 달지 않으니 직접 답해 주세요.</p>
         <ul className="tb-mset-rows">
           <li>
             <ChannelMark ch="nv" />
@@ -234,7 +234,7 @@ export function ReplySetN({ rows }: { rows: Store[] }) {
           </li>
           {open ? (
             <li className="is-stores">
-              <p>켠 뒤에 들어온 30일 안 리뷰에만 달아요. 연동이 안 된 매장은 연동한 뒤 켤 수 있어요.</p>
+              <p>2027년 1월 1일 이후에 쓰인 30일 안 리뷰에만 달아요. 연동이 안 된 매장은 연동한 뒤 켤 수 있어요.</p>
               <ul>
                 {S.map((s) => (
                   <li key={s.id}>

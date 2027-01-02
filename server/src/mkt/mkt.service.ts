@@ -36,6 +36,9 @@ import {
   commentTargetOf,
   isQuestion,
   reviewAutoAt,
+  AUTO_REPLY_FROM,
+  afterAutoFrom,
+  autoFromWhere,
   reviewTargetOf,
   type CommentTarget,
   type ReviewTarget,
@@ -158,7 +161,7 @@ export class MktService implements OnModuleInit {
     routines.define({
       key: 'mkt.autoreply',
       label: '자동 답글 (인스타 · 스레드 · 네이버)',
-      desc: '가져오고 10분이 지난 새 댓글 · 리뷰에 말투 설정대로 AI 답글을 바로 단다 (리뷰 · 댓글이 쓰이고 대략 1시간 ~ 1시간 20분 뒤). 인스타 · 스레드는 켠 채널, 네이버 리뷰는 켠 매장만, 켠 뒤에 들어온 것만. 대상은 답글 관리 › 자동 답글 설정. 질문과 부정 · 아쉬움 리뷰는 빼고(사람이 직접), 이미 답한 건은 건너뛴다 (10분마다)',
+      desc: '가져오고 10분이 지난 새 댓글 · 리뷰에 말투 설정대로 AI 답글을 바로 단다 (리뷰 · 댓글이 쓰이고 대략 1시간 ~ 1시간 20분 뒤). 인스타 · 스레드는 켠 채널, 네이버 리뷰는 켠 매장만, 2027-01-01 이후에 쓰인 것만. 대상은 답글 관리 › 자동 답글 설정. 질문은 빼고(사람이 직접), 부정 · 아쉬움 리뷰는 사과하는 친절한 답글로, 이미 답한 건은 건너뛴다 (10분마다)',
       schedule: '*/10 * * * *',
       run: () => this.autoReply(),
     });
@@ -196,17 +199,15 @@ export class MktService implements OnModuleInit {
     }
   }
 
-  /** 네이버 리뷰 자동 답글: 켠 매장에서 켠 뒤에 잡힌 리뷰 중 가져오고 10분이 지난 것 (한 번에 20건). 질문 · 부정 · 아쉬움은 사람이 직접 */
+  /** 네이버 리뷰 자동 답글: 켠 매장에서 2027-01-01 이후에 쓰인 리뷰 중 가져오고 10분이 지난 것 (한 번에 20건). 질문은 사람이 직접 */
   private async autoReplyReviews(st: MktSettings) {
     const now = Date.now();
     const on = st.nvAuto ?? {};
     const L = await this.prisma.review.findMany({
       where: {
-        // 매장마다 켠 뒤에 잡힌 리뷰만 (켜기 전 리뷰 100건이 앞을 막지 않게 조회에서 거른다)
-        OR: Object.entries(on).map(([storeId, since]) => ({
-          storeId,
-          firstSeenAt: { gte: new Date(since) },
-        })),
+        storeId: { in: Object.keys(on) },
+        // 2027-01-01 이후에 쓰인 리뷰만 (그 전 리뷰 100건이 앞을 막지 않게 조회에서 거른다)
+        ...autoFromWhere(true),
         replyStatus: { in: ['none', 'drafting'] },
         // 예전에 붙여넣기로 넣은 리뷰(h:)는 수집기가 네이버 id 로 같은 리뷰를 따로 넣어 둬서 자동으로 달지 않는다
         // (2026-12-31: 이 중복 줄에 자동 답글을 걸었다가 '리뷰를 찾지 못했어요'로 실패. 진짜 리뷰는 이미 답글이 있었다)
@@ -244,16 +245,14 @@ export class MktService implements OnModuleInit {
   }
 
   /**
-   * 자동으로 달아도 되는 리뷰인지 (대상 설정에 따라): 질문 · 부정 · 아쉬움(AI 분류 또는 표현 사전)은 늘 사람이 직접.
-   * 별점이 있으면 대상 기준(5점만 · 4점 이상) 이상, '별점 상관없이'라도 3점 이하는 좋은 리뷰로 분류된 것만
+   * 자동으로 달아도 되는 리뷰인지 (대상 설정에 따라): 질문은 늘 사람이 직접.
+   * 부정 · 아쉬움 리뷰도 단다 (2027-01-03 결정: 안 좋은 리뷰에도 사과하는 친절한 답글. 답글 규칙은 reply-draft.ts).
+   * 별점이 있으면 대상 기준(5점만 · 4점 이상) 이상, '별점 상관없이'면 모두
    */
   private reviewAutoOk(r: Review, target: ReviewTarget = 4) {
     if (isQuestion(r.body)) return false;
-    if (r.aiSent === 'neg' || r.aiSent === 'mix') return false;
-    if (sentiment(r.body).s === 'neg') return false;
     if (r.rating == null) return true;
-    if (r.rating < target) return false;
-    return r.rating >= 4 || r.aiSent === 'pos' || sentiment(r.body).s === 'pos';
+    return r.rating >= target;
   }
 
   /** 리뷰 하나: 초안(없으면 AI) → 맥미니 수집기가 스마트플레이스에 등록. 그 사이 사람이 손댔으면 건너뛴다 */
@@ -300,13 +299,13 @@ export class MktService implements OnModuleInit {
     const target = commentTargetOf(st.commentTarget);
     const L = await this.prisma.comment.findMany({
       where: {
-        // 채널마다 켠 뒤에 달린 것만 (30일 창 안의 옛 댓글 100건이 앞을 막지 않게 조회에서 거른다)
-        OR: Object.entries(on)
-          .filter(([, since]) => !!since)
-          .map(([channel, since]) => ({
-            channel,
-            writtenAt: { gte: new Date(since) },
-          })),
+        channel: {
+          in: Object.entries(on)
+            .filter(([, since]) => !!since)
+            .map(([channel]) => channel),
+        },
+        // 2027-01-01 이후에 달린 것만 (30일 창 안의 옛 댓글 100건이 앞을 막지 않게 조회에서 거른다)
+        writtenAt: { gte: new Date(`${AUTO_REPLY_FROM}T00:00:00+09:00`) },
         replyStatus: { in: ['none', 'drafting'] },
         needsHq: false,
         firstSeenAt: {
@@ -892,13 +891,13 @@ export class MktService implements OnModuleInit {
     auto?: MktSettings,
   ): InboxItem {
     const s = sentiment(c.body);
-    // 자동 답글 예정 시각: 켠 채널 · 켠 뒤 달린 댓글 · 대상에 들고, 가져온 지 30일 안일 때
+    // 자동 답글 예정 시각: 켠 채널 · 2027-01-01 이후 달린 댓글 · 대상에 들고, 가져온 지 30일 안일 때
     const at = autoReplyAt(c.firstSeenAt);
     const since = auto?.snsAuto?.[c.channel === 'th' ? 'th' : 'ig'];
     const autoAt =
       auto &&
       since &&
-      c.writtenAt.getTime() >= Date.parse(since) &&
+      afterAutoFrom(c.writtenAt, c.firstSeenAt) &&
       this.commentAutoOk(c, commentTargetOf(auto.commentTarget)) &&
       (c.replyStatus === 'none' || c.replyStatus === 'drafting') &&
       Date.now() - c.firstSeenAt.getTime() - AUTO_REPLY_DELAY <= AUTO_REPLY_LATE

@@ -2,7 +2,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { byStoreCode } from '../common/sort';
-import { dbDate, ymdOf } from '../common/kst';
+import { dbDate, kstDate, ymdOf } from '../common/kst';
+import { liveHours } from './live-hours';
 import { PrismaService } from '../prisma/prisma.service';
 import type { DailyInputDto } from './sales.dto';
 import { custRow, type CustRow } from './customer-rules';
@@ -194,20 +195,55 @@ export class SalesService {
   }
 
   async hourly(from: string, to: string) {
+    const date = this.range(from, to);
+    const open = await notClosedStoreId(this.prisma);
     const rows = await this.prisma.hourlySales.findMany({
-      where: {
-        date: this.range(from, to),
-        ...(await notClosedStoreId(this.prisma)),
-      },
+      where: { date, ...open },
       orderBy: [{ date: 'asc' }, { hour: 'asc' }],
     });
-    return rows.map((r) => ({
+    const out: {
+      storeId: string;
+      date: string;
+      hour: number;
+      amount: number;
+      orders: number;
+      live?: boolean;
+    }[] = rows.map((r) => ({
       storeId: r.storeId,
       date: ymdOf(r.date),
       hour: r.hour,
       amount: r.amount,
       orders: r.orders,
     }));
+    // 오늘(과 아직 POS 리포트가 안 들어온 어제)은 실시간 수집 누적값으로 시간대 매출을 만든다 (live: true)
+    const td = kstDate();
+    const yd = ymdOf(new Date(dbDate(td).getTime() - 86_400_000));
+    const want = [yd, td].filter((d) => d >= from && d <= to);
+    if (want.length) {
+      const has = new Set(out.map((r) => `${r.storeId}|${r.date}`));
+      const snaps = await this.prisma.liveSalesSnap.findMany({
+        where: { date: { in: want.map(dbDate) }, ...open },
+        select: {
+          storeId: true,
+          date: true,
+          at: true,
+          total: true,
+          orders: true,
+        },
+      });
+      const by = new Map<string, typeof snaps>();
+      for (const s of snaps) {
+        const k = `${s.storeId}|${ymdOf(s.date)}`;
+        if (has.has(k)) continue;
+        by.set(k, [...(by.get(k) ?? []), s]);
+      }
+      for (const [k, L] of by) {
+        const [storeId, d] = k.split('|');
+        for (const h of liveHours(L))
+          out.push({ storeId, date: d, ...h, live: true });
+      }
+    }
+    return out;
   }
 
   /** 메뉴 판매는 매장 · 월 단위로 쌓인다(date 는 그달 1일) */

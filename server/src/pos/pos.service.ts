@@ -736,6 +736,24 @@ export class PosService {
       create: { storeId: store.id, ...data },
       update: data,
     });
+    // 오늘 시간대 매출용 누적값 (매출을 못 얻은 때는 남기지 않는다). 3일 지난 기록은 지운다
+    if (day)
+      await this.prisma.$transaction([
+        this.prisma.liveSalesSnap.create({
+          data: {
+            storeId: store.id,
+            at: data.at,
+            date: data.date,
+            total: data.total,
+            orders: data.orders,
+          },
+        }),
+        this.prisma.liveSalesSnap.deleteMany({
+          where: {
+            date: { lt: new Date(dbDate(date).getTime() - 3 * 86_400_000) },
+          },
+        }),
+      ]);
     return { storeId: store.id, date, total: data.total };
   }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import './shell-v2-m.css';
 import { HQ_MENU_GROUPS, HQ_MENUS, type HqMenuKey } from '@the-besir/shared';
@@ -92,6 +92,14 @@ export function ShellV2({ children, skin }: { children: ReactNode; skin: Skin })
   const subNow = view === 'more' || view === 'me' ? undefined : subOf(view, pathname);
   const menu = view === 'more' ? null : view === 'me' ? ME_MENU : (subNow ?? HQ_MENUS[view]);
   const meSub = view === 'me' ? ME_SUBS[pathname.replace(/\/$/, '')] : undefined;
+  // 좁은 화면(앱): 아래 탭 화면(홈 · 매출 · 발주 · 더보기)이 아니면 제목 왼쪽에 ‹ 뒤로. 들어온 곳으로, 처음 연 화면이면 더보기로
+  const router = useRouter();
+  const path = pathname.replace(/\/$/, '') || '/';
+  const mBack = !meSub && !BOTTOM_ROOTS.includes(path);
+  const goBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.push('/more');
+  };
 
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
@@ -238,7 +246,14 @@ export function ShellV2({ children, skin }: { children: ReactNode; skin: Skin })
 
       <main className="tb-main">
         <header className="tb-page-h">
-          <div className="tb-page-hx">{head}</div>
+          <div className={`tb-page-hx ${mBack ? 'has-mback' : ''}`}>
+            {mBack ? (
+              <button type="button" className="tb-mback" aria-label="뒤로" onClick={goBack}>
+                <Icon name="chevL" size={22} />
+              </button>
+            ) : null}
+            <div className="tb-page-ht">{head}</div>
+          </div>
           {/* 화면이 제목 줄 오른쪽에 버튼을 둘 자리 (createPortal). 기존 화면과 같은 id */}
           <div id="top-acts" className="tb-page-a" />
         </header>
@@ -287,6 +302,9 @@ export function ShellV2({ children, skin }: { children: ReactNode; skin: Skin })
     </div>
   );
 }
+
+/** 아래 탭 화면: 뒤로 버튼을 두지 않는다 */
+const BOTTOM_ROOTS = ['/', '/sales', '/logi', '/more'];
 
 const BOTTOM: { key: HqMenuKey | 'more'; label: string }[] = [
   { key: 'dash', label: '홈' },

@@ -168,7 +168,7 @@ export interface MktSummary {
     /** 인스타 · 스레드 댓글 자동 답글을 켠 채널 (채널 → 켠 시각) */
     snsAuto?: Partial<Record<'ig' | 'th', string>>;
     nvAuto?: Record<string, string>;
-    /** 리뷰 대상: 5(5점만) · 4(4점 이상) · 1(별점 상관없이 좋은 리뷰) */
+    /** 리뷰 대상: 5(5점만) · 4(4점 이상) · 1(별점 상관없이 모두) */
     reviewTarget?: 5 | 4 | 1;
     /** 댓글 대상: all(질문 뺀 모든 댓글) · pos(좋은 댓글만) */
     commentTarget?: 'all' | 'pos';

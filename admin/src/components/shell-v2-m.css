@@ -1,3 +1,8 @@
+/* ‹ 뒤로는 좁은 화면(앱)에서만 */
+.tb-mback {
+  display: none;
+}
+
 /* =====================================================================
  * 2차 틀 · 좁은 화면 (~860px) — 2026-12-19 사용자 '모바일은 PC 에 맞춰서 적용'
  * 왼쪽 메뉴는 숨기고, 위 줄(로고 · 화면 전환 · 알림 · 내 정보) + 아래 탭(홈 · 매출 · 발주 · AI 비서 · 더보기).
@@ -105,6 +110,33 @@
   }
   html[data-tb='n'] .tb-page-back {
     gap: 0;
+  }
+  /* 아래 탭이 아닌 화면 ‹ 뒤로 (앱에서 메뉴 화면마다): 누르는 칸 40, 아이콘은 화면 왼쪽 여백에 맞춘다 */
+  html[data-tb='n'] .tb-page-hx.has-mback {
+    display: flex;
+    align-items: flex-start;
+  }
+  html[data-tb='n'] .tb-mback {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: -4px 0 0 -12px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--tb-r-m);
+    background: none;
+    color: var(--tb-text);
+    cursor: pointer;
+  }
+  html[data-tb='n'] .tb-mback:active {
+    background: var(--tb-hover);
+  }
+  html[data-tb='n'] .tb-page-ht {
+    flex: 1;
+    min-width: 0;
   }
   html[data-tb='n'] .tb-page-a {
     display: flex;

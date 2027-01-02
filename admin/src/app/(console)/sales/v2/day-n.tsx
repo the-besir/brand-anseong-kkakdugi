@@ -348,7 +348,8 @@ function Hours({ m, data, sub, set }: { m: DM; data: SalesData; sub: Sub; set: S
   let X: HX | null, C: HX | null, ttl: string, cl: string;
   if (mode === 'w') { X = hAvg(rows, [1, 2, 3, 4].map((k) => addDays(sel, -7 * k)), stf); C = hOf(rows, sel, stf); ttl = `최근 4주 ${wd}요일 평균`; cl = dLabel(sel); }
   else if (mode === 'm') { X = hAvg(rows, days, stf); C = hOf(rows, sel, stf); ttl = `${cm}월 하루 평균${X ? ` (${X.days}일)` : ''}`; cl = dLabel(sel); }
-  else { X = hOf(rows, sel, stf); C = hOf(rows, addDays(sel, -7), stf); ttl = dLabel(sel); cl = `지난주 ${wd}요일`; }
+  // 이 날: 전날과 비교 (2027-01-03 요청: 어제보다 오늘 얼마나 올랐는지)
+  else { X = hOf(rows, sel, stf); C = hOf(rows, addDays(sel, -1), stf); ttl = dLabel(sel); cl = `전날 ${dLabel(addDays(sel, -1))}`; }
   const chips = (
     <div className="tb-chips" role="group" aria-label="비교 기준">
       {([['d', '이 날'], ['w', '요일 평균'], ['m', '월 평균']] as const).map(([k, n]) => (
@@ -356,7 +357,8 @@ function Hours({ m, data, sub, set }: { m: DM; data: SalesData; sub: Sub; set: S
       ))}
     </div>
   );
-  const note = `${stf ? storeShort(stf) : 'POS 연동 매장'} · 키움포스 · 오케이포스 시간대 리포트`;
+  const liveNow = mode === 'd' && sel === td && !!X?.live;
+  const note = `${stf ? storeShort(stf) : 'POS 연동 매장'} · ${liveNow ? '오늘은 10~20분마다 모은 실시간 매출 기준 (내일 아침 POS 리포트로 바뀌어요)' : '키움포스 · 오케이포스 시간대 리포트'}`;
   if (!X || !sum(X.H))
     return (
       <TbPanel title="시간대별 매출" note={note} actions={chips}>
@@ -366,7 +368,7 @@ function Hours({ m, data, sub, set }: { m: DM; data: SalesData; sub: Sub; set: S
             : stf === '청주지웰시티점'
               ? '청주지웰시티점은 POS 연동 전이라 시간대 매출이 없어요'
               : sel === td && mode === 'd'
-                ? '오늘 시간대 매출은 내일 아침 6시에 들어와요. 요일 평균이나 월 평균으로 바꿔 보거나, 위에서 지난 날짜를 골라 주세요'
+                ? '오늘은 아직 모인 실시간 매출이 없어요. 가게가 문을 열고 결제가 생기면 10~20분마다 채워져요'
                 : `이 날은 시간대 매출 기록이 없어요 (${Number(LD_FROM.slice(0, 4))}년 ${Number(LD_FROM.slice(5, 7))}월 1일부터 있어요)`}
         </p>
       </TbPanel>
@@ -382,6 +384,16 @@ function Hours({ m, data, sub, set }: { m: DM; data: SalesData; sub: Sub; set: S
   const lu = part(11, 14), dn = part(17, 23);
   const ct = sum(XX.C);
   const ctot = C ? sum(C.H) : 0;
+  // 오늘: 전날 같은 시각까지와 비교 (지금 시간대는 지난 분만큼만)
+  let sameT: { now: string; prev: number } | null = null;
+  if (mode === 'd' && sel === td && C && ctot) {
+    const h = kstHour();
+    const mi = new Date().getMinutes();
+    let p = 0;
+    for (let i = 0; i < h; i++) p += C.H[i];
+    p += (C.H[h] * mi) / 60;
+    sameT = { now: `${h}시${mi ? ` ${mi}분` : ''}`, prev: p };
+  }
   const ss = storeOrder(data.stores, Object.keys(XX.by)).filter((s) => sum(XX.by[s]) > 0);
   const hm = Math.max(1, ...ss.flatMap((s) => hrs.map((i) => XX.by[s][i])));
   const lv = (v: number) => (v ? Math.min(5, 1 + Math.floor((v / hm) * 5 - 0.0001)) : 0);
@@ -393,8 +405,22 @@ function Hours({ m, data, sub, set }: { m: DM; data: SalesData; sub: Sub; set: S
           <dt>{ttl}</dt>
           <dd>{wonW(T)}</dd>
           <dd className="s">
-            {C && ctot ? <>{cl} {wonW(ctot)}{mode === 'd' ? <> <TbDelta v={pct(T, ctot)} /></> : null}</> : '비교할 기록이 없어요'}
+            {sameT ? (
+              <>전날 {sameT.now}까지 {wonW(sameT.prev)} <TbDelta v={pct(T, sameT.prev)} /></>
+            ) : C && ctot ? (
+              <>{cl} {wonW(ctot)}{mode === 'd' ? <> <TbDelta v={pct(T, ctot)} /></> : null}</>
+            ) : (
+              '비교할 기록이 없어요'
+            )}
           </dd>
+          {mode === 'd' && (sameT ? sameT.prev : ctot) ? (
+            <dd className="s">
+              {(() => {
+                const d = T - (sameT ? sameT.prev : ctot);
+                return d >= 0 ? `전날보다 ${wonW(d)} 더 팔았어요` : `전날보다 ${wonW(-d)} 덜 팔았어요`;
+              })()}
+            </dd>
+          ) : null}
         </div>
         <div>
           <dt>가장 바쁜 시간</dt>

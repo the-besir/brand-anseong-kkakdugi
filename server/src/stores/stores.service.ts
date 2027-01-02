@@ -133,6 +133,7 @@ export class StoresService {
         await del('hourlySales', tx.hourlySales.deleteMany({ where }));
         await del('menuSales', tx.menuSales.deleteMany({ where }));
         await del('liveSales', tx.liveSales.deleteMany({ where }));
+        await del('liveSalesSnap', tx.liveSalesSnap.deleteMany({ where }));
         await del('monthlySales', tx.monthlySales.deleteMany({ where }));
         await del('reviews', tx.review.deleteMany({ where }));
         await del('competitorScans', tx.competitorScan.deleteMany({ where }));
