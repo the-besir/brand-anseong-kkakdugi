@@ -18,6 +18,8 @@ export interface Conn {
   username: string | null;
   hasPassword: boolean;
   hasToken: boolean;
+  /** 토큰을 어떻게 받았는지: 로그인(OAuth) · 붙여 넣기 */
+  via?: 'oauth' | 'token';
   status: ConnStatus;
   message: string | null;
   checkedAt: string | null;
@@ -125,6 +127,12 @@ const connCell = (c?: Conn): Cell =>
       ? { cls: 'red', label: CONN_STATUS_LABEL[c!.status] ?? '오류', ok: false }
       : { cls: 'yel', label: '저장됨 · 확인 전', ok: false };
 
+/** 토큰 칸: 로그인(OAuth)으로 받은 토큰이면 '로그인 연결됨' */
+const tokCell = (c: Conn): Cell => {
+  const x = connCell(c);
+  return c.via === 'oauth' && x.ok ? { ...x, label: '로그인 연결됨' } : x;
+};
+
 /** 개발사 네이버 계정이 관리하는 업체 (서버 GET collector/naver/bizes) */
 export type NvBiz = {
   at: string | null;
@@ -163,14 +171,14 @@ export function useAcctModel(S: Store[], C: Conns, nv?: NvBiz | null) {
     if (k === 'instagram') {
       if (shared(r.s)) return { cls: 'blu', label: '본사 인스타로', ok: true, na: true };
       const h = igOf(r);
-      if (c?.hasToken) return connCell(c);
+      if (c?.hasToken) return tokCell(c);
       if (h && hqCovers.includes(h)) return { cls: 'grn', label: '본사 토큰으로', ok: true };
       if (!h && !c) return { cls: '', label: '인스타 없음', ok: false, na: true };
       if (c?.hasPassword) return { ...connCell(c), label: c.status === 'connected' ? '맥미니 로그인' : '토큰 없음 · 맥미니', ok: false };
       return { cls: 'red', label: '토큰 없음', ok: false };
     }
     if (k === 'threads') {
-      if (c?.hasToken) return connCell(c);
+      if (c?.hasToken) return tokCell(c);
       // 본사 인스타를 같이 쓰는 매장은 스레드도 본사 계정
       if (shared(r.s) && !thHandle(r.s?.links?.threads)) return { cls: 'blu', label: '본사 스레드로', ok: true, na: true };
       if (!handle(r, k)) return { cls: '', label: '스레드 없음', ok: false, na: true };

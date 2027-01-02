@@ -63,7 +63,7 @@ export class MetaClient {
   private async tokens(kind: 'instagram' | 'threads') {
     const L = await this.prisma.externalAccount.findMany({
       where: { kind, status: { not: 'revoked' } },
-      select: { scope: true, oauth: true, updatedAt: true },
+      select: { scope: true, oauth: true, updatedAt: true, username: true },
     });
     return L.flatMap((a) => {
       const o = a.oauth as Oauth | null;
@@ -75,10 +75,24 @@ export class MetaClient {
               token: t,
               at: a.updatedAt.getTime(),
               igIds: o?.igIds ?? [],
+              oauth: o?.via === 'oauth',
+              username: a.username?.replace(/^@/, '').toLowerCase() ?? null,
             },
           ]
         : [];
     }).sort((a, b) => scopeOrder(a.scope, b.scope));
+  }
+
+  /**
+   * 로그인(OAuth)한 칸의 계정 → 그 칸. 이 계정은 다른 토큰(본사 페이스북 토큰 등)으로 다루지 않는다.
+   * 로그인 토큰이 만료 · 오류여도 본사 토큰으로 몰래 넘어가지 않는다(다시 로그인하거나 연결을 해제하면 본사 토큰으로 돌아간다)
+   */
+  private oauthOwners(
+    T: { scope: string; oauth: boolean; username: string | null }[],
+  ) {
+    const m = new Map<string, string>();
+    for (const t of T) if (t.oauth && t.username) m.set(t.username, t.scope);
+    return m;
   }
 
   /** 이 토큰이 저장돼 있는지 (맥미니로 넘길지 판단용) */
@@ -215,10 +229,14 @@ export class MetaClient {
       return this.igCache;
     const conns: IgConn[] = [];
     const errors: { scope: string; message: string }[] = [];
+    const own = this.oauthOwners(T);
     for (const t of T) {
       try {
-        for (const c of await this.igAccountsOf(t.scope, t.token, t.igIds))
+        for (const c of await this.igAccountsOf(t.scope, t.token, t.igIds)) {
+          const o = own.get(c.username);
+          if (o && o !== t.scope) continue;
           if (!conns.some((x) => x.username === c.username)) conns.push(c);
+        }
       } catch (e) {
         errors.push({
           scope: t.scope,
@@ -256,16 +274,16 @@ export class MetaClient {
       return this.thCache;
     const conns: ThConn[] = [];
     const errors: { scope: string; message: string }[] = [];
+    const own = this.oauthOwners(T);
     for (const t of T) {
       try {
         const me = await this.get<{ username: string }>(
           `${TH}/me?fields=username&access_token=${encodeURIComponent(t.token)}`,
         );
-        conns.push({
-          scope: t.scope,
-          token: t.token,
-          username: me.username.toLowerCase(),
-        });
+        const u = me.username.toLowerCase();
+        const o = own.get(u);
+        if (o && o !== t.scope) continue;
+        conns.push({ scope: t.scope, token: t.token, username: u });
       } catch (e) {
         errors.push({
           scope: t.scope,

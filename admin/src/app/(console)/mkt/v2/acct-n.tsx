@@ -966,15 +966,23 @@ function AcDialog({
           <p className="tb-mka-use">{meta.use}</p>
         </div>
 
-        {k === 'instagram' && (r.id === 'hq' || sharedIg) ? (
+        {k === 'instagram' ? (
           <IgOauthN
             kind="instagram"
             sid={r.id === 'hq' ? S.find((x) => shared(x))?.id : r.id}
+            who={r.id === 'hq' || sharedIg ? HQ_IG : h}
+            store={r.id !== 'hq' && !sharedIg}
             C={C}
           />
         ) : null}
-        {k === 'threads' && r.id === 'hq' ? (
-          <IgOauthN kind="threads" sid="hq" C={C} />
+        {k === 'threads' ? (
+          <IgOauthN
+            kind="threads"
+            sid={r.id}
+            who={h}
+            store={r.id !== 'hq'}
+            C={C}
+          />
         ) : null}
 
         {input}
@@ -1007,17 +1015,24 @@ function AcDialog({
 }
 
 /**
- * 본사 공식 계정(@ggagdugi.official)은 인스타 · 스레드 로그인(OAuth)으로 연결한다.
- * 인스타 토큰은 본점 매장 토큰으로 저장돼 본사 페이스북 토큰(다른 매장들)과 따로 산다. 스레드 토큰은 본사 칸에 저장한다.
- * 다른 매장은 지금처럼 본사 토큰 · 붙여 넣은 토큰을 쓴다.
+ * 인스타 · 스레드 로그인(OAuth). 본사 공식 계정(@ggagdugi.official)과 매장마다.
+ * 본사 공식 인스타 토큰은 본사 인스타를 같이 쓰는 매장 칸에(본사 칸에는 페이스북 토큰), 그 밖에는 그 칸에 저장한다.
+ * 매장이 로그인하면 그 매장은 본사 토큰 · 붙여 넣은 토큰 대신 로그인 토큰만 쓴다(서버 meta.client).
+ * 로그인하지 않은 매장은 지금처럼 본사 토큰 · 붙여 넣은 토큰을 쓴다.
  */
 function IgOauthN({
   kind,
   sid,
+  who,
+  store,
   C,
 }: {
   kind: 'instagram' | 'threads';
   sid?: string;
+  /** 로그인할 계정 아이디 */
+  who?: string;
+  /** 매장 칸 (본사 토큰 대신 쓰는 안내) */
+  store?: boolean;
   C: Conns;
 }) {
   const [busy, setBusy] = useState(false);
@@ -1025,6 +1040,7 @@ function IgOauthN({
   const c = C.get(sid, kind);
   const th = kind === 'threads';
   const name = th ? '스레드' : '인스타';
+  const oauth = c?.hasToken && c.via === 'oauth' ? c : null;
   const go = async () => {
     setBusy(true);
     try {
@@ -1042,18 +1058,24 @@ function IgOauthN({
       <span className="tb-mkt-fl">
         {name}로 로그인
         <small>
-          @{HQ_IG} · {th ? '본사' : '본점'} 토큰으로 저장
+          {who ? `@${who} 계정으로` : `이 ${store ? '매장' : '본사'} ${name} 계정으로`}
+          {store ? ' · 로그인하면 본사 토큰 대신 이 토큰만 써요' : ''}
         </small>
       </span>
-      {c?.hasToken ? (
+      {oauth ? (
         <p className="tb-mka-note">
-          {c.username ? `@${c.username} ` : ''}
-          {c.status === 'connected' ? '연결됨' : (c.message ?? '확인 필요')}
-          {c.checkedAt ? ` · 확인 ${dt(c.checkedAt)}` : ''}
+          {oauth.username ? `@${oauth.username} ` : ''}
+          {oauth.status === 'connected' ? '로그인 연결됨' : (oauth.message ?? '확인 필요')}
+          {oauth.checkedAt ? ` · 확인 ${dt(oauth.checkedAt)}` : ''}
+          {store ? ' · 연결을 해제하면 본사 토큰으로 돌아가요' : ''}
         </p>
       ) : (
         <p className="tb-mka-note">
-          아직 연결 안 됨. 본사 공식 {name} 계정으로 로그인해 주세요.
+          {c?.hasToken
+            ? `지금은 붙여 넣은 토큰을 써요. 로그인하면 로그인 토큰으로 바뀌어요.`
+            : store
+              ? `아직 로그인 안 함. 지금처럼 ${th ? '붙여 넣은 토큰' : '본사 토큰'}을 쓰다가, 로그인하면 이 매장은 로그인 토큰만 써요.`
+              : `아직 연결 안 됨. 본사 공식 ${name} 계정으로 로그인해 주세요.`}
         </p>
       )}
       <div className="tb-mka-row">
@@ -1065,7 +1087,7 @@ function IgOauthN({
         >
           {busy
             ? `${name}로 이동 중`
-            : c?.hasToken
+            : oauth
               ? '다시 로그인'
               : `${name}로 로그인`}
         </button>

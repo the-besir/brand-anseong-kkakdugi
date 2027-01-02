@@ -46,6 +46,9 @@ function view(
     username: a.username,
     hasPassword: !!a.secret,
     hasToken: !!(a.oauth as { accessToken?: string } | null)?.accessToken,
+    /** 토큰을 어떻게 받았는지: 로그인(OAuth) · 붙여 넣기 */
+    via:
+      (a.oauth as { via?: string } | null)?.via === 'oauth' ? 'oauth' : 'token',
     config: (a.config ?? {}) as Record<string, string>,
     status: a.status,
     message: a.message,
@@ -337,8 +340,9 @@ export class ConnectionsService {
     return view(a, await this.storeNames(), linked);
   }
 
-  // ───────── 인스타 · 스레드 로그인 (OAuth): 본사 공식 계정만 쓴다
-  // 인스타 토큰은 본점 매장 토큰으로(본사 칸에는 페이스북 토큰이 있다), 스레드 토큰은 본사 칸에 저장한다.
+  // ───────── 인스타 · 스레드 로그인 (OAuth): 본사 공식 계정과 매장마다
+  // 인스타 토큰은 그 매장 칸에(본사 공식 계정은 본사 인스타를 같이 쓰는 매장 칸에, 본사 칸에는 페이스북 토큰이 있다),
+  // 스레드 토큰은 그 칸(본사 · 매장)에 저장한다. 로그인한 매장은 본사 토큰 대신 이 토큰만 쓴다(meta.client).
 
   private oauthApp(kind: OauthKind) {
     // 라이트 · 엘케이빌더와 같은 이름: META_IG_* · META_TH_*
@@ -552,7 +556,7 @@ export class ConnectionsService {
       ];
       if (!igIds.length)
         throw new BadRequestException(
-          '허용한 인스타 계정이 없어요. 다시 로그인하고 본사 공식 인스타 계정을 골라 주세요.',
+          '허용한 인스타 계정이 없어요. 다시 로그인하고 이 매장(본사) 인스타 계정을 골라 주세요.',
         );
       const now = Date.now();
       const exp = tok.expires_in
