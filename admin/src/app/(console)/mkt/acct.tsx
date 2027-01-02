@@ -181,7 +181,11 @@ export function useAcctModel(S: Store[], C: Conns, nv?: NvBiz | null) {
       if (c?.hasToken) return tokCell(c);
       // 본사 인스타를 같이 쓰는 매장은 스레드도 본사 계정
       if (shared(r.s) && !thHandle(r.s?.links?.threads)) return { cls: 'blu', label: '개발사 스레드로', ok: true, na: true };
-      if (!handle(r, k)) return { cls: '', label: '스레드 없음', ok: false, na: true };
+      // 매장 스레드 링크가 다른 칸(개발사 칸 등)에 연결된 계정이면 서버는 그 토큰으로 올린다 (아이디로 찾는다)
+      const th = handle(r, k)?.toLowerCase();
+      const other = th && r.id !== 'hq' ? C.list.find((x) => x.kind === 'threads' && x.scope !== r.id && x.hasToken && x.username?.toLowerCase() === th) : undefined;
+      if (other) return other.status === 'connected' ? { cls: 'blu', label: other.scope === 'hq' ? '개발사 스레드로' : '다른 칸 토큰으로', ok: true } : { ...connCell(other), label: other.scope === 'hq' ? '개발사 칸 확인 필요' : '다른 칸 확인 필요' };
+      if (!th) return { cls: '', label: '스레드 없음', ok: false, na: true };
       return { cls: 'red', label: '토큰 없음', ok: false };
     }
     if (k === 'naver_place' && r.id !== 'hq') {
